@@ -8,11 +8,11 @@
 
 ## 2. Service operations (spec: service-operations)
 
-- [ ] 2.1 Implement settings (data dir, host, port, log level, env mode: dev/prod) with pydantic-settings and `.env` support, plus `.env.example`. Verify with pytest: defaults load, the data dir override works, an invalid port fails with an error naming the setting
-- [ ] 2.2 Implement logging: JSON single-line in prod, readable in dev. Verify with a pytest that captures stdout in prod mode and asserts each line parses as JSON with timestamp/level/message
-- [ ] 2.3 Create the FastAPI app factory with the `/api` router, a 404 JSON handler for unknown `/api/*` paths and static serving of `frontend/build` with SPA fallback. Verify with pytest: `/activities` returns the index page, `/api/nope` returns 404 JSON
-- [ ] 2.4 Implement `GET /api/health` (version, database status, schema revision; 503 on DB failure). Verify with pytest covering both the healthy and the unreachable-DB cases
-- [ ] 2.5 Configure the Vite dev proxy `/api` -> `localhost:8000` and document the dev commands in README (backend: `uv run uvicorn ... --reload`, frontend: `npm run dev`). Verify by following the README on the Mac and seeing the health status in the browser
+- [x] 2.1 Implement settings (data dir, host, port, log level, env mode: dev/prod) with pydantic-settings and `.env` support, plus `.env.example`. Verify with pytest: defaults load, the data dir override works, an invalid port fails with an error naming the setting
+- [x] 2.2 Implement logging: JSON single-line in prod, readable in dev. Verify with a pytest that captures stdout in prod mode and asserts each line parses as JSON with timestamp/level/message
+- [x] 2.3 Create the FastAPI app factory with the `/api` router, a 404 JSON handler for unknown `/api/*` paths and static serving of `frontend/build` with SPA fallback. Verify with pytest: `/activities` returns the index page, `/api/nope` returns 404 JSON
+- [x] 2.4 Implement `GET /api/health` (version, database status, schema revision; 503 on DB failure). Verify with pytest covering both the healthy and the unreachable-DB cases
+- [ ] 2.5 Configure the Vite dev proxy `/api` -> `localhost:8420` and document the dev commands in README (backend: `uv run uvicorn ... --reload`, frontend: `npm run dev`). Verify by following the README on the Mac and seeing the health status in the browser
 
 ## 3. Data store (spec: data-store)
 

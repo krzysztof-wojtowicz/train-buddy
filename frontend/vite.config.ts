@@ -13,6 +13,7 @@ export default defineConfig({
 			adapter: adapter({ fallback: 'index.html' })
 		})
 	],
+	server: { proxy: { '/api': 'http://localhost:8420' }, port: 5420, strictPort: true },
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

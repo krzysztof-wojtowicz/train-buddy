@@ -46,7 +46,7 @@ Chosen now for later changes: **uPlot** for time-series charts (fast, small), **
 *Alternatives:* HTMX + Jinja (simpler, but the planner and synchronized map/chart interactions would fight it); React (heavier, no advantage here).
 
 ### D5. One process, one port
-FastAPI mounts `/api/*` routers and serves `frontend/build` with an SPA fallback to `index.html`. In development, the Vite dev server proxies `/api` to uvicorn on `:8000`.
+FastAPI mounts `/api/*` routers and serves `frontend/build` with an SPA fallback to `index.html`. In development, the Vite dev server proxies `/api` to uvicorn on `:8420`.
 
 ### D6. Sport catalog as seeded reference tables
 `sport` (key, name, family, has_gps, indoor) and `sport_mapping` (source, external_type, sport_key) are seeded by migration. Built-in sports are inserted with stable keys and never renamed. Unmapped types resolve to `other` and are recorded in `sport_mapping` with `sport_key = 'other'` and an `auto` flag, so the user can review them.
