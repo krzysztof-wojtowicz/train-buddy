@@ -1,0 +1,12 @@
+.env
+data/
+node_modules/
+.venv/
+frontend/build/
+frontend/.svelte-kit/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.DS_Store

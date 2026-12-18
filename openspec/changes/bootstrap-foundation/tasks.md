@@ -2,9 +2,9 @@
 
 ## 1. Repository scaffolding
 
-- [ ] 1.1 Create the repo layout from design D9 (`backend/`, `frontend/`, root `README.md`, `.gitignore` covering `.env`, `data/`, `node_modules/`, `.venv/`, `frontend/build/`) and verify `git status` shows no generated or secret files
-- [ ] 1.2 Initialize the backend with uv (Python 3.12; deps: fastapi, uvicorn, pydantic-settings, sqlalchemy, alembic; dev: pytest, pytest-cov, pytest-socket, httpx, ruff, mypy; configure ruff, strict mypy and pytest `--disable-socket --allow-unix-socket` in pyproject; asyncio, and so `TestClient`, needs a unix socketpair) and verify `uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run pytest -q` all run
-- [ ] 1.3 Initialize the frontend with SvelteKit + TypeScript + adapter-static, prettier, eslint, svelte-check and vitest (scripts: `check`, `lint`, `test`, `build`), and verify `npm run check && npm run lint && npm run test -- --run && npm run build` succeed and `frontend/build/index.html` exists
+- [x] 1.1 Create the repo layout from design D9 (`backend/`, `frontend/`, root `README.md`, `.gitignore` covering `.env`, `data/`, `node_modules/`, `.venv/`, `frontend/build/`) and verify `git status` shows no generated or secret files
+- [x] 1.2 Initialize the backend with uv (Python 3.12; deps: fastapi, uvicorn, pydantic-settings, sqlalchemy, alembic; dev: pytest, pytest-cov, pytest-socket, httpx, ruff, mypy; configure ruff, strict mypy and pytest `--disable-socket --allow-unix-socket` in pyproject; asyncio, and so `TestClient`, needs a unix socketpair) and verify `uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run pytest -q` all run
+- [x] 1.3 Initialize the frontend with SvelteKit + TypeScript + adapter-static, prettier, eslint, svelte-check and vitest (scripts: `check`, `lint`, `test`, `build`), and verify `npm run check && npm run lint && npm run test -- --run && npm run build` succeed and `frontend/build/index.html` exists
 
 ## 2. Service operations (spec: service-operations)
 
