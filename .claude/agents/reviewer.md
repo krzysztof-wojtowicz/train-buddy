@@ -29,6 +29,6 @@ BLOCKING:
 1. backend/app/db/raw.py:42 - writes in place; crash mid-write corrupts raw file (spec: data-store / Raw data is immutable). Fix: write temp + os.replace.
 NON-BLOCKING:
 1. ...
-SCENARIO COVERAGE: 13/14 (missing: <scenario>)
+SCENARIO COVERAGE: 13/14 (missing: <scenario>; manual/deferred counted only if listed as docs/engineering.md#traceability allows)
 ```
 CHANGES_REQUIRED only if there is at least one BLOCKING item.

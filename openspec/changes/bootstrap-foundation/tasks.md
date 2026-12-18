@@ -3,7 +3,7 @@
 ## 1. Repository scaffolding
 
 - [ ] 1.1 Create the repo layout from design D9 (`backend/`, `frontend/`, root `README.md`, `.gitignore` covering `.env`, `data/`, `node_modules/`, `.venv/`, `frontend/build/`) and verify `git status` shows no generated or secret files
-- [ ] 1.2 Initialize the backend with uv (Python 3.12; deps: fastapi, uvicorn, pydantic-settings, sqlalchemy, alembic; dev: pytest, pytest-cov, pytest-socket, httpx, ruff, mypy; configure ruff, strict mypy and pytest `--disable-socket` in pyproject) and verify `uv run ruff check . && uv run mypy app && uv run pytest -q` all run
+- [ ] 1.2 Initialize the backend with uv (Python 3.12; deps: fastapi, uvicorn, pydantic-settings, sqlalchemy, alembic; dev: pytest, pytest-cov, pytest-socket, httpx, ruff, mypy; configure ruff, strict mypy and pytest `--disable-socket --allow-unix-socket` in pyproject; asyncio, and so `TestClient`, needs a unix socketpair) and verify `uv run ruff format --check . && uv run ruff check . && uv run mypy app && uv run pytest -q` all run
 - [ ] 1.3 Initialize the frontend with SvelteKit + TypeScript + adapter-static, prettier, eslint, svelte-check and vitest (scripts: `check`, `lint`, `test`, `build`), and verify `npm run check && npm run lint && npm run test -- --run && npm run build` succeed and `frontend/build/index.html` exists
 
 ## 2. Service operations (spec: service-operations)
@@ -17,7 +17,7 @@
 ## 3. Data store (spec: data-store)
 
 - [ ] 3.1 Set up the SQLAlchemy engine for SQLite in the data dir with WAL and `foreign_keys=ON` pragmas on every connection. Verify with a pytest that the pragmas are active and that an FK violation raises
-- [ ] 3.2 Set up Alembic and run `upgrade head` at app startup before serving, failing hard on error. Verify with pytest: a fresh data dir gets a DB at head; an intentionally broken migration makes startup exit non-zero
+- [ ] 3.2 Set up Alembic and run `upgrade head` at app startup before serving, failing hard on error. Verify with pytest: a fresh data dir gets a DB at head; an intentionally broken migration makes startup exit non-zero and leaves the DB at the previous revision with no partial schema (SQLite DDL is only transactional if Alembic runs each migration in a transaction the pysqlite driver does not autocommit)
 - [ ] 3.3 Implement the raw file storage helper (`raw/<kind>/YYYY/MM/<id>.<ext>`, creates dirs, atomic whole-file replace). Verify with pytest for path layout and whole-file replacement
 - [ ] 3.4 Add a backup script (`sqlite3 .backup` / `VACUUM INTO` + copy of `raw/`) and document backup and restore in README. Verify by running a backup while the server handles requests and opening the copy with `sqlite3 ... "PRAGMA integrity_check"`
 - [ ] 3.5 Document the raw/normalized/derived layering rules in `backend/app/db/README.md`, so later changes follow them. Verify the document exists and is linked from the root README

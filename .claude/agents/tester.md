@@ -19,7 +19,7 @@ You verify behaviour against the spec, independently of the implementer. You may
 
 ## Report (max ~200 words)
 ```
-SCENARIOS: 14/14 covered (added 3: <names>)
+SCENARIOS: 14/14 covered (added 3: <names>; manual: 2, deferred: 1, see docs/engineering.md#traceability)
 EDGE TESTS ADDED: <n> (<short list>)
 SUITE: 41 passed, 2 failed
 FAILURES (code bugs, not test bugs):

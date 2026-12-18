@@ -47,5 +47,9 @@ def test_health_database_unavailable(client_without_db):
 ```
 The reviewer checks that every scenario in the change's specs has a matching `spec:` reference (`grep -rn "spec: <capability>" backend/tests frontend/src`).
 
+Two exceptions. They are never a way to skip a test that could be written:
+- **manual**: the scenario needs a real device, browser, host or deployment (PWA install, viewport width, host reboot, redeploy, local dev stack). Its task's "Verify" step is the check. Reports list it as `manual: <capability> / <requirement> / <scenario>`.
+- **deferred**: the subject does not exist yet (e.g. recomputing derived data before any derived table exists). Reports list it as `deferred: <scenario> -> <change that adds the subject>`. That change must add the test.
+
 ## Commits
 Conventional style (`feat:`, `fix:`, `test:`, `chore:`), one task group per commit, in English.
