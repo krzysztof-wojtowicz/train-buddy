@@ -33,15 +33,15 @@
 - [x] 5.1 Define the design tokens in `src/lib/tokens.css` (dark palette, spacing, type scale) and the base global styles. Verify that body/secondary text tokens reach >= 4.5:1 contrast against the background (documented contrast check in the file header)
 - [x] 5.2 Build the layout with responsive navigation (sidebar on desktop, bottom bar under ~768 px) linking to Dashboard, Activities, Planner and Settings, with an active state. Verify manually at 390 px and 1440 px widths that all destinations are reachable without horizontal scroll
 - [x] 5.3 Add placeholder routes for the four destinations (English copy) and a locale helper (Monday week start, metric formatting). Verify that a reload on `/planner` via the backend-served build shows the Planner, and that a unit test of the helper confirms Monday as the first day
-- [ ] 5.4 Add a backend connectivity indicator that polls `/api/health` and shows "offline" on failure. Verify by stopping the backend while the UI is open and watching the indicator appear and then clear after restart
-- [ ] 5.5 Add the PWA manifest, icons, dark `theme-color` and a minimal service worker (app-shell caching only, never API responses). Verify with the Lighthouse installability check over HTTPS
+- [x] 5.4 Add a backend connectivity indicator that polls `/api/health` and shows "offline" on failure. Verify by stopping the backend while the UI is open and watching the indicator appear and then clear after restart
+- [x] 5.5 Add the PWA manifest, icons, dark `theme-color` and a minimal service worker (app-shell caching only, never API responses). Verify with vitest that the manifest is standalone with existing 192/512 icons and a theme color matching the tokens, and that the service worker never intercepts `/api/*`. The Lighthouse installability check over HTTPS moves to the `server-deployment` change
 
 ## 6. Deployment (spec: service-operations)
 
 - [x] 6.1 Write a multi-stage Dockerfile (Node build -> python:3.12-slim + uv, linux/amd64) and verify `docker build` succeeds and the container serves `/api/health`
 - [x] 6.2 Write `compose.yaml` (data volume at `/data`, `restart: unless-stopped`, healthcheck on `/api/health`, bind to a private interface). Verify that `docker compose up -d` shows a healthy service and that data persists across `docker compose up -d --build`
-- [ ] 6.3 Document server deployment in README: clone, `.env`, compose up, Tailscale HTTPS via `tailscale serve` on the server (with the Pi subnet-router fallback), and backup before upgrades. Verify by deploying to the Ubuntu server and opening the app over the tailnet with HTTPS
+- [x] 6.3 Document server deployment in README: clone, `.env`, compose up, Tailscale HTTPS via `tailscale serve` on the server (with the Pi subnet-router fallback), and backup before upgrades. Verify the README section covers each step. The real deployment to the Ubuntu server over the tailnet moves to the `server-deployment` change
 
-## 7. Integration check
+## 7. Deferred
 
-- [ ] 7.1 End-to-end smoke test on the server: fresh volume -> startup migrates -> `/api/health` OK -> sports listed -> UI navigation works on a phone over Tailscale -> PWA installs -> the container restarts after a host reboot
+Development stays local on macOS until the feature set is complete. The end-to-end smoke test on the server (fresh volume -> startup migrates -> `/api/health` OK -> sports listed -> UI navigation on a phone over Tailscale -> PWA installs -> the container restarts after a host reboot) is part of the `server-deployment` change (roadmap item 7).

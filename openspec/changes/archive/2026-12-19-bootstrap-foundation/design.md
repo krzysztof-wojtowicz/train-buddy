@@ -85,6 +85,11 @@ Quality gates (see CLAUDE.md, conventions in docs/engineering.md): `ruff` + stri
                           one-way push to intervals.icu events (Indoor tag ->
                           Zwift), done/modified/skipped matching
 6 mcp-server              read state + create plan tools (streamable HTTP)
+7 server-deployment       first deploy to the Ubuntu server (compose, D7),
+                          Tailscale HTTPS (D8), PWA install check over HTTPS,
+                          end-to-end smoke test incl. restart after host reboot
+Changes 1-6 are developed and tested locally on macOS; the server is
+deployed once, in change 7.
 Later: orienteering map overlays & splits, calendar push (Google / iCloud
 CalDAV), self-hosted map tiles, goals & periodization, plan proposals
 with in-UI acceptance, daily check-in, body notes.
@@ -100,9 +105,9 @@ with in-UI acceptance, daily check-in, body notes.
 
 ## Migration Plan
 
-First deployment: clone the repo on the server, create `.env` from `.env.example`, run `docker compose up -d --build`, then `tailscale serve` for HTTPS. Rollback: check out the previous tag and rebuild. Alembic downgrades are not guaranteed, so take a backup of `/data` before every upgrade (documented in the README).
+First deployment (change 7, `server-deployment`): clone the repo on the server, create `.env` from `.env.example`, run `docker compose up -d --build`, then `tailscale serve` for HTTPS. Rollback: check out the previous tag and rebuild. Alembic downgrades are not guaranteed, so take a backup of `/data` before every upgrade (documented in the README).
 
 ## Open Questions
 
 - Exact intervals.icu type names for padel, disc golf and orienteering. They are resolved by the editable mapping, so no spec change is needed.
-- Whether to install Tailscale on the server or reuse the Pi as a subnet router (D8). Both work with the same app build.
+- Whether to install Tailscale on the server or reuse the Pi as a subnet router (D8). Both work with the same app build. Decided in `server-deployment`.

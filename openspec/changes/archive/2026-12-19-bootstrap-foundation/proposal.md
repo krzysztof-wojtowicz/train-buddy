@@ -11,7 +11,7 @@ train-buddy is a self-hosted, minimalist training companion for a single athlete
 - Introduce a sport catalog covering running (incl. trail), cycling (incl. indoor), swimming, padel, disc golf, strength, mobility (stretching/foam rolling) and orienteering. Add a configurable mapping from external activity types to catalog sports.
 - Introduce a dark-themed, English-language SPA shell with navigation placeholders for Dashboard, Activities, Planner and Settings. The shell is installable as a PWA.
 - Introduce operational basics: environment-based configuration, a health endpoint, structured logging and a Docker Compose deployment for the home Ubuntu (x86_64) server. Local development runs on macOS without Docker.
-- Record the overall architecture and the roadmap of follow-up changes (`intervals-sync`, `activity-log`, `training-load-dashboard`, `weekly-planner`, `mcp-server`) in the design.
+- Record the overall architecture and the roadmap of follow-up changes (`intervals-sync`, `activity-log`, `training-load-dashboard`, `weekly-planner`, `mcp-server`, `server-deployment`) in the design. Development stays local until the final version; the first server deployment is the last change.
 
 ## Capabilities
 
