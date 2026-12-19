@@ -1,1 +1,2 @@
-<h1>train-buddy</h1>
+<h1>Dashboard</h1>
+<p>Nothing here yet.</p>

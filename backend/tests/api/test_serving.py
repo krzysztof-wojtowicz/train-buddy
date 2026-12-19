@@ -37,3 +37,10 @@ def test_path_traversal_not_served(client: TestClient, settings: Settings) -> No
     (settings.static_dir.parent / "secret.txt").write_text("secret")
     r = client.get("/%2e%2e/secret.txt")
     assert "secret" not in r.text
+
+
+def test_reload_on_planner_route(client: TestClient) -> None:
+    """spec: app-shell / Top-level navigation / Reload keeps location"""
+    r = client.get("/planner")
+    assert r.status_code == 200
+    assert "index" in r.text

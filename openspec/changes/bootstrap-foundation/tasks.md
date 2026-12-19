@@ -30,7 +30,7 @@
 
 ## 5. App shell (spec: app-shell)
 
-- [ ] 5.1 Define the design tokens in `src/lib/tokens.css` (dark palette, spacing, type scale) and the base global styles. Verify that body/secondary text tokens reach >= 4.5:1 contrast against the background (documented contrast check in the file header)
+- [x] 5.1 Define the design tokens in `src/lib/tokens.css` (dark palette, spacing, type scale) and the base global styles. Verify that body/secondary text tokens reach >= 4.5:1 contrast against the background (documented contrast check in the file header)
 - [ ] 5.2 Build the layout with responsive navigation (sidebar on desktop, bottom bar under ~768 px) linking to Dashboard, Activities, Planner and Settings, with an active state. Verify manually at 390 px and 1440 px widths that all destinations are reachable without horizontal scroll
 - [ ] 5.3 Add placeholder routes for the four destinations (English copy) and a locale helper (Monday week start, metric formatting). Verify that a reload on `/planner` via the backend-served build shows the Planner, and that a unit test of the helper confirms Monday as the first day
 - [ ] 5.4 Add a backend connectivity indicator that polls `/api/health` and shows "offline" on failure. Verify by stopping the backend while the UI is open and watching the indicator appear and then clear after restart
