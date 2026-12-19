@@ -12,15 +12,15 @@
 - [x] 2.2 Implement logging: JSON single-line in prod, readable in dev. Verify with a pytest that captures stdout in prod mode and asserts each line parses as JSON with timestamp/level/message
 - [x] 2.3 Create the FastAPI app factory with the `/api` router, a 404 JSON handler for unknown `/api/*` paths and static serving of `frontend/build` with SPA fallback. Verify with pytest: `/activities` returns the index page, `/api/nope` returns 404 JSON
 - [x] 2.4 Implement `GET /api/health` (version, database status, schema revision; 503 on DB failure). Verify with pytest covering both the healthy and the unreachable-DB cases
-- [ ] 2.5 Configure the Vite dev proxy `/api` -> `localhost:8420` and document the dev commands in README (backend: `uv run uvicorn ... --reload`, frontend: `npm run dev`). Verify by following the README on the Mac and seeing the health status in the browser
+- [x] 2.5 Configure the Vite dev proxy `/api` -> `localhost:8420` and document the dev commands in README (backend: `uv run uvicorn ... --reload`, frontend: `npm run dev`). Verify by following the README on the Mac and seeing the health status in the browser
 
 ## 3. Data store (spec: data-store)
 
-- [ ] 3.1 Set up the SQLAlchemy engine for SQLite in the data dir with WAL and `foreign_keys=ON` pragmas on every connection. Verify with a pytest that the pragmas are active and that an FK violation raises
-- [ ] 3.2 Set up Alembic and run `upgrade head` at app startup before serving, failing hard on error. Verify with pytest: a fresh data dir gets a DB at head; an intentionally broken migration makes startup exit non-zero and leaves the DB at the previous revision with no partial schema (SQLite DDL is only transactional if Alembic runs each migration in a transaction the pysqlite driver does not autocommit)
-- [ ] 3.3 Implement the raw file storage helper (`raw/<kind>/YYYY/MM/<id>.<ext>`, creates dirs, atomic whole-file replace). Verify with pytest for path layout and whole-file replacement
+- [x] 3.1 Set up the SQLAlchemy engine for SQLite in the data dir with WAL and `foreign_keys=ON` pragmas on every connection. Verify with a pytest that the pragmas are active and that an FK violation raises
+- [x] 3.2 Set up Alembic and run `upgrade head` at app startup before serving, failing hard on error. Verify with pytest: a fresh data dir gets a DB at head; an intentionally broken migration makes startup exit non-zero and leaves the DB at the previous revision with no partial schema (SQLite DDL is only transactional if Alembic runs each migration in a transaction the pysqlite driver does not autocommit)
+- [x] 3.3 Implement the raw file storage helper (`raw/<kind>/YYYY/MM/<id>.<ext>`, creates dirs, atomic whole-file replace). Verify with pytest for path layout and whole-file replacement
 - [ ] 3.4 Add a backup script (`sqlite3 .backup` / `VACUUM INTO` + copy of `raw/`) and document backup and restore in README. Verify by running a backup while the server handles requests and opening the copy with `sqlite3 ... "PRAGMA integrity_check"`
-- [ ] 3.5 Document the raw/normalized/derived layering rules in `backend/app/db/README.md`, so later changes follow them. Verify the document exists and is linked from the root README
+- [x] 3.5 Document the raw/normalized/derived layering rules in `backend/app/db/README.md`, so later changes follow them. Verify the document exists and is linked from the root README
 
 ## 4. Sport catalog (spec: sport-catalog)
 

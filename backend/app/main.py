@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -7,6 +9,8 @@ from pydantic import ValidationError
 from app.api import health
 from app.core.config import Settings
 from app.core.logging import configure_logging
+from app.db.engine import make_engine
+from app.db.migrate import upgrade_to_head
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -18,7 +22,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logging.getLogger("app").error("Invalid configuration: %s", names)
             raise
     configure_logging(settings)
-    app = FastAPI(title="train-buddy")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        engine = make_engine(settings.db_path)
+        upgrade_to_head(engine)  # failing hard here aborts startup
+        app.state.engine = engine
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="train-buddy", lifespan=lifespan)
     app.state.settings = settings
 
     api = APIRouter(prefix="/api")

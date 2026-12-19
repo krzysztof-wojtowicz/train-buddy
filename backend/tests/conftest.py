@@ -19,6 +19,5 @@ def settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def client(settings: Settings) -> Iterator[TestClient]:
-    settings.data_dir.mkdir()
     with TestClient(create_app(settings)) as c:
         yield c
