@@ -21,10 +21,10 @@
 
 ## 4. Sync service (spec: intervals-sync)
 
-- [ ] 4.1 Implement the initial sync (design D6.1): last 90 days of activities and wellness, details newest first, then `initial_completed_at`. Verify with pytest over the mock transport and a fake clock: First sync imports the last 90 days, Initial sync completion is recorded
-- [ ] 4.2 Implement history listing in yearly windows back to 2000-01-01 and the detail backfill of `pending` activities by descending start time, with per-activity attempts and the `failed` / `none` states (design D6.2, D6.3, D8). Verify with pytest: Backfill proceeds newest to oldest, Backfill resumes after restart (a new service instance skips `done` rows), Backfill completes, One activity fails
-- [ ] 4.3 Implement the poll (design D6.4): activities for 30 days and wellness for 7 days, replace changed payloads, delete activities missing from the window, fetch details of new ones. Verify with pytest: New activity appears after a poll, Activity edited at the source, Activity deleted at the source
-- [ ] 4.4 Handle auth failure as a full stop: set `auth_failed` and the last error, change no data. Implement the status read model (configured, running, initial, backfill progress with oldest date and pending count, last success, last error, counts). Verify with pytest: Invalid credentials (no rows changed, status shows the auth error), Status during backfill
+- [x] 4.1 Implement the initial sync (design D6.1): last 90 days of activities and wellness, details newest first, then `initial_completed_at`. Verify with pytest over the mock transport and a fake clock: First sync imports the last 90 days, Initial sync completion is recorded
+- [x] 4.2 Implement history listing in yearly windows back to 2000-01-01 and the detail backfill of `pending` activities by descending start time, with per-activity attempts and the `failed` / `none` states (design D6.2, D6.3, D8). Verify with pytest: Backfill proceeds newest to oldest, Backfill resumes after restart (a new service instance skips `done` rows), Backfill completes, One activity fails
+- [x] 4.3 Implement the poll (design D6.4): activities for 30 days and wellness for 7 days, replace changed payloads, delete activities missing from the window, fetch details of new ones. Verify with pytest: New activity appears after a poll, Activity edited at the source, Activity deleted at the source
+- [x] 4.4 Handle auth failure as a full stop: set `auth_failed` and the last error, change no data. Implement the status read model (configured, running, initial, backfill progress with oldest date and pending count, last success, last error, counts). Verify with pytest: Invalid credentials (no rows changed, status shows the auth error), Status during backfill
 
 ## 5. Background worker and sync API (spec: intervals-sync)
 

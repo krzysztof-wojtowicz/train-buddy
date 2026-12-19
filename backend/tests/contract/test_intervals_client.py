@@ -109,6 +109,16 @@ def test_backoff_capped(monkeypatch: pytest.MonkeyPatch) -> None:
     assert max(clock.sleeps) == 900.0
 
 
+def test_retry_after_capped() -> None:
+    """Edge: a huge numeric Retry-After is capped at the backoff cap."""
+    clock = FakeClock()
+    replies = iter(
+        [httpx.Response(429, headers={"Retry-After": "86400"}), httpx.Response(200, json=[])]
+    )
+    make(lambda r: next(replies), clock).activities(D, D)
+    assert max(clock.sleeps) == 900.0
+
+
 def test_invalid_credentials() -> None:
     """spec: intervals-sync / Rate limiting and errors / Invalid credentials"""
     for status in (401, 403):

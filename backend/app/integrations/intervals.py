@@ -112,7 +112,7 @@ class IntervalsClient:
                 # shortcut: Retry-After HTTP-date is not parsed and falls back to backoff
                 retry_after = r.headers.get("Retry-After")
                 if retry_after and retry_after.isdigit():
-                    self._sleep(float(retry_after))
+                    self._sleep(min(float(retry_after), BACKOFF_CAP_S))
                 else:
                     self._sleep(delay)
                     delay = min(delay * 2, BACKOFF_CAP_S)

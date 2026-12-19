@@ -1,0 +1,305 @@
+import json
+from collections.abc import Callable, Iterator
+from copy import deepcopy
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
+
+from app.db.engine import make_engine
+from app.db.migrate import upgrade_to_head
+from app.domain.training import Activity, SyncState, WellnessDay
+from app.integrations.intervals import IntervalsClient
+from app.sync.service import SyncService, sync_status
+
+FIXTURES = Path(__file__).parents[1] / "fixtures" / "intervals"
+NOW = datetime(2026, 12, 19, 12, tzinfo=UTC)
+
+
+def _load(name: str) -> Any:
+    return json.loads((FIXTURES / name).read_text())
+
+
+def activity(activity_id: str, day: str, **over: Any) -> dict[str, Any]:
+    base = deepcopy(next(a for a in _load("activities.json") if a["type"] == "Run"))
+    base.update(id=activity_id, start_date=f"{day}T08:00:00Z", start_date_local=f"{day}T09:00:00")
+    return base | over
+
+
+class FakeIntervals:
+    """In-memory intervals.icu: serves activities, wellness, files and streams."""
+
+    def __init__(self) -> None:
+        self.activities = {a["id"]: a for a in _load("activities.json")}
+        self.wellness = _load("wellness.json")
+        self.fail: set[str] = set()
+        self.missing: set[str] = set()
+        self.unauthorized = False
+        self.files: list[str] = []
+
+    def add(self, *items: dict[str, Any]) -> None:
+        self.activities.update({a["id"]: a for a in items})
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        path, q = req.url.path.removeprefix("/api/v1"), req.url.params
+        if self.unauthorized:
+            return httpx.Response(401)
+        if path.endswith("/activities"):
+            return httpx.Response(
+                200,
+                json=[
+                    a
+                    for a in self.activities.values()
+                    if q["oldest"] <= a["start_date_local"][:10] <= q["newest"]
+                ],
+            )
+        if path.endswith("/wellness"):
+            return httpx.Response(
+                200, json=[w for w in self.wellness if q["oldest"] <= w["id"] <= q["newest"]]
+            )
+        activity_id = path.split("/")[2]
+        if activity_id in self.missing:
+            return httpx.Response(404)
+        if activity_id in self.fail:
+            return httpx.Response(500)
+        if path.endswith("/file"):
+            self.files.append(activity_id)
+            return httpx.Response(200, content=b"\x00\x00\x00\x00.FIT-blob")
+        return httpx.Response(200, json=_load("streams_outdoor.json"))
+
+
+@pytest.fixture
+def engine(tmp_path: Path) -> Iterator[Engine]:
+    e = make_engine(tmp_path / "t.db")
+    upgrade_to_head(e)
+    yield e
+    e.dispose()
+
+
+@pytest.fixture
+def server() -> FakeIntervals:
+    s = FakeIntervals()
+    s.add(
+        activity("i-old-1", "2026-01-10"),
+        activity("i-old-2", "2025-06-01"),
+        activity("i-old-3", "2024-03-03"),
+    )
+    return s
+
+
+@pytest.fixture
+def make_service(
+    engine: Engine, tmp_path: Path, server: FakeIntervals
+) -> Callable[[], SyncService]:
+    def make() -> SyncService:
+        client = IntervalsClient(
+            "i1", SecretStr("k"), transport=httpx.MockTransport(server), sleep=lambda s: None
+        )
+        return SyncService(engine, tmp_path, client, clock=lambda: NOW)
+
+    return make
+
+
+def rows(engine: Engine) -> dict[str, Activity]:
+    with Session(engine) as s:
+        found = {a.id: a for a in s.scalars(select(Activity))}
+        s.expunge_all()
+        return found
+
+
+def test_first_sync_imports_last_90_days(
+    engine: Engine, make_service: Callable[[], SyncService]
+) -> None:
+    """spec: intervals-sync / Initial sync of recent data / First sync imports the last 90 days"""
+    make_service().initial()
+    found = rows(engine)
+    assert len(found) == 9
+    assert {a.detail_status for a in found.values()} == {"done"}
+    assert not any(i.startswith("i-old") for i in found)
+    with Session(engine) as s:
+        assert s.scalar(select(func.count()).select_from(WellnessDay)) == 3
+
+
+def test_initial_sync_completion_recorded(
+    engine: Engine, make_service: Callable[[], SyncService]
+) -> None:
+    """spec: intervals-sync / Initial sync of recent data / Initial sync completion is recorded"""
+    make_service().initial()
+    with Session(engine) as s:
+        status = sync_status(s, configured=True, running=False)
+    assert status.initial_complete
+    assert status.initial_completed_at == NOW
+
+
+def test_backfill_newest_to_oldest_and_completes(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Full history backfill / Backfill proceeds newest to oldest
+    spec: intervals-sync / Full history backfill / Backfill completes"""
+    make_service().run()
+    assert server.files[-3:] == ["i-old-1", "i-old-2", "i-old-3"]
+    with Session(engine) as s:
+        status = sync_status(s, configured=True, running=False)
+    assert status.backfill_complete
+    assert status.pending_count == 0
+    assert status.last_error is None
+
+
+def test_backfill_resumes_after_restart(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Full history backfill / Backfill resumes after restart"""
+    make_service().run(should_stop=lambda: len(server.files) >= 10)
+    first = list(server.files)
+    assert first[-1] == "i-old-1"
+    make_service().run()  # a new instance: only the rows still pending are fetched
+    assert server.files[len(first) :] == ["i-old-2", "i-old-3"]
+
+
+def test_one_activity_fails(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Rate limiting and errors / One activity fails"""
+    server.fail = {"i-old-2"}  # 500 on every try: RetriesExhausted, counted as an attempt
+    make_service().run()
+    found = rows(engine)
+    assert found["i-old-2"].detail_status == "failed"
+    assert found["i-old-2"].detail_attempts == 3
+    assert found["i-old-1"].detail_status == found["i-old-3"].detail_status == "done"
+
+
+def test_poll_new_edited_and_deleted(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Periodic polling / New activity appears after a poll
+    spec: intervals-sync / Changes and deletions at the source / Activity edited at the source
+    spec: intervals-sync / Changes and deletions at the source / Activity deleted at the source"""
+    service = make_service()
+    service.run()
+    before = rows(engine)
+    assert "i-new" not in before
+    victim = "i224864882"
+    raw_files = list(tmp_files(engine, victim))
+    assert raw_files
+    server.add(activity("i-new", "2026-12-19"))
+    server.activities["i224864856"]["name"] = "Renamed"
+    server.activities["i224864856"]["type"] = "Ride"
+    del server.activities[victim]
+    service.run()
+    after = rows(engine)
+    assert after["i-new"].detail_status == "done"
+    assert after["i224864856"].name == "Renamed"
+    assert after["i224864856"].external_type == "Ride"
+    assert victim not in after
+    assert not any(f.exists() for f in raw_files)
+    assert after["i224864231"].detail_status == "done"  # untouched neighbours stay
+    assert "i-old-3" in after  # older than the poll window: never deleted by a poll
+
+
+def tmp_files(engine: Engine, activity_id: str) -> Iterator[Path]:
+    data_dir = Path(str(engine.url.database)).parent
+    yield from data_dir.glob(f"raw/*/*/*/{activity_id}.*")
+
+
+def test_invalid_credentials_stop_sync_without_changes(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Rate limiting and errors / Invalid credentials"""
+    service = make_service()
+    service.initial()
+    before = {i: a.raw_json for i, a in rows(engine).items()}
+    server.unauthorized = True
+    server.activities["i224864856"]["name"] = "Changed"
+    service.run()
+    assert {i: a.raw_json for i, a in rows(engine).items()} == before
+    with Session(engine) as s:
+        status = sync_status(s, configured=True, running=False)
+        assert s.get(SyncState, 1) is not None
+    assert status.auth_failed
+    assert status.last_error and "401" in status.last_error
+
+
+def test_status_during_backfill(engine: Engine, make_service: Callable[[], SyncService]) -> None:
+    """spec: intervals-sync / Sync status / Status during backfill"""
+    make_service().run(should_stop=lambda: True)  # initial done, history listed, details pending
+    with Session(engine) as s:
+        status = sync_status(s, configured=True, running=False)
+    assert status.initial_complete
+    assert not status.backfill_complete
+    assert status.pending_count == 3
+    assert status.oldest_imported == datetime(2024, 3, 3, 8, tzinfo=UTC)
+    assert status.activity_count == 12
+    assert status.wellness_count == 3
+
+
+def test_auth_failure_clears_after_successful_run(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    server.unauthorized = True
+    service = make_service()
+    service.run()
+    assert rows(engine) == {}
+    server.unauthorized = False
+    service.run()
+    with Session(engine) as s:
+        status = sync_status(s, configured=True, running=False)
+    assert not status.auth_failed
+    assert status.initial_complete
+    assert status.last_success_at == NOW
+
+
+def test_activity_without_recording_is_none_not_failed(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    server.missing = {"i-old-1"}
+    make_service().run()
+    found = rows(engine)["i-old-1"]
+    assert found.detail_status == "none"
+    assert found.detail_attempts == 0
+
+
+def test_empty_account_completes_initial_and_history(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    server.activities.clear()
+    server.wellness = []
+    make_service().run()
+    with Session(engine) as s:
+        status = sync_status(s, configured=True, running=False)
+    assert status.initial_complete
+    assert status.backfill_complete
+    assert (status.activity_count, status.wellness_count, status.oldest_imported) == (0, 0, None)
+
+
+def test_poll_keeps_activity_whose_local_date_is_tomorrow(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Changes and deletions at the source / Activity deleted at the source
+    (edge: an activity whose local date is after the UTC today)"""
+    service = make_service()
+    service.run()
+    late = activity("i-late", "2026-12-19", start_date="2026-12-19T23:30:00Z")
+    late["start_date_local"] = "2026-12-20T00:30:00"
+    server.add(late)  # the poll lists up to tomorrow, so it is imported, not judged missing
+    service.run()
+    service.run()
+    assert "i-late" in rows(engine)
+
+
+def test_poll_deletes_activity_from_today(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Changes and deletions at the source / Activity deleted at the source
+    (edge: the activity started on the poll's own UTC day)"""
+    server.add(activity("i-today", "2026-12-19"))
+    service = make_service()
+    service.run()
+    assert "i-today" in rows(engine)
+    del server.activities["i-today"]
+    service.run()
+    assert "i-today" not in rows(engine)

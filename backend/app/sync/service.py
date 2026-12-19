@@ -1,0 +1,215 @@
+"""Sync steps: initial, history listing, detail backfill, poll, status (design D6, D8)."""
+
+import logging
+from collections.abc import Callable
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+
+from pydantic import BaseModel
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
+
+from app.domain.training import Activity, SyncState, WellnessDay
+from app.integrations.intervals import (
+    IntervalsAuthError,
+    IntervalsClient,
+    IntervalsError,
+    NoRecording,
+)
+from app.sync.store import delete_activity, store_details, upsert_activity, upsert_wellness
+
+INITIAL_DAYS = 90
+POLL_ACTIVITY_DAYS = 30
+POLL_WELLNESS_DAYS = 7
+HISTORY_START = date(2000, 1, 1)
+MAX_ATTEMPTS = 3
+
+log = logging.getLogger(__name__)
+
+
+class SyncStatus(BaseModel):
+    configured: bool
+    running: bool
+    initial_complete: bool
+    initial_completed_at: datetime | None
+    backfill_complete: bool
+    oldest_imported: datetime | None
+    pending_count: int
+    last_success_at: datetime | None
+    last_error: str | None
+    auth_failed: bool
+    activity_count: int
+    wellness_count: int
+
+
+def _midnight(d: date) -> datetime:
+    return datetime.combine(d, time.min, tzinfo=UTC)
+
+
+def _state(session: Session) -> SyncState:
+    state = session.get(SyncState, 1)
+    if state is None:
+        state = SyncState(id=1, history_complete=False, auth_failed=False)
+        session.add(state)
+    return state
+
+
+def sync_status(session: Session, configured: bool, running: bool) -> SyncStatus:
+    state = _state(session)
+    pending = select(func.count()).select_from(Activity).where(Activity.detail_status == "pending")
+    pending_count = session.scalar(pending) or 0
+    return SyncStatus(
+        configured=configured,
+        running=running,
+        initial_complete=state.initial_completed_at is not None,
+        initial_completed_at=state.initial_completed_at,
+        backfill_complete=state.history_complete and pending_count == 0,
+        oldest_imported=session.scalar(select(func.min(Activity.start_time))),
+        pending_count=pending_count,
+        last_success_at=state.last_success_at,
+        last_error=state.last_error,
+        auth_failed=state.auth_failed,
+        activity_count=session.scalar(select(func.count()).select_from(Activity)) or 0,
+        wellness_count=session.scalar(select(func.count()).select_from(WellnessDay)) or 0,
+    )
+
+
+class SyncService:
+    def __init__(
+        self,
+        engine: Engine,
+        data_dir: Path,
+        client: IntervalsClient,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._engine, self._data_dir, self._client, self._clock = engine, data_dir, client, clock
+
+    def run(self, should_stop: Callable[[], bool] = lambda: False) -> None:
+        """One pass: initial or poll, history, backfill. Records IntervalsError, never raises."""
+        try:
+            with Session(self._engine) as s:
+                initial_done = _state(s).initial_completed_at is not None
+            self.poll() if initial_done else self.initial()
+            self.list_history()
+            self.fetch_pending(should_stop=should_stop)
+            self._record(None)
+        except IntervalsAuthError as e:
+            log.error("intervals.icu rejected the credentials")
+            self._record(str(e), auth_failed=True)
+        except IntervalsError as e:
+            log.error("sync failed: %s", e)
+            self._record(str(e))
+
+    def _record(self, error: str | None, auth_failed: bool = False) -> None:
+        with Session(self._engine) as s, s.begin():
+            state = _state(s)
+            state.auth_failed = auth_failed
+            if error is None:
+                state.last_success_at = self._clock()
+            else:
+                state.last_error, state.last_error_at = error, self._clock()
+
+    def _import_window(
+        self, oldest: date, newest: date, wellness_oldest: date | None = None
+    ) -> list[str]:
+        """Store summaries of one window and return the activity IDs the source listed."""
+        now = self._clock()
+        activities = self._client.activities(oldest, newest)
+        wellness = self._client.wellness(wellness_oldest or oldest, newest)
+        with Session(self._engine) as s, s.begin():
+            for a in activities:
+                upsert_activity(s, a.model_dump(), now)
+            for w in wellness:
+                upsert_wellness(s, w.model_dump(), now)
+        return [a.id for a in activities]
+
+    def initial(self) -> None:
+        start = self._clock().date() - timedelta(days=INITIAL_DAYS)
+        self._import_window(start, self._clock().date())
+        self.fetch_pending(since=_midnight(start))
+        with Session(self._engine) as s, s.begin():
+            state = _state(s)
+            state.history_listed_before = start
+            state.initial_completed_at = self._clock()
+
+    def list_history(self) -> None:
+        """Yearly windows backwards from the initial window; the cursor makes it resumable."""
+        while True:
+            with Session(self._engine) as s:
+                state = _state(s)
+                if state.history_complete or state.history_listed_before is None:
+                    return
+                cursor = state.history_listed_before
+            newest = cursor - timedelta(days=1)
+            oldest = max(newest - timedelta(days=364), HISTORY_START)
+            if newest >= HISTORY_START:
+                self._import_window(oldest, newest)
+            with Session(self._engine) as s, s.begin():
+                state = _state(s)
+                state.history_listed_before = oldest
+                state.history_complete = oldest <= HISTORY_START
+
+    def poll(self) -> None:
+        today = self._clock().date()
+        window_start = today - timedelta(days=POLL_ACTIVITY_DAYS)
+        wellness_start = today - timedelta(days=POLL_WELLNESS_DAYS)
+        tomorrow = today + timedelta(days=1)  # local date of a UTC-today activity can be tomorrow
+        listed = set(self._import_window(window_start, tomorrow, wellness_start))
+        # The source filters by local date: skip both window edges (lower +1 day, upper tomorrow).
+        cutoff = _midnight(window_start + timedelta(days=1))
+        upper = _midnight(tomorrow)
+        with Session(self._engine) as s:
+            gone = [
+                i
+                for i in s.scalars(
+                    select(Activity.id).where(
+                        Activity.start_time >= cutoff, Activity.start_time < upper
+                    )
+                )
+                if i not in listed
+            ]
+        for activity_id in gone:
+            # own session: delete_activity commits and expires everything loaded in it
+            with Session(self._engine) as s:
+                delete_activity(s, self._data_dir, activity_id)
+        self.fetch_pending(since=_midnight(window_start))
+
+    def fetch_pending(
+        self, since: datetime | None = None, should_stop: Callable[[], bool] = lambda: False
+    ) -> None:
+        """Details of pending activities, newest first; a failing one is retried until `failed`."""
+        while not should_stop():
+            query = select(Activity.id).where(Activity.detail_status == "pending")
+            if since is not None:
+                query = query.where(Activity.start_time >= since)
+            with Session(self._engine) as s:
+                activity_id = s.scalar(query.order_by(Activity.start_time.desc()).limit(1))
+            if activity_id is None:
+                return
+            self._fetch_details(activity_id)
+
+    def _fetch_details(self, activity_id: str) -> None:
+        with Session(self._engine) as s, s.begin():
+            activity = s.get(Activity, activity_id)
+            assert activity is not None
+            try:
+                original = self._optional(lambda: self._client.original_file(activity_id))
+                streams = self._optional(
+                    lambda: [p.model_dump() for p in self._client.streams(activity_id)]
+                )
+            except IntervalsAuthError:
+                raise
+            except IntervalsError as e:
+                log.warning("details of %s failed: %s", activity_id, e)
+                activity.detail_attempts += 1
+                if activity.detail_attempts >= MAX_ATTEMPTS:
+                    activity.detail_status = "failed"
+                return
+            store_details(s, self._data_dir, activity, original, streams)
+
+    @staticmethod
+    def _optional[T](fetch: Callable[[], T]) -> T | None:
+        try:
+            return fetch()
+        except NoRecording:
+            return None
