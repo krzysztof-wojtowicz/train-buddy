@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -17,6 +18,14 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     env: Literal["dev", "prod"] = "dev"
     static_dir: Path = REPO_ROOT / "frontend" / "build"
+
+    intervals_athlete_id: str | None = None
+    intervals_api_key: SecretStr | None = None
+    intervals_poll_minutes: int = 15
+
+    @property
+    def sync_configured(self) -> bool:
+        return bool(self.intervals_athlete_id and self.intervals_api_key)
 
     @property
     def db_path(self) -> Path:

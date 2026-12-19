@@ -2,9 +2,9 @@
 
 ## 1. Configuration and fixtures (spec: intervals-sync)
 
-- [ ] 1.1 Add `intervals_athlete_id`, `intervals_api_key` (`SecretStr`) and `intervals_poll_minutes` (default 15) to settings with a `sync_configured` property, document them in `.env.example`, and move `httpx` to runtime dependencies (design D2). Verify with pytest: defaults leave sync unconfigured, both credentials make it configured, and `repr(settings)` contains no part of the key
-- [ ] 1.2 Write `backend/scripts/record_intervals_fixtures.py` (design D10): reads the credentials from settings, fetches a short activity window, streams of one outdoor GPS activity with power and one indoor activity, and a few wellness days, anonymizes (names, coordinates shifted to a fake origin, streams truncated to 120 samples) and writes JSON to `backend/tests/fixtures/intervals/`. Document how to run it in README. Verify with a pytest of the pure anonymize function (no network): coordinates moved, names replaced, streams truncated, IDs kept
-- [ ] 1.3 Manual (user): run the recorder with real credentials and review the fixture files for personal data before they are committed. Verify the fixture files exist and contain no real names or coordinates near home
+- [x] 1.1 Add `intervals_athlete_id`, `intervals_api_key` (`SecretStr`) and `intervals_poll_minutes` (default 15) to settings with a `sync_configured` property, document them in `.env.example`, and move `httpx` to runtime dependencies (design D2). Verify with pytest: defaults leave sync unconfigured, both credentials make it configured, and `repr(settings)` contains no part of the key
+- [x] 1.2 Write `backend/scripts/record_intervals_fixtures.py` (design D10): reads the credentials from settings, fetches a short activity window, streams of one outdoor GPS activity with power and one indoor activity, and a few wellness days, anonymizes (names, coordinates shifted to a fake origin, streams truncated to 120 samples) and writes JSON to `backend/tests/fixtures/intervals/`. Document how to run it in README. Verify with a pytest of the pure anonymize function (no network): coordinates moved, names replaced, streams truncated, IDs kept
+- [x] 1.3 Manual (user): run the recorder with real credentials and review the fixture files for personal data before they are committed. Verify the fixture files exist and contain no real names or coordinates near home
 
 ## 2. Training data store (spec: training-data)
 
