@@ -24,9 +24,9 @@
 
 ## 4. Sport catalog (spec: sport-catalog)
 
-- [ ] 4.1 Create a migration for the `sport` and `sport_mapping` tables, seeding the built-in sports (keys, names, families, has_gps, indoor) and the default intervals.icu mappings from design D6. Verify with a pytest that all required keys exist with the correct attributes (e.g. `indoor_ride` indoor/no GPS, `orienteering` outdoor/GPS)
-- [ ] 4.2 Implement the resolver: external type -> sport. Unknown types return `other` and are recorded as auto entries. Verify with pytest for known, unknown and overridden types
-- [ ] 4.3 Add API endpoints: `GET /api/sports`, `GET /api/sport-mappings`, `PUT /api/sport-mappings/{source}/{external_type}`. Verify with pytest API tests, including the override taking effect
+- [x] 4.1 Create a migration for the `sport` and `sport_mapping` tables, seeding the built-in sports (keys, names, families, has_gps, indoor) and the default intervals.icu mappings from design D6. Verify with a pytest that all required keys exist with the correct attributes (e.g. `indoor_ride` indoor/no GPS, `orienteering` outdoor/GPS)
+- [x] 4.2 Implement the resolver: external type -> sport. Unknown types return `other` and are recorded as auto entries. Verify with pytest for known, unknown and overridden types
+- [x] 4.3 Add API endpoints: `GET /api/sports`, `GET /api/sport-mappings`, `PUT /api/sport-mappings/{source}/{external_type}`. Verify with pytest API tests, including the override taking effect
 
 ## 5. App shell (spec: app-shell)
 

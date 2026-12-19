@@ -6,7 +6,7 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
-from app.api import health
+from app.api import health, sports
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
@@ -37,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api")
     api.include_router(health.router)
+    api.include_router(sports.router)
 
     # Must stay the last route registered on this router, or it shadows the real ones.
     @api.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
