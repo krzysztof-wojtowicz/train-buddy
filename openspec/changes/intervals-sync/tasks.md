@@ -16,8 +16,8 @@
 
 ## 3. intervals.icu adapter (spec: intervals-sync)
 
-- [ ] 3.1 Implement `IntervalsClient` in `app/integrations/intervals.py` (design D1, D8): Basic auth, typed methods for activity list, original file, streams and wellness, injectable transport and clock, minimum 1 s gap between requests. Verify with contract tests in `backend/tests/contract/` over `httpx.MockTransport` serving the recorded fixtures: payloads parse into the models and the auth header is sent
-- [ ] 3.2 Add error classification: 429/5xx -> retryable with `Retry-After` or exponential backoff from 30 s capped at 15 min, 401/403 -> auth error, 404 on file/streams -> no recording. Errors are logged with method, path and status only. Verify with contract tests: Rate limited (waits per fake clock, then succeeds), Invalid credentials raises the auth error, and Failed request is logged without the key (captured logs contain neither the key nor the authorization header)
+- [x] 3.1 Implement `IntervalsClient` in `app/integrations/intervals.py` (design D1, D8): Basic auth, typed methods for activity list, original file, streams and wellness, injectable transport and clock, minimum 1 s gap between requests. Verify with contract tests in `backend/tests/contract/` over `httpx.MockTransport` serving the recorded fixtures: payloads parse into the models and the auth header is sent
+- [x] 3.2 Add error classification: 429/5xx -> retryable with `Retry-After` or exponential backoff from 30 s capped at 15 min, 401/403 -> auth error, 404 on file/streams -> no recording. Errors are logged with method, path and status only. Verify with contract tests: Rate limited (waits per fake clock, then succeeds), Invalid credentials raises the auth error, and Failed request is logged without the key (captured logs contain neither the key nor the authorization header)
 
 ## 4. Sync service (spec: intervals-sync)
 
