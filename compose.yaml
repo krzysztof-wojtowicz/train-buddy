@@ -1,0 +1,27 @@
+services:
+  train-buddy:
+    build:
+      context: .
+      platforms: [linux/amd64]
+    platform: linux/amd64
+    image: train-buddy
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Set here (not only in the image) because env_file would override image defaults.
+      TB_DATA_DIR: /data
+      TB_ENV: prod
+    volumes:
+      - train-buddy-data:/data
+    # Loopback only: `tailscale serve` on the host proxies HTTPS to it.
+    ports:
+      - "127.0.0.1:8420:8420"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8420/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  train-buddy-data:

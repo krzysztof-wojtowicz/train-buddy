@@ -19,7 +19,7 @@
 - [x] 3.1 Set up the SQLAlchemy engine for SQLite in the data dir with WAL and `foreign_keys=ON` pragmas on every connection. Verify with a pytest that the pragmas are active and that an FK violation raises
 - [x] 3.2 Set up Alembic and run `upgrade head` at app startup before serving, failing hard on error. Verify with pytest: a fresh data dir gets a DB at head; an intentionally broken migration makes startup exit non-zero and leaves the DB at the previous revision with no partial schema (SQLite DDL is only transactional if Alembic runs each migration in a transaction the pysqlite driver does not autocommit)
 - [x] 3.3 Implement the raw file storage helper (`raw/<kind>/YYYY/MM/<id>.<ext>`, creates dirs, atomic whole-file replace). Verify with pytest for path layout and whole-file replacement
-- [ ] 3.4 Add a backup script (`sqlite3 .backup` / `VACUUM INTO` + copy of `raw/`) and document backup and restore in README. Verify by running a backup while the server handles requests and opening the copy with `sqlite3 ... "PRAGMA integrity_check"`
+- [x] 3.4 Add a backup script (`sqlite3 .backup` / `VACUUM INTO` + copy of `raw/`) and document backup and restore in README. Verify by running a backup while the server handles requests and opening the copy with `sqlite3 ... "PRAGMA integrity_check"`
 - [x] 3.5 Document the raw/normalized/derived layering rules in `backend/app/db/README.md`, so later changes follow them. Verify the document exists and is linked from the root README
 
 ## 4. Sport catalog (spec: sport-catalog)
@@ -38,8 +38,8 @@
 
 ## 6. Deployment (spec: service-operations)
 
-- [ ] 6.1 Write a multi-stage Dockerfile (Node build -> python:3.12-slim + uv, linux/amd64) and verify `docker build` succeeds and the container serves `/api/health`
-- [ ] 6.2 Write `compose.yaml` (data volume at `/data`, `restart: unless-stopped`, healthcheck on `/api/health`, bind to a private interface). Verify that `docker compose up -d` shows a healthy service and that data persists across `docker compose up -d --build`
+- [x] 6.1 Write a multi-stage Dockerfile (Node build -> python:3.12-slim + uv, linux/amd64) and verify `docker build` succeeds and the container serves `/api/health`
+- [x] 6.2 Write `compose.yaml` (data volume at `/data`, `restart: unless-stopped`, healthcheck on `/api/health`, bind to a private interface). Verify that `docker compose up -d` shows a healthy service and that data persists across `docker compose up -d --build`
 - [ ] 6.3 Document server deployment in README: clone, `.env`, compose up, Tailscale HTTPS via `tailscale serve` on the server (with the Pi subnet-router fallback), and backup before upgrades. Verify by deploying to the Ubuntu server and opening the app over the tailnet with HTTPS
 
 ## 7. Integration check
