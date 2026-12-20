@@ -148,13 +148,14 @@ def test_rebuild_from_raw(engine: Engine, tmp_path: Path, ride: dict[str, Any]) 
     with Session(engine) as s, s.begin():
         s.query(ActivityStream).delete()
         for a in s.scalars(select(Activity)):
-            a.distance_m, a.name = None, "broken"
+            a.distance_m, a.name, a.source_load = None, "broken", None
         for w in s.scalars(select(WellnessDay)):
             w.ctl = None
     with Session(engine) as s, s.begin():
         rebuild_normalized(s, tmp_path)
     with Session(engine) as s:
         assert _snapshot(s) == before
+        assert s.get(Activity, ride["id"]).source_load == 22  # type: ignore[union-attr]
         assert len(decode_channel("lat", s.get(ActivityStream, ride["id"]).lat or b"")) == 120  # type: ignore[union-attr]
 
 

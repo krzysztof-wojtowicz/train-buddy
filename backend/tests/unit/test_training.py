@@ -130,3 +130,45 @@ def test_source_values_out_of_range_become_none(rpe: Any, feel: Any, expected: A
     """spec: training-data / Source subjective values / Source values absent (edge: range)"""
     v = activity_from_payload({**_activity("VirtualRide"), "icu_rpe": rpe, "feel": feel})
     assert (v["source_rpe"], v["source_feel"]) == expected
+
+
+def _load_of(**kw: Any) -> tuple[Any, Any]:
+    a = activity_from_payload({**_activity("Run"), **kw})
+    return a["source_load"], a["source_load_method"]
+
+
+def test_source_load_stored() -> None:
+    """spec: training-data / Source training load / Source load stored"""
+    assert _load_of(icu_training_load=22, power_load=22, hr_load=23) == (22, "power")
+
+
+def test_source_load_absent() -> None:
+    """spec: training-data / Source training load / Source load absent"""
+    assert _load_of(icu_training_load=None) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("kw", "expected"),
+    [
+        ({"icu_training_load": 30, "power_load": 30, "hr_load": 28}, (30, "power")),
+        ({"icu_training_load": 30, "power_load": 30, "hr_load": 30}, (30, "power")),
+        ({"icu_training_load": 30, "power_load": None, "hr_load": 30}, (30, "hr")),
+        ({"icu_training_load": 30, "pace_load": 30, "hr_load": 28}, (30, "pace")),
+        ({"icu_training_load": 30, "power_load": 1, "hr_load": 2}, (30, "source")),
+        ({"icu_training_load": 0, "hr_load": 0}, (0, "hr")),
+        ({"icu_training_load": "30"}, (None, None)),
+        ({"icu_training_load": True}, (None, None)),
+    ],
+)
+def test_source_load_method_table(kw: dict[str, Any], expected: tuple[Any, Any]) -> None:
+    """spec: training-data / Source training load / Source load stored"""
+    base = {"power_load": None, "pace_load": None, "hr_load": None}
+    assert _load_of(**{**base, **kw}) == expected
+
+
+def test_source_load_recorded_fixtures() -> None:
+    """spec: training-data / Source training load / Source load stored"""
+    a = activity_from_payload(_activity("VirtualRide"))
+    assert (a["source_load"], a["source_load_method"]) == (22, "power")
+    a = activity_from_payload(_activity("Run"))
+    assert (a["source_load"], a["source_load_method"]) == (42, "hr")
