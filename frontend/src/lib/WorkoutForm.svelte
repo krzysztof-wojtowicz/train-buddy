@@ -9,6 +9,9 @@
 		type Workout
 	} from '#lib/api.js';
 	import { formatDuration } from '#lib/locale.js';
+	import Button from '#lib/ui/Button.svelte';
+	import Message from '#lib/ui/Message.svelte';
+	import Num from '#lib/ui/Num.svelte';
 
 	let {
 		workout,
@@ -102,25 +105,26 @@
 		</label>
 		{#if estimate}
 			<p class="estimate">
-				Estimate: {formatDuration(estimate.duration_s)}, load {estimate.load}{#if !estimate.complete}
+				Estimate: <Num value={formatDuration(estimate.duration_s)} />, load
+				<Num value={String(estimate.load)} />{#if !estimate.complete}
 					(estimate incomplete){/if}
 			</p>
 			{#each estimate.ignored_repeats as header, i (i)}
-				<p class="warning">
+				<Message kind="warning">
 					"{header}" is ignored: add a blank line before it so intervals.icu repeats the block.
-				</p>
+				</Message>
 			{/each}
 		{/if}
 		<label>Duration (min, optional) <input type="number" min="1" bind:value={f.minutes} /></label>
 		<label>Load (optional) <input type="number" min="0" bind:value={f.load} /></label>
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if error}<Message kind="error">{error}</Message>{/if}
 		<div class="actions">
-			<button type="submit" class="primary">Save</button>
-			<button type="button" onclick={oncancel}>Cancel</button>
+			<Button type="submit" variant="primary">Save</Button>
+			<Button onclick={oncancel}>Cancel</Button>
 			{#if workout}
-				<button type="button" class="danger" onclick={() => run(() => deleteWorkout(workout.id))}>
+				<Button variant="danger" onclick={() => run(() => deleteWorkout(workout.id))}>
 					Delete
-				</button>
+				</Button>
 			{/if}
 		</div>
 	</form>
@@ -151,25 +155,13 @@
 	textarea {
 		font-family: ui-monospace, monospace;
 	}
-	.estimate,
-	.warning,
-	.error {
+	.estimate {
 		margin: 0;
 		font-size: var(--text-sm);
-	}
-	.estimate {
 		color: var(--muted);
-	}
-	.warning,
-	.error,
-	.danger {
-		color: var(--danger);
 	}
 	.actions {
 		display: flex;
 		gap: var(--space-2);
-	}
-	.primary {
-		color: var(--primary);
 	}
 </style>

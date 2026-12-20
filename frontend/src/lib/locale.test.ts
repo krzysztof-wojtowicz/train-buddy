@@ -7,7 +7,6 @@ import {
 	formatLocalStart,
 	formatPace,
 	formatSpeed,
-	splitUnit,
 	weekDays,
 	weekStart
 } from './locale';
@@ -97,20 +96,4 @@ test('formatWeekRange', async () => {
 	expect(formatWeekRange('2026-12-28')).toBe('28 Dec – 3 Jan');
 	expect(formatWeekRange('2026-03-30')).toBe('30 Mar – 5 Apr');
 	expect(formatWeekRange('2024-02-26')).toBe('26 Feb – 3 Mar'); // leap year
-});
-
-test('splitUnit separates the number from its unit', () => {
-	// spec: app-shell / Typography / Numbers align in columns
-	expect(splitUnit('42.18 km')).toEqual(['42.18', 'km']);
-	expect(splitUnit('1:32:05')).toEqual(['1:32:05', '']);
-	expect(splitUnit('4:49 /km')).toEqual(['4:49', '/km']);
-	expect(splitUnit('218 W')).toEqual(['218', 'W']);
-	expect(splitUnit('-7')).toEqual(['-7', '']);
-});
-
-test('splitUnit edge cases', () => {
-	// spec: app-shell / Typography / Numbers align in columns
-	expect(splitUnit('')).toEqual(['', '']);
-	expect(splitUnit('1 234 m')).toEqual(['1', '234 m']);
-	expect(splitUnit('— ')).toEqual(['—', '']);
 });

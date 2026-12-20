@@ -97,3 +97,25 @@ test('Num puts the number in .num and the unit outside', () => {
 	expect(document.querySelector('.num')!.textContent).toBe('42.18');
 	expect(document.body.textContent).toBe('42.18\u00a0km');
 });
+
+test('Num puts every number in .num, units outside', () => {
+	// spec: app-shell / Typography / Numbers align in columns
+	render(Num, { value: '1 h 24 min' });
+	expect([...document.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['1', '24']);
+	expect(document.body.textContent).toBe('1\u00a0h\u00a024\u00a0min');
+	document.body.innerHTML = '';
+	render(Num, { value: '4:49 /km' });
+	expect(document.querySelector('.num')!.textContent).toBe('4:49');
+});
+
+test.each([
+	['-7', ['-7'], '-7'],
+	['1:32:05', ['1:32:05'], '1:32:05'],
+	['218 W', ['218'], '218 W'],
+	['42.18 km', ['42.18'], '42.18 km']
+])('Num %s', (value, nums, all) => {
+	// spec: app-shell / Typography / Numbers align in columns
+	render(Num, { value });
+	expect([...document.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(nums);
+	expect(document.body.textContent).toBe(all);
+});

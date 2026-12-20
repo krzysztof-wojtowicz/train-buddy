@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 const render = () => mounted.push(mount(Page, { target: document.body }));
-const text = () => document.body.textContent ?? '';
+const text = () => (document.body.textContent ?? '').replaceAll('\u00a0', ' ');
 const urls = (prefix: string) =>
 	fetchMock.mock.calls.map((c) => c[0]).filter((u) => u.startsWith(prefix));
 const charts = () => [...document.querySelectorAll<HTMLElement>('[data-testid=chart]')];
@@ -213,7 +213,7 @@ test('range change failure keeps data and buttons, then recovers', async () => {
 	clickRange('1 year');
 	await vi.waitFor(() => expect(text()).toContain('Could not load this range.'));
 	expect(text()).not.toContain('Could not load the dashboard.');
-	expect(document.querySelectorAll('.ranges button')).toHaveLength(3);
+	expect(document.querySelectorAll('[aria-label=Range] button')).toHaveLength(3);
 	expect(sizes()).toEqual(Array(4).fill('91'));
 	fail = false;
 	clickRange('6 weeks');
@@ -237,4 +237,31 @@ test('stale range failure is ignored', async () => {
 	await flush();
 	expect(text()).not.toContain('Could not load this range.');
 	expect(sizes()).toEqual(Array(4).fill('42'));
+});
+
+test('pick a chart range', async () => {
+	// spec: app-shell / Shared single-choice toggle / Pick a chart range
+	render();
+	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	clickRange('1 year');
+	const on = () => [...document.querySelectorAll('[aria-pressed=true]')].map((b) => b.textContent);
+	await vi.waitFor(() => expect(on()).toEqual(['1 year']));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('365')));
+});
+
+test('range error is an alert', async () => {
+	// spec: app-shell / Status messages / Error message
+	const base = routes['/api/load/daily'];
+	routes['/api/load/daily'] = (url) => {
+		if (fail) throw new Error('x');
+		return base(url);
+	};
+	let fail = false;
+	render();
+	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	fail = true;
+	clickRange('1 year');
+	await vi.waitFor(() =>
+		expect(document.querySelector('[role=alert]')!.textContent).toContain('this range')
+	);
 });

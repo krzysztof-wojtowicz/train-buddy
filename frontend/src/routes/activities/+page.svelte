@@ -10,6 +10,8 @@
 		type ActivitySummary,
 		type Sport
 	} from '#lib/api.js';
+	import Message from '#lib/ui/Message.svelte';
+	import Num from '#lib/ui/Num.svelte';
 	import { formatDistance, formatDuration, formatLocalStart } from '#lib/locale.js';
 
 	const PAGE_SIZE = 50;
@@ -87,7 +89,7 @@
 	</select>
 </label>
 
-{#if failed}<p class="error" role="alert">Could not load activities</p>{/if}
+{#if failed}<Message kind="error">Could not load activities</Message>{/if}
 
 {#if loaded && items.length === 0 && !failed}
 	<p>
@@ -103,8 +105,8 @@
 				<span class="name">{a.name || sportName(a.sport_key)}</span>
 				<span class="meta">
 					{sportName(a.sport_key)}
-					{#if a.distance_m}· {formatDistance(a.distance_m)}{/if}
-					{#if a.moving_time_s}· {formatDuration(a.moving_time_s)}{/if}
+					{#if a.distance_m}· <Num value={formatDistance(a.distance_m)} />{/if}
+					{#if a.moving_time_s}· <Num value={formatDuration(a.moving_time_s)} />{/if}
 					{#if a.load_method !== 'none'}· {loadText(a.load, a.load_method)}{/if}
 				</span>
 				{#if !a.has_feedback}<span class="badge">no feedback</span>{/if}
@@ -127,9 +129,6 @@
 		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--text);
-	}
-	.error {
-		color: var(--danger);
 	}
 	ul {
 		list-style: none;

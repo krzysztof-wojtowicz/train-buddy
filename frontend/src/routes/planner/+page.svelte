@@ -14,6 +14,9 @@
 		type WeekWorkout
 	} from '#lib/api.js';
 	import { addDays, formatDuration, formatWeekRange, isoDate, weekStart } from '#lib/locale.js';
+	import Button from '#lib/ui/Button.svelte';
+	import Message from '#lib/ui/Message.svelte';
+	import Num from '#lib/ui/Num.svelte';
 	import WorkoutForm from '#lib/WorkoutForm.svelte';
 
 	const today = isoDate(new Date());
@@ -136,14 +139,18 @@
 	<strong>{formatWeekRange(week)}</strong>
 </nav>
 
-{#if failed}<p class="error" role="alert">{failed}</p>{/if}
+{#if failed}<Message kind="error">{failed}</Message>{/if}
 
 {#if data}
 	<section class="summary" aria-label="Week summary">
 		<p>
-			Planned {formatDuration(data.planned.moving_time_s)}, load {Math.round(data.planned.load)}
+			Planned <Num value={formatDuration(data.planned.moving_time_s)} />, load
+			<Num value={String(Math.round(data.planned.load))} />
 		</p>
-		<p>Done {formatDuration(data.done.moving_time_s)}, load {Math.round(data.done.load)}</p>
+		<p>
+			Done <Num value={formatDuration(data.done.moving_time_s)} />, load
+			<Num value={String(Math.round(data.done.load))} />
+		</p>
 		{#if sunday}
 			<p>
 				End of week{sunday.projected ? ' (projected)' : ''}: Fitness {Math.round(sunday.ctl)},
@@ -152,15 +159,20 @@
 			</p>
 		{/if}
 		<p>{pushText}</p>
-		<button class="primary" disabled={!configured || pushing} onclick={push}>Push</button>
+		<Button
+			variant="primary"
+			style="justify-self: start"
+			disabled={!configured || pushing}
+			onclick={push}
+		>
+			Push
+		</Button>
 		{#if !configured}
 			<p>Sync is not configured. See <a href={resolve('/settings')}>Settings</a>.</p>
 		{/if}
-		{#if pushError}<p class="error" role="alert">{pushError}</p>{/if}
+		{#if pushError}<Message kind="error">{pushError}</Message>{/if}
 		{#if pushFailed.length}
-			<p class="error" role="alert">
-				Not sent: {pushFailed.map((f) => f.name).join(', ')}
-			</p>
+			<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
 		{/if}
 	</section>
 
@@ -214,9 +226,9 @@
 						{a.name}: {formatDuration(a.moving_time_s)}, load {Math.round(a.load)} (unplanned)
 					</a>
 				{/each}
-				<button class="add" onclick={() => (form = { workout: null, date: d.date })}>
+				<Button variant="ghost" onclick={() => (form = { workout: null, date: d.date })}>
 					Add workout
-				</button>
+				</Button>
 			</section>
 		{/each}
 	</div>
@@ -304,13 +316,6 @@
 	.unplanned {
 		font-size: var(--text-sm);
 		color: var(--muted);
-	}
-	.primary {
-		justify-self: start;
-		color: var(--primary);
-	}
-	.error {
-		color: var(--danger);
 	}
 	@media (max-width: 767px) {
 		.grid {

@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { splitUnit } from '../locale';
 	let { value }: { value: string } = $props();
-	const [num, unit] = $derived(splitUnit(value));
+	// Odd indexes are the numbers (mono font); the rest is units and separators.
+	const parts = $derived(value.split(/(-?\d[\d:.]*)/));
 </script>
 
-<span class="num">{num}</span>{#if unit}&nbsp;{unit}{/if}
+{#each parts as p, i (i)}{#if i % 2}<span class="num">{p}</span>{:else}{p.replaceAll(
+			' ',
+			' '
+		)}{/if}{/each}
