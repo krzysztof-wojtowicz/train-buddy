@@ -39,6 +39,7 @@ Values in API responses are rounded to 2 decimals at the API edge; the domain ke
 
 ### D3. Computed on read, nothing stored
 `app/api/load.py` runs one query over all activities: `start_time`, `utc_offset_s`, `source_load`, `source_load_method`, `moving_time_s`, `elapsed_time_s`, `source_rpe`, annotation `rpe` and the effective sport via the coalesce join. It applies `activity_load` per row and passes the result to the pure functions. Thousands of rows and one loop per request stay well under 100 ms on the server; this is checked in task 2 with a generated 5,000-activity database.
+Measured on the Mac (5,000 activities over 20 years, `TestClient`): `daily` for 365 days 22 ms warm (46 ms first call), `weeks` 19 ms.
 This satisfies "Loads always current" with no hooks in sync, feedback or override code. For data-store's "Full recompute matches incremental result", the testable form is: the series requested for a window equals the same days taken from the series of the full history range.
 *Alternatives:* a `daily_load` table updated after sync and feedback saves (invalidation points in three places, more code, no measurable benefit at this size). If a measurement ever shows otherwise, a table can be added behind the same pure functions.
 
