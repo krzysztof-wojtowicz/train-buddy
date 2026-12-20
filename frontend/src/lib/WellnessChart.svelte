@@ -2,6 +2,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import { isolated, paddedRange } from './chart-scales';
+	import { axis, cursor, line } from './chart-style';
 
 	const HEIGHT = 120;
 
@@ -17,28 +18,21 @@
 		getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 	$effect(() => {
-		const grid = { stroke: token('--border'), width: 1 };
-		const muted = token('--muted');
 		const plot = new uPlot(
 			{
 				width: wrap.clientWidth,
 				height: HEIGHT,
-				cursor: { drag: { x: false, y: false } },
+				cursor: cursor(),
 				scales: { y: { range: paddedRange } },
-				axes: [
-					{ stroke: muted, grid },
-					{ stroke: muted, grid, size: 45 }
-				],
+				axes: [axis(), axis({ size: 45 })],
 				series: [
 					{ label: 'Date' },
-					{
+					line(token('--primary'), {
 						label: `${label} (${unit})`,
-						stroke: token('--primary'),
-						width: 1.5,
 						spanGaps: false,
-						points: { show: true, size: 4, filter: () => isolated(values) },
+						points: { show: true, size: 5, filter: () => isolated(values) },
 						value: (_u, v) => (v == null ? '–' : v.toFixed(1))
-					}
+					})
 				]
 			},
 			[dates.map((d) => Date.parse(`${d}T12:00:00Z`) / 1000), values],
