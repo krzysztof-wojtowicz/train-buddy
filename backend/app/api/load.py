@@ -1,5 +1,6 @@
 from collections import defaultdict
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
@@ -40,10 +41,25 @@ class WeekOut(BaseModel):
     sports: list[SportOut]
 
 
-def _loads(session: SessionDep) -> list[tuple[date, str, int, float]]:
-    """(local day, effective sport, moving seconds, load) for every activity (design D3)."""
+@dataclass(frozen=True)
+class ActivityRow:
+    id: str
+    name: str
+    start: datetime
+    offset_s: int
+    day: date
+    sport_key: str
+    moving_s: int
+    load: float
+    method: str
+
+
+def activity_rows(session: SessionDep) -> list[ActivityRow]:
+    """Every activity with its local day, effective sport and load (design D3, D5)."""
     q = (
         select(
+            Activity.id,
+            Activity.name,
             Activity.start_time,
             Activity.utc_offset_s,
             Activity.source_load,
@@ -58,11 +74,39 @@ def _loads(session: SessionDep) -> list[tuple[date, str, int, float]]:
         .outerjoin(Activity.annotation)
     )
     rows = []
-    for start, offset, src, method, moving, elapsed, src_rpe, rpe, sport in session.execute(q):
+    for (
+        id_,
+        name,
+        start,
+        offset,
+        src,
+        method,
+        moving,
+        elapsed,
+        src_rpe,
+        rpe,
+        sport,
+    ) in session.execute(q):
         eff_rpe = rpe if rpe is not None else src_rpe
-        load, _ = activity_load(src, method, eff_rpe, moving, elapsed)
-        rows.append((local_day(start, offset), sport, moving or 0, float(load)))
+        load, m = activity_load(src, method, eff_rpe, moving, elapsed)
+        rows.append(
+            ActivityRow(
+                id_,
+                name,
+                start,
+                offset,
+                local_day(start, offset),
+                sport,
+                moving or 0,
+                float(load),
+                m,
+            )
+        )
     return rows
+
+
+def _loads(session: SessionDep) -> list[tuple[date, str, int, float]]:
+    return [(r.day, r.sport_key, r.moving_s, r.load) for r in activity_rows(session)]
 
 
 @router.get("/load/daily", response_model=list[DayOut])

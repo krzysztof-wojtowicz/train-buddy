@@ -7,7 +7,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
-from app.api import activities, health, load, sports, sync
+from app.api import activities, health, load, plan, sports, sync
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
@@ -58,6 +58,7 @@ def create_app(settings: Settings | None = None, client: IntervalsClient | None 
     api.include_router(sync.router)
     api.include_router(activities.router)
     api.include_router(load.router)
+    api.include_router(plan.router)
 
     # Must stay the last route registered on this router, or it shadows the real ones.
     @api.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

@@ -52,7 +52,7 @@ class PlanWorkout:
 
 @dataclass(frozen=True)
 class PlanActivity:
-    id: int
+    id: str
     sport_key: str
     family: str
     start: dt.datetime
@@ -70,7 +70,7 @@ def effective(
     return duration, load
 
 
-def match_day(workouts: list[PlanWorkout], activities: list[PlanActivity]) -> dict[int, int]:
+def match_day(workouts: list[PlanWorkout], activities: list[PlanActivity]) -> dict[int, str]:
     """One day: workout id -> activity id. Same family; same sport first, then closest duration."""
     pairs = sorted(
         (
@@ -86,8 +86,8 @@ def match_day(workouts: list[PlanWorkout], activities: list[PlanActivity]) -> di
             if w.family == a.family
         ),
     )
-    matched: dict[int, int] = {}
-    used: set[int] = set()
+    matched: dict[int, str] = {}
+    used: set[str] = set()
     for _, _, wid, _, aid in pairs:
         if wid not in matched and aid not in used:
             matched[wid] = aid
