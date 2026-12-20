@@ -303,3 +303,32 @@ def test_poll_deletes_activity_from_today(
     del server.activities["i-today"]
     service.run()
     assert "i-today" not in rows(engine)
+
+
+def test_unexpected_error_is_recorded_not_raised(
+    engine: Engine, make_service: Callable[[], SyncService], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """spec: intervals-sync / Rate limited (worker survives); unexpected errors are recorded"""
+    service = make_service()
+    monkeypatch.setattr(service, "initial", lambda: (_ for _ in ()).throw(OSError("disk")))
+    service.run()
+    with Session(engine) as s:
+        status = sync_status(s, configured=True, running=False)
+    assert status.last_error == "OSError: disk"
+    assert status.last_error_at == NOW
+    assert status.last_success_at is None
+
+
+def test_scheduled_run_skipped_after_auth_failure(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Invalid credentials (no sync until manual trigger or restart)"""
+    server.unauthorized = True
+    make_service().run()
+    server.unauthorized = False
+    make_service().run(manual=False)
+    with Session(engine) as s:
+        assert sync_status(s, configured=True, running=False).auth_failed
+    make_service().run(manual=True)
+    with Session(engine) as s:
+        assert not sync_status(s, configured=True, running=False).auth_failed

@@ -28,8 +28,8 @@
 
 ## 5. Background worker and sync API (spec: intervals-sync)
 
-- [ ] 5.1 Implement the worker thread (design D7): started in the lifespan only when sync is configured, stopped on shutdown, poll interval from settings, a trigger event, and no parallel runs. Verify with pytest using a fake clock and the mock transport: Credentials configured (the first sync starts without user action), Credentials missing (no worker, no requests, the app serves normally)
-- [ ] 5.2 Add `GET /api/sync/status` and `POST /api/sync` (202 `started` or `already_running`, 409 when not configured) in `app/api/sync.py`. Verify with API tests: Status does not reveal the key, Manual trigger, Trigger while a sync is running, and 409 without credentials
+- [x] 5.1 Implement the worker thread (design D7): started in the lifespan only when sync is configured, stopped on shutdown, poll interval from settings, a trigger event, and no parallel runs. Verify with pytest using a fake clock and the mock transport: Credentials configured (the first sync starts without user action), Credentials missing (no worker, no requests, the app serves normally)
+- [x] 5.2 Add `GET /api/sync/status` and `POST /api/sync` (202 `started` or `already_running`, 409 when not configured) in `app/api/sync.py`. Verify with API tests: Status does not reveal the key, Manual trigger, Trigger while a sync is running, and 409 without credentials
 
 ## 6. Settings screen (spec: intervals-sync)
 

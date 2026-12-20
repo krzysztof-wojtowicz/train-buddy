@@ -6,14 +6,17 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
-from app.api import health, sports
+from app.api import health, sports, sync
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
+from app.integrations.intervals import IntervalsClient
+from app.sync.service import SyncService
+from app.sync.worker import SyncWorker
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, client: IntervalsClient | None = None) -> FastAPI:
     if settings is None:
         try:
             settings = Settings()
@@ -29,7 +32,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = make_engine(settings.db_path)
         upgrade_to_head(engine)  # failing hard here aborts startup
         app.state.engine = engine
+        worker = None
+        if settings.sync_configured:
+            assert settings.intervals_athlete_id and settings.intervals_api_key
+            api_client = client or IntervalsClient(
+                settings.intervals_athlete_id, settings.intervals_api_key
+            )
+            service = SyncService(engine, settings.data_dir, api_client)
+            worker = SyncWorker(service, settings.intervals_poll_minutes * 60)
+            worker.start()
+        app.state.worker = worker
         yield
+        if worker:
+            worker.stop()
         engine.dispose()
 
     app = FastAPI(title="train-buddy", lifespan=lifespan)
@@ -38,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api = APIRouter(prefix="/api")
     api.include_router(health.router)
     api.include_router(sports.router)
+    api.include_router(sync.router)
 
     # Must stay the last route registered on this router, or it shadows the real ones.
     @api.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

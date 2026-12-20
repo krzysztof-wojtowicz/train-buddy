@@ -37,6 +37,7 @@ class SyncStatus(BaseModel):
     pending_count: int
     last_success_at: datetime | None
     last_error: str | None
+    last_error_at: datetime | None
     auth_failed: bool
     activity_count: int
     wellness_count: int
@@ -55,7 +56,8 @@ def _state(session: Session) -> SyncState:
 
 
 def sync_status(session: Session, configured: bool, running: bool) -> SyncStatus:
-    state = _state(session)
+    # read-only: the API must not write while the worker does; a missing row means defaults
+    state = session.get(SyncState, 1) or SyncState(history_complete=False, auth_failed=False)
     pending = select(func.count()).select_from(Activity).where(Activity.detail_status == "pending")
     pending_count = session.scalar(pending) or 0
     return SyncStatus(
@@ -68,6 +70,7 @@ def sync_status(session: Session, configured: bool, running: bool) -> SyncStatus
         pending_count=pending_count,
         last_success_at=state.last_success_at,
         last_error=state.last_error,
+        last_error_at=state.last_error_at,
         auth_failed=state.auth_failed,
         activity_count=session.scalar(select(func.count()).select_from(Activity)) or 0,
         wellness_count=session.scalar(select(func.count()).select_from(WellnessDay)) or 0,
@@ -84,11 +87,17 @@ class SyncService:
     ) -> None:
         self._engine, self._data_dir, self._client, self._clock = engine, data_dir, client, clock
 
-    def run(self, should_stop: Callable[[], bool] = lambda: False) -> None:
-        """One pass: initial or poll, history, backfill. Records IntervalsError, never raises."""
+    def run(self, should_stop: Callable[[], bool] = lambda: False, manual: bool = True) -> None:
+        """One pass: initial or poll, history, backfill. Records any error, never raises.
+
+        After an auth failure only a manual pass retries (design D8).
+        """
         try:
             with Session(self._engine) as s:
-                initial_done = _state(s).initial_completed_at is not None
+                state = _state(s)
+                if not manual and state.auth_failed:
+                    return
+                initial_done = state.initial_completed_at is not None
             self.poll() if initial_done else self.initial()
             self.list_history()
             self.fetch_pending(should_stop=should_stop)
@@ -99,6 +108,9 @@ class SyncService:
         except IntervalsError as e:
             log.error("sync failed: %s", e)
             self._record(str(e))
+        except Exception as e:  # keep the worker thread alive on anything unexpected
+            log.exception("sync crashed")
+            self._record(f"{type(e).__name__}: {e}")
 
     def _record(self, error: str | None, auth_failed: bool = False) -> None:
         with Session(self._engine) as s, s.begin():
