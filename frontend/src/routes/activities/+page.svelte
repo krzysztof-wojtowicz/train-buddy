@@ -3,7 +3,13 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { listActivities, listSports, type ActivitySummary, type Sport } from '#lib/api.js';
+	import {
+		listActivities,
+		listSports,
+		loadText,
+		type ActivitySummary,
+		type Sport
+	} from '#lib/api.js';
 	import { formatDistance, formatDuration, formatLocalStart } from '#lib/locale.js';
 
 	const PAGE_SIZE = 50;
@@ -99,6 +105,7 @@
 					{sportName(a.sport_key)}
 					{#if a.distance_m}· {formatDistance(a.distance_m)}{/if}
 					{#if a.moving_time_s}· {formatDuration(a.moving_time_s)}{/if}
+					{#if a.load_method !== 'none'}· {loadText(a.load, a.load_method)}{/if}
 				</span>
 				{#if !a.has_feedback}<span class="badge">no feedback</span>{/if}
 			</a>

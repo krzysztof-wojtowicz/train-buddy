@@ -13,8 +13,8 @@
 
 ## 3. Load in the activity API and screens (spec: activity-log)
 
-- [ ] 3.1 Add `load` and `load_method` to `ActivitySummary` and `ActivityDetail` in `app/api/activities.py`, computed with `activity_load` from the loaded row, annotation RPE and source RPE (design D4). Verify with API tests: Load in the list, Load in the detail, and the feedback PUT response carrying the new load
-- [ ] 3.2 Add the load types to `src/lib/api.ts`, a method label map, and show the load with its label in the Activities list entries and the detail header; nothing for `none` (design D6). Verify with vitest page tests: Load shown in the list, Feedback changes the shown load (saveFeedback response with load 90 updates the header), No load shown
+- [x] 3.1 Add `load` and `load_method` to `ActivitySummary` and `ActivityDetail` in `app/api/activities.py`, computed with `activity_load` from the loaded row, annotation RPE and source RPE (design D4). Verify with API tests: Load in the list, Load in the detail, and the feedback PUT response carrying the new load
+- [x] 3.2 Add the load types to `src/lib/api.ts`, a method label map, and show the load with its label in the Activities list entries and the detail header; nothing for `none` (design D6). Verify with vitest page tests: Load shown in the list, Feedback changes the shown load (saveFeedback response with load 90 updates the header), No load shown
 
 ## 4. Dashboard (spec: dashboard)
 

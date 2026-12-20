@@ -25,7 +25,9 @@ const item = ({ id, has_feedback = true, sport_key = 'ride' }: Item) => ({
 	moving_time_s: 5054,
 	elevation_gain_m: 77,
 	avg_hr: 145,
-	has_feedback
+	has_feedback,
+	load: 42,
+	load_method: 'hr'
 });
 const SPORTS = [
 	{ key: 'ride', name: 'Ride', family: 'ride', has_gps: true, indoor: false },
@@ -156,4 +158,23 @@ test('no activities', async () => {
 	render();
 	await vi.waitFor(() => expect(document.body.textContent).toContain('No activities yet'));
 	expect(document.querySelector('a[href="/settings"]')).not.toBeNull();
+});
+
+test('load shown in the list', async () => {
+	// spec: activity-log / Training load on the activity screens / Load shown in the list
+	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(entries()[0].textContent).toContain('Load 42 HR');
+});
+
+test('no load shown in the list', async () => {
+	// spec: activity-log / Training load on the activity screens / No load shown
+	pages['/api/activities?offset=0&limit=50'] = {
+		items: [{ ...item({ id: 'a' }), load: 0, load_method: 'none' }],
+		has_more: false
+	};
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(entries()[0].textContent).not.toContain('Load');
 });

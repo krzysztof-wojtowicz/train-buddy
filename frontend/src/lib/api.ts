@@ -72,6 +72,19 @@ export type Sport = {
 	indoor: boolean;
 };
 
+export type LoadMethod = 'power' | 'pace' | 'hr' | 'source' | 'rpe' | 'none';
+
+export const LOAD_LABELS: Record<Exclude<LoadMethod, 'none'>, string> = {
+	power: 'Power',
+	pace: 'Pace',
+	hr: 'HR',
+	source: 'Source',
+	rpe: 'RPE'
+};
+
+export const loadText = (load: number, method: Exclude<LoadMethod, 'none'>) =>
+	`Load ${load} ${LOAD_LABELS[method]}`;
+
 export type ActivitySummary = {
 	id: string;
 	name: string;
@@ -83,6 +96,8 @@ export type ActivitySummary = {
 	elevation_gain_m: number | null;
 	avg_hr: number | null;
 	has_feedback: boolean;
+	load: number;
+	load_method: LoadMethod;
 };
 
 export type ActivityPage = { items: ActivitySummary[]; has_more: boolean };
@@ -117,6 +132,8 @@ export type ActivityDetail = {
 	detail_status: string;
 	has_streams: boolean;
 	feedback: Feedback;
+	load: number;
+	load_method: LoadMethod;
 };
 
 export type Streams = { sample_count: number; channels: Record<string, (number | null)[]> };

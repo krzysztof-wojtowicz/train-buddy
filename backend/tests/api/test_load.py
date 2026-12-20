@@ -129,3 +129,34 @@ def test_two_sessions_on_one_day(client: TestClient) -> None:
         _payload("str", "WeightTraining", 23, icu_training_load=None, moving_time=1800, icu_rpe=6),
     )
     assert daily(client, "2026-12-18", "2026-12-18")[0]["load"] == 72
+
+
+def test_load_in_the_list(client: TestClient) -> None:
+    """spec: activity-log / Training load in the activity API / Load in the list"""
+    _seed(client, _payload("r1", "Run", 24, icu_training_load=42, hr_load=42, power_load=None))
+    item = client.get("/api/activities").json()["items"][0]
+    assert (item["load"], item["load_method"]) == (42, "hr")
+
+
+def test_load_in_the_detail(client: TestClient) -> None:
+    """spec: activity-log / Training load in the activity API / Load in the detail"""
+    _seed(client, _payload("s1", "WeightTraining", 24, **NO_LOAD))
+    client.put("/api/activities/s1/feedback", json={"rpe": 7})
+    d = client.get("/api/activities/s1").json()
+    assert (d["load"], d["load_method"]) == (70, "rpe")
+    assert client.get("/api/activities").json()["items"][0]["load"] == 70
+
+
+def test_feedback_response_carries_new_load(client: TestClient) -> None:
+    """spec: training-load / Loads always current / RPE change updates load (activity side)"""
+    _seed(client, _payload("s1", "WeightTraining", 24, **NO_LOAD))
+    client.put("/api/activities/s1/feedback", json={"rpe": 7})
+    assert client.put("/api/activities/s1/feedback", json={"rpe": 9}).json()["load"] == 90
+
+
+def test_no_load_in_the_list_and_detail(client: TestClient) -> None:
+    """spec: activity-log / Training load in the activity API (method none edge)"""
+    _seed(client, _payload("n1", "WeightTraining", 24, **NO_LOAD))
+    assert client.get("/api/activities").json()["items"][0]["load_method"] == "none"
+    d = client.get("/api/activities/n1").json()
+    assert (d["load"], d["load_method"]) == (0, "none")

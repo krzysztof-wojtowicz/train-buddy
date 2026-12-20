@@ -5,6 +5,7 @@
 		getActivity,
 		getStreams,
 		listSports,
+		loadText,
 		saveFeedback,
 		setSport,
 		type ActivityDetail,
@@ -114,6 +115,7 @@
 	<header>
 		<h1>{a.name || sportName(a.sport_key)}</h1>
 		<p class="muted">{formatLocalStart(a.start_time, a.utc_offset_s)}</p>
+		{#if a.load_method !== 'none'}<p class="muted">{loadText(a.load, a.load_method)}</p>{/if}
 		<label>
 			Sport
 			<select value={a.sport_key} onchange={(e) => changeSport(e.currentTarget.value)}>
