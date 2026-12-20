@@ -55,3 +55,17 @@ def test_invalid_configuration_logs_error(
     with pytest.raises(ValidationError):
         create_app()
     assert "Invalid configuration: port" in caplog.text
+
+
+def test_sync_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Task 1.1 check."""
+    for k in ("ATHLETE_ID", "API_KEY"):
+        monkeypatch.delenv(f"TB_INTERVALS_{k}", raising=False)
+    assert not Settings(_env_file=None).sync_configured  # type: ignore[call-arg]
+    assert Settings(_env_file=None).intervals_poll_minutes == 15  # type: ignore[call-arg]
+    monkeypatch.setenv("TB_INTERVALS_ATHLETE_ID", "i1")
+    assert not Settings(_env_file=None).sync_configured  # type: ignore[call-arg]
+    monkeypatch.setenv("TB_INTERVALS_API_KEY", "s3cr3t-key")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.sync_configured
+    assert "s3cr3t" not in repr(s)

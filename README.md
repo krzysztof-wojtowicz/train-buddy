@@ -21,6 +21,16 @@ npm run dev
 Open http://localhost:5420. Requests to `/api` are proxied to the backend on port 8420, so
 http://localhost:5420/api/health shows the service status. Settings: see `.env.example`.
 
+### Recording intervals.icu fixtures
+
+Set `TB_INTERVALS_ATHLETE_ID` and `TB_INTERVALS_API_KEY` in `backend/.env`, then from `backend/`:
+
+```
+uv run python -m scripts.record_intervals_fixtures
+```
+
+It writes anonymized samples to `backend/tests/fixtures/intervals/`. Review them for personal data before committing.
+
 ## Deployment (Ubuntu server, Docker)
 
 On the server (Docker with the compose plugin, Tailscale installed):
