@@ -12,7 +12,7 @@
 	} from '#lib/api.js';
 	import FitnessChart from '#lib/FitnessChart.svelte';
 	import WellnessChart from '#lib/WellnessChart.svelte';
-	import { formatDuration, isoDate } from '#lib/locale.js';
+	import { formatDuration, formatWeekRange, isoDate } from '#lib/locale.js';
 
 	const RANGES = [
 		{ label: '6 weeks', days: 42 },
@@ -139,16 +139,21 @@
 	<ul class="weeks">
 		{#each weeks as w (w.week_start)}
 			<li>
-				<strong>{w.week_start}</strong>: {formatDuration(w.moving_time_s)}, load {Math.round(
-					w.load
-				)}
-				<ul>
-					{#each w.sports as s (s.sport_key)}
-						<li>
-							{sportName(s.sport_key)}: {formatDuration(s.moving_time_s)}, load {Math.round(s.load)}
-						</li>
-					{/each}
-				</ul>
+				<div class="row head">
+					<strong>{formatWeekRange(w.week_start)}</strong>
+					<span>{formatDuration(w.moving_time_s)}</span>
+					<span>{Math.round(w.load)}</span>
+				</div>
+				{#each w.sports as s (s.sport_key)}
+					<div class="row sport">
+						<span>{sportName(s.sport_key)}</span>
+						<span>{formatDuration(s.moving_time_s)}</span>
+						<span>{Math.round(s.load)}</span>
+						<span class="bar" style:--share="{w.load > 0 ? (s.load / w.load) * 100 : 0}%"></span>
+					</div>
+				{:else}
+					<p class="none">No training</p>
+				{/each}
 			</li>
 		{/each}
 	</ul>
@@ -187,9 +192,43 @@
 	.weeks {
 		list-style: none;
 		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: var(--space-2);
 	}
-	.weeks ul {
+	.weeks li {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		padding: var(--space-2) var(--space-3);
+	}
+	.row {
+		display: grid;
+		grid-template-columns: 1fr 6rem 3rem;
+		gap: var(--space-2);
+	}
+	.row span:nth-child(n + 2) {
+		text-align: right;
+	}
+	.head {
+		padding-bottom: var(--space-1);
+	}
+	.sport {
 		color: var(--text-muted);
-		padding-left: var(--space-3);
+		font-size: var(--text-sm);
+	}
+	.bar {
+		grid-column: 1 / -1;
+		height: 3px;
+		width: var(--share);
+		background: var(--chart-load);
+		border-radius: 2px;
+		margin-bottom: var(--space-1);
+		text-align: left;
+	}
+	.none {
+		margin: 0;
+		color: var(--text-muted);
+		font-size: var(--text-sm);
 	}
 </style>

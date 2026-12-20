@@ -1,6 +1,7 @@
 <script lang="ts">
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import { isolated, paddedRange } from './chart-scales';
 
 	const HEIGHT = 120;
 
@@ -23,7 +24,7 @@
 				width: wrap.clientWidth,
 				height: HEIGHT,
 				cursor: { drag: { x: false, y: false } },
-				scales: { y: { range: (_u, min, max) => [min, max] } },
+				scales: { y: { range: paddedRange } },
 				axes: [
 					{ stroke: muted, grid },
 					{ stroke: muted, grid, size: 45 }
@@ -35,6 +36,7 @@
 						stroke: token('--accent'),
 						width: 1.5,
 						spanGaps: false,
+						points: { show: true, size: 4, filter: () => isolated(values) },
 						value: (_u, v) => (v == null ? '–' : v.toFixed(1))
 					}
 				]

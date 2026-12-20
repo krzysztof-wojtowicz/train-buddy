@@ -129,15 +129,27 @@ test('recent weeks listed', async () => {
 	render();
 	await vi.waitFor(() => expect(document.querySelectorAll('.weeks > li')).toHaveLength(8));
 	expect(urls('/api/load/weeks')[0]).toMatch(/until=\d{4}-\d\d-\d\d&count=8$/);
-	expect(text()).toContain('Run: 1 h 0 min, load 80');
+	expect(text()).toContain('14–20 Dec');
+	expect(text()).toContain('Run 1 h 0 min 80');
 });
 
 test('week without training', async () => {
 	// spec: dashboard / Weekly totals by sport / Week without training
 	routes['/api/load/weeks'] = () => [week('2026-12-14')];
 	render();
-	await vi.waitFor(() => expect(text()).toContain('2026-12-14'));
-	expect(text()).toContain('0 s, load 0');
+	await vi.waitFor(() => expect(text()).toContain('14–20 Dec'));
+	expect(text()).toContain('No training');
+	expect(text()).toContain('0 s 0');
+});
+
+test('sport with zero week load has an empty share bar', async () => {
+	// spec: dashboard / Weekly totals by sport / Recent weeks listed (edge: load 0)
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', { sports: [{ sport_key: 'run', moving_time_s: 600, load: 0 }] })
+	];
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.bar')).not.toBeNull());
+	expect(document.querySelector<HTMLElement>('.bar')!.style.getPropertyValue('--share')).toBe('0%');
 });
 
 test('no activities', async () => {

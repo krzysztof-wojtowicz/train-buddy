@@ -57,3 +57,14 @@ export function formatClock(s: number): string {
 // Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
 export const isoDate = (d: Date): string =>
 	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// "14–20 Dec" for a Monday-start week (ISO date), "30 Dec – 5 Jan" across months.
+export function formatWeekRange(mondayIso: string): string {
+	const a = new Date(`${mondayIso}T00:00:00Z`);
+	const b = new Date(a.getTime() + 6 * 86400000);
+	const f = (d: Date, o: Intl.DateTimeFormatOptions) =>
+		d.toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
+	return a.getUTCMonth() === b.getUTCMonth()
+		? `${a.getUTCDate()}–${f(b, { day: 'numeric', month: 'short' })}`
+		: `${f(a, { day: 'numeric', month: 'short' })} – ${f(b, { day: 'numeric', month: 'short' })}`;
+}

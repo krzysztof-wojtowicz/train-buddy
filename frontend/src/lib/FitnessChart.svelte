@@ -1,6 +1,7 @@
 <script lang="ts">
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import { loadRange } from './chart-scales';
 	import type { LoadDay } from './api';
 
 	const HEIGHT = 260;
@@ -32,7 +33,7 @@
 				width: wrap.clientWidth,
 				height: HEIGHT,
 				cursor: { drag: { x: false, y: false } },
-				scales: { x: {}, y: {}, load: { range: (_u, _min, max) => [0, max * 4] } },
+				scales: { x: {}, y: {}, load: { range: loadRange } },
 				axes: [
 					{ stroke: muted, grid },
 					{ stroke: muted, grid, size: 45 },
