@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
 import {
 	formatDistance,
+	formatClock,
+	formatDuration,
 	formatElevation,
+	formatLocalStart,
 	formatPace,
 	formatSpeed,
 	weekDays,
@@ -42,4 +45,39 @@ test('format boundaries', () => {
 	expect(formatDistance(999.4)).toBe('999 m');
 	expect(formatDistance(1000)).toBe('1.0 km');
 	expect(formatPace(1000 / 359.6)).toBe('6:00 min/km');
+});
+
+test.each([
+	[59, '59 s'],
+	[65 * 60, '1 h 5 min'],
+	[10 * 3600, '10 h 0 min'],
+	[25 * 60, '25 min']
+])('formatDuration(%i) = %s', (s, out) => {
+	// spec: activity-log / Activities screen / Browse the list (duration)
+	expect(formatDuration(s)).toBe(out);
+});
+
+test('local start uses the stored offset, not the browser time zone', () => {
+	// spec: activity-log / Activities screen / Browse the list (local date and time)
+	const before = process.env.TZ;
+	try {
+		process.env.TZ = 'America/New_York';
+		const a = formatLocalStart('2026-12-20T12:09:27Z', 3600);
+		process.env.TZ = 'Asia/Tokyo';
+		const b = formatLocalStart('2026-12-20T12:09:27Z', 3600);
+		expect(a).toBe(b);
+		expect(a).toContain('13:09');
+		expect(a).toContain('20 Dec 2026');
+	} finally {
+		process.env.TZ = before;
+	}
+});
+
+test.each([
+	[0, '0:00'],
+	[250, '4:10'],
+	[3725, '1:02:05']
+])('formatClock(%i) = %s', (s, out) => {
+	// spec: activity-log / Stream charts synchronized with the map / Charts of available channels (axes)
+	expect(formatClock(s)).toBe(out);
 });

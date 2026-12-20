@@ -1,0 +1,47 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { getActivity, getStreams, listActivities, listSports, saveFeedback, setSport } from './api';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const stub = () => {
+	const f = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
+	vi.stubGlobal('fetch', f);
+	return f;
+};
+const calls = (f: ReturnType<typeof stub>) => f.mock.calls.map((c) => c as unknown[]);
+
+test('read requests', async () => {
+	// spec: activity-log / Activity list API / Newest first in pages (client)
+	const f = stub();
+	await listActivities(0, 50, null);
+	await listActivities(50, 50, 'ride');
+	await getActivity('i1');
+	await getStreams('i1');
+	await listSports();
+	expect(calls(f).map((c) => c[0])).toEqual([
+		'/api/activities?offset=0&limit=50',
+		'/api/activities?offset=50&limit=50&sport=ride',
+		'/api/activities/i1',
+		'/api/activities/i1/streams',
+		'/api/sports'
+	]);
+});
+
+test('write requests', async () => {
+	// spec: activity-feedback / Feedback values / Save full feedback (client)
+	const f = stub();
+	await saveFeedback('i1', { rpe: 7, feel: 4, comment: 'ok' });
+	await setSport('i1', null);
+	const [fb, sp] = calls(f) as [string, RequestInit][];
+	expect(fb[0]).toBe('/api/activities/i1/feedback');
+	expect(fb[1].method).toBe('PUT');
+	expect(JSON.parse(fb[1].body as string)).toEqual({ rpe: 7, feel: 4, comment: 'ok' });
+	expect(sp[0]).toBe('/api/activities/i1/sport');
+	expect(JSON.parse(sp[1].body as string)).toEqual({ sport_key: null });
+});
+
+test('errors are thrown', async () => {
+	// spec: activity-log / Activity detail API / Activity not found (client)
+	vi.stubGlobal('fetch', () => Promise.resolve({ ok: false, status: 404 }));
+	await expect(getActivity('x')).rejects.toThrow('activity 404');
+});
