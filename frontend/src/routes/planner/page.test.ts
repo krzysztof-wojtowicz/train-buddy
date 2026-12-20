@@ -143,7 +143,7 @@ test('done workout links to its activity', async () => {
 	await render();
 	const a = document.querySelector<HTMLAnchorElement>('article a')!;
 	expect(a.getAttribute('href')).toBe('/activities/i1');
-	expect(a.textContent).toMatch(/30 min, load 30/);
+	expect(a.textContent).toMatch(/30\s+min, load\s+30/);
 	expect(text()).toContain('done');
 });
 
@@ -249,6 +249,20 @@ test('projected end of week', async () => {
 	);
 	await render();
 	expect(text()).toContain('End of week (projected): Fitness 51, Fatigue 58, Form -7');
+});
+
+test('planner numbers use the mono font', async () => {
+	// spec: app-shell / Typography / Numbers align in columns
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{ 6: { ctl: 51.4, atl: 58.2, tsb: -6.8, unplanned: [act] } }
+	);
+	await render();
+	const nums = [...document.querySelectorAll('.num')].map((n) => n.textContent);
+	expect(nums).toEqual(expect.arrayContaining(['51', '58', '-7', '30']));
+	const unplanned = [...days()[6].querySelectorAll('.unplanned .num')].map((n) => n.textContent);
+	expect(unplanned).toEqual(['30', '30']);
 });
 
 test('push the week', async () => {

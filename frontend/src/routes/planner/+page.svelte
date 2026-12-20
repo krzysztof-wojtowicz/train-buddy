@@ -153,9 +153,10 @@
 		</p>
 		{#if sunday}
 			<p>
-				End of week{sunday.projected ? ' (projected)' : ''}: Fitness {Math.round(sunday.ctl)},
-				Fatigue
-				{Math.round(sunday.atl)}, Form {Math.round(sunday.tsb)}
+				End of week{sunday.projected ? ' (projected)' : ''}: Fitness
+				<Num value={String(Math.round(sunday.ctl))} />, Fatigue
+				<Num value={String(Math.round(sunday.atl))} />, Form
+				<Num value={String(Math.round(sunday.tsb))} />
 			</p>
 		{/if}
 		<p>{pushText}</p>
@@ -194,7 +195,7 @@
 				<h2>
 					{dayLabel(d.date)}
 					<span class="tsb" class:projected={d.projected}>
-						Form {Math.round(d.tsb)}{d.projected ? ' (projected)' : ''}
+						Form <Num value={String(Math.round(d.tsb))} />{d.projected ? ' (projected)' : ''}
 					</span>
 				</h2>
 				{#each d.workouts as w (w.id)}
@@ -208,22 +209,23 @@
 							<strong>{w.name}</strong>
 							<span>{sportName(w.sport_key)}</span>
 							<span>
-								{w.duration_s ? formatDuration(w.duration_s) : '-'}, load {w.load ?? '-'}
+								<Num value={w.duration_s ? formatDuration(w.duration_s) : '-'} />, load
+								<Num value={w.load == null ? '-' : String(w.load)} />
 							</span>
 							<span class="chip">{w.status}</span>
 						</button>
 						{#if w.activity}
 							<a href={resolve('/activities/[id]', { id: w.activity.id })}>
-								{w.activity.name}: {formatDuration(w.activity.moving_time_s)}, load {Math.round(
-									w.activity.load
-								)}
+								{w.activity.name}: <Num value={formatDuration(w.activity.moving_time_s)} />, load
+								<Num value={String(Math.round(w.activity.load))} />
 							</a>
 						{/if}
 					</article>
 				{/each}
 				{#each d.unplanned as a (a.id)}
 					<a class="unplanned" href={resolve('/activities/[id]', { id: a.id })}>
-						{a.name}: {formatDuration(a.moving_time_s)}, load {Math.round(a.load)} (unplanned)
+						{a.name}: <Num value={formatDuration(a.moving_time_s)} />, load
+						<Num value={String(Math.round(a.load))} /> (unplanned)
 					</a>
 				{/each}
 				<Button variant="ghost" onclick={() => (form = { workout: null, date: d.date })}>
