@@ -12,7 +12,13 @@ from sqlalchemy.orm import Session
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
 from app.domain.sports import SportMapping, set_mapping
-from app.domain.training import Activity, ActivityStream, WellnessDay, decode_channel
+from app.domain.training import (
+    Activity,
+    ActivityAnnotation,
+    ActivityStream,
+    WellnessDay,
+    decode_channel,
+)
 from app.sync.store import (
     delete_activity,
     rebuild_normalized,
@@ -204,3 +210,14 @@ def test_failed_commit_keeps_raw_files(
         with pytest.raises(RuntimeError):
             delete_activity(s, tmp_path, ride["id"])
     assert len(list((tmp_path / "raw").rglob("*.*"))) == 2
+
+
+def test_deleting_activity_removes_annotation(engine: Engine, ride: dict[str, Any]) -> None:
+    """spec: activity-feedback / Feedback survives source updates / Activity deleted (schema)"""
+    with Session(engine) as s, s.begin():
+        upsert_activity(s, ride, NOW)
+        s.add(ActivityAnnotation(activity_id=ride["id"], rpe=5))
+    with Session(engine) as s, s.begin():
+        s.delete(s.get(Activity, ride["id"]))
+    with Session(engine) as s:
+        assert s.scalar(select(func.count()).select_from(ActivityAnnotation)) == 0
