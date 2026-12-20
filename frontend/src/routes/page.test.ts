@@ -33,11 +33,18 @@ let mounted: object[] = [];
 beforeEach(() => {
 	routes = {
 		'/api/sync/status': () => ({ activity_count: 5 }),
-		'/api/sports': () => [{ key: 'run', name: 'Run' }],
+		'/api/sports': () => [
+			{ key: 'run', name: 'Run', family: 'run' },
+			{ key: 'trail', name: 'Trail run', family: 'run' },
+			{ key: 'ride', name: 'Ride', family: 'ride' },
+			{ key: 'gym', name: 'Gym', family: 'gym' }
+		],
 		'/api/load/daily': (url) => {
 			const q = new URLSearchParams(url.split('?')[1]);
 			const n = (Date.parse(q.get('end')!) - Date.parse(q.get('start')!)) / 86400000;
-			return Array.from({ length: n }, (_, i) => day(`2026-01-${String(i + 1).padStart(2, '0')}`));
+			return Array.from({ length: n }, (_, i) =>
+				day(new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10))
+			);
 		},
 		'/api/load/weeks': () => []
 	};
@@ -144,14 +151,114 @@ test('week without training', async () => {
 	expect(document.querySelector('.weeks li.rest')).not.toBeNull();
 });
 
-test('sport with zero week load has an empty share bar', async () => {
-	// spec: dashboard / Weekly totals by sport / Recent weeks listed (edge: load 0)
+const bySeg = () =>
+	[...document.querySelectorAll<HTMLElement>('.stack span')].map((e) => [
+		e.style.width,
+		e.style.background
+	]);
+
+test('segments by family', async () => {
+	// spec: dashboard / Sport-colored weekly load / Segments by family
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', {
+			load: 300,
+			sports: [
+				{ sport_key: 'run', moving_time_s: 600, load: 150 },
+				{ sport_key: 'trail', moving_time_s: 600, load: 30 },
+				{ sport_key: 'ride', moving_time_s: 600, load: 120 }
+			]
+		})
+	];
+	render();
+	await vi.waitFor(() => expect(bySeg()).toHaveLength(2));
+	expect(bySeg()).toEqual([
+		['60%', 'var(--sport-run)'],
+		['40%', 'var(--sport-ride)']
+	]);
+	expect(document.querySelector('.stack')!.getAttribute('aria-hidden')).toBe('true');
+	expect(document.querySelectorAll('.sport i')).toHaveLength(3);
+});
+
+test('week without load has no segments', async () => {
+	// spec: dashboard / Sport-colored weekly load / Week without load
 	routes['/api/load/weeks'] = () => [
 		week('2026-12-14', { sports: [{ sport_key: 'run', moving_time_s: 600, load: 0 }] })
 	];
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.bar')).not.toBeNull());
-	expect(document.querySelector<HTMLElement>('.bar')!.style.getPropertyValue('--share')).toBe('0%');
+	await vi.waitFor(() => expect(document.querySelector('.stack')).not.toBeNull());
+	expect(bySeg()).toEqual([]);
+});
+
+test('legend lists present families', async () => {
+	// spec: dashboard / Sport-colored weekly load / Legend lists present families
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', {
+			load: 20,
+			sports: [
+				{ sport_key: 'gym', moving_time_s: 600, load: 10 },
+				{ sport_key: 'run', moving_time_s: 600, load: 10 }
+			]
+		})
+	];
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.legend')).not.toBeNull());
+	await vi.waitFor(() => expect(document.querySelectorAll('.legend span')).toHaveLength(2));
+	expect(document.querySelector('.legend')!.textContent).toBe('RunGym');
+});
+
+const tileDays = (ctlAgo: number | null) => {
+	const d = new Date();
+	const iso = (n: number) =>
+		new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - n)).toISOString().slice(0, 10);
+	return [...(ctlAgo === null ? [] : [day(iso(7), { ctl: ctlAgo, atl: 61.4 })]), day(iso(0))];
+};
+
+test('change against last week', async () => {
+	// spec: dashboard / Current form / Change against last week
+	routes['/api/load/daily'] = () => tileDays(45.2);
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Fitness 49 +3'));
+	expect(text()).toContain('Fatigue 61 0');
+});
+
+test('no entry a week ago shows no change', async () => {
+	// spec: dashboard / Current form / No entry a week ago
+	routes['/api/load/daily'] = () => tileDays(null);
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Fitness 49'));
+	expect(document.querySelectorAll('.change')).toHaveLength(0);
+});
+
+test('form zone', async () => {
+	// spec: dashboard / Current form / Form zone
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Form -13 0 Optimal'));
+});
+
+test('latest value shown', async () => {
+	// spec: dashboard / Latest wellness value / Latest value shown
+	routes['/api/load/daily'] = () => [
+		day('2026-12-18', { hrv: 62 }),
+		day('2026-12-19', { hrv: null }),
+		day('2026-12-20', { hrv: null })
+	];
+	render();
+	await vi.waitFor(() => expect(text()).toContain('HRV 62 ms'));
+	expect(text()).toContain('Sleep 8 h 0 min');
+});
+
+test('latest value follows the range', async () => {
+	// spec: dashboard / Latest wellness value / Latest value follows the range
+	routes['/api/load/daily'] = (url) => {
+		const n =
+			(Date.parse(url.match(/end=([\d-]+)/)![1]) - Date.parse(url.match(/start=([\d-]+)/)![1])) /
+			86400000;
+		return [day('2026-12-19', { hrv: n > 100 ? 70 : 62 })];
+	};
+	render();
+	await vi.waitFor(() => expect(text()).toContain('HRV 62 ms'));
+	clickRange('1 year');
+	await vi.waitFor(() => expect(text()).toContain('HRV 70 ms'));
 });
 
 test('no activities', async () => {

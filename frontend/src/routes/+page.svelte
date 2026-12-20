@@ -16,6 +16,14 @@
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import WellnessChart from '#lib/WellnessChart.svelte';
 	import { formatDuration, formatWeekRange, isoDate } from '#lib/locale.js';
+	import {
+		FAMILIES,
+		FAMILY_NAMES,
+		familyLoads,
+		familyOf as familyOfKey,
+		formZone,
+		weekChange
+	} from '#lib/form.js';
 
 	const RANGES = [
 		{ label: '6 weeks', value: 42 },
@@ -35,15 +43,59 @@
 
 	const sportName = (key: string) => sports.find((s) => s.key === key)?.name ?? key;
 	const today = $derived(days.at(-1));
+	const familyOf = (key: string) => familyOfKey(key, sports);
+	const legend = $derived(
+		FAMILIES.filter((f) => weeks.some((w) => w.sports.some((s) => familyOf(s.sport_key) === f)))
+	);
+	const tiles = $derived(
+		today
+			? (
+					[
+						['ctl', 'Fitness'],
+						['atl', 'Fatigue'],
+						['tsb', 'Form']
+					] as const
+				).map(([k, label]) => {
+					const c = weekChange(days, k);
+					return {
+						label,
+						value: String(Math.round(today[k])),
+						change: c === null ? null : c > 0 ? `+${c}` : String(c),
+						zone: k === 'tsb' ? formZone(today.tsb) : null
+					};
+				})
+			: []
+	);
+	const lastOf = (pick: (d: LoadDay) => number | null) => {
+		const v = days.findLast((d) => pick(d) != null);
+		return v ? pick(v) : null;
+	};
 	const wellness = $derived([
-		{ label: 'HRV', unit: 'ms', values: days.map((d) => d.hrv) },
-		{ label: 'Resting HR', unit: 'bpm', values: days.map((d) => d.resting_hr) },
+		{
+			label: 'HRV',
+			unit: 'ms',
+			values: days.map((d) => d.hrv),
+			latest: lastOf((d) => d.hrv)
+		},
+		{
+			label: 'Resting HR',
+			unit: 'bpm',
+			values: days.map((d) => d.resting_hr),
+			latest: lastOf((d) => d.resting_hr)
+		},
 		{
 			label: 'Sleep',
 			unit: 'h',
-			values: days.map((d) => (d.sleep_s == null ? null : d.sleep_s / 3600))
+			values: days.map((d) => (d.sleep_s == null ? null : d.sleep_s / 3600)),
+			latest: lastOf((d) => d.sleep_s)
 		}
 	]);
+	const latestText = (w: (typeof wellness)[number]) =>
+		w.latest === null
+			? ''
+			: w.label === 'Sleep'
+				? formatDuration(w.latest)
+				: `${Math.round(w.latest)} ${w.unit}`;
 
 	async function loadDaily(n: number) {
 		const end = new Date();
@@ -98,19 +150,15 @@
 	<Message kind="error">Could not load the dashboard.</Message>
 {:else if ready}
 	{#if today}
-		<dl class="current">
-			<div>
-				<dt>Fitness</dt>
-				<dd><Num value={String(Math.round(today.ctl))} /></dd>
-			</div>
-			<div>
-				<dt>Fatigue</dt>
-				<dd><Num value={String(Math.round(today.atl))} /></dd>
-			</div>
-			<div>
-				<dt>Form</dt>
-				<dd><Num value={String(Math.round(today.tsb))} /></dd>
-			</div>
+		<dl class="tiles">
+			{#each tiles as t (t.label)}
+				<div>
+					<dt>{t.label}</dt>
+					<dd><Num value={t.value} /></dd>
+					{#if t.change !== null}<div class="change"><Num value={t.change} /></div>{/if}
+					{#if t.zone}<div class="zone" style:color="var({t.zone.color})">{t.zone.name}</div>{/if}
+				</div>
+			{/each}
 		</dl>
 	{/if}
 
@@ -122,23 +170,33 @@
 
 	{#if rangeFailed}<Message kind="error">Could not load this range.</Message>{/if}
 
-	<FitnessChart {days} />
+	<div class="card"><FitnessChart {days} /></div>
 
-	{#each wellness as w (w.label)}
-		<h2>{w.label}</h2>
-		{#if w.values.every((v) => v == null)}
-			<p>No data</p>
-		{:else}
-			<WellnessChart
-				dates={days.map((d) => d.date)}
-				values={w.values}
-				label={w.label}
-				unit={w.unit}
-			/>
-		{/if}
-	{/each}
+	<div class="wellness">
+		{#each wellness as w (w.label)}
+			<section class="card">
+				<h2>{w.label}</h2>
+				{#if w.values.every((v) => v == null)}
+					<p>No data</p>
+				{:else}
+					<p class="latest"><Num value={latestText(w)} /></p>
+					<WellnessChart
+						dates={days.map((d) => d.date)}
+						values={w.values}
+						label={w.label}
+						unit={w.unit}
+					/>
+				{/if}
+			</section>
+		{/each}
+	</div>
 
 	<h2>Weeks</h2>
+	<p class="legend">
+		{#each legend as f (f)}
+			<span><i style:background="var(--sport-{f})"></i>{FAMILY_NAMES[f]}</span>
+		{/each}
+	</p>
 	<div class="row cols"><span></span><span>Time</span><span>Load</span></div>
 	<ul class="weeks">
 		{#each weeks as w (w.week_start)}
@@ -148,12 +206,20 @@
 					<span><Num value={formatDuration(w.moving_time_s)} /></span>
 					<span><Num value={String(Math.round(w.load))} /></span>
 				</div>
+				<div class="stack" aria-hidden="true">
+					{#each familyLoads(w, sports) as f (f.family)}
+						<span style:width="{f.pct}%" style:background="var(--sport-{f.family})"></span>
+					{/each}
+				</div>
 				{#each w.sports as s (s.sport_key)}
 					<div class="row sport">
-						<span>{sportName(s.sport_key)}</span>
+						<span>
+							<i style:background="var(--sport-{familyOf(s.sport_key)})"></i>{sportName(
+								s.sport_key
+							)}
+						</span>
 						<span><Num value={formatDuration(s.moving_time_s)} /></span>
 						<span><Num value={String(Math.round(s.load))} /></span>
-						<span class="bar" style:--share="{w.load > 0 ? (s.load / w.load) * 100 : 0}%"></span>
 					</div>
 				{:else}
 					<p class="none">No training</p>
@@ -164,18 +230,71 @@
 {/if}
 
 <style>
-	.current {
-		display: flex;
-		gap: var(--space-4);
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: var(--space-2);
 		margin: 0 0 var(--space-3);
 	}
-	.current dt {
+	.tiles > div,
+	.card {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		padding: var(--space-2) var(--space-3);
+	}
+	.tiles dt,
+	.change {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	.current dd {
+	.tiles dd {
 		margin: 0;
 		font-size: var(--text-xl);
+	}
+	.zone {
+		font-size: var(--text-sm);
+	}
+	.card {
+		margin-bottom: var(--space-3);
+	}
+	.wellness {
+		display: grid;
+		gap: var(--space-3);
+	}
+	.wellness h2,
+	.latest {
+		margin: 0;
+	}
+	.latest {
+		font-size: var(--text-lg);
+	}
+	@media (min-width: 768px) {
+		.wellness {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--muted);
+	}
+	i {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		margin-right: var(--space-1);
+	}
+	.stack {
+		display: flex;
+		height: 8px;
+		border-radius: var(--radius-sm);
+		overflow: hidden;
+		margin-bottom: var(--space-1);
 	}
 	.weeks {
 		list-style: none;
@@ -212,15 +331,6 @@
 	.sport {
 		color: var(--muted);
 		font-size: var(--text-sm);
-	}
-	.bar {
-		grid-column: 1 / -1;
-		height: 3px;
-		width: var(--share);
-		background: var(--chart-load);
-		border-radius: 2px;
-		margin-bottom: var(--space-1);
-		text-align: left;
 	}
 	.none {
 		margin: 0;
