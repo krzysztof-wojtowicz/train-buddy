@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
@@ -17,13 +17,21 @@ const contrast = (a: string, b: string) => {
 	return (hi + 0.05) / (lo + 0.05);
 };
 
-test.each(['text', 'text-muted', 'accent'])(
-	'contrast: %s on base background is >= 4.5:1',
-	(name) => {
-		// spec: app-shell / Dark theme / Contrast
-		expect(contrast(token(name), token('bg'))).toBeGreaterThanOrEqual(4.5);
+const bgs = ['bg', 'surface', 'surface-2'];
+const pairs = (names: string[]) => names.flatMap((n) => bgs.map((b) => [n, b]));
+
+test.each(pairs(['text', 'muted', 'primary', 'accent', 'success', 'danger', 'warning']))(
+	'contrast: %s on %s is >= 4.5:1',
+	(name, bg) => {
+		// spec: app-shell / Dark theme / Contrast, Semantic colors are readable
+		expect(contrast(token(name), token(bg))).toBeGreaterThanOrEqual(4.5);
 	}
 );
+
+test('contrast: --on-primary on --primary is >= 4.5:1', () => {
+	// spec: app-shell / Dark theme / Primary button label is readable
+	expect(contrast(token('on-primary'), token('primary'))).toBeGreaterThanOrEqual(4.5);
+});
 
 test('dark theme is the default appearance', () => {
 	// spec: app-shell / Dark theme / Default appearance
@@ -33,10 +41,51 @@ test('dark theme is the default appearance', () => {
 	expect(layout).toContain("import '#lib/tokens.css'");
 });
 
-test.each(['chart-fitness', 'chart-fatigue', 'chart-form', 'chart-load'])(
-	'contrast: %s on base background is >= 3:1',
-	(name) => {
-		// spec: dashboard / Fitness chart (graphical elements, 3:1)
-		expect(contrast(token(name), token('bg'))).toBeGreaterThanOrEqual(3);
-	}
-);
+const chartNames = [
+	'chart-1',
+	'chart-2',
+	'chart-3',
+	'chart-4',
+	'chart-5',
+	'chart-6',
+	'chart-fitness',
+	'chart-fatigue',
+	'chart-form',
+	'chart-load',
+	'sport-ride',
+	'sport-run',
+	'sport-swim',
+	'sport-gym',
+	'sport-racket',
+	'sport-target',
+	'sport-other'
+];
+
+test.each(pairs(chartNames))('contrast: %s on %s is >= 3:1', (name, bg) => {
+	// spec: app-shell / Dark theme / Chart and sport colors are distinguishable from the background
+	expect(contrast(token(name), token(bg))).toBeGreaterThanOrEqual(3);
+});
+
+test('fonts are bundled, not fetched from a third party', () => {
+	// spec: app-shell / Typography / Fonts work offline
+	const layout = readFileSync(new URL('../routes/+layout.svelte', import.meta.url), 'utf8');
+	expect(layout).toContain("import '@fontsource-variable/space-grotesk'");
+	expect(layout).toContain("import '@fontsource-variable/jetbrains-mono'");
+	expect(css).not.toMatch(/https?:\/\//);
+});
+
+test('.num uses the mono font with tabular digits', () => {
+	// spec: app-shell / Typography / Numbers align in columns
+	expect(css).toMatch(/\.num\s*{[^}]*var\(--font-mono\)[^}]*tabular-nums/);
+});
+
+test('no CSS file under src references a remote URL', () => {
+	// spec: app-shell / Typography / Fonts work offline
+	const root = new URL('..', import.meta.url);
+	const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) =>
+		f.endsWith('.css')
+	);
+	expect(files.length).toBeGreaterThan(0);
+	for (const f of files)
+		expect(readFileSync(new URL(f, root), 'utf8'), f).not.toMatch(/https?:\/\//);
+});

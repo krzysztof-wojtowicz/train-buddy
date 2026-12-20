@@ -119,7 +119,7 @@
 		display: inline-flex;
 		gap: var(--space-2);
 		align-items: center;
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 	select {
 		padding: var(--space-1) var(--space-2);
@@ -148,7 +148,7 @@
 	.when,
 	.meta {
 		grid-column: 1;
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	.name {
@@ -159,7 +159,7 @@
 		grid-column: 2;
 		grid-row: 1 / span 3;
 		align-self: center;
-		color: var(--accent);
+		color: var(--primary);
 		font-size: var(--text-sm);
 	}
 	.sentinel {

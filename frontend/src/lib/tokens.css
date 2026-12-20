@@ -1,23 +1,41 @@
 /*
- * Design tokens (dark theme). Contrast against --bg (#0f1216), checked by src/lib/tokens.test.ts:
- *   --text       #e8eaed  ~15:1  (body)
- *   --text-muted #9aa4b2  ~7.3:1 (secondary)
- *   --accent     #5aa9ff  ~7.6:1 (links, active state)
- * All pairs exceed WCAG AA 4.5:1.
+ * Design tokens, "Coral + Steel" dark theme. Every color is a literal hex so
+ * src/lib/tokens.test.ts can check contrast (text >= 4.5:1, chart/sport >= 3:1).
+ * --primary is coral (main action, active state, focus); --accent is steel blue.
  */
 :root {
 	color-scheme: dark;
-	--bg: #0f1216;
-	--surface: #181c22;
-	--border: #2a3039;
-	--text: #e8eaed;
-	--text-muted: #9aa4b2;
-	--accent: #5aa9ff;
-	--danger: #ff8a80;
-	--chart-fitness: #5aa9ff;
-	--chart-fatigue: #ff9f43;
-	--chart-form: #5fd38d;
-	--chart-load: #6b7686;
+	--bg: #0c0a0a;
+	--surface: #161313;
+	--surface-2: #201b1b;
+	--border: #2e2727;
+	--text: #efe9e7;
+	--muted: #a0958f;
+	--primary: #ff9479;
+	--on-primary: #2a0d05;
+	--accent: #7fa8e0;
+	--success: #7fcf9c;
+	--danger: #ff6b81;
+	--warning: #eec46e;
+
+	--chart-1: #ff9479;
+	--chart-2: #7fa8e0;
+	--chart-3: #7fcf9c;
+	--chart-4: #c9a0f0;
+	--chart-5: #e8c36a;
+	--chart-6: #68c4c4;
+	--chart-fitness: #7fa8e0;
+	--chart-fatigue: #ff9479;
+	--chart-form: #7fcf9c;
+	--chart-load: #a0958f;
+
+	--sport-ride: #ff9479;
+	--sport-run: #7fa8e0;
+	--sport-swim: #68c4c4;
+	--sport-gym: #c9a0f0;
+	--sport-racket: #e8c36a;
+	--sport-target: #7fcf9c;
+	--sport-other: #a0958f;
 
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
@@ -25,13 +43,16 @@
 	--space-4: 1.5rem;
 	--space-5: 2.5rem;
 
-	--font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--font-sans: 'Space Grotesk Variable', system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 	--text-sm: 0.875rem;
 	--text-md: 1rem;
 	--text-lg: 1.25rem;
 	--text-xl: 1.75rem;
 
+	--radius-sm: 6px;
 	--radius: 8px;
+	--radius-lg: 12px;
 	--nav-width: 13rem;
 	--bar-height: 3.5rem;
 }
@@ -46,7 +67,14 @@ body {
 	margin: 0;
 	background: var(--bg);
 	color: var(--text);
-	font: var(--text-md) / 1.5 var(--font);
+	font: var(--text-md) / 1.5 var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+	font-weight: 600;
+	letter-spacing: -0.01em;
 }
 
 h1 {
@@ -55,5 +83,30 @@ h1 {
 }
 
 a {
-	color: var(--accent);
+	color: var(--primary);
+}
+
+input,
+select,
+textarea {
+	height: 32px;
+	background: var(--surface);
+	color: var(--text);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	font: inherit;
+}
+
+textarea {
+	height: auto;
+}
+
+:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.num {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
 }

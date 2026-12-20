@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '@fontsource-variable/space-grotesk';
+	import '@fontsource-variable/jetbrains-mono';
 	import '#lib/tokens.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import Offline from '#lib/Offline.svelte';
@@ -25,7 +27,7 @@
 <svelte:head>
 	<link rel="icon" href={favicon} />
 	<link rel="manifest" href="/manifest.webmanifest" />
-	<meta name="theme-color" content="#0f1216" />
+	<meta name="theme-color" content="#0c0a0a" />
 	<title>train-buddy</title>
 </svelte:head>
 
@@ -51,12 +53,12 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: var(--text-muted);
+		color: var(--muted);
 		text-decoration: none;
 		font-size: var(--text-sm);
 	}
 	nav a[aria-current='page'] {
-		color: var(--accent);
+		color: var(--primary);
 		font-weight: 600;
 	}
 	main {

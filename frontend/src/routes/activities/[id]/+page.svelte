@@ -237,7 +237,7 @@
 		margin: 0;
 	}
 	.muted {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	.error {
@@ -256,7 +256,7 @@
 	.link {
 		border: 0;
 		background: none;
-		color: var(--accent);
+		color: var(--primary);
 	}
 	dl {
 		display: grid;
@@ -265,7 +265,7 @@
 		margin: var(--space-3) 0;
 	}
 	dt {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	dd {
@@ -292,8 +292,8 @@
 		min-width: 2.25rem;
 	}
 	.pick[aria-pressed='true'] {
-		border-color: var(--accent);
-		color: var(--accent);
+		border-color: var(--primary);
+		color: var(--primary);
 		font-weight: 600;
 	}
 	.comment {
@@ -302,8 +302,8 @@
 	}
 	.primary {
 		justify-self: start;
-		border-color: var(--accent);
-		color: var(--accent);
+		border-color: var(--primary);
+		color: var(--primary);
 		font-weight: 600;
 	}
 </style>

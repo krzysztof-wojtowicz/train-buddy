@@ -20,7 +20,7 @@
 
 	$effect(() => {
 		const key = uPlot.sync('activity').key; // one shared cursor across all charts (design D8)
-		const muted = token('--text-muted');
+		const muted = token('--muted');
 		const grid = { stroke: token('--border'), width: 1 };
 		const plots = series.map((s, i) => {
 			const pace = s.unit === 'min/km';
@@ -44,7 +44,7 @@
 						{ label: 'Time', value: (_u, v) => (v == null ? '–' : formatClock(v)) },
 						{
 							label: `${s.label} (${s.unit})`,
-							stroke: token('--accent'),
+							stroke: token('--primary'),
 							width: 1.5,
 							value: (_u, v) => fmt(v)
 						}
@@ -72,6 +72,6 @@
 
 <style>
 	.charts {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 </style>

@@ -262,7 +262,7 @@
 		min-width: 0;
 	}
 	.day.today {
-		border-color: var(--accent);
+		border-color: var(--primary);
 	}
 	h2 {
 		margin: 0;
@@ -274,7 +274,7 @@
 	}
 	.projected,
 	.skipped {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-style: italic;
 	}
 	.card {
@@ -296,18 +296,18 @@
 	}
 	.chip {
 		font-size: var(--text-sm);
-		color: var(--accent);
+		color: var(--primary);
 	}
 	.skipped .chip {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 	.unplanned {
 		font-size: var(--text-sm);
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 	.primary {
 		justify-self: start;
-		color: var(--accent);
+		color: var(--primary);
 	}
 	.error {
 		color: var(--danger);

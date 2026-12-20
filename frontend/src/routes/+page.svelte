@@ -167,7 +167,7 @@
 		margin: 0 0 var(--space-3);
 	}
 	.current dt {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	.current dd {
@@ -187,8 +187,8 @@
 		padding: var(--space-1) var(--space-3);
 	}
 	.ranges button[aria-pressed='true'] {
-		border-color: var(--accent);
-		color: var(--accent);
+		border-color: var(--primary);
+		color: var(--primary);
 	}
 	.weeks {
 		list-style: none;
@@ -212,18 +212,18 @@
 		text-align: right;
 	}
 	.cols {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 		padding: 0 calc(var(--space-3) + 1px) var(--space-1);
 	}
 	.rest {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 	.head {
 		padding-bottom: var(--space-1);
 	}
 	.sport {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	.bar {
@@ -237,7 +237,7 @@
 	}
 	.none {
 		margin: 0;
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 </style>

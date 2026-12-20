@@ -13,7 +13,7 @@
 		getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 	$effect(() => {
-		const muted = token('--text-muted');
+		const muted = token('--muted');
 		const grid = { stroke: token('--border'), width: 1 };
 		const line = (label: string, color: string): uPlot.Series => ({
 			label,
@@ -71,6 +71,6 @@
 
 <style>
 	.chart {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 </style>

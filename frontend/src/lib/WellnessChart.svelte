@@ -18,7 +18,7 @@
 
 	$effect(() => {
 		const grid = { stroke: token('--border'), width: 1 };
-		const muted = token('--text-muted');
+		const muted = token('--muted');
 		const plot = new uPlot(
 			{
 				width: wrap.clientWidth,
@@ -33,7 +33,7 @@
 					{ label: 'Date' },
 					{
 						label: `${label} (${unit})`,
-						stroke: token('--accent'),
+						stroke: token('--primary'),
 						width: 1.5,
 						spanGaps: false,
 						points: { show: true, size: 4, filter: () => isolated(values) },
@@ -57,6 +57,6 @@
 
 <style>
 	.chart {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 </style>

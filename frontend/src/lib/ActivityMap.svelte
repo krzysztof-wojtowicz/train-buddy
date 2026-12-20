@@ -52,7 +52,7 @@
 				id: 'track',
 				type: 'line',
 				source: 'track',
-				paint: { 'line-color': token('--accent'), 'line-width': 3 }
+				paint: { 'line-color': token('--primary'), 'line-width': 3 }
 			});
 			m.addSource('cursor', { type: 'geojson', data: point(null) });
 			m.addLayer({

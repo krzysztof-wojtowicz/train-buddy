@@ -158,7 +158,7 @@
 		font-size: var(--text-sm);
 	}
 	.estimate {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 	.warning,
 	.error,
@@ -170,6 +170,6 @@
 		gap: var(--space-2);
 	}
 	.primary {
-		color: var(--accent);
+		color: var(--primary);
 	}
 </style>
