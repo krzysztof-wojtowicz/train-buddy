@@ -14,7 +14,7 @@ The Dashboard SHALL show today's fitness (CTL), fatigue (ATL) and form (TSB), wh
 - **THEN** the Fitness tile shows a change of +3
 
 #### Scenario: No change
-- **WHEN** today's ATL rounds to the same whole number as the ATL 7 days earlier
+- **WHEN** today's ATL differs from the ATL 7 days earlier by less than 0.5
 - **THEN** the Fatigue tile shows a change of 0
 
 #### Scenario: No entry a week ago

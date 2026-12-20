@@ -2,7 +2,7 @@
 
 ## 1. Dashboard helpers (spec: dashboard / Current form, Form zones, Sport-colored weekly load)
 
-- [ ] 1.1 Implement `src/lib/form.ts` with `weekChange`, `formZone`, `familyLoads` and the family display-name map (design D1, D4). Write the tests first. Verify with vitest in `form.test.ts`: Change against last week (`+3` from 48.6 vs 45.2), No change (`0`), No entry a week ago (`null`, matched by date not index), Zone boundaries (every value from the scenario), Segments by family (Run 150 + Trail run 30 + Ride 120 -> run 60%, ride 40%, fixed family order), Week without load (no segments), unknown sport key counts as `other`
+- [x] 1.1 Implement `src/lib/form.ts` with `weekChange`, `formZone`, `familyLoads` and the family display-name map (design D1, D4). Write the tests first. Verify with vitest in `form.test.ts`: Change against last week (`+3` from 48.6 vs 45.2), No change (`0`), No entry a week ago (`null`, matched by date not index), Zone boundaries (every value from the scenario), Segments by family (Run 150 + Trail run 30 + Ride 120 -> run 60%, ride 40%, fixed family order), Week without load (no segments), unknown sport key counts as `other`
 
 ## 2. Dashboard layout (spec: dashboard / Current form, Latest wellness value, Sport-colored weekly load, Dashboard on a phone)
 
