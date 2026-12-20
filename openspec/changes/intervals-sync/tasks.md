@@ -33,8 +33,8 @@
 
 ## 6. Settings screen (spec: intervals-sync)
 
-- [ ] 6.1 Add `getSyncStatus` and `triggerSync` with response types to `src/lib/api.ts`, plus a pure helper that turns a status into display lines (not configured with the setting names, running, initial and backfill progress, last success, last error). Verify with vitest: Not configured names `TB_INTERVALS_ATHLETE_ID` and `TB_INTERVALS_API_KEY`, the backfill line shows the oldest date and pending count, and the helper output never includes key material
-- [ ] 6.2 Replace the Settings placeholder with the sync status view (design D9): status lines, one "Sync now" button, refresh every 5 s while open, tokens-only styling. Verify with vitest that pressing the button calls `triggerSync` and refreshes the status (Sync now from Settings), and manually in the browser against the dev backend with and without credentials
+- [x] 6.1 Add `getSyncStatus` and `triggerSync` with response types to `src/lib/api.ts`, plus a pure helper that turns a status into display lines (not configured with the setting names, running, initial and backfill progress, last success, last error). Verify with vitest: Not configured names `TB_INTERVALS_ATHLETE_ID` and `TB_INTERVALS_API_KEY`, the backfill line shows the oldest date and pending count, and the helper output never includes key material
+- [x] 6.2 Replace the Settings placeholder with the sync status view (design D9): status lines, one "Sync now" button, refresh every 5 s while open, tokens-only styling. Verify with vitest that pressing the button calls `triggerSync` and refreshes the status (Sync now from Settings), and manually in the browser against the dev backend with and without credentials
 
 ## 7. Real data check
 
