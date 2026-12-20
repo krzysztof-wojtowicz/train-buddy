@@ -54,3 +54,17 @@ test('wordmark is rendered inside the navigation', () => {
 	render();
 	expect(document.querySelector('nav .wordmark')!.textContent).toBe('train_buddy');
 });
+
+test('wordmark precedes destinations and links point to their routes', () => {
+	// spec: app-shell / Top-level navigation / Wordmark on desktop
+	render();
+	const nav = document.querySelector('nav')!;
+	const first = nav.querySelector('.wordmark, a')!;
+	expect(first.classList.contains('wordmark')).toBe(true);
+	expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+		'/',
+		'/activities',
+		'/planner',
+		'/settings'
+	]);
+});
