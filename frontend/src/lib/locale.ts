@@ -23,3 +23,33 @@ export function formatPace(mps: number): string {
 	const total = Math.round(1000 / mps);
 	return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')} min/km`;
 }
+
+export function formatDuration(s: number): string {
+	const h = Math.floor(s / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	if (h > 0) return `${h} h ${m} min`;
+	return m > 0 ? `${m} min` : `${Math.round(s)} s`;
+}
+
+// The activity's own local time (UTC + stored offset), independent of the browser's time zone.
+export function formatLocalStart(iso: string, utcOffsetS: number): string {
+	const local = new Date(Date.parse(iso) + utcOffsetS * 1000);
+	return local.toLocaleString('en-GB', {
+		timeZone: 'UTC',
+		weekday: 'short',
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit'
+	});
+}
+
+// Seconds as m:ss, or h:mm:ss from one hour (chart axes, pace).
+export function formatClock(s: number): string {
+	const t = Math.round(s);
+	const h = Math.floor(t / 3600);
+	const mm = Math.floor((t % 3600) / 60);
+	const ss = String(t % 60).padStart(2, '0');
+	return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+}

@@ -3,10 +3,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
-from app.api import health, sports, sync
+from app.api import activities, health, sports, sync
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
@@ -49,11 +50,13 @@ def create_app(settings: Settings | None = None, client: IntervalsClient | None 
 
     app = FastAPI(title="train-buddy", lifespan=lifespan)
     app.state.settings = settings
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     api = APIRouter(prefix="/api")
     api.include_router(health.router)
     api.include_router(sports.router)
     api.include_router(sync.router)
+    api.include_router(activities.router)
 
     # Must stay the last route registered on this router, or it shadows the real ones.
     @api.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

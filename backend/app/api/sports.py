@@ -1,22 +1,11 @@
-from collections.abc import Iterator
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
+from app.api.deps import SessionDep
 from app.domain.sports import Sport, SportMapping, set_mapping
 
 router = APIRouter()
-
-
-def get_session(request: Request) -> Iterator[Session]:
-    with Session(request.app.state.engine) as session, session.begin():
-        yield session
-
-
-SessionDep = Annotated[Session, Depends(get_session)]
 
 
 class SportOut(BaseModel):

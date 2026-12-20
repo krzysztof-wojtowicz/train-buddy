@@ -97,3 +97,36 @@ def test_wellness_day_stored(sleep: int | None) -> None:
     """spec: training-data / Daily wellness / Wellness day stored"""
     w = wellness_from_payload({"id": "2026-12-03", "restingHR": 48, "sleepSecs": sleep})
     assert (w["date"].isoformat(), w["resting_hr"], w["sleep_s"]) == ("2026-12-03", 48, sleep)
+
+
+def test_source_rpe_and_feel_stored() -> None:
+    """spec: training-data / Source subjective values / Source RPE and feel stored"""
+    # intervals.icu "Good" is stored as feel 2 (confirmed on a real activity); ours is 4
+    v = activity_from_payload({**_activity("VirtualRide"), "icu_rpe": 6, "feel": 2})
+    assert (v["source_rpe"], v["source_feel"]) == (6, 4)
+
+
+def test_source_values_absent() -> None:
+    """spec: training-data / Source subjective values / Source values absent"""
+    payload = {k: v for k, v in _activity("VirtualRide").items() if k not in ("icu_rpe", "feel")}
+    v = activity_from_payload(payload)
+    assert (v["source_rpe"], v["source_feel"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("rpe", "feel", "expected"),
+    [
+        (1, 1, (1, 5)),
+        (10, 5, (10, 1)),
+        (0, 0, (None, None)),
+        (11, 6, (None, None)),
+        (2.5, 3.5, (None, None)),
+        (None, None, (None, None)),
+        ("7", "3", (None, None)),
+        (True, True, (None, None)),
+    ],
+)
+def test_source_values_out_of_range_become_none(rpe: Any, feel: Any, expected: Any) -> None:
+    """spec: training-data / Source subjective values / Source values absent (edge: range)"""
+    v = activity_from_payload({**_activity("VirtualRide"), "icu_rpe": rpe, "feel": feel})
+    assert (v["source_rpe"], v["source_feel"]) == expected

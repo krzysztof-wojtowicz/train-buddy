@@ -63,3 +63,98 @@ export function syncLines(
 	lines.push(`${s.activity_count} activities, ${s.wellness_count} wellness days`);
 	return lines;
 }
+
+export type Sport = {
+	key: string;
+	name: string;
+	family: string;
+	has_gps: boolean;
+	indoor: boolean;
+};
+
+export type ActivitySummary = {
+	id: string;
+	name: string;
+	start_time: string;
+	utc_offset_s: number;
+	sport_key: string;
+	distance_m: number | null;
+	moving_time_s: number | null;
+	elevation_gain_m: number | null;
+	avg_hr: number | null;
+	has_feedback: boolean;
+};
+
+export type ActivityPage = { items: ActivitySummary[]; has_more: boolean };
+
+export type Origin = 'user' | 'source' | null;
+
+export type Feedback = {
+	rpe: number | null;
+	rpe_origin: Origin;
+	feel: number | null;
+	feel_origin: Origin;
+	comment: string | null;
+	has_feedback: boolean;
+};
+
+export type ActivityDetail = {
+	id: string;
+	name: string;
+	start_time: string;
+	utc_offset_s: number;
+	external_type: string;
+	sport_key: string;
+	mapped_sport_key: string;
+	sport_overridden: boolean;
+	distance_m: number | null;
+	moving_time_s: number | null;
+	elapsed_time_s: number | null;
+	elevation_gain_m: number | null;
+	avg_hr: number | null;
+	max_hr: number | null;
+	avg_power_w: number | null;
+	detail_status: string;
+	has_streams: boolean;
+	feedback: Feedback;
+};
+
+export type Streams = { sample_count: number; channels: Record<string, (number | null)[]> };
+
+export type FeedbackIn = { rpe: number | null; feel: number | null; comment: string | null };
+
+async function json<T>(r: Response, what: string): Promise<T> {
+	if (!r.ok) throw new Error(`${what} ${r.status}`);
+	return (await r.json()) as T;
+}
+
+const put = (url: string, body: unknown) =>
+	fetch(url, {
+		method: 'PUT',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(body)
+	});
+
+export const listSports = async (): Promise<Sport[]> => json(await fetch('/api/sports'), 'sports');
+
+export async function listActivities(
+	offset: number,
+	limit: number,
+	sport: string | null
+): Promise<ActivityPage> {
+	const q = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+	if (sport) q.set('sport', sport);
+	return json(await fetch(`/api/activities?${q}`), 'activities');
+}
+
+export const getActivity = async (id: string): Promise<ActivityDetail> =>
+	json(await fetch(`/api/activities/${encodeURIComponent(id)}`), 'activity');
+
+export const getStreams = async (id: string): Promise<Streams> =>
+	json(await fetch(`/api/activities/${encodeURIComponent(id)}/streams`), 'streams');
+
+export const saveFeedback = async (id: string, body: FeedbackIn): Promise<ActivityDetail> =>
+	json(await put(`/api/activities/${encodeURIComponent(id)}/feedback`, body), 'feedback');
+
+export const setSport = async (id: string, sport_key: string | null): Promise<ActivityDetail> =>
+	json(await put(`/api/activities/${encodeURIComponent(id)}/sport`, { sport_key }), 'sport');

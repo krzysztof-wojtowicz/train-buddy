@@ -11,6 +11,13 @@ def test_deep_link_to_frontend_route(client: TestClient) -> None:
     assert "index" in r.text
 
 
+def test_deep_link_to_detail(client: TestClient) -> None:
+    """spec: activity-log / Activity detail screen / Deep link to detail (serving)"""
+    r = client.get("/activities/i225367243")
+    assert r.status_code == 200
+    assert "index" in r.text
+
+
 def test_static_file_served(client: TestClient) -> None:
     """spec: service-operations / Single-process serving / Deep link to a frontend route"""
     assert client.get("/robots.txt").text == "static-file"

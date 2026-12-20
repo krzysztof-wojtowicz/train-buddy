@@ -70,16 +70,40 @@ class Activity(Base):
     avg_hr: Mapped[float | None]
     max_hr: Mapped[float | None]
     avg_power_w: Mapped[float | None]
+    source_rpe: Mapped[int | None]
+    source_feel: Mapped[int | None]
     raw_json: Mapped[str]
     detail_status: Mapped[str] = mapped_column(default="pending")
     detail_attempts: Mapped[int] = mapped_column(default=0)
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
     mapping: Mapped[SportMapping] = relationship(viewonly=True)
+    annotation: Mapped["ActivityAnnotation | None"] = relationship(passive_deletes=True)
+
+    @property
+    def mapped_sport_key(self) -> str:
+        """Read through the mapping, so a mapping change applies with no update step."""
+        return self.mapping.sport_key
 
     @property
     def sport_key(self) -> str:
-        """Read through the mapping, so a mapping change applies with no update step."""
-        return self.mapping.sport_key
+        """The per-activity override wins over the mapping (design D2)."""
+        if self.annotation is not None and self.annotation.sport_key is not None:
+            return self.annotation.sport_key
+        return self.mapped_sport_key
+
+
+class ActivityAnnotation(Base):
+    """User-entered data (design D1). Import, poll and rebuild never write this table."""
+
+    __tablename__ = "activity_annotation"
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    rpe: Mapped[int | None]
+    feel: Mapped[int | None]
+    comment: Mapped[str | None]
+    feedback_saved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    sport_key: Mapped[str | None] = mapped_column(ForeignKey("sport.key"))
 
 
 class ActivityStream(Base):
@@ -165,7 +189,22 @@ def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "avg_hr": payload.get("average_heartrate"),
         "max_hr": payload.get("max_heartrate"),
         "avg_power_w": payload.get("icu_average_watts"),
+        "source_rpe": _scale_value(payload.get("icu_rpe"), 10),
+        "source_feel": _feel_from_icu(payload.get("feel")),
     }
+
+
+def _feel_from_icu(v: Any) -> int | None:
+    """intervals.icu feel runs 1 = strong ... 5 = weak, ours 1 = very poor ... 5 = very good."""
+    feel = _scale_value(v, 5)
+    return None if feel is None else 6 - feel
+
+
+def _scale_value(v: Any, top: int) -> int | None:
+    """A whole number 1..top, anything else (bad source data) becomes None."""
+    if type(v) is not int or not 1 <= v <= top:
+        return None
+    return v
 
 
 def streams_from_payload(payload: Sequence[Mapping[str, Any]]) -> dict[str, list[float]]:
