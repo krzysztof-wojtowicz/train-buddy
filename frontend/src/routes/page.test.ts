@@ -131,6 +131,7 @@ test('recent weeks listed', async () => {
 	expect(urls('/api/load/weeks')[0]).toMatch(/until=\d{4}-\d\d-\d\d&count=8$/);
 	expect(text()).toContain('14–20 Dec');
 	expect(text()).toContain('Run 1 h 0 min 80');
+	expect(document.querySelector('.cols')?.textContent).toBe('TimeLoad');
 });
 
 test('week without training', async () => {
@@ -140,6 +141,7 @@ test('week without training', async () => {
 	await vi.waitFor(() => expect(text()).toContain('14–20 Dec'));
 	expect(text()).toContain('No training');
 	expect(text()).toContain('0 s 0');
+	expect(document.querySelector('.weeks li.rest')).not.toBeNull();
 });
 
 test('sport with zero week load has an empty share bar', async () => {

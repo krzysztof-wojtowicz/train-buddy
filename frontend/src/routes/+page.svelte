@@ -136,9 +136,10 @@
 	{/each}
 
 	<h2>Weeks</h2>
+	<div class="row cols"><span></span><span>Time</span><span>Load</span></div>
 	<ul class="weeks">
 		{#each weeks as w (w.week_start)}
-			<li>
+			<li class:rest={w.sports.length === 0}>
 				<div class="row head">
 					<strong>{formatWeekRange(w.week_start)}</strong>
 					<span>{formatDuration(w.moving_time_s)}</span>
@@ -209,6 +210,14 @@
 	}
 	.row span:nth-child(n + 2) {
 		text-align: right;
+	}
+	.cols {
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+		padding: 0 calc(var(--space-3) + 1px) var(--space-1);
+	}
+	.rest {
+		color: var(--text-muted);
 	}
 	.head {
 		padding-bottom: var(--space-1);
