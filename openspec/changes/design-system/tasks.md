@@ -31,5 +31,5 @@
 
 ## 6. Integration check
 
-- [ ] 6.1 Run all frontend gates (`npm run check && npm run lint && npm run test -- --run`) and `npm run build`, and confirm the backend gates are unaffected. Verify with the command output
+- [x] 6.1 Run all frontend gates (`npm run check && npm run lint && npm run test -- --run`) and `npm run build`, and confirm the backend gates are unaffected. Verify with the command output
 - [ ] 6.2 Visual check in a browser on real data, desktop and 390 px: every screen uses the new palette and fonts, Wordmark on desktop, Phone viewport (bottom bar with icons, no horizontal scroll), Focused field (comment field and workout name share the primary focus ring), hover on fitness, wellness and a long stream chart shows only the vertical line and dots and stays smooth, Isolated value (a wellness value with no neighbours still shows its dot), offline reload still renders the fonts. Verify by listing each manual scenario as checked in the group report
