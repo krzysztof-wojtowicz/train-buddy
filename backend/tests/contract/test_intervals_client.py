@@ -199,7 +199,7 @@ def test_create_update_delete_event_requests() -> None:
         return httpx.Response(200, json=fixture("event.json") if req.method == "POST" else {})
 
     c = _event_client(handler)
-    assert c.create_event({"name": "a"}) == "987654"
+    assert c.create_event({"name": "a"}) == "171571205"  # id in the recorded fixture
     c.update_event("987654", {"name": "b"})
     c.delete_event("987654")
     assert [(r.method, r.url.path) for r in seen] == [

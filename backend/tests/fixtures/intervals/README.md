@@ -1,1 +1,1 @@
-`event.json` is constructed from the documented intervals.icu Event example, not recorded. The real push was verified manually in weekly-planner task 6.2; replace it with a recording when one is made.
+`event.json` is a recorded intervals.icu response to creating a WORKOUT event (weekly-planner task 6.2, 2026-12-20), with athlete, creator, client, calendar and uid values nulled. The event was deleted right after recording.
