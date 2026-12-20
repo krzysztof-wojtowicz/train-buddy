@@ -9,6 +9,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.integrations.intervals import (
+    EventNotFound,
     IntervalsAuthError,
     IntervalsClient,
     IntervalsError,
@@ -180,3 +181,73 @@ def test_persistent_server_error_gives_up() -> None:
         c.streams("i1")
     assert [s for s in clock.sleeps if s > 1] == [30.0, 60.0, 120.0, 240.0, 480.0]
     c.close()
+
+
+# --- weekly-planner 4.1: event writes ---------------------------------------------------
+
+
+def _event_client(handler: Callable[[httpx.Request], httpx.Response]) -> IntervalsClient:
+    return make(handler, FakeClock())
+
+
+def test_create_update_delete_event_requests() -> None:
+    """Task 4.1 check: method, path and body of each write; create returns the id as string."""
+    seen: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(200, json=fixture("event.json") if req.method == "POST" else {})
+
+    c = _event_client(handler)
+    assert c.create_event({"name": "a"}) == "987654"
+    c.update_event("987654", {"name": "b"})
+    c.delete_event("987654")
+    assert [(r.method, r.url.path) for r in seen] == [
+        ("POST", "/api/v1/athlete/i1/events"),
+        ("PUT", "/api/v1/athlete/i1/events/987654"),
+        ("DELETE", "/api/v1/athlete/i1/events/987654"),
+    ]
+    assert json.loads(seen[0].content) == {"name": "a"}
+    assert json.loads(seen[1].content) == {"name": "b"}
+
+
+def test_event_404_on_update_and_delete() -> None:
+    """Task 4.1 check."""
+    c = _event_client(lambda r: httpx.Response(404))
+    with pytest.raises(EventNotFound):
+        c.update_event("1", {})
+    with pytest.raises(EventNotFound):
+        c.delete_event("1")
+    with pytest.raises(IntervalsError) as e:
+        c.create_event({})
+    assert not isinstance(e.value, EventNotFound)
+
+
+def test_event_write_401_is_auth_error() -> None:
+    """Task 4.1 check."""
+    with pytest.raises(IntervalsAuthError):
+        _event_client(lambda r: httpx.Response(401)).create_event({})
+
+
+def test_rate_limited_during_push() -> None:
+    """spec: plan-push / Push requests follow the sync rules / Rate limited during push"""
+    replies = iter([httpx.Response(429), httpx.Response(200, json={"id": 5})])
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req.method)
+        return next(replies)
+
+    clock = FakeClock()
+    assert make(handler, clock).create_event({}) == "5"
+    assert seen == ["POST", "POST"] and 30.0 in clock.sleeps
+
+
+def test_failed_push_request_logged_without_key(caplog: pytest.LogCaptureFixture) -> None:
+    """spec: plan-push / Push requests follow the sync rules / Failed push request logged ..."""
+    c = _event_client(lambda r: httpx.Response(401))
+    with caplog.at_level(logging.DEBUG), pytest.raises(IntervalsAuthError) as e:
+        c.create_event({"name": "x"})
+    text = caplog.text + str(e.value)
+    assert "401" in text and "POST" in text
+    assert KEY not in text and "authorization" not in text.lower() and "Basic" not in text

@@ -8,7 +8,7 @@ from typing import Literal
 from sqlalchemy import ForeignKey, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.domain.sports import Base
+from app.domain.sports import Base, Sport
 from app.domain.training import UTCDateTime
 from app.domain.workout_text import Estimate
 
@@ -122,3 +122,71 @@ def projected_day_loads(
         if day >= today:
             out[day] = out.get(day, 0.0) + load
     return out
+
+
+INTERVALS_TYPE = {
+    "run": "Run",
+    "trail_run": "TrailRun",
+    "orienteering": "Run",  # so the watch gets a run workout
+    "ride": "Ride",
+    "indoor_ride": "VirtualRide",
+    "swim": "Swim",
+    "padel": "Padel",
+    "disc_golf": "Other",
+    "strength": "WeightTraining",
+    "mobility": "Yoga",
+    "other": "Other",
+}
+
+
+@dataclass(frozen=True)
+class Op:
+    kind: Literal["create", "update", "delete"]
+    workout_id: int
+
+
+def _changed(w: PlannedWorkout) -> bool:
+    return w.event_id is None or w.revision != w.pushed_revision
+
+
+def _in_week(d: dt.date | None, week_start: dt.date) -> bool:
+    return d is not None and week_start <= d <= week_start + dt.timedelta(days=6)
+
+
+def push_ops(rows: Iterable[PlannedWorkout], week_start: dt.date) -> list[Op]:
+    ops: list[Op] = []
+    for w in rows:
+        if w.deleted:
+            if _in_week(w.pushed_date, week_start):
+                ops.append(Op("delete", w.id))
+        elif _in_week(w.date, week_start) and _changed(w):
+            ops.append(Op("create" if w.event_id is None else "update", w.id))
+    return ops
+
+
+def week_push_state(
+    rows: Iterable[PlannedWorkout], week_start: dt.date
+) -> Literal["empty", "pushed", "not_pushed"]:
+    rows = list(rows)
+    if push_ops(rows, week_start):
+        return "not_pushed"
+    return (
+        "pushed" if any(not w.deleted and _in_week(w.date, week_start) for w in rows) else "empty"
+    )
+
+
+def event_body(w: PlannedWorkout, sport: Sport) -> dict[str, object]:
+    body: dict[str, object] = {
+        "category": "WORKOUT",
+        "start_date_local": f"{w.date}T00:00:00",
+        "type": INTERVALS_TYPE.get(w.sport_key, "Other"),
+        "name": w.name,
+        "description": w.description,
+        "indoor": sport.indoor,
+        "external_id": f"train-buddy-{w.id}",
+    }
+    if w.manual_duration_s is not None:
+        body["moving_time"] = w.manual_duration_s
+    if w.manual_load is not None:
+        body["icu_training_load"] = w.manual_load
+    return body

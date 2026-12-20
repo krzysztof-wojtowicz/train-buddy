@@ -78,6 +78,7 @@ A `threading.Lock` in the client guards the gap check, the request and `_last`, 
 
 ## Risks / Trade-offs
 
+- [A timeout on POST may have created the event remotely] → A retry can duplicate it. The duplicate is visible in intervals.icu and deletable by hand; `external_id` `train-buddy-<id>` identifies it.
 - [The `indoor` flag may not be what makes Zwift pick up a workout] → The field exists on Event; the manual check in task 6.2 confirms the workout appears in Zwift and on Garmin. If it does not, the fix is in `event_body` only, with no spec change for the flag beyond its scenario.
 - [Estimate differs from intervals.icu's own figure for the same text] → Shown as an estimate; the manual check compares a few workouts with the load intervals.icu shows after push. Manual values override it.
 - [Contract fixtures for events are built from the documented example, not recorded] → Task 6.2 records one real create response (then deletes the event) and replaces the hand-built fixture.

@@ -1,9 +1,12 @@
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+import httpx
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
 from app.api.load import ActivityRow, activity_rows
@@ -11,16 +14,21 @@ from app.domain.load import daily_series
 from app.domain.plan import (
     PlanActivity,
     PlannedWorkout,
+    PlanWeekPush,
     PlanWorkout,
     Status,
     effective,
+    event_body,
     match_day,
     projected_day_loads,
+    push_ops,
     status,
     totals,
+    week_push_state,
 )
 from app.domain.sports import Sport
 from app.domain.workout_text import Estimate, estimate
+from app.integrations.intervals import EventNotFound, IntervalsAuthError, IntervalsError
 
 router = APIRouter()
 
@@ -77,6 +85,8 @@ class Totals(BaseModel):
 
 class WeekOut(BaseModel):
     week_start: date
+    push_state: Literal["empty", "pushed", "not_pushed"]
+    pushed_at: datetime | None
     planned: Totals
     done: Totals
     days: list[PlanDay]
@@ -222,8 +232,11 @@ def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
     week_acts = [a for d in series for a in acts_by_day[d.date]]
     plan_s, plan_load = totals((w.duration_s, w.load) for ws in outs.values() for w in ws)
     done_s, done_load = totals((a.moving_s, a.load) for a in week_acts)
+    pushed = session.get(PlanWeekPush, monday)
     return WeekOut(
         week_start=monday,
+        push_state=week_push_state(_week_rows(session, monday), monday),
+        pushed_at=pushed.pushed_at if pushed else None,
         planned=Totals(moving_time_s=plan_s, load=plan_load),
         done=Totals(moving_time_s=done_s, load=done_load),
         days=[
@@ -240,3 +253,87 @@ def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
             for d in series
         ],
     )
+
+
+class FailedOp(BaseModel):
+    workout_id: int
+    name: str
+    detail: str
+
+
+class PushOut(BaseModel):
+    push_state: Literal["empty", "pushed", "not_pushed"]
+    pushed_at: datetime | None
+    failed: list[FailedOp]
+
+
+def _week_rows(s: Session, monday: date) -> list[PlannedWorkout]:
+    sunday = monday + timedelta(days=6)
+    return list(
+        s.scalars(
+            select(PlannedWorkout)
+            .where(
+                PlannedWorkout.date.between(monday, sunday)
+                | PlannedWorkout.pushed_date.between(monday, sunday)
+            )
+            .order_by(PlannedWorkout.id)
+        )
+    )
+
+
+@router.post("/plan/weeks/{monday}/push", response_model=PushOut)
+def push_week(monday: date, request: Request) -> PushOut:
+    if monday.weekday() != 0:
+        raise HTTPException(status_code=422, detail="Week must start on a Monday")
+    client = request.app.state.intervals
+    if client is None:
+        raise HTTPException(status_code=409, detail="Sync is not configured")
+    engine = request.app.state.engine
+    with Session(engine) as s:
+        ops = push_ops(_week_rows(s, monday), monday)
+    failed: list[FailedOp] = []
+    for op in ops:  # one short transaction per op: a failure keeps what was already sent
+        with Session(engine) as s, s.begin():
+            w = s.get(PlannedWorkout, op.workout_id)
+            if w is None:  # row vanished since push_ops
+                continue
+            try:
+                if op.kind == "delete":
+                    try:
+                        client.delete_event(w.event_id)
+                    except EventNotFound:
+                        pass  # already gone: the deletion counts as done
+                    s.delete(w)
+                    continue
+                body = event_body(w, s.get_one(Sport, w.sport_key))
+                if op.kind == "update":
+                    try:
+                        client.update_event(w.event_id, body)
+                    except EventNotFound:
+                        w.event_id = client.create_event(body)
+                else:
+                    w.event_id = client.create_event(body)
+                w.pushed_revision, w.pushed_date = w.revision, w.date
+            except IntervalsAuthError as e:
+                raise HTTPException(
+                    status_code=502, detail="intervals.icu rejected the credentials"
+                ) from e
+            except IntervalsError as e:
+                failed.append(FailedOp(workout_id=w.id, name=w.name, detail=str(e)))
+            except httpx.TransportError:  # message could carry the URL, so keep it generic
+                failed.append(
+                    FailedOp(workout_id=w.id, name=w.name, detail=f"{op.kind} -> network error")
+                )
+    with Session(engine) as s, s.begin():
+        if not failed:
+            now = datetime.now(UTC)
+            if (row := s.get(PlanWeekPush, monday)) is None:
+                s.add(PlanWeekPush(week_start=monday, pushed_at=now))
+            else:
+                row.pushed_at = now
+        pushed = s.get(PlanWeekPush, monday)
+        return PushOut(
+            push_state=week_push_state(_week_rows(s, monday), monday),
+            pushed_at=pushed.pushed_at if pushed else None,
+            failed=failed,
+        )

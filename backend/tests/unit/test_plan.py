@@ -4,14 +4,21 @@ import pytest
 
 from app.domain.load import daily_series
 from app.domain.plan import (
+    INTERVALS_TYPE,
+    Op,
     PlanActivity,
+    PlannedWorkout,
     PlanWorkout,
     effective,
+    event_body,
     match_day,
     projected_day_loads,
+    push_ops,
     status,
     totals,
+    week_push_state,
 )
+from app.domain.sports import Sport
 from app.domain.workout_text import Estimate
 
 T0 = datetime(2026, 12, 22, 8, tzinfo=UTC)
@@ -134,3 +141,93 @@ def test_past_week_equals_daily_series():
     start, end = date(2026, 12, 14), date(2026, 12, 20)
     got = projected_day_loads(loads, [(date(2026, 12, 21), 80)], date(2026, 12, 21))
     assert daily_series(got, start, end) == daily_series(loads, start, end)
+
+
+# --- weekly-planner 4.2: push rules ------------------------------------------------------
+
+
+MON = date(2026, 12, 21)
+NEXT = date(2026, 12, 28)
+
+
+def pw(id=1, d=date(2026, 12, 22), sport="run", pushed=True, **kw) -> PlannedWorkout:
+    base = dict(
+        id=id, date=d, sport_key=sport, name="n", description="", manual_duration_s=None,
+        manual_load=None, revision=1, event_id="e1" if pushed else None,
+        pushed_revision=1 if pushed else None, pushed_date=d if pushed else None, deleted=False,
+    )  # fmt: skip
+    return PlannedWorkout(**{**base, **kw})
+
+
+def sp(key: str, indoor: bool = False) -> Sport:
+    return Sport(key=key, name=key, family="x", has_gps=False, indoor=indoor)
+
+
+def test_indoor_ride_event():
+    """spec: plan-push / Event content / Indoor ride"""
+    w = pw(7, sport="indoor_ride", name="Sweet spot", description="- 10m Z2")
+    assert event_body(w, sp("indoor_ride", True)) == {
+        "category": "WORKOUT",
+        "start_date_local": "2026-12-22T00:00:00",
+        "type": "VirtualRide",
+        "name": "Sweet spot",
+        "description": "- 10m Z2",
+        "indoor": True,
+        "external_id": "train-buddy-7",
+    }
+
+
+def test_manual_values_sent():
+    """spec: plan-push / Event content / Manual values sent"""
+    body = event_body(pw(sport="padel", manual_duration_s=5400), sp("padel"))
+    assert body["type"] == "Padel" and body["moving_time"] == 5400
+    assert "icu_training_load" not in body
+
+
+def test_second_push_without_changes():
+    """spec: plan-push / Only changes are sent / Second push without changes"""
+    assert push_ops([pw()], MON) == []
+
+
+def test_moved_workout_updates():
+    """spec: plan-push / Only changes are sent / Moved workout"""
+    w = pw(d=date(2026, 12, 24), pushed_date=date(2026, 12, 22), revision=2)
+    assert push_ops([w], MON) == [Op("update", 1)]
+
+
+def test_deleted_workout_deletes():
+    """spec: plan-push / Only changes are sent / Deleted workout"""
+    assert push_ops([pw(deleted=True)], MON) == [Op("delete", 1)]
+
+
+def test_moved_to_another_week():
+    """spec: plan-push / Only changes are sent / Moved to another week"""
+    w = pw(d=date(2026, 12, 29), pushed_date=date(2026, 12, 22), revision=2)
+    assert push_ops([w], MON) == []
+    assert push_ops([w], NEXT) == [Op("update", 1)]
+
+
+def test_never_pushed_creates():
+    """Task 4.2 check."""
+    assert push_ops([pw(pushed=False)], MON) == [Op("create", 1)]
+
+
+def test_edit_after_push():
+    """spec: plan-push / Push state of a week / Edit after push"""
+    assert week_push_state([pw()], MON) == "pushed"
+    assert week_push_state([pw(revision=2)], MON) == "not_pushed"
+
+
+def test_deletion_pending():
+    """spec: plan-push / Push state of a week / Deletion pending"""
+    assert week_push_state([pw(deleted=True)], MON) == "not_pushed"
+    assert week_push_state([], MON) == "empty"
+
+
+def test_every_catalog_sport_has_an_intervals_type(client):
+    """Task 4.2 check."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    with Session(client.app.state.engine) as s:
+        assert set(s.scalars(select(Sport.key))) <= set(INTERVALS_TYPE)

@@ -1,0 +1,10 @@
+{
+  "id": 987654,
+  "start_date_local": "2026-12-22T00:00:00",
+  "category": "WORKOUT",
+  "type": "VirtualRide",
+  "name": "Sweet spot",
+  "description": "- 10m Z2",
+  "indoor": true,
+  "external_id": "train-buddy-1"
+}
