@@ -31,7 +31,7 @@
 
 - [ ] 6.1 Manual: run the dev stack against the synced database. Plan the current week with an indoor ride (structured text), a run, and a padel session with manual duration; check statuses against last days' activities, move a workout by dragging and by date, and open the Planner at 390 px width. Verify the manual scenario Phone viewport and that the projected end-of-week form looks plausible next to the Dashboard values
 - [ ] 6.2 Manual, with the user's go-ahead before the first write to intervals.icu: push that week, confirm the events in the intervals.icu calendar (type, indoor flag, text parsed into steps) and compare intervals.icu's load with the local estimate for the indoor ride; confirm the indoor ride reaches Zwift and the run reaches Garmin Connect; edit, move and delete one workout and push again, checking the calendar each time. Record one real create response with `scripts/record_intervals_fixtures.py`-style anonymisation into `tests/fixtures/intervals/event.json` (replacing the constructed one, contract tests still green). Note findings (indoor flag, estimate gap) in design Risks
-- [ ] 6.3 Run all quality gates from CLAUDE.md and `grep -rn "spec: training-plan\|spec: plan-push\|spec: planner" backend/tests frontend/src` to confirm every scenario in this change's specs has a test or is listed as manual. Verify: all gates pass and the traceability list is complete
+- [x] 6.3 Run all quality gates from CLAUDE.md and `grep -rn "spec: training-plan\|spec: plan-push\|spec: planner" backend/tests frontend/src` to confirm every scenario in this change's specs has a test or is listed as manual. Verify: all gates pass and the traceability list is complete
 
 ## Workflow follow-up
 

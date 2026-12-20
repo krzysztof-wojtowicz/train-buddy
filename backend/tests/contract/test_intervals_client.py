@@ -244,7 +244,9 @@ def test_rate_limited_during_push() -> None:
 
 
 def test_failed_push_request_logged_without_key(caplog: pytest.LogCaptureFixture) -> None:
-    """spec: plan-push / Push requests follow the sync rules / Failed push request logged ..."""
+    """spec: plan-push / Push requests follow the sync rules /
+    Failed push request logged without the key
+    """
     c = _event_client(lambda r: httpx.Response(401))
     with caplog.at_level(logging.DEBUG), pytest.raises(IntervalsAuthError) as e:
         c.create_event({"name": "x"})
