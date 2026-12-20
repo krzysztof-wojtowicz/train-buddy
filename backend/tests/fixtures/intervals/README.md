@@ -1,1 +1,1 @@
-`event.json` is constructed from the documented intervals.icu Event example, not recorded (replaced by a recording in task 6.2 of weekly-planner).
+`event.json` is constructed from the documented intervals.icu Event example, not recorded. The real push was verified manually in weekly-planner task 6.2; replace it with a recording when one is made.
