@@ -7,11 +7,11 @@
 
 ## 2. Shared components (spec: app-shell / Shared buttons, Shared single-choice toggle, Status messages, Typography)
 
-- [ ] 2.1 Implement `src/lib/ui/Button.svelte` (design D3). Verify with vitest component tests: each variant renders a native `<button>` carrying its variant (class or `data-variant`), default `type="button"`, rest props reach the element, Disabled button (disabled attribute set, click handler not called)
-- [ ] 2.2 Implement `src/lib/ui/Segmented.svelte` with `clearable` (design D3). Verify with vitest component tests: Pick a chart range (selected option `aria-pressed="true"`, others `false`, the group has an accessible name), clicking the selected option keeps it when not clearable and clears it to `null` when clearable
-- [ ] 2.3 Implement `src/lib/ui/Message.svelte` and `src/lib/ui/Icon.svelte` (design D3). Verify with vitest component tests: error renders `role="alert"`, success and warning render `role="status"`, each kind carries its kind class; every icon name renders an `<svg aria-hidden="true">` and `settings` is the gear
-- [ ] 2.4 Add `splitUnit` to `src/lib/locale.ts` and `src/lib/ui/Num.svelte` (design D2). Verify with vitest: `splitUnit("42.18 km")`, `"1:32:05"` (no unit), `"4:49 /km"`, `"218 W"`, `"-7"`; Num renders the number inside `.num` and the unit outside it
-- [ ] 2.5 Update `docs/engineering.md` Frontend section: controls come from `src/lib/ui/` (no page-local button, toggle or message CSS), numbers use `Num` / `.num`. Verify by reading the section
+- [x] 2.1 Implement `src/lib/ui/Button.svelte` (design D3). Verify with vitest component tests: each variant renders a native `<button>` carrying its variant (class or `data-variant`), default `type="button"`, rest props reach the element, Disabled button (disabled attribute set, click handler not called)
+- [x] 2.2 Implement `src/lib/ui/Segmented.svelte` with `clearable` (design D3). Verify with vitest component tests: Pick a chart range (selected option `aria-pressed="true"`, others `false`, the group has an accessible name), clicking the selected option keeps it when not clearable and clears it to `null` when clearable
+- [x] 2.3 Implement `src/lib/ui/Message.svelte` and `src/lib/ui/Icon.svelte` (design D3). Verify with vitest component tests: error renders `role="alert"`, success and warning render `role="status"`, each kind carries its kind class; every icon name renders an `<svg aria-hidden="true">` and `settings` is the gear
+- [x] 2.4 Add `splitUnit` to `src/lib/locale.ts` and `src/lib/ui/Num.svelte` (design D2). Verify with vitest: `splitUnit("42.18 km")`, `"1:32:05"` (no unit), `"4:49 /km"`, `"218 W"`, `"-7"`; Num renders the number inside `.num` and the unit outside it
+- [x] 2.5 Update `docs/engineering.md` Frontend section: controls come from `src/lib/ui/` (no page-local button, toggle or message CSS), numbers use `Num` / `.num`. Verify by reading the section
 
 ## 3. Navigation (spec: app-shell / Top-level navigation)
 

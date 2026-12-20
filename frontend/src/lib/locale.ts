@@ -72,3 +72,9 @@ export function formatWeekRange(mondayIso: string): string {
 // Calendar arithmetic on ISO dates in UTC, so it never drifts with DST or the browser's zone.
 export const addDays = (iso: string, n: number): string =>
 	new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// "42.18 km" -> ["42.18", "km"]; the number part is what gets the mono font.
+export function splitUnit(text: string): [string, string] {
+	const i = text.indexOf(' ');
+	return i < 0 ? [text, ''] : [text.slice(0, i), text.slice(i + 1)];
+}
