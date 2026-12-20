@@ -68,3 +68,7 @@ export function formatWeekRange(mondayIso: string): string {
 		? `${a.getUTCDate()}–${f(b, { day: 'numeric', month: 'short' })}`
 		: `${f(a, { day: 'numeric', month: 'short' })} – ${f(b, { day: 'numeric', month: 'short' })}`;
 }
+
+// Calendar arithmetic on ISO dates in UTC, so it never drifts with DST or the browser's zone.
+export const addDays = (iso: string, n: number): string =>
+	new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);

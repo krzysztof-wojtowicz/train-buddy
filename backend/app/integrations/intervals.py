@@ -1,6 +1,7 @@
 """intervals.icu API client: Basic auth, 1 request/s, retry with backoff. No DB access."""
 
 import logging
+import threading
 import time
 from collections.abc import Callable
 from datetime import date
@@ -33,6 +34,10 @@ class RetriesExhausted(IntervalsError):
 
 class NoRecording(IntervalsError):
     """404 on an activity file or streams (e.g. manual entries)."""
+
+
+class EventNotFound(IntervalsError):
+    """404 on updating or deleting a calendar event."""
 
 
 class _Payload(BaseModel):
@@ -74,6 +79,7 @@ class IntervalsClient:
         self._monotonic = monotonic
         self._sleep = sleep
         self._last: float | None = None
+        self._lock = threading.Lock()  # keeps the 1 s gap across the sync thread and pushes
 
     def close(self) -> None:
         self._http.close()
@@ -93,21 +99,43 @@ class IntervalsClient:
         r = self._get(f"/activity/{activity_id}/streams.json", missing=True, types=STREAM_TYPES)
         return [StreamPayload.model_validate(s) for s in r.json()]
 
+    def create_event(self, body: dict[str, Any]) -> str:
+        r = self._request("POST", f"{self._athlete}/events", json=body)
+        return str(r.json()["id"])
+
+    def update_event(self, event_id: str, body: dict[str, Any]) -> None:
+        self._request("PUT", f"{self._athlete}/events/{event_id}", json=body, missing=EventNotFound)
+
+    def delete_event(self, event_id: str) -> None:
+        self._request("DELETE", f"{self._athlete}/events/{event_id}", missing=EventNotFound)
+
     def _get(self, path: str, missing: bool = False, **params: str) -> httpx.Response:
+        return self._request("GET", path, params=params, missing=NoRecording if missing else None)
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: dict[str, Any] | None = None,
+        missing: type[IntervalsError] | None = None,
+        params: dict[str, str] | None = None,
+    ) -> httpx.Response:
         delay = BACKOFF_START_S
         retries = 0
         while True:
-            if self._last is not None:
-                self._sleep(max(0.0, self._last + MIN_GAP_S - self._monotonic()))
-            r = self._http.get(path, params=params)
-            self._last = self._monotonic()
+            with self._lock:
+                if self._last is not None:
+                    self._sleep(max(0.0, self._last + MIN_GAP_S - self._monotonic()))
+                r = self._http.request(method, path, params=params, json=json)
+                self._last = self._monotonic()
             status = r.status_code
             if status < 400:
                 return r
-            log.warning("intervals.icu request failed: GET %s -> %s", path, status)
+            log.warning("intervals.icu request failed: %s %s -> %s", method, path, status)
             if status == 429 or status >= 500:
                 if retries == MAX_RETRIES:
-                    raise RetriesExhausted(f"GET {path} -> {status}")
+                    raise RetriesExhausted(f"{method} {path} -> {status}")
                 retries += 1
                 # shortcut: Retry-After HTTP-date is not parsed and falls back to backoff
                 retry_after = r.headers.get("Retry-After")
@@ -118,7 +146,7 @@ class IntervalsClient:
                     delay = min(delay * 2, BACKOFF_CAP_S)
                 continue
             if status in (401, 403):
-                raise IntervalsAuthError(f"GET {path} -> {status}")
+                raise IntervalsAuthError(f"{method} {path} -> {status}")
             if status == 404 and missing:
-                raise NoRecording(f"GET {path} -> 404")
-            raise IntervalsError(f"GET {path} -> {status}")
+                raise missing(f"{method} {path} -> 404")
+            raise IntervalsError(f"{method} {path} -> {status}")

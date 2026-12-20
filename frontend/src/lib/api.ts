@@ -199,3 +199,96 @@ export const getLoadDaily = async (start: string, end: string): Promise<LoadDay[
 
 export const getLoadWeeks = async (until: string, count: number): Promise<LoadWeek[]> =>
 	json(await fetch(`/api/load/weeks?until=${until}&count=${count}`), 'load weeks');
+
+export type Estimate = { duration_s: number; load: number; complete: boolean };
+
+export type WorkoutIn = {
+	date: string;
+	sport_key: string;
+	name: string;
+	description: string;
+	manual_duration_s: number | null;
+	manual_load: number | null;
+};
+
+export type Workout = WorkoutIn & {
+	id: number;
+	estimate: Estimate | null;
+	duration_s: number | null;
+	load: number | null;
+	pushed: boolean;
+};
+
+export type ActivityRef = {
+	id: string;
+	name: string;
+	sport_key: string;
+	moving_time_s: number;
+	load: number;
+};
+
+export type WeekWorkout = Workout & {
+	status: 'planned' | 'done' | 'modified' | 'skipped';
+	activity: ActivityRef | null;
+};
+
+export type PlanDay = {
+	date: string;
+	ctl: number;
+	atl: number;
+	tsb: number;
+	projected: boolean;
+	workouts: WeekWorkout[];
+	unplanned: ActivityRef[];
+};
+
+export type PushState = 'empty' | 'pushed' | 'not_pushed';
+type Totals = { moving_time_s: number; load: number };
+
+export type PlanWeek = {
+	week_start: string;
+	push_state: PushState;
+	pushed_at: string | null;
+	planned: Totals;
+	done: Totals;
+	days: PlanDay[];
+};
+
+export type PushResult = {
+	push_state: PushState;
+	pushed_at: string | null;
+	failed: { workout_id: number; name: string; detail: string }[];
+};
+
+const send = (method: string, url: string, body?: unknown) =>
+	fetch(url, {
+		method,
+		headers: { 'Content-Type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+
+export const getPlanWeek = async (monday: string, today: string): Promise<PlanWeek> =>
+	json(await fetch(`/api/plan/weeks/${monday}?today=${today}`), 'plan week');
+
+export const createWorkout = async (body: WorkoutIn): Promise<Workout> =>
+	json(await send('POST', '/api/plan/workouts', body), 'create workout');
+
+export const updateWorkout = async (id: number, body: WorkoutIn): Promise<Workout> =>
+	json(await send('PUT', `/api/plan/workouts/${id}`, body), 'update workout');
+
+export async function deleteWorkout(id: number): Promise<void> {
+	const r = await send('DELETE', `/api/plan/workouts/${id}`);
+	if (!r.ok) throw new Error(`delete workout ${r.status}`);
+}
+
+export const estimateWorkout = async (description: string): Promise<Estimate | null> =>
+	json(await send('POST', '/api/plan/estimate', { description }), 'estimate');
+
+export async function pushWeek(monday: string): Promise<PushResult> {
+	const r = await send('POST', `/api/plan/weeks/${monday}/push`);
+	if (!r.ok) {
+		const d = ((await r.json().catch(() => ({}))) as { detail?: string }).detail;
+		throw new Error(d ?? `push ${r.status}`);
+	}
+	return (await r.json()) as PushResult;
+}
