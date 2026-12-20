@@ -7,8 +7,8 @@
 
 ## 2. Plan rules (spec: training-plan)
 
-- [ ] 2.1 Implement `effective`, `match_day`, `status` and week totals in `app/domain/plan.py` (design D3). Write the tests first. Verify with unit tests named after the scenarios Manual load overrides estimate, Manual duration for free text, Same day same family, Different family does not match, Two workouts two activities, Done within margin, Modified outside margin, Skipped in the past, Still planned today, Totals of a week, plus edge cases: exactly 20% off -> `done`, matched workout without effective duration -> `done`, same sport preferred over closer duration in the same family, one activity never fulfils two workouts
-- [ ] 2.2 Implement `projected_day_loads` (design D3) on top of `daily_series`. Verify with unit tests named after Rest of week projected, Done workout is not counted twice, Future week builds on plans before it, Past week (equals `daily_series` for the same days)
+- [x] 2.1 Implement `effective`, `match_day`, `status` and week totals in `app/domain/plan.py` (design D3). Write the tests first. Verify with unit tests named after the scenarios Manual load overrides estimate, Manual duration for free text, Same day same family, Different family does not match, Two workouts two activities, Done within margin, Modified outside margin, Skipped in the past, Still planned today, Totals of a week, plus edge cases: exactly 20% off -> `done`, matched workout without effective duration -> `done`, same sport preferred over closer duration in the same family, one activity never fulfils two workouts
+- [x] 2.2 Implement `projected_day_loads` (design D3) on top of `daily_series`. Verify with unit tests named after Rest of week projected, Done workout is not counted twice, Future week builds on plans before it, Past week (equals `daily_series` for the same days)
 
 ## 3. Plan API (spec: training-plan)
 
