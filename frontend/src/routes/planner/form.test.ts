@@ -59,7 +59,7 @@ test('estimate while typing', async () => {
 	flushSync();
 	expect(fetchMock).toHaveBeenCalledOnce();
 	expect(document.querySelector('.estimate')!.textContent).toMatch(
-		/10 min, load 4\s*\(estimate incomplete\)/
+		/10\s+min,\s+load\s+4\s*\(estimate incomplete\)/
 	);
 });
 
@@ -145,4 +145,21 @@ test('duplicate ignored headers each get a warning line', async () => {
 	await vi.advanceTimersByTimeAsync(300);
 	flushSync();
 	expect(document.querySelectorAll('.warning')).toHaveLength(2);
+});
+
+test('form buttons carry their variants', () => {
+	// spec: app-shell / Shared buttons / Same look on every screen, Destructive action
+	render({
+		id: 5,
+		date: '2026-12-24',
+		sport_key: 'ride',
+		name: 'x',
+		description: '',
+		manual_duration_s: null,
+		manual_load: null,
+		estimate: null
+	});
+	const v = (t: string) =>
+		[...document.querySelectorAll('button')].find((b) => b.textContent === t)!.dataset.variant;
+	expect([v('Save'), v('Cancel'), v('Delete')]).toEqual(['primary', 'secondary', 'danger']);
 });

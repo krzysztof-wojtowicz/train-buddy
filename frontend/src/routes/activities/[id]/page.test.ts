@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 const render = () => mounted.push(mount(Page, { target: document.body }));
-const text = () => document.body.textContent ?? '';
+const text = () => (document.body.textContent ?? '').replaceAll('\u00a0', ' ');
 const byText = (sel: string, t: string) =>
 	[...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.textContent?.trim() === t)!;
 const bodyOf = (method: string, url: string) =>
@@ -248,4 +248,38 @@ test('no load shown on the detail screen', async () => {
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Feedback'));
 	expect(text()).not.toContain('Load');
+});
+
+test('picking the selected RPE again clears it, Save is primary, Saved is a status', async () => {
+	// spec: app-shell / Shared single-choice toggle / Clear a selection
+	routes['GET /api/activities/a1'] = () =>
+		detail({ feedback: { ...detail().feedback, rpe: 6, rpe_origin: 'source' } });
+	routes['PUT /api/activities/a1/feedback'] = () => detail();
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Feedback'));
+	const six = byText('fieldset:first-of-type button', '6');
+	six.click();
+	await Promise.resolve();
+	expect(six.getAttribute('aria-pressed')).toBe('false');
+	// spec: app-shell / Shared buttons / Same look on every screen
+	expect(byText('button', 'Save').dataset.variant).toBe('primary');
+	// spec: app-shell / Status messages / Success message
+	byText('button', 'Save').click();
+	await vi.waitFor(() =>
+		expect(document.querySelector('[role=status]')!.textContent).toBe('Saved')
+	);
+});
+
+test('failed save is an alert', async () => {
+	// spec: app-shell / Status messages / Error message
+	routes['GET /api/activities/a1'] = () => detail();
+	routes['PUT /api/activities/a1/feedback'] = () => {
+		throw new Error('x');
+	};
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Feedback'));
+	byText('button', 'Save').click();
+	await vi.waitFor(() =>
+		expect(document.querySelector('[role=alert]')!.textContent).toBe('Could not save')
+	);
 });

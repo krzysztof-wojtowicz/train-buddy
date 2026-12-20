@@ -312,3 +312,10 @@ test('nothing planned shows seven empty days and a hint', async () => {
 	expect(days()).toHaveLength(7);
 	expect(text()).toContain('Add a workout');
 });
+
+test('push is primary, add is ghost', async () => {
+	// spec: app-shell / Shared buttons / Same look on every screen
+	await render();
+	expect(btn('Push').dataset.variant).toBe('primary');
+	expect(btn('Add workout').dataset.variant).toBe('ghost');
+});

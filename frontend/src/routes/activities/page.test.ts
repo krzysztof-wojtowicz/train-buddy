@@ -77,7 +77,7 @@ test('browse the list', async () => {
 	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
 	render();
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));
-	const text = entries()[0].textContent;
+	const text = entries()[0].textContent.replaceAll('\u00a0', ' ');
 	expect(text).toContain('20 Dec 2026');
 	expect(text).toContain('13:09');
 	expect(text).toContain('Act a');
@@ -177,4 +177,13 @@ test('no load shown in the list', async () => {
 	render();
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));
 	expect(entries()[0].textContent).not.toContain('Load');
+});
+
+test('numbers sit in .num with units outside', async () => {
+	// spec: app-shell / Typography / Numbers align in columns
+	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	const nums = [...entries()[0].querySelectorAll('.num')].map((n) => n.textContent);
+	expect(nums).toEqual(['28.7', '1', '24']);
 });

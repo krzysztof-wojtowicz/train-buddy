@@ -11,13 +11,16 @@
 		type Sport
 	} from '#lib/api.js';
 	import FitnessChart from '#lib/FitnessChart.svelte';
+	import Message from '#lib/ui/Message.svelte';
+	import Num from '#lib/ui/Num.svelte';
+	import Segmented from '#lib/ui/Segmented.svelte';
 	import WellnessChart from '#lib/WellnessChart.svelte';
 	import { formatDuration, formatWeekRange, isoDate } from '#lib/locale.js';
 
 	const RANGES = [
-		{ label: '6 weeks', days: 42 },
-		{ label: '3 months', days: 91 },
-		{ label: '1 year', days: 365 }
+		{ label: '6 weeks', value: 42 },
+		{ label: '3 months', value: 91 },
+		{ label: '1 year', value: 365 }
 	];
 
 	let rangeDays = $state(91);
@@ -92,32 +95,32 @@
 		</a>.
 	</p>
 {:else if failed}
-	<p role="alert">Could not load the dashboard.</p>
+	<Message kind="error">Could not load the dashboard.</Message>
 {:else if ready}
 	{#if today}
 		<dl class="current">
 			<div>
 				<dt>Fitness</dt>
-				<dd>{Math.round(today.ctl)}</dd>
+				<dd><Num value={String(Math.round(today.ctl))} /></dd>
 			</div>
 			<div>
 				<dt>Fatigue</dt>
-				<dd>{Math.round(today.atl)}</dd>
+				<dd><Num value={String(Math.round(today.atl))} /></dd>
 			</div>
 			<div>
 				<dt>Form</dt>
-				<dd>{Math.round(today.tsb)}</dd>
+				<dd><Num value={String(Math.round(today.tsb))} /></dd>
 			</div>
 		</dl>
 	{/if}
 
-	<div class="ranges">
-		{#each RANGES as r (r.days)}
-			<button aria-pressed={rangeDays === r.days} onclick={() => pick(r.days)}>{r.label}</button>
-		{/each}
-	</div>
+	<Segmented
+		label="Range"
+		options={RANGES}
+		bind:value={() => rangeDays, (n) => n !== null && void pick(n)}
+	/>
 
-	{#if rangeFailed}<p role="alert">Could not load this range.</p>{/if}
+	{#if rangeFailed}<Message kind="error">Could not load this range.</Message>{/if}
 
 	<FitnessChart {days} />
 
@@ -142,14 +145,14 @@
 			<li class:rest={w.sports.length === 0}>
 				<div class="row head">
 					<strong>{formatWeekRange(w.week_start)}</strong>
-					<span>{formatDuration(w.moving_time_s)}</span>
-					<span>{Math.round(w.load)}</span>
+					<span><Num value={formatDuration(w.moving_time_s)} /></span>
+					<span><Num value={String(Math.round(w.load))} /></span>
 				</div>
 				{#each w.sports as s (s.sport_key)}
 					<div class="row sport">
 						<span>{sportName(s.sport_key)}</span>
-						<span>{formatDuration(s.moving_time_s)}</span>
-						<span>{Math.round(s.load)}</span>
+						<span><Num value={formatDuration(s.moving_time_s)} /></span>
+						<span><Num value={String(Math.round(s.load))} /></span>
 						<span class="bar" style:--share="{w.load > 0 ? (s.load / w.load) * 100 : 0}%"></span>
 					</div>
 				{:else}
@@ -167,28 +170,12 @@
 		margin: 0 0 var(--space-3);
 	}
 	.current dt {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	.current dd {
 		margin: 0;
 		font-size: var(--text-xl);
-	}
-	.ranges {
-		display: flex;
-		gap: var(--space-2);
-		margin-bottom: var(--space-3);
-	}
-	.ranges button {
-		background: var(--surface);
-		color: var(--text);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		padding: var(--space-1) var(--space-3);
-	}
-	.ranges button[aria-pressed='true'] {
-		border-color: var(--accent);
-		color: var(--accent);
 	}
 	.weeks {
 		list-style: none;
@@ -212,18 +199,18 @@
 		text-align: right;
 	}
 	.cols {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 		padding: 0 calc(var(--space-3) + 1px) var(--space-1);
 	}
 	.rest {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 	.head {
 		padding-bottom: var(--space-1);
 	}
 	.sport {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	.bar {
@@ -237,7 +224,7 @@
 	}
 	.none {
 		margin: 0;
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 </style>

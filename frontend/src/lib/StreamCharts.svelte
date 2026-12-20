@@ -1,6 +1,7 @@
 <script lang="ts">
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import { axis, cursor, line } from './chart-style';
 	import { formatClock } from './locale';
 	import type { Series } from './streams';
 
@@ -20,8 +21,6 @@
 
 	$effect(() => {
 		const key = uPlot.sync('activity').key; // one shared cursor across all charts (design D8)
-		const muted = token('--text-muted');
-		const grid = { stroke: token('--border'), width: 1 };
 		const plots = series.map((s, i) => {
 			const pace = s.unit === 'min/km';
 			const fmt = (v: number | null) =>
@@ -30,24 +29,22 @@
 				{
 					width: wrap.clientWidth,
 					height: HEIGHT,
-					cursor: { sync: { key }, drag: { x: false, y: false } },
+					cursor: cursor({ sync: { key } }),
 					scales: {
 						x: { time: false },
 						// pace: faster at the top, and the range fits the data instead of starting at 0
 						y: pace ? { dir: -1, range: (_u, min, max) => [min, max] } : {}
 					},
 					axes: [
-						{ stroke: muted, grid, values: (_u, vals) => vals.map(formatClock) },
-						{ stroke: muted, grid, size: 50, values: (_u, vals) => vals.map(fmt) }
+						axis({ values: (_u, vals) => vals.map(formatClock) }),
+						axis({ size: 50, values: (_u, vals) => vals.map(fmt) })
 					],
 					series: [
 						{ label: 'Time', value: (_u, v) => (v == null ? '–' : formatClock(v)) },
-						{
+						line(token('--primary'), {
 							label: `${s.label} (${s.unit})`,
-							stroke: token('--accent'),
-							width: 1.5,
 							value: (_u, v) => fmt(v)
-						}
+						})
 					],
 					hooks: { setCursor: [(u) => oncursor(u.cursor.idx ?? null)] }
 				},
@@ -72,6 +69,6 @@
 
 <style>
 	.charts {
-		color: var(--text-muted);
+		color: var(--muted);
 	}
 </style>

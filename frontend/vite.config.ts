@@ -23,7 +23,7 @@ export default defineConfig({
 					name: 'server',
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{js,ts}'],
-					exclude: ['src/routes/**/*.test.ts']
+					exclude: ['src/routes/**/*.test.ts', 'src/lib/ui/**/*.test.ts']
 				}
 			},
 			{
@@ -32,7 +32,7 @@ export default defineConfig({
 				test: {
 					name: 'client',
 					environment: 'happy-dom',
-					include: ['src/routes/**/*.test.ts']
+					include: ['src/routes/**/*.test.ts', 'src/lib/ui/**/*.test.ts']
 				}
 			}
 		]

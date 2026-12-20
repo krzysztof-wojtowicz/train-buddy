@@ -20,9 +20,18 @@
 		formatPace,
 		formatSpeed
 	} from '#lib/locale.js';
+	import Button from '#lib/ui/Button.svelte';
+	import Message from '#lib/ui/Message.svelte';
+	import Num from '#lib/ui/Num.svelte';
+	import Segmented from '#lib/ui/Segmented.svelte';
 	import { chartSeries, positionAt, trackCoords, type Coord } from '#lib/streams.js';
 
 	const FEEL = ['Very poor', 'Poor', 'Normal', 'Good', 'Very good'];
+	const RPE_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
+		value: i + 1,
+		label: String(i + 1)
+	}));
+	const FEEL_OPTIONS = FEEL.map((title, i) => ({ value: i + 1, label: String(i + 1), title }));
 
 	let a = $state<ActivityDetail | null>(null);
 	let sports = $state<Sport[]>([]);
@@ -109,7 +118,7 @@
 		origin === 'source' && value === current;
 </script>
 
-{#if failed}<p class="error" role="alert">Could not load the activity</p>{/if}
+{#if failed}<Message kind="error">Could not load the activity</Message>{/if}
 
 {#if a}
 	<header>
@@ -126,34 +135,34 @@
 			<span class="muted">
 				Set manually ({a.external_type} maps to {sportName(a.mapped_sport_key)})
 			</span>
-			<button type="button" class="link" onclick={() => changeSport(null)}>
+			<Button variant="ghost" onclick={() => changeSport(null)}>
 				Reset to {sportName(a.mapped_sport_key)}
-			</button>
+			</Button>
 		{/if}
 	</header>
 
 	<dl>
 		{#if a.distance_m}<dt>Distance</dt>
-			<dd>{formatDistance(a.distance_m)}</dd>{/if}
+			<dd><Num value={formatDistance(a.distance_m)} /></dd>{/if}
 		{#if a.moving_time_s}<dt>Moving time</dt>
-			<dd>{formatDuration(a.moving_time_s)}</dd>{/if}
+			<dd><Num value={formatDuration(a.moving_time_s)} /></dd>{/if}
 		{#if a.elapsed_time_s}<dt>Elapsed time</dt>
-			<dd>{formatDuration(a.elapsed_time_s)}</dd>{/if}
+			<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>{/if}
 		{#if a.distance_m && a.moving_time_s}
 			{@const mps = a.distance_m / a.moving_time_s}
 			{#if family === 'run'}<dt>Pace</dt>
-				<dd>{formatPace(mps)}</dd>
+				<dd><Num value={formatPace(mps)} /></dd>
 			{:else}<dt>Speed</dt>
-				<dd>{formatSpeed(mps)}</dd>{/if}
+				<dd><Num value={formatSpeed(mps)} /></dd>{/if}
 		{/if}
 		{#if a.elevation_gain_m}<dt>Elevation gain</dt>
-			<dd>{formatElevation(a.elevation_gain_m)}</dd>{/if}
+			<dd><Num value={formatElevation(a.elevation_gain_m)} /></dd>{/if}
 		{#if a.avg_hr}<dt>Avg heart rate</dt>
-			<dd>{Math.round(a.avg_hr)} bpm</dd>{/if}
+			<dd><Num value={`${Math.round(a.avg_hr)} bpm`} /></dd>{/if}
 		{#if a.max_hr}<dt>Max heart rate</dt>
-			<dd>{Math.round(a.max_hr)} bpm</dd>{/if}
+			<dd><Num value={`${Math.round(a.max_hr)} bpm`} /></dd>{/if}
 		{#if a.avg_power_w}<dt>Avg power</dt>
-			<dd>{Math.round(a.avg_power_w)} W</dd>{/if}
+			<dd><Num value={`${Math.round(a.avg_power_w)} W`} /></dd>{/if}
 	</dl>
 
 	<form onsubmit={(e) => (e.preventDefault(), void save())}>
@@ -165,16 +174,7 @@
 						from intervals.icu
 					</span>{/if}
 			</legend>
-			{#each { length: 10 }, i (i)}
-				<button
-					type="button"
-					class="pick"
-					aria-pressed={rpe === i + 1}
-					onclick={() => (rpe = rpe === i + 1 ? null : i + 1)}
-				>
-					{i + 1}
-				</button>
-			{/each}
+			<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
 		</fieldset>
 		<fieldset>
 			<legend>
@@ -183,26 +183,16 @@
 						from intervals.icu
 					</span>{/if}
 			</legend>
-			{#each FEEL as label, i (label)}
-				<button
-					type="button"
-					class="pick"
-					aria-pressed={feel === i + 1}
-					title={label}
-					onclick={() => (feel = feel === i + 1 ? null : i + 1)}
-				>
-					{i + 1}
-				</button>
-			{/each}
+			<Segmented label="Feel" options={FEEL_OPTIONS} bind:value={feel} clearable />
 			{#if feel}<span class="muted">{FEEL[feel - 1]}</span>{/if}
 		</fieldset>
 		<label class="comment">
 			Comment
 			<textarea bind:value={comment} maxlength="2000" rows="3"></textarea>
 		</label>
-		<button type="submit" class="primary" disabled={saveState === 'saving'}>Save</button>
-		{#if saveState === 'saved'}<span class="muted" role="status">Saved</span>{/if}
-		{#if saveState === 'failed'}<span class="error" role="alert">Could not save</span>{/if}
+		<Button type="submit" variant="primary" disabled={saveState === 'saving'}>Save</Button>
+		{#if saveState === 'saved'}<Message kind="success">Saved</Message>{/if}
+		{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
 	</form>
 
 	{#if !a.has_streams}
@@ -237,26 +227,17 @@
 		margin: 0;
 	}
 	.muted {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	.error {
-		color: var(--danger);
-	}
 	select,
-	textarea,
-	button {
+	textarea {
 		padding: var(--space-1) var(--space-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--text);
 		font: inherit;
-	}
-	.link {
-		border: 0;
-		background: none;
-		color: var(--accent);
 	}
 	dl {
 		display: grid;
@@ -265,7 +246,7 @@
 		margin: var(--space-3) 0;
 	}
 	dt {
-		color: var(--text-muted);
+		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	dd {
@@ -288,22 +269,8 @@
 	legend {
 		margin-bottom: var(--space-1);
 	}
-	.pick {
-		min-width: 2.25rem;
-	}
-	.pick[aria-pressed='true'] {
-		border-color: var(--accent);
-		color: var(--accent);
-		font-weight: 600;
-	}
 	.comment {
 		display: grid;
 		gap: var(--space-1);
-	}
-	.primary {
-		justify-self: start;
-		border-color: var(--accent);
-		color: var(--accent);
-		font-weight: 600;
 	}
 </style>

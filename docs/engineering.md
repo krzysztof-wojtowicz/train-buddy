@@ -21,6 +21,7 @@ Read this before writing code or tests. Keep it short. Rules that are not follow
 - TypeScript strict. Styles come from `src/lib/tokens.css` variables only; no hardcoded colors.
 - Keep the minimalism: one primary action per screen, no decorative elements, English copy.
 - API access goes through one typed client module in `src/lib/api.ts`.
+- Controls come from `src/lib/ui/` (`Button`, `Segmented`, `Message`, `Icon`); no page-local button, toggle or message CSS. Numbers use `Num` / the `.num` class.
 
 ## Testing strategy
 | Level | Where | What | Tooling |
