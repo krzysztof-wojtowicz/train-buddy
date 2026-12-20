@@ -16,6 +16,7 @@ class Estimate:
     duration_s: int
     load: int
     complete: bool
+    ignored_repeats: tuple[str, ...] = ()
 
 
 def _duration(token: str) -> int | None:
@@ -38,10 +39,16 @@ def _intensity(token: str) -> float | None:
 def estimate(description: str) -> Estimate | None:
     """None when the text has no step line. Load only counts steps with duration and target."""
     seconds, load, complete, steps, repeat = 0, 0.0, True, 0, 1
+    ignored: list[str] = []
+    block_start = True  # intervals.icu applies a repeat header only at the start of a block
     for line in description.splitlines():
+        starts_block, block_start = block_start, not line.strip()
         line = line.strip()
         if m := _REPEAT.fullmatch(line):
-            repeat = int(m[1])
+            if starts_block:
+                repeat = int(m[1])
+            else:
+                ignored.append(line)
             continue
         if not line.startswith("-"):
             repeat = 1  # a blank or free-text line ends the repeat block
@@ -57,4 +64,4 @@ def estimate(description: str) -> Estimate | None:
         seconds += duration * repeat
         if intensity is not None:
             load += duration / 3600 * intensity**2 * 100 * repeat
-    return Estimate(seconds, round(load), complete) if steps else None
+    return Estimate(seconds, round(load), complete, tuple(ignored)) if steps else None

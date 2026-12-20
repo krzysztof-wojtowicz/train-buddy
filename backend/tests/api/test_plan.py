@@ -108,9 +108,18 @@ def test_unknown_workout(client: TestClient) -> None:
 def test_preview_while_typing(client: TestClient) -> None:
     """spec: training-plan / Estimate preview / Preview while typing"""
     r = client.post("/api/plan/estimate", json={"description": "- 1h Z2"})
-    assert r.json() == {"duration_s": 3600, "load": 42, "complete": True}
+    assert r.json() == {"duration_s": 3600, "load": 42, "complete": True, "ignored_repeats": []}
     assert count(client) == 0
     assert client.post("/api/plan/estimate", json={"description": "free text"}).json() is None
+
+
+def test_ignored_repeats_in_preview_and_week(client: TestClient) -> None:
+    """spec: training-plan / Repeat headers start a block / Repeat header inside a block"""
+    text = "- 10m Z2\n3x\n- 4m 95%"
+    r = client.post("/api/plan/estimate", json={"description": text})
+    assert r.json()["ignored_repeats"] == ["3x"]
+    add(client, description=text)
+    assert week(client)["days"][1]["workouts"][0]["estimate"]["ignored_repeats"] == ["3x"]
 
 
 # --- 3.2 week view ---------------------------------------------------------------------
