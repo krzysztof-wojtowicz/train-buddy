@@ -53,3 +53,7 @@ export function formatClock(s: number): string {
 	const ss = String(t % 60).padStart(2, '0');
 	return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
 }
+
+// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
+export const isoDate = (d: Date): string =>
+	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

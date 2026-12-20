@@ -81,3 +81,10 @@ test.each([
 	// spec: activity-log / Stream charts synchronized with the map / Charts of available channels (axes)
 	expect(formatClock(s)).toBe(out);
 });
+
+test('isoDate uses the local date, not UTC', async () => {
+	// spec: dashboard / Default range (local today)
+	const { isoDate } = await import('./locale');
+	expect(isoDate(new Date(2026, 11, 20, 23, 30))).toBe('2026-12-20');
+	expect(isoDate(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
+});

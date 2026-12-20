@@ -32,3 +32,11 @@ test('dark theme is the default appearance', () => {
 	const layout = readFileSync(new URL('../routes/+layout.svelte', import.meta.url), 'utf8');
 	expect(layout).toContain("import '#lib/tokens.css'");
 });
+
+test.each(['chart-fitness', 'chart-fatigue', 'chart-form', 'chart-load'])(
+	'contrast: %s on base background is >= 3:1',
+	(name) => {
+		// spec: dashboard / Fitness chart (graphical elements, 3:1)
+		expect(contrast(token(name), token('bg'))).toBeGreaterThanOrEqual(3);
+	}
+);

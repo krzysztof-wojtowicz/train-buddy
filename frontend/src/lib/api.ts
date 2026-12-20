@@ -175,3 +175,27 @@ export const saveFeedback = async (id: string, body: FeedbackIn): Promise<Activi
 
 export const setSport = async (id: string, sport_key: string | null): Promise<ActivityDetail> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/sport`, { sport_key }), 'sport');
+
+export type LoadDay = {
+	date: string;
+	load: number;
+	ctl: number;
+	atl: number;
+	tsb: number;
+	hrv: number | null;
+	resting_hr: number | null;
+	sleep_s: number | null;
+};
+
+export type LoadWeek = {
+	week_start: string;
+	moving_time_s: number;
+	load: number;
+	sports: { sport_key: string; moving_time_s: number; load: number }[];
+};
+
+export const getLoadDaily = async (start: string, end: string): Promise<LoadDay[]> =>
+	json(await fetch(`/api/load/daily?start=${start}&end=${end}`), 'load daily');
+
+export const getLoadWeeks = async (until: string, count: number): Promise<LoadWeek[]> =>
+	json(await fetch(`/api/load/weeks?until=${until}&count=${count}`), 'load weeks');

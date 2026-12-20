@@ -45,3 +45,15 @@ test('errors are thrown', async () => {
 	vi.stubGlobal('fetch', () => Promise.resolve({ ok: false, status: 404 }));
 	await expect(getActivity('x')).rejects.toThrow('activity 404');
 });
+
+test('load requests', async () => {
+	// spec: dashboard / Default range (client URLs)
+	const { getLoadDaily, getLoadWeeks } = await import('./api');
+	const f = stub();
+	await getLoadDaily('2026-09-20', '2026-12-20');
+	await getLoadWeeks('2026-12-20', 8);
+	expect(calls(f).map((c) => c[0])).toEqual([
+		'/api/load/daily?start=2026-09-20&end=2026-12-20',
+		'/api/load/weeks?until=2026-12-20&count=8'
+	]);
+});
