@@ -105,6 +105,11 @@
 				Estimate: {formatDuration(estimate.duration_s)}, load {estimate.load}{#if !estimate.complete}
 					(estimate incomplete){/if}
 			</p>
+			{#each estimate.ignored_repeats as header, i (i)}
+				<p class="warning">
+					"{header}" is ignored: add a blank line before it so intervals.icu repeats the block.
+				</p>
+			{/each}
 		{/if}
 		<label>Duration (min, optional) <input type="number" min="1" bind:value={f.minutes} /></label>
 		<label>Load (optional) <input type="number" min="0" bind:value={f.load} /></label>
@@ -147,6 +152,7 @@
 		font-family: ui-monospace, monospace;
 	}
 	.estimate,
+	.warning,
 	.error {
 		margin: 0;
 		font-size: var(--text-sm);
@@ -154,6 +160,7 @@
 	.estimate {
 		color: var(--text-muted);
 	}
+	.warning,
 	.error,
 	.danger {
 		color: var(--danger);

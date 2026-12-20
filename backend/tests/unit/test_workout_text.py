@@ -2,12 +2,29 @@ import pytest
 
 from app.domain.workout_text import ZONE_IF, Estimate, estimate
 
-REPEATS = "- 10m Z2\n3x\n- 4m 95%\n- 2m 55%\n\n- 10m 50%"
+REPEATS = "- 10m Z2\n\n3x\n- 4m 95%\n- 2m 55%\n\n- 10m 50%"
 
 
 def test_steps_with_repeats() -> None:
     """spec: training-plan / Estimate from workout text / Steps with repeats"""
     assert estimate(REPEATS) == Estimate(2280, 32, True)
+
+
+def test_repeat_header_inside_a_block() -> None:
+    """spec: training-plan / Repeat headers start a block / Repeat header inside a block"""
+    assert estimate(REPEATS.replace("\n\n3x", "\n3x")) == Estimate(1560, 18, True, ("3x",))
+
+
+def test_header_after_a_blank_line() -> None:
+    """spec: training-plan / Repeat headers start a block / Header after a blank line"""
+    e = estimate(REPEATS)
+    assert e is not None
+    assert (e.duration_s, e.ignored_repeats) == (2280, ())
+
+
+def test_header_after_free_text() -> None:
+    """spec: training-plan / Repeat headers start a block / Header after free text"""
+    assert estimate("Warm up well\n2x\n- 5m Z3") == Estimate(300, 5, True, ("2x",))
 
 
 def test_percentage_range() -> None:

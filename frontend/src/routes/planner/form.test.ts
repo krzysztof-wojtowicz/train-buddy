@@ -3,12 +3,15 @@ import { flushSync, mount, unmount } from 'svelte';
 import WorkoutForm from '#lib/WorkoutForm.svelte';
 
 const SPORTS = [{ key: 'ride', name: 'Ride', family: 'ride', has_gps: true, indoor: false }];
+let ignored: string[] = [];
 const fetchMock = vi.fn((_u: string, init?: RequestInit) =>
 	Promise.resolve({
 		ok: true,
 		json: () =>
 			Promise.resolve(
-				_u === '/api/plan/estimate' ? { duration_s: 600, load: 4, complete: false } : {}
+				_u === '/api/plan/estimate'
+					? { duration_s: 600, load: 4, complete: false, ignored_repeats: ignored }
+					: {}
 			),
 		init
 	})
@@ -25,6 +28,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	ignored = [];
 	fetchMock.mockClear();
 	onsaved.mockClear();
 });
@@ -112,4 +116,33 @@ test('manual load 0 is sent as 0, not null', async () => {
 		manual_load: 0,
 		manual_duration_s: null
 	});
+});
+
+test('ignored repeat warned', async () => {
+	// spec: planner / Add and edit workouts / Ignored repeat warned
+	ignored = ['3x'];
+	render();
+	type(document.querySelector('textarea')!, '- 10m Z2\n3x\n- 4m 95%');
+	await vi.advanceTimersByTimeAsync(300);
+	flushSync();
+	expect(document.querySelector('.warning')!.textContent).toMatch(/"3x" is ignored.*blank line/);
+});
+
+test('no warning without ignored repeats', async () => {
+	// plain check, no spec scenario
+	render();
+	type(document.querySelector('textarea')!, '- 10m Z1');
+	await vi.advanceTimersByTimeAsync(300);
+	flushSync();
+	expect(document.querySelector('.warning')).toBeNull();
+});
+
+test('duplicate ignored headers each get a warning line', async () => {
+	// spec: planner / Add and edit workouts / Ignored repeat warned
+	ignored = ['3x', '3x'];
+	render();
+	type(document.querySelector('textarea')!, '- 10m Z2\n3x\n- 4m 95%\n3x\n- 4m 95%');
+	await vi.advanceTimersByTimeAsync(300);
+	flushSync();
+	expect(document.querySelectorAll('.warning')).toHaveLength(2);
 });

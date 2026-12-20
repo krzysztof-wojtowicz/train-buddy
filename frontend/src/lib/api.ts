@@ -200,7 +200,12 @@ export const getLoadDaily = async (start: string, end: string): Promise<LoadDay[
 export const getLoadWeeks = async (until: string, count: number): Promise<LoadWeek[]> =>
 	json(await fetch(`/api/load/weeks?until=${until}&count=${count}`), 'load weeks');
 
-export type Estimate = { duration_s: number; load: number; complete: boolean };
+export type Estimate = {
+	duration_s: number;
+	load: number;
+	complete: boolean;
+	ignored_repeats: string[];
+};
 
 export type WorkoutIn = {
 	date: string;
