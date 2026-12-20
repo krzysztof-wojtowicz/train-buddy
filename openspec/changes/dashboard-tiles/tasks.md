@@ -12,8 +12,8 @@
 
 ## 3. Integration check
 
-- [ ] 3.1 Run all frontend gates (`npm run check && npm run lint && npm run test -- --run`) and `npm run build`, confirm the backend is untouched (`git diff --stat main -- backend` is empty). Verify with the command output
-- [ ] 3.2 Visual check in a browser on real data, desktop and 390 px: Phone viewport (three tiles in one row, wellness cards stacked, no horizontal scroll), Desktop wellness row, zone color readable, sport colors match the legend. Verify by listing each manual scenario as checked in the group report
+- [x] 3.1 Run all frontend gates (`npm run check && npm run lint && npm run test -- --run`) and `npm run build`, confirm the backend is untouched (`git diff --stat main -- backend` is empty). Verify with the command output
+- [x] 3.2 Visual check in a browser on real data, desktop and 390 px: Phone viewport (three tiles in one row, wellness cards stacked, no horizontal scroll), Desktop wellness row, zone color readable, sport colors match the legend. Verify by listing each manual scenario as checked in the group report
 
 ## Workflow follow-up
 
