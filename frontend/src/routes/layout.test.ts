@@ -1,0 +1,56 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+
+const url = vi.hoisted(() => ({ current: new URL('http://x/activities') }));
+vi.mock('$app/state', () => ({
+	page: {
+		get url() {
+			return url.current;
+		}
+	}
+}));
+
+import Layout from './+layout.svelte';
+
+let app: object | undefined;
+afterEach(() => {
+	if (app) void unmount(app);
+	app = undefined;
+	document.body.innerHTML = '';
+});
+const render = () => {
+	const children = createRawSnippet(() => ({ render: () => '<span>page</span>' }));
+	app = mount(Layout, {
+		target: document.body,
+		props: { children, data: {}, params: {} } as never
+	});
+	flushSync();
+};
+
+test('destinations have icons and labels', () => {
+	// spec: app-shell / Top-level navigation / Destinations have icons and labels
+	render();
+	const links = [...document.querySelectorAll('nav a')];
+	expect(links.map((a) => a.textContent?.trim())).toEqual([
+		'Dashboard',
+		'Activities',
+		'Planner',
+		'Settings'
+	]);
+	for (const a of links) expect(a.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+	expect(links[3].querySelector('svg')!.dataset.icon).toBe('settings');
+});
+
+test('navigation marks the current section', () => {
+	// spec: app-shell / Top-level navigation / Navigate between sections
+	render();
+	const current = document.querySelectorAll('nav a[aria-current="page"]');
+	expect(current).toHaveLength(1);
+	expect(current[0].textContent).toContain('Activities');
+});
+
+test('wordmark is rendered inside the navigation', () => {
+	// spec: app-shell / Top-level navigation / Wordmark on desktop
+	render();
+	expect(document.querySelector('nav .wordmark')!.textContent).toBe('train_buddy');
+});

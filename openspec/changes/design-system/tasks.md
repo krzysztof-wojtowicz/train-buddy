@@ -15,7 +15,7 @@
 
 ## 3. Navigation (spec: app-shell / Top-level navigation)
 
-- [ ] 3.1 Add icons to the nav links and the `train_buddy` wordmark to the sidebar in `+layout.svelte`, restyle sidebar and bottom bar (design D5). Verify with vitest layout tests: Destinations have icons and labels (four links, each with an `aria-hidden` svg and its label, Settings shows the gear), the wordmark is rendered inside the navigation, Navigate between sections (existing active-link test stays green). Wordmark on desktop is `manual: app-shell / Top-level navigation / Wordmark on desktop`, checked in 6.2
+- [x] 3.1 Add icons to the nav links and the `train_buddy` wordmark to the sidebar in `+layout.svelte`, restyle sidebar and bottom bar (design D5). Verify with vitest layout tests: Destinations have icons and labels (four links, each with an `aria-hidden` svg and its label, Settings shows the gear), the wordmark is rendered inside the navigation, Navigate between sections (existing active-link test stays green). Wordmark on desktop is `manual: app-shell / Top-level navigation / Wordmark on desktop`, checked in 6.2
 
 ## 4. Screen migration (spec: app-shell / Shared buttons, Shared single-choice toggle, Status messages, Typography)
 

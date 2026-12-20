@@ -4,6 +4,7 @@
 	import '#lib/tokens.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import Offline from '#lib/Offline.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { LayoutProps } from './$types';
@@ -11,10 +12,10 @@
 	let { children }: LayoutProps = $props();
 
 	const links = [
-		{ href: '/', label: 'Dashboard' },
-		{ href: '/activities', label: 'Activities' },
-		{ href: '/planner', label: 'Planner' },
-		{ href: '/settings', label: 'Settings' }
+		{ href: '/', label: 'Dashboard', icon: 'dashboard' },
+		{ href: '/activities', label: 'Activities', icon: 'activities' },
+		{ href: '/planner', label: 'Planner', icon: 'planner' },
+		{ href: '/settings', label: 'Settings', icon: 'settings' }
 	] as const;
 	const active = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
@@ -33,8 +34,11 @@
 
 <Offline />
 <nav aria-label="Main">
-	{#each links as { href, label } (href)}
-		<a href={resolve(href)} aria-current={active(href) ? 'page' : undefined}>{label}</a>
+	<span class="wordmark">train<span>_</span>buddy</span>
+	{#each links as { href, label, icon } (href)}
+		<a href={resolve(href)} aria-current={active(href) ? 'page' : undefined}>
+			<Icon name={icon} />{label}
+		</a>
 	{/each}
 </nav>
 <main>{@render children()}</main>
@@ -48,11 +52,16 @@
 		background: var(--surface);
 		border-top: 1px solid var(--border);
 	}
+	.wordmark {
+		display: none;
+	}
 	nav a {
 		flex: 1;
 		display: flex;
+		flex-direction: column;
 		align-items: center;
 		justify-content: center;
+		gap: var(--space-1);
 		color: var(--muted);
 		text-decoration: none;
 		font-size: var(--text-sm);
@@ -75,15 +84,30 @@
 			border-top: 0;
 			border-right: 1px solid var(--border);
 		}
+		.wordmark {
+			display: block;
+			padding: var(--space-2) var(--space-3) var(--space-3);
+			font-weight: 600;
+			font-size: var(--text-lg);
+		}
+		.wordmark span {
+			color: var(--primary);
+		}
 		nav a {
 			flex: none;
+			flex-direction: row;
+			gap: var(--space-2);
 			justify-content: flex-start;
 			padding: var(--space-2) var(--space-3);
 			border-radius: var(--radius);
 			font-size: var(--text-md);
 		}
 		nav a[aria-current='page'] {
-			background: var(--bg);
+			background: var(--surface-2);
+			color: var(--text);
+		}
+		nav a[aria-current='page'] :global(svg) {
+			color: var(--primary);
 		}
 		main {
 			margin-left: var(--nav-width);
