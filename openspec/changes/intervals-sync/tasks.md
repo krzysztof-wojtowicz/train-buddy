@@ -38,5 +38,5 @@
 
 ## 7. Real data check
 
-- [ ] 7.1 Manual (user + agent): set real credentials in `backend/.env`, start the dev stack, watch the initial sync finish in Settings and the backfill progress, and run the backup script while the backfill runs. Verify that activity and wellness counts match intervals.icu for the last 90 days and that `PRAGMA integrity_check` on the backup returns `ok`
-- [ ] 7.2 Read the unmapped types from `GET /api/sport-mappings`, confirm the intervals.icu names for padel, disc golf and orienteering, and add a migration that inserts them as defaults and updates only `auto` rows (design D11). Verify with pytest that the new defaults resolve to the right sports and that a user override survives the migration
+- [x] 7.1 Manual (user + agent): set real credentials in `backend/.env`, start the dev stack, watch the initial sync finish in Settings and the backfill progress, and run the backup script while the backfill runs. Verify that activity and wellness counts match intervals.icu for the last 90 days and that `PRAGMA integrity_check` on the backup returns `ok`
+- [x] 7.2 Read the unmapped types from `GET /api/sport-mappings`, confirm the intervals.icu names for padel, disc golf and orienteering, and add a migration that inserts them as defaults and updates only `auto` rows (design D11). Verify with pytest that the new defaults resolve to the right sports and that a user override survives the migration

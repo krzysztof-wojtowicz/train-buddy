@@ -94,6 +94,8 @@ A daemon thread started in the lifespan only when sync is configured, stopped on
 ### D11. Missing sport mappings
 After the first real sync the unmapped types appear as `auto` rows (`GET /api/sport-mappings`). Their names for padel, disc golf and orienteering are confirmed then and added by a migration that inserts defaults and updates only `auto` rows, never user overrides.
 
+Confirmed from the first real sync: padel arrives as `Padel` and disc golf as `Golf` (all real Golf activities are disc golf), both mapped by migration 0004. Orienteering has no intervals.icu type: it arrives as `Run` or `TrailRun` and gets no mapping. It needs a per-activity manual sport override, planned for `activity-log`. `Hike`, `Walk` and `IceSkate` stay `auto` -> `other` (no catalog sport fits).
+
 ## Risks / Trade-offs
 
 - [intervals.icu payload shapes differ from the assumptions above] → Record real fixtures first (task 1) and model only the fields used; unknown fields are ignored, and the full payload is kept in `raw_json`.
@@ -109,5 +111,5 @@ Additive migrations only (new tables, new mapping rows). On first start with cre
 
 ## Open Questions
 
-- Exact intervals.icu type names for padel, disc golf and orienteering. Answered from the first real sync (D11); does not change specs or tasks.
-- Whether disc golf or orienteering share a generic type with other sports (see Risks).
+- Exact intervals.icu type names for padel, disc golf and orienteering. Answered (D11): `Padel`, `Golf`, and orienteering has no type of its own.
+- Orienteering shares `Run`/`TrailRun` with plain runs; resolved later by the per-activity override in `activity-log` (see D11).
