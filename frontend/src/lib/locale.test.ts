@@ -81,3 +81,19 @@ test.each([
 	// spec: activity-log / Stream charts synchronized with the map / Charts of available channels (axes)
 	expect(formatClock(s)).toBe(out);
 });
+
+test('isoDate uses the local date, not UTC', async () => {
+	// spec: dashboard / Default range (local today)
+	const { isoDate } = await import('./locale');
+	expect(isoDate(new Date(2026, 11, 20, 23, 30))).toBe('2026-12-20');
+	expect(isoDate(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
+});
+
+test('formatWeekRange', async () => {
+	// spec: dashboard / Weekly totals by sport / Recent weeks listed
+	const { formatWeekRange } = await import('./locale');
+	expect(formatWeekRange('2026-12-14')).toBe('14–20 Dec');
+	expect(formatWeekRange('2026-12-28')).toBe('28 Dec – 3 Jan');
+	expect(formatWeekRange('2026-03-30')).toBe('30 Mar – 5 Apr');
+	expect(formatWeekRange('2024-02-26')).toBe('26 Feb – 3 Mar'); // leap year
+});

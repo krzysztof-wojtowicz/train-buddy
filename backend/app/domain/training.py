@@ -72,6 +72,8 @@ class Activity(Base):
     avg_power_w: Mapped[float | None]
     source_rpe: Mapped[int | None]
     source_feel: Mapped[int | None]
+    source_load: Mapped[float | None]
+    source_load_method: Mapped[str | None]
     raw_json: Mapped[str]
     detail_status: Mapped[str] = mapped_column(default="pending")
     detail_attempts: Mapped[int] = mapped_column(default=0)
@@ -172,7 +174,19 @@ def decode_channel(channel: str, blob: bytes) -> Sequence[float]:
 # Normalizers: payload in, plain values out.
 
 
+def _source_load(payload: Mapping[str, Any]) -> tuple[float | None, str | None]:
+    """intervals.icu load as delivered (0 included) and the sub-load it equals (design D1)."""
+    load = payload.get("icu_training_load")
+    if type(load) not in (int, float):
+        return None, None
+    for method in ("power", "pace", "hr"):
+        if payload.get(f"{method}_load") == load:
+            return load, method
+    return load, "source"
+
+
 def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    source_load, source_load_method = _source_load(payload)
     start = datetime.fromisoformat(payload["start_date"]).astimezone(UTC)
     local = datetime.fromisoformat(payload["start_date_local"]).replace(tzinfo=UTC)
     return {
@@ -191,6 +205,8 @@ def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "avg_power_w": payload.get("icu_average_watts"),
         "source_rpe": _scale_value(payload.get("icu_rpe"), 10),
         "source_feel": _feel_from_icu(payload.get("feel")),
+        "source_load": source_load,
+        "source_load_method": source_load_method,
     }
 
 

@@ -72,6 +72,19 @@ export type Sport = {
 	indoor: boolean;
 };
 
+export type LoadMethod = 'power' | 'pace' | 'hr' | 'source' | 'rpe' | 'none';
+
+export const LOAD_LABELS: Record<Exclude<LoadMethod, 'none'>, string> = {
+	power: 'Power',
+	pace: 'Pace',
+	hr: 'HR',
+	source: 'Source',
+	rpe: 'RPE'
+};
+
+export const loadText = (load: number, method: Exclude<LoadMethod, 'none'>) =>
+	`Load ${load} ${LOAD_LABELS[method]}`;
+
 export type ActivitySummary = {
 	id: string;
 	name: string;
@@ -83,6 +96,8 @@ export type ActivitySummary = {
 	elevation_gain_m: number | null;
 	avg_hr: number | null;
 	has_feedback: boolean;
+	load: number;
+	load_method: LoadMethod;
 };
 
 export type ActivityPage = { items: ActivitySummary[]; has_more: boolean };
@@ -117,6 +132,8 @@ export type ActivityDetail = {
 	detail_status: string;
 	has_streams: boolean;
 	feedback: Feedback;
+	load: number;
+	load_method: LoadMethod;
 };
 
 export type Streams = { sample_count: number; channels: Record<string, (number | null)[]> };
@@ -158,3 +175,27 @@ export const saveFeedback = async (id: string, body: FeedbackIn): Promise<Activi
 
 export const setSport = async (id: string, sport_key: string | null): Promise<ActivityDetail> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/sport`, { sport_key }), 'sport');
+
+export type LoadDay = {
+	date: string;
+	load: number;
+	ctl: number;
+	atl: number;
+	tsb: number;
+	hrv: number | null;
+	resting_hr: number | null;
+	sleep_s: number | null;
+};
+
+export type LoadWeek = {
+	week_start: string;
+	moving_time_s: number;
+	load: number;
+	sports: { sport_key: string; moving_time_s: number; load: number }[];
+};
+
+export const getLoadDaily = async (start: string, end: string): Promise<LoadDay[]> =>
+	json(await fetch(`/api/load/daily?start=${start}&end=${end}`), 'load daily');
+
+export const getLoadWeeks = async (until: string, count: number): Promise<LoadWeek[]> =>
+	json(await fetch(`/api/load/weeks?until=${until}&count=${count}`), 'load weeks');

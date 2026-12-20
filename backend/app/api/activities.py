@@ -1,6 +1,6 @@
 import math
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, contains_eager
 
 from app.api.deps import SessionDep
 from app.domain.feedback import effective_feedback, save_feedback, set_sport_override
+from app.domain.load import Method, activity_load
 from app.domain.sports import Sport, SportMapping
 from app.domain.training import (
     CHANNELS,
@@ -34,6 +35,8 @@ class ActivitySummary(BaseModel):
     elevation_gain_m: float | None
     avg_hr: float | None
     has_feedback: bool
+    load: int
+    load_method: Method
 
 
 class ActivityPage(BaseModel):
@@ -69,6 +72,8 @@ class ActivityDetail(BaseModel):
     detail_status: str
     has_streams: bool
     feedback: FeedbackOut
+    load: int
+    load_method: Method
 
 
 class Streams(BaseModel):
@@ -88,6 +93,13 @@ class SportIn(BaseModel):
 
 def _has_feedback(a: Activity) -> bool:
     return a.annotation is not None and a.annotation.feedback_saved_at is not None
+
+
+def _load(a: Activity, rpe: int | None) -> dict[str, Any]:
+    load, method = activity_load(
+        a.source_load, a.source_load_method, rpe, a.moving_time_s, a.elapsed_time_s
+    )
+    return {"load": load, "load_method": method}
 
 
 @router.get("/activities", response_model=ActivityPage)
@@ -113,6 +125,7 @@ def list_activities(
     rows = list(session.scalars(q))
     items = [
         ActivitySummary(
+            **_load(a, effective_feedback(a.annotation, a.source_rpe, a.source_feel).rpe),
             id=a.id,
             name=a.name,
             start_time=a.start_time,
@@ -157,6 +170,7 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
         detail_status=a.detail_status,
         has_streams=session.get(ActivityStream, a.id) is not None,
         feedback=FeedbackOut(**f.__dict__),
+        **_load(a, f.rpe),
     )
 
 

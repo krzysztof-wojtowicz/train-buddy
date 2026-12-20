@@ -44,6 +44,8 @@ const detail = (over: Record<string, unknown> = {}) => ({
 		comment: null,
 		has_feedback: false
 	},
+	load: 0,
+	load_method: 'none',
 	...over
 });
 
@@ -224,4 +226,26 @@ test('activity without GPS shows charts but no map', async () => {
 	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
 	expect(document.querySelector('[data-testid="map"]')).toBeNull();
 	expect(text()).toContain('12.0 km/h');
+});
+
+test('feedback changes the shown load', async () => {
+	// spec: activity-log / Training load on the activity screens / Feedback changes the shown load
+	routes['GET /api/activities/a1'] = () => detail();
+	routes['PUT /api/activities/a1/feedback'] = () => detail({ load: 90, load_method: 'rpe' });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Feedback'));
+	expect(text()).not.toContain('Load');
+	[...document.querySelectorAll('fieldset')[0].querySelectorAll('button')]
+		.find((b) => b.textContent === '9')!
+		.click();
+	byText('button', 'Save').click();
+	await vi.waitFor(() => expect(text()).toContain('Load 90 RPE'));
+});
+
+test('no load shown on the detail screen', async () => {
+	// spec: activity-log / Training load on the activity screens / No load shown
+	routes['GET /api/activities/a1'] = () => detail();
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Feedback'));
+	expect(text()).not.toContain('Load');
 });
