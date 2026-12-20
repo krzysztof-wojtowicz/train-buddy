@@ -11,7 +11,7 @@ uv sync
 uv run uvicorn --factory app.main:create_app --reload --port 8420
 ```
 
-Frontend (Node 22, see `frontend/.nvmrc`), from `frontend/`:
+Frontend (Node 24, see `frontend/.nvmrc`), from `frontend/`:
 
 ```
 npm install
