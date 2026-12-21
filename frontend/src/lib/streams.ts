@@ -64,3 +64,17 @@ export function trackCoords(s: Streams): { coords: Coord[]; bounds: [Coord, Coor
 		]
 	};
 }
+
+// Centered moving average over `window` points; the first and last point stay as they are (design D13).
+export function smoothTrack(coords: Coord[], window: number): Coord[] {
+	const h = Math.floor(window / 2);
+	return coords.map((c, i) => {
+		if (i === 0 || i === coords.length - 1) return c;
+		const k = Math.min(h, i, coords.length - 1 - i);
+		const part = coords.slice(i - k, i + k + 1);
+		return [
+			part.reduce((a, p) => a + p[0], 0) / part.length,
+			part.reduce((a, p) => a + p[1], 0) / part.length
+		];
+	});
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { chartSeries, movingTime, positionAt, trackCoords } from './streams';
+import { chartSeries, movingTime, positionAt, smoothTrack, trackCoords } from './streams';
 
 const ride = {
 	sample_count: 3,
@@ -76,4 +76,21 @@ test('paused periods cut out', () => {
 test('missing time samples advance by one second', () => {
 	// spec: activity-log / Stream charts synchronized with the map / Paused periods cut out (edge)
 	expect(movingTime([null, 5, null, 7])).toEqual([0, 1, 2, 4]);
+});
+
+test('smoothTrack keeps the ends and the length and averages a zig-zag', () => {
+	// spec: activity-log / Map of the track (smoothed track)
+	const zig: [number, number][] = [0, 1, 0, 1, 0, 1, 0].map((y, x) => [x, y]);
+	const out = smoothTrack(zig, 5);
+	expect(out).toHaveLength(7);
+	expect(out[0]).toEqual(zig[0]);
+	expect(out[6]).toEqual(zig[6]);
+	expect(out[3][1]).toBeCloseTo(3 / 5);
+	expect(Math.abs(out[2][1] - 0.5)).toBeLessThan(0.5);
+});
+
+test.each([[0], [1], [2]])('smoothTrack of %i points is unchanged', (n) => {
+	// spec: activity-log / Map of the track (smoothed track, edge: too short to smooth)
+	const c: [number, number][] = Array.from({ length: n }, (_, i) => [i, i * i]);
+	expect(smoothTrack(c, 5)).toEqual(c);
 });

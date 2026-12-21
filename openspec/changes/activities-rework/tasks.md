@@ -36,10 +36,10 @@
 
 ## 6. Detail screen: header, summary, feedback, edit, map (spec: activity-log / Activity detail screen, Map of the track, Edit mode on the detail screen, Change the sport of one activity, Delete on the detail screen, Training load on the activity screens; activity-feedback / Feedback form on the detail screen)
 
-- [ ] 6.1 Header (marker, icon, date, `DeviceIcon` and name, edit button) and the summary stats grid in the two-column layout (design D12). Write tests first: Open detail, Pace for running sports, Deep link to detail, Header of a run, Missing values omitted. Verify with the frontend gates
-- [ ] 6.2 Read-only feedback (RPE n/10, `FeelFace`, comment, source marking) and edit mode with draft, Save, Cancel and sport picker with reset (design D12). Write tests first: Read-only by default, Enter edit mode, Cancel discards input, Prefilled from the source, Save on screen, Feel face colors, No comment, Change sport on screen, Feedback changes the shown load. Verify with the frontend gates
-- [ ] 6.3 Delete with the two-step inline confirm, then hide and go to `/activities` (design D12). Write tests first: Delete after confirming, Delete not confirmed. Verify with the frontend gates
-- [ ] 6.4 Map: `smoothTrack` in `streams.ts`, sport color prop, width 4, round joins (design D13). Write tests first: `smoothTrack` keeps the ends and the length and averages a zig-zag; Track in sport color (the map stub receives the family color); Activity with GPS and Activity without GPS stay green. Verify with the frontend gates
+- [x] 6.1 Header (marker, icon, date, `DeviceIcon` and name, edit button) and the summary stats grid in the two-column layout (design D12). Write tests first: Open detail, Pace for running sports, Deep link to detail, Header of a run, Missing values omitted. Verify with the frontend gates
+- [x] 6.2 Read-only feedback (RPE n/10, `FeelFace`, comment, source marking) and edit mode with draft, Save, Cancel and sport picker with reset (design D12). Write tests first: Read-only by default, Enter edit mode, Cancel discards input, Prefilled from the source, Save on screen, Feel face colors, No comment, Change sport on screen, Feedback changes the shown load. Verify with the frontend gates
+- [x] 6.3 Delete with the two-step inline confirm, then hide and go to `/activities` (design D12). Write tests first: Delete after confirming, Delete not confirmed. Verify with the frontend gates
+- [x] 6.4 Map: `smoothTrack` in `streams.ts`, sport color prop, width 4, round joins (design D13). Write tests first: `smoothTrack` keeps the ends and the length and averages a zig-zag; Track in sport color (the map stub receives the family color); Activity with GPS and Activity without GPS stay green. Verify with the frontend gates
 
 ## 7. Activity analysis (spec: activity-analysis / all requirements; activity-log / removed Stream charts requirement)
 

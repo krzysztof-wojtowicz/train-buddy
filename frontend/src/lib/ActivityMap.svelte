@@ -13,8 +13,9 @@
 	let {
 		coords,
 		bounds,
-		marker
-	}: { coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null } = $props();
+		marker,
+		family
+	}: { coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null; family: string } = $props();
 
 	let el: HTMLDivElement;
 	let map: Map | undefined;
@@ -52,7 +53,8 @@
 				id: 'track',
 				type: 'line',
 				source: 'track',
-				paint: { 'line-color': token('--primary'), 'line-width': 3 }
+				layout: { 'line-join': 'round', 'line-cap': 'round' },
+				paint: { 'line-color': token(family ? `--sport-${family}` : '--primary'), 'line-width': 4 }
 			});
 			m.addSource('cursor', { type: 'geojson', data: point(null) });
 			m.addLayer({
@@ -73,6 +75,10 @@
 			ready = false;
 			m.remove();
 		};
+	});
+
+	$effect(() => {
+		if (ready && family) map?.setPaintProperty('track', 'line-color', token(`--sport-${family}`));
 	});
 
 	$effect(() => {

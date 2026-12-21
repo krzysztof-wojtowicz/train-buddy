@@ -1,9 +1,12 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
 		getActivity,
 		getStreams,
+		hideActivity,
 		listSports,
 		loadText,
 		saveFeedback,
@@ -21,17 +24,22 @@
 		formatSpeed
 	} from '#lib/locale.js';
 	import Button from '#lib/ui/Button.svelte';
+	import DeviceIcon from '#lib/ui/DeviceIcon.svelte';
+	import FeelFace from '#lib/ui/FeelFace.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import SportIcon from '#lib/ui/SportIcon.svelte';
+	import SportPicker from '#lib/ui/SportPicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import { chartSeries, positionAt, trackCoords, type Coord } from '#lib/streams.js';
+	import { chartSeries, positionAt, smoothTrack, trackCoords, type Coord } from '#lib/streams.js';
 
 	const FEEL = ['Very poor', 'Poor', 'Normal', 'Good', 'Very good'];
+	const FEELS = [1, 2, 3, 4, 5];
 	const RPE_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
 		value: i + 1,
 		label: String(i + 1)
 	}));
-	const FEEL_OPTIONS = FEEL.map((title, i) => ({ value: i + 1, label: String(i + 1), title }));
 
 	let a = $state<ActivityDetail | null>(null);
 	let sports = $state<Sport[]>([]);
@@ -41,10 +49,16 @@
 	let rpe = $state<number | null>(null);
 	let feel = $state<number | null>(null);
 	let comment = $state('');
+	let editing = $state(false);
+	let confirming = $state(false);
+	let deleteFailed = $state(false);
+	let pick = $state<{ kind: 'sport' | 'family'; key: string } | null>(null);
 	let cursor = $state<number | null>(null);
 	// Loaded on demand so maplibre-gl and uplot stay out of the list bundle (design D6).
 	let MapView =
-		$state<Component<{ coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null }>>();
+		$state<
+			Component<{ coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null; family: string }>
+		>();
 	let Charts = $state<
 		Component<{
 			x: number[];
@@ -58,6 +72,9 @@
 	const family = $derived(sport?.family ?? '');
 	const sportName = (key: string) => sports.find((s) => s.key === key)?.name ?? key;
 	const track = $derived(streams ? trackCoords(streams) : null);
+	const drawn = $derived(track ? smoothTrack(track.coords, 5) : []);
+	const draftSport = $derived(pick?.key ?? a?.sport_key ?? '');
+	const overridden = $derived(!!a && draftSport !== a.mapped_sport_key);
 	const charts = $derived(streams ? chartSeries(streams, family) : null);
 	const marker = $derived(streams && cursor !== null ? positionAt(streams, cursor) : null);
 
@@ -66,6 +83,7 @@
 		rpe = d.feedback.rpe;
 		feel = d.feedback.feel;
 		comment = d.feedback.comment ?? '';
+		pick = { kind: 'sport', key: d.sport_key };
 	}
 
 	$effect(() => {
@@ -73,6 +91,8 @@
 		a = null;
 		streams = null;
 		saveState = 'idle';
+		editing = false;
+		confirming = false;
 		listSports().then(
 			(s) => (sports = s),
 			() => (failed = true)
@@ -93,24 +113,44 @@
 		);
 	});
 
-	async function changeSport(key: string | null) {
-		if (!a) return;
-		try {
-			const d = await setSport(a.id, key);
-			a = { ...a, sport_key: d.sport_key, sport_overridden: d.sport_overridden };
-		} catch {
-			failed = true;
-		}
+	function edit(on: boolean) {
+		editing = on;
+		confirming = false;
+		saveState = 'idle';
+		if (!on && a) show(a);
 	}
 
 	async function save() {
 		if (!a) return;
 		saveState = 'saving';
 		try {
-			show(await saveFeedback(a.id, { rpe, feel, comment: comment.trim() || null }));
+			let d = a;
+			// Writing the mapped sport back clears the override.
+			if (draftSport !== a.sport_key) {
+				d = await setSport(a.id, draftSport === a.mapped_sport_key ? null : draftSport);
+				a = d; // keep the stored sport if the feedback save fails; the draft stays untouched
+			}
+			const f = d.feedback;
+			const body = { rpe, feel, comment: comment.trim() || null };
+			if (rpe !== f.rpe || feel !== f.feel || body.comment !== f.comment)
+				d = await saveFeedback(a.id, body);
+			show(d);
+			editing = false;
 			saveState = 'saved';
 		} catch {
 			saveState = 'failed';
+		}
+	}
+
+	async function remove() {
+		if (!a) return;
+		confirming = false;
+		deleteFailed = false;
+		try {
+			await hideActivity(a.id, true);
+			await goto(resolve('/activities'));
+		} catch {
+			deleteFailed = true;
 		}
 	}
 
@@ -122,78 +162,138 @@
 
 {#if a}
 	<header>
-		<h1>{a.name || sportName(a.sport_key)}</h1>
-		<p class="muted">{formatLocalStart(a.start_time, a.utc_offset_s)}</p>
-		{#if a.load_method !== 'none'}<p class="muted">{loadText(a.load, a.load_method)}</p>{/if}
-		<label>
-			Sport
-			<select value={a.sport_key} onchange={(e) => changeSport(e.currentTarget.value)}>
-				{#each sports as s (s.key)}<option value={s.key}>{s.name}</option>{/each}
-			</select>
-		</label>
-		{#if a.sport_overridden}
-			<span class="muted">
-				Set manually ({a.external_type} maps to {sportName(a.mapped_sport_key)})
-			</span>
-			<Button variant="ghost" onclick={() => changeSport(null)}>
-				Reset to {sportName(a.mapped_sport_key)}
-			</Button>
+		<span class="marker" style:background="var(--sport-{family})"></span>
+		<span class="icon" style:color="var(--sport-{family})">
+			<SportIcon key={a.sport_key} size={28} />
+		</span>
+		<div class="title">
+			<p class="muted">
+				{formatLocalStart(a.start_time, a.utc_offset_s)}
+				<DeviceIcon kind={a.device.kind} />
+				{#if a.device.name}{a.device.name}{/if}
+			</p>
+			<h1>{a.name || sportName(a.sport_key)}</h1>
+			{#if a.load_method !== 'none'}<p class="muted">{loadText(a.load, a.load_method)}</p>{/if}
+		</div>
+		{#if !editing}
+			<Button variant="ghost" onclick={() => edit(true)}><Icon name="edit" /> Edit</Button>
 		{/if}
 	</header>
 
-	<dl>
-		{#if a.distance_m}<dt>Distance</dt>
-			<dd><Num value={formatDistance(a.distance_m)} /></dd>{/if}
-		{#if a.moving_time_s}<dt>Moving time</dt>
-			<dd><Num value={formatDuration(a.moving_time_s)} /></dd>{/if}
-		{#if a.elapsed_time_s}<dt>Elapsed time</dt>
-			<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>{/if}
-		{#if a.distance_m && a.moving_time_s}
-			{@const mps = a.distance_m / a.moving_time_s}
-			{#if family === 'run'}<dt>Pace</dt>
-				<dd><Num value={formatPace(mps)} /></dd>
-			{:else}<dt>Speed</dt>
-				<dd><Num value={formatSpeed(mps)} /></dd>{/if}
-		{/if}
-		{#if a.elevation_gain_m}<dt>Elevation gain</dt>
-			<dd><Num value={formatElevation(a.elevation_gain_m)} /></dd>{/if}
-		{#if a.avg_hr}<dt>Avg heart rate</dt>
-			<dd><Num value={`${Math.round(a.avg_hr)} bpm`} /></dd>{/if}
-		{#if a.max_hr}<dt>Max heart rate</dt>
-			<dd><Num value={`${Math.round(a.max_hr)} bpm`} /></dd>{/if}
-		{#if a.avg_power_w}<dt>Avg power</dt>
-			<dd><Num value={`${Math.round(a.avg_power_w)} W`} /></dd>{/if}
-	</dl>
+	<div class="cols" class:nomap={!track}>
+		<div class="left">
+			<dl>
+				{#if a.distance_m}<dt>Distance</dt>
+					<dd><Num value={formatDistance(a.distance_m)} /></dd>{/if}
+				{#if a.moving_time_s}<dt>Moving time</dt>
+					<dd><Num value={formatDuration(a.moving_time_s)} /></dd>{/if}
+				{#if a.elapsed_time_s}<dt>Elapsed time</dt>
+					<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>{/if}
+				{#if a.distance_m && a.moving_time_s}
+					{@const mps = a.distance_m / a.moving_time_s}
+					{#if family === 'run'}<dt>Pace</dt>
+						<dd><Num value={formatPace(mps)} /></dd>
+					{:else}<dt>Speed</dt>
+						<dd><Num value={formatSpeed(mps)} /></dd>{/if}
+				{/if}
+				{#if a.elevation_gain_m}<dt>Elevation gain</dt>
+					<dd><Num value={formatElevation(a.elevation_gain_m)} /></dd>{/if}
+				{#if a.avg_hr}<dt>Avg heart rate</dt>
+					<dd><Num value={`${Math.round(a.avg_hr)} bpm`} /></dd>{/if}
+				{#if a.max_hr}<dt>Max heart rate</dt>
+					<dd><Num value={`${Math.round(a.max_hr)} bpm`} /></dd>{/if}
+				{#if a.avg_power_w}<dt>Avg power</dt>
+					<dd><Num value={`${Math.round(a.avg_power_w)} W`} /></dd>{/if}
+			</dl>
 
-	<form onsubmit={(e) => (e.preventDefault(), void save())}>
-		<h2>Feedback</h2>
-		<fieldset>
-			<legend>
-				RPE
-				{#if fromSource(a.feedback.rpe, rpe, a.feedback.rpe_origin)}<span class="muted">
-						from intervals.icu
-					</span>{/if}
-			</legend>
-			<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
-		</fieldset>
-		<fieldset>
-			<legend>
-				Feel
-				{#if fromSource(a.feedback.feel, feel, a.feedback.feel_origin)}<span class="muted">
-						from intervals.icu
-					</span>{/if}
-			</legend>
-			<Segmented label="Feel" options={FEEL_OPTIONS} bind:value={feel} clearable />
-			{#if feel}<span class="muted">{FEEL[feel - 1]}</span>{/if}
-		</fieldset>
-		<label class="comment">
-			Comment
-			<textarea bind:value={comment} maxlength="2000" rows="3"></textarea>
-		</label>
-		<Button type="submit" variant="primary" disabled={saveState === 'saving'}>Save</Button>
-		{#if saveState === 'saved'}<Message kind="success">Saved</Message>{/if}
-		{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
-	</form>
+			{#if overridden}
+				<p class="muted">
+					Set manually ({a.external_type} maps to {sportName(a.mapped_sport_key)})
+					{#if editing}
+						<Button
+							variant="ghost"
+							onclick={() => (pick = { kind: 'sport', key: a!.mapped_sport_key })}
+						>
+							Reset to {sportName(a.mapped_sport_key)}
+						</Button>
+					{/if}
+				</p>
+			{/if}
+
+			<h2>Feedback</h2>
+			{#if editing}
+				<form onsubmit={(e) => (e.preventDefault(), void save())}>
+					<SportPicker {sports} bind:value={pick} />
+					<fieldset>
+						<legend>
+							RPE
+							{#if fromSource(a.feedback.rpe, rpe, a.feedback.rpe_origin)}<span class="muted">
+									from intervals.icu
+								</span>{/if}
+						</legend>
+						<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
+					</fieldset>
+					<fieldset>
+						<legend>
+							Feel
+							{#if fromSource(a.feedback.feel, feel, a.feedback.feel_origin)}<span class="muted">
+									from intervals.icu
+								</span>{/if}
+						</legend>
+						{#each FEELS as f (f)}
+							<button
+								type="button"
+								class="face"
+								title={FEEL[f - 1]}
+								aria-label={FEEL[f - 1]}
+								aria-pressed={feel === f}
+								onclick={() => (feel = feel === f ? null : f)}
+							>
+								<FeelFace value={f} />
+							</button>
+						{/each}
+					</fieldset>
+					<label class="comment">
+						Comment
+						<textarea bind:value={comment} maxlength="2000" rows="3"></textarea>
+					</label>
+					<div class="actions">
+						<Button type="submit" variant="primary" disabled={saveState === 'saving'}>Save</Button>
+						<Button onclick={() => edit(false)}>Cancel</Button>
+						{#if confirming}
+							<span>Delete activity?</span>
+							<Button variant="danger" onclick={() => void remove()}>Confirm</Button>
+							<Button onclick={() => (confirming = false)}>Keep</Button>
+						{:else}
+							<Button variant="danger" onclick={() => (confirming = true)}>Delete</Button>
+						{/if}
+					</div>
+				</form>
+			{:else}
+				<p>
+					RPE
+					{#if a.feedback.rpe}<Num value={`${a.feedback.rpe}/10`} />{:else}-{/if}
+					{#if a.feedback.rpe_origin === 'source'}<span class="muted">from intervals.icu</span>{/if}
+				</p>
+				<p>
+					{#if a.feedback.feel}<FeelFace value={a.feedback.feel} size={28} />
+						<span class="muted">{FEEL[a.feedback.feel - 1]}</span>
+						{#if a.feedback.feel_origin === 'source'}<span class="muted">
+								from intervals.icu
+							</span>{/if}
+					{:else}<span class="muted">No feel</span>{/if}
+				</p>
+				{#if a.feedback.comment}<p class="note">{a.feedback.comment}</p>{/if}
+			{/if}
+			{#if saveState === 'saved'}<Message kind="success">Saved</Message>{/if}
+			{#if deleteFailed}<Message kind="error">Could not delete</Message>{/if}
+			{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
+		</div>
+
+		{#if track && MapView}
+			<div class="right"><MapView coords={drawn} bounds={track.bounds} {marker} {family} /></div>
+		{/if}
+	</div>
 
 	{#if !a.has_streams}
 		<p class="muted">
@@ -201,36 +301,71 @@
 				? 'No recording for this activity.'
 				: 'The recording is not downloaded yet.'}
 		</p>
-	{:else if streams}
-		{#if track && MapView}<MapView coords={track.coords} bounds={track.bounds} {marker} />{/if}
-		{#if charts && Charts}<Charts
-				x={charts.x}
-				series={charts.series}
-				oncursor={(i) => (cursor = i)}
-			/>{/if}
+	{:else if charts && Charts}
+		<Charts x={charts.x} series={charts.series} oncursor={(i) => (cursor = i)} />
 	{/if}
 {/if}
 
 <style>
 	header {
 		display: flex;
-		flex-wrap: wrap;
 		gap: var(--space-2);
 		align-items: center;
 	}
-	h1 {
-		flex-basis: 100%;
+	.marker {
+		width: 6px;
+		align-self: stretch;
+		border-radius: 3px;
+	}
+	.title {
+		flex: 1;
+	}
+	h1,
+	header p {
 		margin: 0;
 	}
-	header p {
-		flex-basis: 100%;
-		margin: 0;
+	.cols {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-3);
+	}
+	.right {
+		order: -1;
+	}
+	@media (min-width: 768px) {
+		.cols:not(.nomap) {
+			grid-template-columns: 1fr 1fr;
+		}
+		.right {
+			order: 0;
+			position: sticky;
+			top: var(--space-3);
+			align-self: start;
+		}
+	}
+	.face {
+		border: 2px solid transparent;
+		border-radius: 50%;
+		background: none;
+		padding: 2px;
+		cursor: pointer;
+	}
+	.face[aria-pressed='true'] {
+		border-color: var(--primary);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1);
+		align-items: center;
+	}
+	.note {
+		white-space: pre-wrap;
 	}
 	.muted {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	select,
 	textarea {
 		padding: var(--space-1) var(--space-2);
 		border: 1px solid var(--border);
