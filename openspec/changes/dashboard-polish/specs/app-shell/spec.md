@@ -10,7 +10,7 @@ On every line chart the vertical cursor line and its dots SHALL glide to a new p
 - **THEN** the vertical line and the dots move to the new day with a short smooth transition
 
 ### Requirement: Stable chart legend
-Every chart SHALL have a compact one-line legend naming each series with its color and its value at the cursor. Each legend entry SHALL keep a fixed position and width while values change or disappear.
+Every chart SHALL have a compact legend naming each series with its color and its value at the cursor, on one line where the chart is wide enough. Each legend entry SHALL keep a fixed position and width while values change or disappear.
 
 #### Scenario: Legend stays put
 - **WHEN** the user moves the cursor across a chart and the legend values change length, for example from 9.8 to 10.2

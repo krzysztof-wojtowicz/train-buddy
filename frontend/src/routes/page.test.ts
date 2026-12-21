@@ -260,6 +260,14 @@ test('change against last week', async () => {
 	expect(text()).toContain('Fatigue 61 0');
 });
 
+test('change reference shown', async () => {
+	// spec: dashboard / Current form / Change reference shown
+	routes['/api/load/daily'] = () => tileDays(45.2);
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.tiles dd .change')).not.toBeNull());
+	expect(document.querySelector('.tiles dd .change')!.textContent).toContain('vs 7d');
+});
+
 test('no entry a week ago shows no change', async () => {
 	// spec: dashboard / Current form / No entry a week ago
 	routes['/api/load/daily'] = () => tileDays(null);
@@ -271,7 +279,7 @@ test('no entry a week ago shows no change', async () => {
 test('form zone', async () => {
 	// spec: dashboard / Current form / Form zone
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Form -13 0 Optimal'));
+	await vi.waitFor(() => expect(text()).toContain('Form -13 0 vs 7d Optimal'));
 });
 
 test('latest value shown', async () => {

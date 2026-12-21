@@ -69,6 +69,7 @@
 
 <style>
 	.chart {
+		min-width: 0;
 		color: var(--muted);
 	}
 </style>

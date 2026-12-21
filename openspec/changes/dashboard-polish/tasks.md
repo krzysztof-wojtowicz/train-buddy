@@ -33,8 +33,8 @@
 
 ## 7. Tiles and resize (spec: dashboard / Current form, Dashboard refits on resize, Dashboard on a phone)
 
-- [ ] 7.1 Tiles with the larger value and the change plus "vs 7d" to its right, wrapping on narrow tiles. Set the tile column to 11rem (design D12). Verify with page tests: Change reference shown ("vs 7d" inside the value row next to the value), while Today's values, Change against last week, No change, No entry a week ago and the change-tone tests stay green
-- [ ] 7.2 Refit on resize: `minmax(0, 1fr)` tracks, `min-width: 0` on cards and chart wrappers, and a `ResizeObserver` `setSize` in every chart (design D13). Verify with a test that WellnessChart calls `setSize` when its `ResizeObserver` fires with a smaller width. Window gets narrower is `manual: dashboard / Dashboard refits on resize / Window gets narrower`, checked in 9.2
+- [x] 7.1 Tiles with the larger value and the change plus "vs 7d" to its right, wrapping on narrow tiles. Set the tile column to 11rem (design D12). Verify with page tests: Change reference shown ("vs 7d" inside the value row next to the value), while Today's values, Change against last week, No change, No entry a week ago and the change-tone tests stay green
+- [x] 7.2 Refit on resize: `minmax(0, 1fr)` tracks, `min-width: 0` on cards and chart wrappers, and a `ResizeObserver` `setSize` in every chart (design D13). Verify with a test that WellnessChart calls `setSize` when its `ResizeObserver` fires with a smaller width. Window gets narrower is `manual: dashboard / Dashboard refits on resize / Window gets narrower`, checked in 9.2
 
 ## 8. Week picker fixes (spec: dashboard / Stable week picker)
 
@@ -42,7 +42,7 @@
 
 ## 9. Integration check
 
-- [ ] 9.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
+- [x] 9.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
 - [ ] 9.2 Visual check in a browser on real data, at desktop width and at 390 px: Phone viewport, Desktop tile column, Desktop wellness row, Window gets narrower, Marker slides (range, feel and RPE toggles), zoom in and out at all three ranges, Dots glide, Legend stays put, filled hover dots on dashboard and activity charts, dates without time, the week picker by mouse and keyboard, Arrows stay in place, List stays on screen. Verify by listing each manual scenario as checked in the group report
 
 ## Workflow follow-up

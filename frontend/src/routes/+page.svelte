@@ -152,10 +152,14 @@
 				{#each tiles as t (t.label)}
 					<div>
 						<dt>{t.label}</dt>
-						<dd><Num value={t.value} /></dd>
-						{#if t.change !== null}
-							<div class="change" style:color="var({t.tone})"><Num value={t.change} /></div>
-						{/if}
+						<dd>
+							<Num value={t.value} />
+							{#if t.change !== null}
+								<span class="change" style:color="var({t.tone})">
+									<Num value={t.change} /> <small>vs 7d</small>
+								</span>
+							{/if}
+						</dd>
 						{#if t.zone}<div class="zone" style:color="var({t.zone.color})">{t.zone.name}</div>{/if}
 					</div>
 				{/each}
@@ -219,26 +223,34 @@
 	}
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: var(--space-2);
 		margin: 0;
 	}
 	.tiles > div,
 	.card {
+		min-width: 0;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		padding: var(--space-2);
 	}
 	.tiles dt,
-	.change,
-	.zone {
+	.zone,
+	.change small {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
+	.change {
+		font-size: var(--text-sm);
+	}
 	.tiles dd {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 var(--space-2);
 		margin: 0;
-		font-size: var(--text-lg);
+		font-size: var(--text-xl);
 	}
 	.wellness {
 		display: grid;
@@ -247,13 +259,13 @@
 	}
 	@media (min-width: 768px) {
 		.overview {
-			grid-template-columns: 9rem 1fr;
+			grid-template-columns: 11rem minmax(0, 1fr);
 		}
 		.tiles {
 			grid-template-columns: 1fr;
 		}
 		.wellness {
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 	i {

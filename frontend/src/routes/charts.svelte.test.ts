@@ -47,3 +47,30 @@ test.each(charts)('keeps one plot (%s)', async (_n, comp, props) => {
 	const { setData } = plot;
 	expect(setData).toHaveBeenCalledOnce();
 });
+
+test('wellness chart refits when its box gets narrower', async () => {
+	// spec: dashboard / Dashboard refits on resize
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	let fire = () => {};
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			constructor(cb: () => void) {
+				fire = cb;
+			}
+			observe(el: HTMLElement) {
+				Object.defineProperty(el, 'clientWidth', { value: 300, configurable: true });
+			}
+			disconnect() {}
+		}
+	);
+	m = mount(WellnessChart, {
+		target: document.body,
+		props: { dates: ['2026-01-01'], values: [1], label: 'HRV' }
+	});
+	flushSync();
+	const U = (await import('uplot')).default as unknown as ReturnType<typeof vi.fn>;
+	const plot = U.mock.results.at(-1)!.value as { setSize: ReturnType<typeof vi.fn> };
+	fire();
+	expect(plot.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300 }));
+});
