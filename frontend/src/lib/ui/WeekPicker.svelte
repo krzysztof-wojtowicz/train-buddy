@@ -7,6 +7,7 @@
 	let { value = $bindable(), current }: { value: string; current: string } = $props();
 
 	let open = $state(false);
+	let above = $state(false);
 	let root: HTMLElement;
 	let trigger: HTMLButtonElement;
 	const weeks = $derived(Array.from({ length: 12 }, (_, i) => addDays(current, -7 * i)));
@@ -15,6 +16,9 @@
 	async function show() {
 		open = true;
 		await tick();
+		const list = root.querySelector('ul')?.getBoundingClientRect().height ?? 0;
+		// 8 mirrors --space-2
+		above = innerHeight - trigger.getBoundingClientRect().bottom < list + 8;
 		(items().find((o) => o.getAttribute('aria-selected') === 'true') ?? items()[0])?.focus();
 	}
 	function close(refocus: boolean) {
@@ -66,7 +70,7 @@
 		<Icon name="next" />
 	</Button>
 	{#if open}
-		<ul role="listbox" aria-label="Week">
+		<ul role="listbox" aria-label="Week" class:above>
 			{#each weeks as w (w)}
 				<li
 					role="option"
@@ -96,9 +100,20 @@
 		font: inherit;
 		font-size: var(--text-sm);
 		height: 32px;
+		width: 10rem;
+		text-align: center;
 		padding: 0 var(--space-2);
 		border-radius: var(--radius);
 		cursor: pointer;
+	}
+	.picker :global(.btn) {
+		display: inline-grid;
+		place-items: center;
+		width: 32px;
+		padding: 0;
+	}
+	.picker :global(svg) {
+		display: block;
 	}
 	.trigger:focus-visible,
 	li:focus-visible {
@@ -111,12 +126,19 @@
 		right: 0;
 		z-index: 10;
 		min-width: 10rem;
+		max-height: 60vh;
+		overflow: auto;
 		margin: var(--space-1) 0 0;
 		padding: var(--space-1);
 		list-style: none;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
+	}
+	ul.above {
+		top: auto;
+		bottom: 100%;
+		margin: 0 0 var(--space-1);
 	}
 	li {
 		padding: var(--space-1) var(--space-2);

@@ -11,6 +11,8 @@ afterEach(() => {
 	mounted.forEach((m) => void unmount(m));
 	mounted = [];
 	document.body.innerHTML = '';
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 const text = (t: string) => createRawSnippet(() => ({ render: () => `<span>${t}</span>` }));
@@ -227,4 +229,27 @@ test('Click outside closes the list', async () => {
 	document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 	flushSync();
 	expect(document.querySelector('[role=listbox]')).toBeNull();
+});
+
+test('List stays on screen', async () => {
+	// spec: dashboard / Stable week picker / List stays on screen
+	vi.stubGlobal('innerHeight', 700);
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		return (this.matches('ul') ? { height: 300 } : { bottom: 600 }) as unknown as DOMRect;
+	});
+	picker(CUR);
+	trigger().click();
+	await vi.waitFor(() => expect(document.querySelector('ul.above')).not.toBeNull());
+});
+
+test('List opens below when there is room', async () => {
+	// spec: dashboard / Stable week picker / List stays on screen (edge: room below)
+	vi.stubGlobal('innerHeight', 1000);
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		return (this.matches('ul') ? { height: 300 } : { bottom: 200 }) as unknown as DOMRect;
+	});
+	picker(CUR);
+	trigger().click();
+	await vi.waitFor(() => expect(opts()).toHaveLength(12));
+	expect(document.querySelector('ul.above')).toBeNull();
 });
