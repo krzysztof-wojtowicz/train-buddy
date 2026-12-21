@@ -4,6 +4,8 @@
 	import { getPlanWeek, type Sport } from '#lib/api.js';
 	import { calendarDays, monthMondays, type Cell } from '#lib/calendar.js';
 	import { addMonths, isoDate, monthLabel, monthStart } from '#lib/locale.js';
+	import Button from '#lib/ui/Button.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import Message from '#lib/ui/Message.svelte';
 
 	let { sports }: { sports: Sport[] } = $props();
@@ -35,13 +37,13 @@
 
 <section class="card">
 	<div class="head">
-		<button type="button" aria-label="Previous month" onclick={() => show(addMonths(month, -1))}>
-			‹
-		</button>
+		<Button variant="ghost" aria-label="Previous month" onclick={() => show(addMonths(month, -1))}>
+			<Icon name="prev" />
+		</Button>
 		<strong>{monthLabel(month)}</strong>
-		<button type="button" aria-label="Next month" onclick={() => show(addMonths(month, 1))}>
-			›
-		</button>
+		<Button variant="ghost" aria-label="Next month" onclick={() => show(addMonths(month, 1))}>
+			<Icon name="next" />
+		</Button>
 	</div>
 	{#if failed}<Message kind="error">Could not load the calendar</Message>{/if}
 	<div class="grid">
@@ -86,12 +88,14 @@
 		align-items: center;
 		padding-bottom: var(--space-1);
 	}
-	button {
-		background: none;
-		border: 0;
-		color: inherit;
-		font-size: var(--text-xl);
-		cursor: pointer;
+	.head :global(.btn) {
+		display: inline-grid;
+		place-items: center;
+		width: 32px;
+		padding: 0;
+	}
+	.head :global(svg) {
+		display: block;
 	}
 	.grid {
 		display: grid;

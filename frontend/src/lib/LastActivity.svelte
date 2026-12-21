@@ -11,10 +11,14 @@
 	<small>Last activity</small>
 	<strong><i style:background="var(--sport-{family})"></i>{activity.name}</strong>
 	<small>{formatLocalDate(activity.start_time, activity.utc_offset_s)}</small>
-	<span>
-		{#if activity.moving_time_s !== null}<Num value={formatDuration(activity.moving_time_s)} />{/if}
-		{#if activity.distance_m !== null}<Num value={formatDistance(activity.distance_m)} />{/if}
-		<Num value={String(Math.round(activity.load))} />
+	<span class="meta">
+		{#if activity.moving_time_s !== null}
+			<span><Num value={formatDuration(activity.moving_time_s)} /></span>
+		{/if}
+		{#if activity.distance_m !== null}
+			<span><Num value={formatDistance(activity.distance_m)} /></span>
+		{/if}
+		<span><Num value={String(Math.round(activity.load))} /> <small>load</small></span>
 	</span>
 </a>
 
@@ -43,7 +47,7 @@
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	span {
+	.meta {
 		display: flex;
 		gap: var(--space-3);
 	}
