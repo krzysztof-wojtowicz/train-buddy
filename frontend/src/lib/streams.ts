@@ -64,36 +64,3 @@ export function trackCoords(s: Streams): { coords: Coord[]; bounds: [Coord, Coor
 		]
 	};
 }
-
-const THUMB_POINTS = 200;
-
-/** SVG path of the track fitted into w x h with its aspect ratio kept; '' without a drawable track (design D12). */
-export function trackPath(
-	lat: (number | null)[],
-	lng: (number | null)[],
-	w: number,
-	h: number
-): string {
-	const pts: [number, number][] = [];
-	lat.forEach((la, i) => {
-		const lo = lng[i];
-		if (la != null && lo != null) pts.push([lo, la]);
-	});
-	if (pts.length < 2) return '';
-	const k = Math.cos((pts.reduce((a, p) => a + p[1], 0) / pts.length) * (Math.PI / 180));
-	const step = Math.ceil(pts.length / THUMB_POINTS);
-	const xy = pts
-		.filter((_, i) => i % step === 0 || i === pts.length - 1)
-		.map(([lo, la]) => [lo * k, -la]);
-	const [x0, x1] = [Math.min(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[0]))];
-	const [y0, y1] = [Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[1]))];
-	if (x1 === x0 && y1 === y0) return '';
-	const s = Math.min(x1 > x0 ? w / (x1 - x0) : Infinity, y1 > y0 ? h / (y1 - y0) : Infinity);
-	const [ox, oy] = [(w - (x1 - x0) * s) / 2, (h - (y1 - y0) * s) / 2];
-	return xy
-		.map(
-			([x, y], i) =>
-				`${i ? 'L' : 'M'}${(ox + (x - x0) * s).toFixed(1)} ${(oy + (y - y0) * s).toFixed(1)}`
-		)
-		.join('');
-}

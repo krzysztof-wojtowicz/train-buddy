@@ -1,5 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { getActivity, getStreams, listActivities, listSports, saveFeedback, setSport } from './api';
+import {
+	getActivity,
+	getStreams,
+	hideActivity,
+	listActivities,
+	listSports,
+	saveFeedback,
+	setSport
+} from './api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -13,8 +21,8 @@ const calls = (f: ReturnType<typeof stub>) => f.mock.calls.map((c) => c as unkno
 test('read requests', async () => {
 	// spec: activity-log / Activity list API / Newest first in pages (client)
 	const f = stub();
-	await listActivities(0, 50, null);
-	await listActivities(50, 50, 'ride');
+	await listActivities(0, 50);
+	await listActivities(50, 50, { sport: 'ride' });
 	await getActivity('i1');
 	await getStreams('i1');
 	await listSports();
@@ -56,4 +64,18 @@ test('load requests', async () => {
 		'/api/load/daily?start=2026-09-20&end=2026-12-20',
 		'/api/load/weeks?until=2026-12-20&count=8'
 	]);
+});
+
+test('list filters and hide requests', async () => {
+	// spec: activity-log / Activity list API / Filter by name, date range and family (client)
+	const f = stub();
+	await listActivities(0, 50, { q: 'Łódź', from: '2026-12-01', to: '2026-12-07', family: 'run' });
+	await hideActivity('i1', true);
+	const [list, hide] = calls(f) as [string, RequestInit][];
+	expect(list[0]).toBe(
+		'/api/activities?offset=0&limit=50&q=%C5%81%C3%B3d%C5%BA&from=2026-12-01&to=2026-12-07&family=run'
+	);
+	expect(hide[0]).toBe('/api/activities/i1/hidden');
+	expect(hide[1].method).toBe('PUT');
+	expect(JSON.parse(hide[1].body as string)).toEqual({ hidden: true });
 });

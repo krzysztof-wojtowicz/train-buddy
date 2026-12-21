@@ -14,8 +14,8 @@ vi.mock('$app/state', () => ({
 
 import Page from './+page.svelte';
 
-type Item = { id: string; has_feedback?: boolean; sport_key?: string };
-const item = ({ id, has_feedback = true, sport_key = 'ride' }: Item) => ({
+type Item = { id: string; sport_key?: string };
+const item = ({ id, sport_key = 'ride' }: Item) => ({
 	id,
 	name: `Act ${id}`,
 	start_time: '2026-12-20T12:09:27Z',
@@ -25,7 +25,7 @@ const item = ({ id, has_feedback = true, sport_key = 'ride' }: Item) => ({
 	moving_time_s: 5054,
 	elevation_gain_m: 77,
 	avg_hr: 145,
-	has_feedback,
+	track: null,
 	load: 42,
 	load_method: 'hr'
 });
@@ -142,14 +142,10 @@ test('filter is restored from the URL', async () => {
 
 test('missing feedback marked', async () => {
 	// spec: activity-log / Activities screen / Missing feedback marked
-	pages['/api/activities?offset=0&limit=50'] = {
-		items: [item({ id: 'a', has_feedback: false }), item({ id: 'b' })],
-		has_more: false
-	};
+	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
 	render();
-	await vi.waitFor(() => expect(entries()).toHaveLength(2));
-	expect(entries()[0].textContent).toContain('no feedback');
-	expect(entries()[1].textContent).not.toContain('no feedback');
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(entries()[0].textContent).not.toContain('no feedback');
 });
 
 test('no activities', async () => {

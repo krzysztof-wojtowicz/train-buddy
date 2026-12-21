@@ -5,7 +5,6 @@
 		getLoadDaily,
 		getLoadWeeks,
 		getRecovery,
-		getStreams,
 		getSyncStatus,
 		listActivities,
 		listSports,
@@ -23,7 +22,6 @@
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import WeekPicker from '#lib/ui/WeekPicker.svelte';
-	import { trackPath } from '#lib/streams.js';
 	import {
 		addDays,
 		formatDistance,
@@ -62,7 +60,6 @@
 	let week = $state<LoadWeek>();
 	let sports = $state<Sport[]>([]);
 	let last = $state<ActivitySummary>();
-	let track = $state('');
 	let recovery = $state<Recovery>();
 	let ready = $state(false);
 
@@ -145,16 +142,11 @@
 				loadDaily(rangeDays),
 				pickWeek(weekStart),
 				listSports(),
-				listActivities(0, 1, null)
+				listActivities(0, 1)
 			]);
 			getRecovery(isoDate(new Date()))
 				.then((r) => (recovery = r))
 				.catch(() => {}); // no card on failure
-			if (last && sports.find((s) => s.key === last!.sport_key)?.has_gps) {
-				getStreams(last.id)
-					.then(({ channels: c }) => (track = trackPath(c.lat ?? [], c.lng ?? [], 96, 64)))
-					.catch(() => {}); // no thumbnail on failure
-			}
 		} catch {
 			failed = true;
 		} finally {
@@ -210,7 +202,7 @@
 	<div class="widgets">
 		<div class="left">
 			{#if recovery}<RecoveryCard {recovery} />{/if}
-			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} {track} />{/if}
+			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} />{/if}
 			<section class="card week">
 				<div class="row head">
 					<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>

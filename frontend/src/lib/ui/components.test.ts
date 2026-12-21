@@ -1,0 +1,301 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { type Component, flushSync, mount, unmount } from 'svelte';
+import ActivityTile from './ActivityTile.svelte';
+import DateRangePicker from './DateRangePicker.svelte';
+import DeviceIcon from './DeviceIcon.svelte';
+import FeelFace from './FeelFace.svelte';
+import SportPicker from './SportPicker.svelte';
+import type { ActivitySummary, Sport } from '../api';
+
+let mounted: object[] = [];
+afterEach(() => {
+	mounted.forEach((m) => void unmount(m));
+	mounted = [];
+	document.body.innerHTML = '';
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+const render = (c: unknown, props: Record<string, unknown>) => {
+	mounted.push(mount(c as Component<Record<string, unknown>>, { target: document.body, props }));
+	flushSync();
+};
+const press = (el: Element, key: string) => {
+	el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+	flushSync();
+};
+const click = (el: Element | null) => {
+	(el as HTMLElement).click();
+	flushSync();
+};
+
+const run: ActivitySummary = {
+	id: 'a1',
+	name: 'Morning Run',
+	start_time: '2026-12-20T07:00:00Z',
+	utc_offset_s: 3600,
+	sport_key: 'run',
+	distance_m: 10200,
+	moving_time_s: 3120,
+	elevation_gain_m: null,
+	avg_hr: null,
+	track: [
+		[0, 32],
+		[48, 10],
+		[96, 32]
+	],
+	load: 64,
+	load_method: 'hr'
+};
+
+test('Tile of a run', () => {
+	// spec: activity-log / Activity tiles / Tile of a run
+	render(ActivityTile, { activity: run, family: 'run' });
+	const a = document.querySelector('a')!;
+	expect(a.getAttribute('href')).toBe('/activities/a1');
+	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
+	expect(a.querySelector('[data-sport-icon=run]')).not.toBeNull();
+	const t = a.textContent.replaceAll(' ', ' ');
+	expect(t).toMatch(/Morning Run.*20 Dec 2026.*52 min.*10\.2 km.*64/);
+	const line = a.querySelector('polyline')!;
+	expect(line.getAttribute('points')).toBe('0,32 48,10 96,32');
+	expect(line.getAttribute('stroke')).toBe('var(--sport-run)');
+});
+
+test('Tile without track', () => {
+	// spec: activity-log / Activity tiles / Tile without track
+	render(ActivityTile, { activity: { ...run, track: null, sport_key: 'indoor' }, family: 'ride' });
+	expect(document.querySelector('svg[aria-label=Track]')).toBeNull();
+});
+
+test('Tile omits missing values and shows the label only when given', () => {
+	// spec: activity-log / Activity tiles (missing values omitted)
+	render(ActivityTile, {
+		activity: { ...run, distance_m: null, moving_time_s: null },
+		family: 'run',
+		label: 'Last activity'
+	});
+	const t = document.querySelector('a')!.textContent.replaceAll(' ', ' ');
+	expect(t).toContain('Last activity');
+	expect(t).not.toMatch(/km|min/);
+});
+
+// SportPicker
+const SPORTS: Sport[] = [
+	{ key: 'run', name: 'Run', family: 'run', has_gps: true, indoor: false },
+	{ key: 'ride', name: 'Ride', family: 'ride', has_gps: true, indoor: false },
+	{ key: 'gravel_ride', name: 'Gravel ride', family: 'ride', has_gps: true, indoor: false }
+];
+type Choice = { kind: 'sport' | 'family'; key: string } | null;
+const sportPicker = (value: Choice, extra: Record<string, unknown> = {}) => {
+	const props = {
+		sports: SPORTS,
+		get value() {
+			return value;
+		},
+		set value(v: Choice) {
+			value = v;
+		},
+		...extra
+	};
+	render(SportPicker, props);
+	return props;
+};
+const trigger = () => document.querySelector<HTMLButtonElement>('.trigger')!;
+const opts = () => [...document.querySelectorAll<HTMLElement>('[role=option]')];
+const names = () =>
+	[...document.querySelectorAll('li')].map((l) => l.textContent.replaceAll(/\s+/g, ' ').trim());
+
+test('SportPicker groups sports under family headers with icons', () => {
+	// spec: activity-log / Sport filter picker (grouped by family, icon and color)
+	sportPicker(null);
+	click(trigger());
+	expect(names()).toEqual(['Run', 'Run', 'Ride', 'Ride', 'Gravel ride']);
+	const lis = [...document.querySelectorAll('li')];
+	expect(lis[0].getAttribute('role')).toBe('presentation');
+	expect(lis[1].querySelector('[data-sport-icon=run]')).not.toBeNull();
+	expect(lis[4].querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-ride)');
+	expect(opts()).toHaveLength(3);
+});
+
+test('a family header is selectable only with families', () => {
+	// spec: activity-log / Sport filter picker / Pick a family
+	const p = sportPicker(null, { families: true });
+	click(trigger());
+	expect(opts()).toHaveLength(5);
+	click(opts()[2]); // Ride header
+	expect(p.value).toEqual({ kind: 'family', key: 'ride' });
+});
+
+test('Pick a sport', () => {
+	// spec: activity-log / Sport filter picker / Pick a sport
+	const p = sportPicker(null);
+	click(trigger());
+	click(opts()[2]);
+	expect(p.value).toEqual({ kind: 'sport', key: 'gravel_ride' });
+});
+
+test('the All sports row exists only with all, and clears the choice', () => {
+	// spec: activity-log / Sport filter picker / Back to all
+	const p = sportPicker({ kind: 'sport', key: 'run' }, { all: true });
+	click(trigger());
+	expect(opts()[0].textContent.trim()).toBe('All sports');
+	click(opts()[0]);
+	expect(p.value).toBeNull();
+});
+
+test('the trigger shows the chosen family, sport or All sports', () => {
+	// spec: activity-log / Sport filter picker (the picker shows the choice)
+	for (const [value, all, text] of [
+		[{ kind: 'family', key: 'ride' }, false, 'Ride'],
+		[{ kind: 'sport', key: 'gravel_ride' }, false, 'Gravel ride'],
+		[null, true, 'All sports']
+	] as const) {
+		document.body.innerHTML = '';
+		sportPicker(value, { families: true, all });
+		expect(trigger().textContent.trim()).toBe(text);
+	}
+});
+
+test('no All sports row without all', () => {
+	// spec: activity-log / Sport filter picker (edit mode has no All row)
+	sportPicker({ kind: 'sport', key: 'run' });
+	click(trigger());
+	expect(names()).not.toContain('All sports');
+});
+
+test('SportPicker keyboard: open, arrows, Enter, Escape', async () => {
+	// spec: activity-log / Sport filter picker (keyboard)
+	const p = sportPicker({ kind: 'sport', key: 'run' });
+	press(trigger(), 'ArrowDown');
+	await vi.waitFor(() => expect(document.activeElement).toBe(opts()[0]));
+	press(opts()[0], 'ArrowDown');
+	expect(document.activeElement).toBe(opts()[1]);
+	press(opts()[1], 'Escape');
+	expect(document.querySelector('[role=listbox]')).toBeNull();
+	expect(document.activeElement).toBe(trigger());
+	expect(p.value).toEqual({ kind: 'sport', key: 'run' });
+	press(trigger(), 'ArrowDown');
+	await vi.waitFor(() => expect(opts()).toHaveLength(3));
+	press(opts()[0], 'ArrowDown');
+	press(document.activeElement!, 'Enter');
+	expect(p.value).toEqual({ kind: 'sport', key: 'ride' });
+});
+
+test('SportPicker opens above near the bottom edge', async () => {
+	// spec: activity-log / Sport filter picker (list stays on screen)
+	vi.stubGlobal('innerHeight', 700);
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		return (this.matches('ul') ? { height: 300 } : { bottom: 600 }) as unknown as DOMRect;
+	});
+	sportPicker(null);
+	click(trigger());
+	await vi.waitFor(() => expect(document.querySelector('ul.above')).not.toBeNull());
+});
+
+// DateRangePicker
+const range = (from = '', to = '') => {
+	const p = {
+		get from() {
+			return from;
+		},
+		set from(v: string) {
+			from = v;
+		},
+		get to() {
+			return to;
+		},
+		set to(v: string) {
+			to = v;
+		}
+	};
+	render(DateRangePicker, p);
+	return p;
+};
+const day = (d: string) => document.querySelector(`[data-date="${d}"]`);
+
+test('first click sets the start and the second the end', () => {
+	// spec: activity-log / Date range and name filters on screen / Pick a date range
+	const p = range('', '');
+	click(trigger());
+	click(day('2026-12-01'));
+	expect(p.from).toBe('2026-12-01');
+	click(day('2026-12-07'));
+	expect([p.from, p.to]).toEqual(['2026-12-01', '2026-12-07']);
+	expect(document.querySelector('[role=dialog]')).toBeNull();
+});
+
+test('a second click before the start swaps the days', () => {
+	// spec: activity-log / Date range and name filters on screen / Pick a date range (swap)
+	const p = range('2026-12-10', '2026-12-10');
+	click(trigger());
+	click(day('2026-12-15'));
+	click(day('2026-12-02'));
+	expect([p.from, p.to]).toEqual(['2026-12-02', '2026-12-15']);
+});
+
+test('Clear empties the range', () => {
+	// spec: activity-log / Date range and name filters on screen / Clear the range
+	const p = range('2026-12-01', '2026-12-07');
+	click(trigger());
+	click([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Clear')!);
+	expect([p.from, p.to]).toEqual(['', '']);
+});
+
+test('month arrows move the calendar', () => {
+	// spec: activity-log / Date range and name filters on screen (month navigation)
+	range('2026-12-01', '2026-12-07');
+	click(trigger());
+	expect(document.querySelector('strong')!.textContent).toBe('December 2026');
+	click(document.querySelector('[aria-label="Previous month"]'));
+	expect(document.querySelector('strong')!.textContent).toBe('November 2026');
+	click(document.querySelector('[aria-label="Next month"]'));
+	click(document.querySelector('[aria-label="Next month"]'));
+	expect(document.querySelector('strong')!.textContent).toBe('January 2027');
+});
+
+test('range label across years and for one day', () => {
+	// spec: activity-log / Date range and name filters on screen (label)
+	range();
+	expect(trigger().textContent.trim()).toBe('Any date');
+	document.body.innerHTML = '';
+	range('2026-12-01', '2026-12-07');
+	expect(trigger().textContent.trim()).toBe('1 Dec – 7 Dec 2026');
+	document.body.innerHTML = '';
+	range('2026-12-28', '2027-01-03');
+	expect(trigger().textContent.trim()).toBe('28 Dec 2026 – 3 Jan 2027');
+	document.body.innerHTML = '';
+	range('2026-12-05', '2026-12-05');
+	expect(trigger().textContent.trim()).toBe('5 Dec 2026');
+});
+
+// FeelFace and DeviceIcon
+test('Feel face colors', () => {
+	// spec: activity-feedback / Feedback form on the detail screen / Feel face colors
+	render(FeelFace, { value: 1 });
+	expect(document.querySelector<HTMLElement>('svg')!.style.color).toBe('var(--danger)');
+	document.body.innerHTML = '';
+	render(FeelFace, { value: 5 });
+	expect(document.querySelector<HTMLElement>('svg')!.style.color).toBe('var(--success)');
+});
+
+test('each feel value has its own mouth', () => {
+	// spec: activity-feedback / Feedback form on the detail screen / Feel face colors
+	const mouths = [1, 2, 3, 4, 5].map((value) => {
+		document.body.innerHTML = '';
+		render(FeelFace, { value });
+		return document.querySelector('.mouth')!.getAttribute('d');
+	});
+	expect(new Set(mouths).size).toBe(5);
+});
+
+test.each(['watch', 'bike_computer', 'zwift', 'other'])('DeviceIcon draws %s', (kind) => {
+	// spec: activity-log / Activity detail screen / Header of a run (device icon)
+	render(DeviceIcon, { kind });
+	expect(document.querySelector<SVGElement>('svg')!.dataset.deviceIcon).toBe(kind);
+});
+
+test('DeviceIcon falls back to other', () => {
+	// spec: activity-log / Activity detail screen / Header of a run (device icon fallback)
+	render(DeviceIcon, { kind: 'toaster' });
+	expect(document.querySelector<SVGElement>('svg')!.dataset.deviceIcon).toBe('other');
+});

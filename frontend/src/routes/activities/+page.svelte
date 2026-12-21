@@ -32,7 +32,7 @@
 		loading = true;
 		const forSport = sport;
 		try {
-			const p = await listActivities(items.length, PAGE_SIZE, forSport || null);
+			const p = await listActivities(items.length, PAGE_SIZE, forSport ? { sport: forSport } : {});
 			if (forSport !== sport) return;
 			const seen = new Set(items.map((i) => i.id));
 			items = [...items, ...p.items.filter((i) => !seen.has(i.id))];
@@ -109,7 +109,6 @@
 					{#if a.moving_time_s}· <Num value={formatDuration(a.moving_time_s)} />{/if}
 					{#if a.load_method !== 'none'}· {loadText(a.load, a.load_method)}{/if}
 				</span>
-				{#if !a.has_feedback}<span class="badge">no feedback</span>{/if}
 			</a>
 		</li>
 	{/each}
@@ -153,13 +152,6 @@
 	.name {
 		grid-column: 1;
 		font-weight: 600;
-	}
-	.badge {
-		grid-column: 2;
-		grid-row: 1 / span 3;
-		align-self: center;
-		color: var(--primary);
-		font-size: var(--text-sm);
 	}
 	.sentinel {
 		height: 1px;

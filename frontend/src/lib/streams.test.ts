@@ -77,16 +77,3 @@ test('missing time samples advance by one second', () => {
 	// spec: activity-log / Stream charts synchronized with the map / Paused periods cut out (edge)
 	expect(movingTime([null, 5, null, 7])).toEqual([0, 1, 2, 4]);
 });
-
-import { trackPath } from './streams';
-
-test('trackPath keeps the aspect ratio and skips null samples', () => {
-	// spec: dashboard / Last activity card / Track thumbnail (helper)
-	const d = trackPath([0, null, 0, 0], [0, 5, 1, 2], 96, 64);
-	expect(d).toBe('M0.0 32.0L48.0 32.0L96.0 32.0');
-});
-
-test('trackPath is empty without two distinct points', () => {
-	expect(trackPath([1, null], [1, 2], 96, 64)).toBe('');
-	expect(trackPath([1, 1], [2, 2], 96, 64)).toBe('');
-});

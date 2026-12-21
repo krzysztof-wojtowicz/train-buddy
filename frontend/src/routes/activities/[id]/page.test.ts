@@ -41,8 +41,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
 		rpe_origin: null,
 		feel: null,
 		feel_origin: null,
-		comment: null,
-		has_feedback: false
+		comment: null
 	},
 	load: 0,
 	load_method: 'none',
@@ -172,8 +171,7 @@ test('save on screen', async () => {
 				rpe_origin: 'user',
 				feel: 4,
 				feel_origin: 'user',
-				comment: 'Legs heavy',
-				has_feedback: true
+				comment: 'Legs heavy'
 			}
 		});
 	render();
