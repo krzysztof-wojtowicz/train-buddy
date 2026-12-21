@@ -10,6 +10,7 @@
 		listSports,
 		loadText,
 		saveFeedback,
+		setName,
 		setSport,
 		type ActivityDetail,
 		type Sport,
@@ -61,6 +62,7 @@
 	let rpe = $state<number | null>(null);
 	let feel = $state<number | null>(null);
 	let comment = $state('');
+	let name = $state('');
 	let editing = $state(false);
 	let confirming = $state(false);
 	let deleteFailed = $state(false);
@@ -116,6 +118,7 @@
 		rpe = d.feedback.rpe;
 		feel = d.feedback.feel;
 		comment = d.feedback.comment ?? '';
+		name = d.name;
 		pick = { kind: 'sport', key: d.sport_key };
 	}
 
@@ -160,6 +163,10 @@
 		saveState = 'saving';
 		try {
 			let d = a;
+			if (name.trim() !== a.name) {
+				d = await setName(a.id, name.trim() || null);
+				a = d;
+			}
 			// Writing the mapped sport back clears the override.
 			if (draftSport !== a.sport_key) {
 				d = await setSport(a.id, draftSport === a.mapped_sport_key ? null : draftSport);
@@ -189,8 +196,8 @@
 		}
 	}
 
-	const fromSource = (value: number | null, current: number | null, origin: string | null) =>
-		origin === 'source' && value === current;
+	// 0% (RPE 1) is fully success, 100% (RPE 10) fully danger.
+	const effort = (n: number) => `${((n - 1) / 9) * 100}%`;
 </script>
 
 {#if failed}<Message kind="error">Could not load the activity</Message>{/if}
@@ -202,13 +209,17 @@
 			<SportIcon key={a.sport_key} size={28} />
 		</span>
 		<div class="title">
-			<p class="muted">
-				{formatLocalStart(a.start_time, a.utc_offset_s)}
-				<DeviceIcon kind={a.device.kind} />
-				{#if a.device.name}{a.device.name}{/if}
-			</p>
+			<div class="meta muted">
+				<div>
+					<span>{formatLocalStart(a.start_time, a.utc_offset_s)}</span>
+					<span class="device">
+						<span class="dot" aria-hidden="true">·</span>
+						<DeviceIcon kind={a.device.kind} />
+						{#if a.device.name}{a.device.name}{/if}
+					</span>
+				</div>
+			</div>
 			<h1>{a.name || sportName(a.sport_key)}</h1>
-			{#if a.load_method !== 'none'}<p class="muted">{loadText(a.load, a.load_method)}</p>{/if}
 		</div>
 		{#if !editing}
 			<Button variant="ghost" onclick={() => edit(true)}><Icon name="edit" /> Edit</Button>
@@ -218,27 +229,68 @@
 	<div class="cols" class:nomap={!track}>
 		<div class="left">
 			<dl>
-				{#if a.distance_m}<dt>Distance</dt>
-					<dd><Num value={formatDistance(a.distance_m)} /></dd>{/if}
-				{#if a.moving_time_s}<dt>Moving time</dt>
-					<dd><Num value={formatDuration(a.moving_time_s)} /></dd>{/if}
-				{#if a.elapsed_time_s}<dt>Elapsed time</dt>
-					<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>{/if}
+				{#if a.distance_m}
+					<div>
+						<dt>Distance</dt>
+						<dd><Num value={formatDistance(a.distance_m)} /></dd>
+					</div>
+				{/if}
+				{#if a.moving_time_s}
+					<div>
+						<dt>Moving time</dt>
+						<dd><Num value={formatDuration(a.moving_time_s)} /></dd>
+					</div>
+				{/if}
+				{#if a.elapsed_time_s}
+					<div>
+						<dt>Elapsed time</dt>
+						<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>
+					</div>
+				{/if}
 				{#if a.distance_m && a.moving_time_s}
 					{@const mps = a.distance_m / a.moving_time_s}
-					{#if family === 'run'}<dt>Pace</dt>
-						<dd><Num value={formatPace(mps)} /></dd>
-					{:else}<dt>Speed</dt>
-						<dd><Num value={formatSpeed(mps)} /></dd>{/if}
+					{#if family === 'run'}
+						<div>
+							<dt>Pace</dt>
+							<dd><Num value={formatPace(mps)} /></dd>
+						</div>
+					{:else}
+						<div>
+							<dt>Speed</dt>
+							<dd><Num value={formatSpeed(mps)} /></dd>
+						</div>
+					{/if}
 				{/if}
-				{#if a.elevation_gain_m}<dt>Elevation gain</dt>
-					<dd><Num value={formatElevation(a.elevation_gain_m)} /></dd>{/if}
-				{#if a.avg_hr}<dt>Avg heart rate</dt>
-					<dd><Num value={`${Math.round(a.avg_hr)} bpm`} /></dd>{/if}
-				{#if a.max_hr}<dt>Max heart rate</dt>
-					<dd><Num value={`${Math.round(a.max_hr)} bpm`} /></dd>{/if}
-				{#if a.avg_power_w}<dt>Avg power</dt>
-					<dd><Num value={`${Math.round(a.avg_power_w)} W`} /></dd>{/if}
+				{#if a.elevation_gain_m}
+					<div>
+						<dt>Elevation gain</dt>
+						<dd><Num value={formatElevation(a.elevation_gain_m)} /></dd>
+					</div>
+				{/if}
+				{#if a.avg_hr}
+					<div>
+						<dt>Avg heart rate</dt>
+						<dd><Num value={`${Math.round(a.avg_hr)} bpm`} /></dd>
+					</div>
+				{/if}
+				{#if a.max_hr}
+					<div>
+						<dt>Max heart rate</dt>
+						<dd><Num value={`${Math.round(a.max_hr)} bpm`} /></dd>
+					</div>
+				{/if}
+				{#if a.avg_power_w}
+					<div>
+						<dt>Avg power</dt>
+						<dd><Num value={`${Math.round(a.avg_power_w)} W`} /></dd>
+					</div>
+				{/if}
+				{#if a.load_method !== 'none'}
+					<div>
+						<dt>Load</dt>
+						<dd><Num value={loadText(a.load, a.load_method)} /></dd>
+					</div>
+				{/if}
 			</dl>
 
 			{#if overridden}
@@ -255,26 +307,19 @@
 				</p>
 			{/if}
 
-			<h2>Feedback</h2>
 			{#if editing}
 				<form onsubmit={(e) => (e.preventDefault(), void save())}>
+					<label class="comment">
+						Name
+						<input bind:value={name} maxlength="200" />
+					</label>
 					<SportPicker {sports} bind:value={pick} />
 					<fieldset>
-						<legend>
-							RPE
-							{#if fromSource(a.feedback.rpe, rpe, a.feedback.rpe_origin)}<span class="muted">
-									from intervals.icu
-								</span>{/if}
-						</legend>
+						<legend>RPE</legend>
 						<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
 					</fieldset>
 					<fieldset>
-						<legend>
-							Feel
-							{#if fromSource(a.feedback.feel, feel, a.feedback.feel_origin)}<span class="muted">
-									from intervals.icu
-								</span>{/if}
-						</legend>
+						<legend>Feel</legend>
 						{#each FEELS as f (f)}
 							<button
 								type="button"
@@ -305,20 +350,26 @@
 					</div>
 				</form>
 			{:else}
-				<p>
-					RPE
-					{#if a.feedback.rpe}<Num value={`${a.feedback.rpe}/10`} />{:else}-{/if}
-					{#if a.feedback.rpe_origin === 'source'}<span class="muted">from intervals.icu</span>{/if}
-				</p>
-				<p>
-					{#if a.feedback.feel}<FeelFace value={a.feedback.feel} size={28} />
-						<span class="muted">{FEEL[a.feedback.feel - 1]}</span>
-						{#if a.feedback.feel_origin === 'source'}<span class="muted">
-								from intervals.icu
-							</span>{/if}
-					{:else}<span class="muted">No feel</span>{/if}
-				</p>
-				{#if a.feedback.comment}<p class="note">{a.feedback.comment}</p>{/if}
+				<div class="feedback">
+					<span class="muted">RPE</span>
+					{#if a.feedback.rpe}
+						<span class="num">
+							<span class="effort" style:--effort={effort(a.feedback.rpe)}>
+								{a.feedback.rpe}
+							</span>/10
+						</span>
+					{:else}-{/if}
+					<span class="feel">
+						{#if a.feedback.feel}
+							<FeelFace value={a.feedback.feel} size={24} />
+							{FEEL[a.feedback.feel - 1]}
+						{:else}<span class="muted">No feel</span>{/if}
+					</span>
+				</div>
+				{#if a.feedback.comment}
+					<p class="label muted">Comment</p>
+					<p class="note">{a.feedback.comment}</p>
+				{/if}
 			{/if}
 			{#if saveState === 'saved'}<Message kind="success">Saved</Message>{/if}
 			{#if deleteFailed}<Message kind="error">Could not delete</Message>{/if}
@@ -378,8 +429,52 @@
 	.title {
 		flex: 1;
 	}
-	h1,
-	header p {
+	h1 {
+		margin: 0;
+	}
+	/* The dot sits in each item's left padding; the wrapper clips the inner row's negative
+	   margin, so a device that wraps to line two loses its dot (design D12). */
+	.meta {
+		--dot: 1rem;
+		overflow: hidden;
+	}
+	.meta > div {
+		display: flex;
+		flex-wrap: wrap;
+		margin-left: calc(-1 * var(--dot));
+	}
+	.meta > div > span {
+		padding-left: var(--dot);
+	}
+	.device {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.dot {
+		position: absolute;
+		left: 0;
+		width: var(--dot);
+		text-align: center;
+	}
+	.feedback,
+	.feel {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
+	}
+	.feel {
+		gap: var(--space-1);
+	}
+	.effort {
+		color: color-mix(in oklab, var(--danger) var(--effort), var(--success));
+	}
+	.label {
+		margin: var(--space-2) 0 0;
+	}
+	.note {
 		margin: 0;
 	}
 	.cols {
@@ -440,7 +535,8 @@
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	textarea {
+	textarea,
+	input {
 		padding: var(--space-1) var(--space-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
@@ -450,7 +546,7 @@
 	}
 	dl {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
 		gap: var(--space-2);
 		margin: var(--space-3) 0;
 	}
@@ -459,7 +555,7 @@
 		font-size: var(--text-sm);
 	}
 	dd {
-		margin: 0 0 var(--space-2);
+		margin: 0;
 	}
 	form {
 		display: grid;

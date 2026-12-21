@@ -93,7 +93,7 @@ afterEach(() => {
 const render = () => mounted.push(mount(Page, { target: document.body }));
 const text = () => (document.body.textContent ?? '').replaceAll('\u00a0', ' ');
 const edit = async () => {
-	await vi.waitFor(() => expect(text()).toContain('Feedback'));
+	await vi.waitFor(() => expect(text()).toContain('Distance'));
 	byText('button', 'Edit').click();
 	await vi.waitFor(() => expect(document.querySelector('textarea')).not.toBeNull());
 };
@@ -196,6 +196,38 @@ test('header of a run', async () => {
 	expect(text()).toContain('Forerunner 965');
 });
 
+test('date and device on one line, dot between them', async () => {
+	// spec: activity-log / Date and device line / Date and device on one line
+	routes['GET /api/activities/a1'] = () => detail();
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Forerunner 965'));
+	const [date, device] = document.querySelectorAll('.meta > div > span');
+	expect(date.textContent).toContain('20 Dec 2026');
+	expect(device.querySelector('.dot')?.textContent).toBe('·');
+	expect(device.querySelector('[data-device-icon="watch"]')).not.toBeNull();
+});
+
+test('summary value with the label above', async () => {
+	// spec: activity-log / Activity detail screen / Summary value with label above
+	routes['GET /api/activities/a1'] = () => detail();
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Distance'));
+	const dd = byText('dt', 'Distance').nextElementSibling!;
+	expect(dd.tagName).toBe('DD');
+	expect(dd.textContent?.replaceAll('\u00a0', ' ')).toBe('10.0 km');
+});
+
+test('load among the summary values', async () => {
+	// spec: activity-log / Training load on the activity screens / Load among the summary values
+	routes['GET /api/activities/a1'] = () => detail({ load: 64, load_method: 'hr' });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Load'));
+	expect(byText('dt', 'Load').nextElementSibling?.textContent?.replaceAll('\u00a0', ' ')).toBe(
+		'64 HR'
+	);
+	expect(document.querySelector('header')!.textContent).not.toContain('64');
+});
+
 test('missing values omitted', async () => {
 	// spec: activity-log / Activity detail screen / Missing values omitted
 	routes['GET /api/activities/a1'] = () =>
@@ -209,7 +241,7 @@ test('read-only by default', async () => {
 	// spec: activity-log / Edit mode on the detail screen / Read-only by default
 	routes['GET /api/activities/a1'] = () => detail();
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Feedback'));
+	await vi.waitFor(() => expect(text()).toContain('Distance'));
 	expect(document.querySelector('textarea, input, .trigger')).toBeNull();
 	expect(text()).not.toContain('Delete');
 	expect(byText('button', 'Edit')).toBeTruthy();
@@ -242,7 +274,7 @@ test('prefilled from the source', async () => {
 	routes['GET /api/activities/a1'] = () => withFeedback({ rpe: 6, rpe_origin: 'source' });
 	render();
 	await vi.waitFor(() => expect(text()).toContain('6/10'));
-	expect(text()).toContain('from intervals.icu');
+	expect(text()).not.toContain('from intervals.icu');
 	byText('button', 'Edit').click();
 	await vi.waitFor(() => expect(document.querySelector('textarea')).not.toBeNull());
 	expect(byText('fieldset:first-of-type button', '6').getAttribute('aria-pressed')).toBe('true');
@@ -290,11 +322,51 @@ test.each([1, 5])('feel face colors (%i)', async (feel) => {
 	);
 });
 
+test.each([
+	[1, '0%'],
+	[10, '100%']
+])('rpe colored by effort (%i)', async (rpe, p) => {
+	// spec: activity-feedback / RPE color and comment label / RPE colored by effort
+	routes['GET /api/activities/a1'] = () => withFeedback({ rpe });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.effort')).not.toBeNull());
+	const e = document.querySelector<HTMLElement>('.effort')!;
+	expect(e.textContent).toBe(String(rpe));
+	expect(e.style.getPropertyValue('--effort')).toBe(p);
+});
+
+test('comment labeled and feel with label', async () => {
+	// spec: activity-feedback / RPE color and comment label / Comment labeled
+	routes['GET /api/activities/a1'] = () => withFeedback({ feel: 4, comment: 'Legs heavy' });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Legs heavy'));
+	expect(byText('p', 'Comment').nextElementSibling?.textContent).toBe('Legs heavy');
+	expect(document.querySelector('.feel')?.textContent).toContain('Good');
+	expect(text()).not.toContain('Feedback');
+});
+
+test('rename on screen', async () => {
+	// spec: activity-log / Rename an activity / Rename on screen
+	routes['GET /api/activities/a1'] = () => detail();
+	routes['PUT /api/activities/a1/name'] = () => detail({ name: 'Tempo 3x10' });
+	render();
+	await edit();
+	const input = document.querySelector<HTMLInputElement>('input')!;
+	expect(input.value).toBe('Morning run');
+	input.value = 'Tempo 3x10';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	byText('button', 'Save').click();
+	await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
+	expect(bodyOf('PUT', '/api/activities/a1/name')).toEqual({ name: 'Tempo 3x10' });
+	expect(document.querySelector('h1')!.textContent).toBe('Tempo 3x10');
+	expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith('/feedback'))).toBe(false);
+});
+
 test('no comment', async () => {
 	// spec: activity-feedback / Feedback form on the detail screen / No comment
 	routes['GET /api/activities/a1'] = () => detail();
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Feedback'));
+	await vi.waitFor(() => expect(text()).toContain('Distance'));
 	expect(document.querySelector('.note, textarea')).toBeNull();
 });
 
@@ -340,7 +412,11 @@ test('feedback changes the shown load', async () => {
 	expect(text()).not.toContain('Load');
 	byText('fieldset:first-of-type button', '9').click();
 	byText('button', 'Save').click();
-	await vi.waitFor(() => expect(text()).toContain('Load 90 RPE'));
+	await vi.waitFor(() =>
+		expect(byText('dt', 'Load').nextElementSibling?.textContent?.replaceAll('\u00a0', ' ')).toBe(
+			'90 RPE'
+		)
+	);
 });
 
 test('failed save is an alert and keeps edit mode', async () => {

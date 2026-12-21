@@ -27,7 +27,7 @@ def test_fresh_db_has_plan_tables(tmp_path: Path) -> None:
     upgrade_to_head(engine)
     assert {"planned_workout", "plan_week_push"} <= set(inspect(engine).get_table_names())
     with engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0011"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0012"
 
 
 def test_upgrade_from_0007_keeps_activities(tmp_path: Path) -> None:

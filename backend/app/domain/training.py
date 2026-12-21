@@ -126,6 +126,7 @@ class ActivityAnnotation(Base):
     feedback_saved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     sport_key: Mapped[str | None] = mapped_column(ForeignKey("sport.key"))
     hidden: Mapped[bool] = mapped_column(default=False, server_default="0")
+    name: Mapped[str | None]
 
 
 class ActivityStream(Base):

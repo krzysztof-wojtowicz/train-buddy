@@ -83,7 +83,7 @@ export const LOAD_LABELS: Record<Exclude<LoadMethod, 'none'>, string> = {
 };
 
 export const loadText = (load: number, method: Exclude<LoadMethod, 'none'>) =>
-	`Load ${load} ${LOAD_LABELS[method]}`;
+	`${load} ${LOAD_LABELS[method]}`;
 
 export type ActivitySummary = {
 	id: string;
@@ -202,6 +202,9 @@ export const saveFeedback = async (id: string, body: FeedbackIn): Promise<Activi
 
 export const setSport = async (id: string, sport_key: string | null): Promise<ActivityDetail> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/sport`, { sport_key }), 'sport');
+
+export const setName = async (id: string, name: string | null): Promise<ActivityDetail> =>
+	json(await put(`/api/activities/${encodeURIComponent(id)}/name`, { name }), 'name');
 
 export const hideActivity = async (id: string, hidden: boolean): Promise<{ hidden: boolean }> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/hidden`, { hidden }), 'hide');

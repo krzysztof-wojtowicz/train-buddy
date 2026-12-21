@@ -303,3 +303,53 @@ def test_hidden_activity_streams_not_found(client: TestClient, tmp_path: Path) -
         store_details(s, tmp_path, s.get_one(Activity, "a"), None, [{"type": "time", "data": [0]}])
     _hide(client, "a")
     assert client.get("/api/activities/a/streams").status_code == 404
+
+
+# --- name override --------------------------------------------------------------------
+
+
+def _rename(c: TestClient, id_: str, name: str | None) -> Any:
+    return c.put(f"/api/activities/{id_}/name", json={"name": name})
+
+
+def test_rename_through_the_api(client: TestClient) -> None:
+    """spec: activity-log / Rename an activity / Rename through the API"""
+    _seed(client, _payload("a", "Run", 5, name="Run"))
+    r = _rename(client, "a", "  Long run  ")
+    assert r.json()["name"] == "Long run"
+    assert client.get("/api/activities").json()["items"][0]["name"] == "Long run"
+
+
+def test_clear_the_name_override(client: TestClient) -> None:
+    """spec: activity-log / Rename an activity / Clear the name override"""
+    _seed(client, _payload("a", "Run", 5, name="Run"))
+    _rename(client, "a", "Long run")
+    assert _rename(client, "a", "  ").json()["name"] == "Run"
+    _rename(client, "a", "Long run")
+    assert _rename(client, "a", None).json()["name"] == "Run"
+    assert client.get("/api/activities").json()["items"][0]["name"] == "Run"
+    assert _ids(client, "q=long") == []
+
+
+def test_name_filter_uses_the_new_name(client: TestClient) -> None:
+    """spec: activity-log / Rename an activity / Name filter uses the new name"""
+    _seed(client, _payload("a", "Run", 5, name="Run"))
+    _rename(client, "a", "Parkrun")
+    assert _ids(client, "q=park") == ["a"] and _ids(client, "q=run") == ["a"]
+    _rename(client, "a", "Tempo")
+    assert _ids(client, "q=park") == []
+
+
+def test_renamed_at_the_source_keeps_the_override(client: TestClient) -> None:
+    """spec: activity-log / Rename an activity / Renamed at the source keeps the override"""
+    _seed(client, _payload("a", "Run", 5, name="Run"))
+    _rename(client, "a", "Mine")
+    _seed(client, _payload("a", "Run", 5, name="Source"))
+    assert client.get("/api/activities/a").json()["name"] == "Mine"
+
+
+def test_name_of_201_characters_rejected(client: TestClient) -> None:
+    """spec: activity-log / Rename an activity / Name too long"""
+    _seed(client, _payload("a", "Run", 5, name="Run"))
+    assert _rename(client, "a", "x" * 201).status_code == 422
+    assert _rename(client, "a", "x" * 200).status_code == 200

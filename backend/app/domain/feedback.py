@@ -27,6 +27,12 @@ def set_sport_override(session: Session, activity: Activity, sport_key: str | No
     session.flush()
 
 
+def set_name(session: Session, activity: Activity, name: str | None) -> None:
+    """Set the name override; blank or None clears it (design D16)."""
+    annotation_for(session, activity).name = (name or "").strip() or None
+    session.flush()
+
+
 Origin = Literal["user", "source"] | None
 
 

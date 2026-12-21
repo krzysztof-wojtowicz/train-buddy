@@ -13,6 +13,7 @@ from app.domain.feedback import (
     annotation_for,
     effective_feedback,
     save_feedback,
+    set_name,
     set_sport_override,
 )
 from app.domain.load import Method, activity_load
@@ -130,12 +131,20 @@ class SportIn(BaseModel):
     sport_key: str | None
 
 
+class NameIn(BaseModel):
+    name: str | None = Field(None, max_length=200)
+
+
 class HiddenBody(BaseModel):
     hidden: bool
 
 
 def _is_hidden(a: Activity) -> bool:
     return a.annotation is not None and a.annotation.hidden
+
+
+def _name(a: Activity) -> str:
+    return (a.annotation.name if a.annotation else None) or a.name
 
 
 def _load(a: Activity, rpe: int | None) -> dict[str, Any]:
@@ -189,13 +198,17 @@ def list_activities(
         stmt = stmt.where(local_day <= to.isoformat())
     if q:
         text = q.casefold().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        stmt = stmt.where(func.casefold(Activity.name).like(f"%{text}%", escape="\\"))
+        stmt = stmt.where(
+            func.casefold(func.coalesce(ActivityAnnotation.name, Activity.name)).like(
+                f"%{text}%", escape="\\"
+            )
+        )
     rows = list(session.execute(stmt))
     items = [
         ActivitySummary(
             **_load(a, effective_feedback(a.annotation, a.source_rpe, a.source_feel).rpe),
             id=a.id,
-            name=a.name,
+            name=_name(a),
             start_time=a.start_time,
             utc_offset_s=a.utc_offset_s,
             sport_key=a.sport_key,
@@ -221,7 +234,7 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
     f = effective_feedback(a.annotation, a.source_rpe, a.source_feel)
     return ActivityDetail(
         id=a.id,
-        name=a.name,
+        name=_name(a),
         start_time=a.start_time,
         utc_offset_s=a.utc_offset_s,
         external_type=a.external_type,
@@ -286,6 +299,13 @@ def put_sport(activity_id: str, body: SportIn, session: SessionDep) -> ActivityD
         set_sport_override(session, a, body.sport_key)
     except KeyError:
         raise HTTPException(status_code=422, detail=f"Unknown sport: {body.sport_key}") from None
+    return _detail(session, a)
+
+
+@router.put("/activities/{activity_id}/name", response_model=ActivityDetail)
+def put_name(activity_id: str, body: NameIn, session: SessionDep) -> ActivityDetail:
+    a = _get(session, activity_id)
+    set_name(session, a, body.name)
     return _detail(session, a)
 
 

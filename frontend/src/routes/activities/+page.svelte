@@ -136,8 +136,10 @@
 		bind:value={qInput}
 		oninput={onSearch}
 	/>
-	<DateRangePicker bind:from bind:to />
-	<SportPicker {sports} bind:value={choice} families all />
+	<div class="pickers">
+		<DateRangePicker bind:from bind:to />
+		<SportPicker {sports} bind:value={choice} families all />
+	</div>
 </div>
 
 {#if failed}<Message kind="error">Could not load activities</Message>{/if}
@@ -168,12 +170,40 @@
 		align-items: center;
 	}
 	input {
+		flex: 1 1 100%;
 		height: 32px;
 		padding: 0 var(--space-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--text);
+	}
+	.pickers {
+		display: flex;
+		gap: var(--space-2);
+		flex: 1 1 100%;
+	}
+	.pickers :global(.picker) {
+		flex: 1;
+	}
+	.pickers :global(.trigger) {
+		width: 100%;
+		min-width: 0;
+	}
+	@media (min-width: 640px) {
+		input {
+			flex: 1 1 12rem;
+		}
+		.pickers {
+			flex: 0 0 auto;
+		}
+		.pickers :global(.picker) {
+			flex: none;
+		}
+		.pickers :global(.trigger) {
+			width: auto;
+			min-width: 10rem;
+		}
 	}
 	ul {
 		list-style: none;

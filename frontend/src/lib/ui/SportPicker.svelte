@@ -89,7 +89,7 @@
 <div class="picker" bind:this={root}>
 	<button
 		type="button"
-		class="trigger"
+		class="trigger picker-trigger"
 		bind:this={trigger}
 		aria-haspopup="listbox"
 		aria-expanded={open}

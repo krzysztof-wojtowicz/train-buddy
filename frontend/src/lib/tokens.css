@@ -113,6 +113,13 @@ textarea {
 	outline-offset: 2px;
 }
 
+.picker-trigger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-start;
+	text-align: left;
+}
+
 .num {
 	font-family: var(--font-mono);
 	font-variant-numeric: tabular-nums;
