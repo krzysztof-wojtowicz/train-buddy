@@ -100,7 +100,7 @@ The service SHALL return, for an inclusive date range of at most 400 days, one e
 - **THEN** every entry has load, CTL, ATL and TSB 0
 
 ### Requirement: Weekly totals API
-The service SHALL return, for a given number of weeks (1 to 52) ending with the week that contains a given date, one entry per Monday-to-Sunday week, newest first, with total moving time and load, and the moving time and load of each effective sport trained that week.
+The service SHALL return, for a given number of weeks (1 to 52) ending with the week that contains a given date, one entry per Monday-to-Sunday week, newest first, with total moving time, distance and load, and the moving time, distance and load of each effective sport trained that week. A distance SHALL be null when none of the counted activities has a distance.
 
 #### Scenario: Week split by sport
 - **WHEN** a week holds two runs with 1 h and load 50 each and one ride with 2 h and load 100
@@ -117,3 +117,11 @@ The service SHALL return, for a given number of weeks (1 to 52) ending with the 
 #### Scenario: Week count out of range
 - **WHEN** a client requests 0 or 53 weeks
 - **THEN** the service answers with a validation error
+
+#### Scenario: Distance by sport
+- **WHEN** a week holds runs of 10 000 m and 12 000 m and a ride of 45 000 m
+- **THEN** that week's entry reports 67 000 m in total, run 22 000 m and ride 45 000 m
+
+#### Scenario: Sport without distance
+- **WHEN** a week holds one gym session without distance and one run of 8 000 m
+- **THEN** the gym entry reports a null distance and the week total 8 000 m

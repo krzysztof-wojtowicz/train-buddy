@@ -101,6 +101,7 @@ class SyncService:
             self.poll() if initial_done else self.initial()
             self.list_history()
             self.fetch_pending(should_stop=should_stop)
+            self.refresh_wellness()
             self._record(None)
         except IntervalsAuthError as e:
             log.error("intervals.icu rejected the credentials")
@@ -185,6 +186,30 @@ class SyncService:
             with Session(self._engine) as s:
                 delete_activity(s, self._data_dir, activity_id)
         self.fetch_pending(since=_midnight(window_start))
+
+    def refresh_wellness(self) -> None:
+        """Re-read all wellness once a day after the backfill: late uploads can be any age."""
+        now = self._clock()
+        with Session(self._engine) as s:
+            done = _state(s).history_complete
+            refreshed = _state(s).wellness_refreshed_at
+            oldest = [
+                s.scalar(select(func.min(WellnessDay.date))),
+                s.scalar(select(func.min(Activity.start_time))),
+            ]
+        if not done or (refreshed is not None and now - refreshed < timedelta(hours=24)):
+            return
+        starts = [o.date() if isinstance(o, datetime) else o for o in oldest if o is not None]
+        newest, floor = now.date(), min(starts, default=now.date())
+        while newest >= floor:
+            oldest_day = max(newest - timedelta(days=364), floor)
+            wellness = self._client.wellness(oldest_day, newest)
+            with Session(self._engine) as s, s.begin():
+                for w in wellness:
+                    upsert_wellness(s, w.model_dump(), now)
+            newest = oldest_day - timedelta(days=1)
+        with Session(self._engine) as s, s.begin():
+            _state(s).wellness_refreshed_at = now
 
     def fetch_pending(
         self, since: datetime | None = None, should_stop: Callable[[], bool] = lambda: False

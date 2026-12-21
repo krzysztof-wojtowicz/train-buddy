@@ -1,7 +1,7 @@
 import json
 from collections.abc import Callable, Iterator
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +41,7 @@ class FakeIntervals:
         self.missing: set[str] = set()
         self.unauthorized = False
         self.files: list[str] = []
+        self.fail_wellness = False
 
     def add(self, *items: dict[str, Any]) -> None:
         self.activities.update({a["id"]: a for a in items})
@@ -59,6 +60,8 @@ class FakeIntervals:
                 ],
             )
         if path.endswith("/wellness"):
+            if self.fail_wellness and q["oldest"] < "2026-12-01":
+                return httpx.Response(500)
             return httpx.Response(
                 200, json=[w for w in self.wellness if q["oldest"] <= w["id"] <= q["newest"]]
             )
@@ -332,3 +335,73 @@ def test_scheduled_run_skipped_after_auth_failure(
     make_service().run(manual=True)
     with Session(engine) as s:
         assert not sync_status(s, configured=True, running=False).auth_failed
+
+
+def test_late_wellness_upload_is_picked_up(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Daily wellness history refresh / Late wellness upload is picked up"""
+    make_service().run()
+    server.wellness.append({"id": "2025-06-01", "hrv": 61.0, "sleepSecs": 27000})
+    with Session(engine) as s, s.begin():
+        s.get(SyncState, 1).wellness_refreshed_at = NOW - timedelta(hours=25)  # type: ignore[union-attr]
+    make_service().run()
+    with Session(engine) as s:
+        day = s.get(WellnessDay, date(2025, 6, 1))
+        assert day is not None
+        assert (day.hrv, day.sleep_s) == (61.0, 27000)
+
+
+def test_wellness_refresh_at_most_once_a_day(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Daily wellness history refresh / At most once a day"""
+    make_service().run()
+    server.wellness.append({"id": "2025-06-01", "hrv": 61.0})
+    make_service().run()
+    with Session(engine) as s:
+        assert s.get(WellnessDay, date(2025, 6, 1)) is None
+
+
+def test_no_wellness_refresh_before_backfill(
+    engine: Engine, make_service: Callable[[], SyncService]
+) -> None:
+    """spec: intervals-sync / Daily wellness history refresh / Not before backfill"""
+    make_service().refresh_wellness()
+    with Session(engine) as s:
+        assert s.get(SyncState, 1) is None or s.get(SyncState, 1).wellness_refreshed_at is None  # type: ignore[union-attr]
+
+
+def test_failed_wellness_refresh_is_retried(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Daily wellness history refresh / Failed refresh is retried"""
+    make_service().run()
+    with Session(engine) as s, s.begin():
+        s.get(SyncState, 1).wellness_refreshed_at = NOW - timedelta(hours=25)  # type: ignore[union-attr]
+    server.wellness.append({"id": "2025-06-01", "hrv": 61.0})
+    server.fail_wellness = True
+    make_service().run()
+    with Session(engine) as s:
+        assert s.get(SyncState, 1).wellness_refreshed_at == NOW - timedelta(hours=25)  # type: ignore[union-attr]
+    server.fail_wellness = False
+    make_service().run()
+    with Session(engine) as s:
+        assert s.get(SyncState, 1).wellness_refreshed_at == NOW  # type: ignore[union-attr]
+        assert s.get(WellnessDay, date(2025, 6, 1)) is not None
+
+
+def test_wellness_refresh_replaces_changed_day_as_a_whole(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Daily wellness history refresh (changed days replaced whole)"""
+    server.wellness.append({"id": "2025-06-01", "hrv": 61.0, "sleepSecs": 27000})
+    make_service().run()
+    server.wellness[-1] = {"id": "2025-06-01", "hrv": 70.0}
+    with Session(engine) as s, s.begin():
+        s.get(SyncState, 1).wellness_refreshed_at = NOW - timedelta(hours=25)  # type: ignore[union-attr]
+    make_service().run()
+    with Session(engine) as s:
+        day = s.get(WellnessDay, date(2025, 6, 1))
+        assert day is not None
+        assert (day.hrv, day.sleep_s) == (70.0, None)

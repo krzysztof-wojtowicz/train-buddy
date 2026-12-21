@@ -64,9 +64,9 @@ def test_range_starts_after_history() -> None:
 def test_week_split_by_sport() -> None:
     """spec: training-load / Weekly totals API / Week split by sport"""
     rows = [
-        (D, "run", 3600, 50.0),
-        (D + timedelta(days=1), "run", 3600, 50.0),
-        (D + timedelta(days=2), "ride", 7200, 100.0),
+        (D, "run", 3600, 50.0, None),
+        (D + timedelta(days=1), "run", 3600, 50.0, None),
+        (D + timedelta(days=2), "ride", 7200, 100.0, None),
     ]
     (w,) = weekly_totals(rows, D, 1)
     assert (w.moving_time_s, w.load) == (14400, 200)
@@ -79,11 +79,36 @@ def test_week_split_by_sport() -> None:
 def test_empty_week_and_monday_start() -> None:
     """spec: training-load / Weekly totals API / Empty week"""
     sunday = date(2026, 1, 11)
-    weeks = weekly_totals([(D, "run", 60, 5.0)], sunday, 2)
+    weeks = weekly_totals([(D, "run", 60, 5.0, None)], sunday, 2)
     assert [w.week_start for w in weeks] == [date(2026, 1, 5), date(2025, 12, 29)]
     assert weeks[1].sports == [] and weeks[1].load == 0 and weeks[1].moving_time_s == 0
 
 
 def test_sports_sorted_by_load() -> None:
-    rows = [(D, "a", 1, 5.0), (D, "b", 1, 9.0)]
+    rows = [(D, "a", 1, 5.0, None), (D, "b", 1, 9.0, None)]
     assert [s.sport_key for s in weekly_totals(rows, D, 1)[0].sports] == ["b", "a"]
+
+
+def test_distance_by_sport() -> None:
+    """spec: training-load / Weekly totals API / Distance by sport"""
+    rows = [
+        (D, "run", 1, 1.0, 10000.0),
+        (D, "run", 1, 1.0, 12000.0),
+        (D, "ride", 1, 1.0, 45000.0),
+    ]
+    (w,) = weekly_totals(rows, D, 1)
+    assert w.distance_m == 67000
+    assert {s.sport_key: s.distance_m for s in w.sports} == {"run": 22000, "ride": 45000}
+
+
+def test_sport_without_distance() -> None:
+    """spec: training-load / Weekly totals API / Sport without distance"""
+    (w,) = weekly_totals([(D, "gym", 1, 1.0, None), (D, "run", 1, 1.0, 8000.0)], D, 1)
+    assert {s.sport_key: s.distance_m for s in w.sports} == {"gym": None, "run": 8000}
+    assert w.distance_m == 8000
+
+
+def test_week_distance_null_when_no_activity_has_one() -> None:
+    """spec: training-load / Weekly totals API / Sport without distance"""
+    (w,) = weekly_totals([(D, "gym", 1, 1.0, None)], D, 1)
+    assert w.distance_m is None

@@ -129,12 +129,15 @@ INTERVALS_TYPE = {
     "trail_run": "TrailRun",
     "orienteering": "Run",  # so the watch gets a run workout
     "ride": "Ride",
+    "mtb_ride": "MountainBikeRide",
+    "gravel_ride": "GravelRide",
     "indoor_ride": "VirtualRide",
     "swim": "Swim",
     "padel": "Padel",
     "disc_golf": "Other",
     "strength": "WeightTraining",
     "mobility": "Yoga",
+    "yoga": "Yoga",
     "other": "Other",
 }
 

@@ -1,49 +1,67 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import { isolated, paddedRange } from './chart-scales';
-	import { axis, cursor, line } from './chart-style';
+	import { axis, cursor, dateAxis, dateSeries, line, zoomTo } from './chart-style';
 
 	const HEIGHT = 120;
 
-	let {
-		dates,
-		values,
-		label,
-		unit
-	}: { dates: string[]; values: (number | null)[]; label: string; unit: string } = $props();
+	let { dates, values, label }: { dates: string[]; values: (number | null)[]; label: string } =
+		$props();
 	let wrap: HTMLDivElement;
 
 	const token = (name: string) =>
 		getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+	let plot: uPlot | undefined;
+	let primed = false;
+	const build = (): uPlot.AlignedData => [
+		dates.map((d) => Date.parse(`${d}T12:00:00Z`) / 1000),
+		values
+	];
+
+	// One plot for the chart's lifetime; a range change zooms instead of rebuilding (design D9).
 	$effect(() => {
-		const plot = new uPlot(
+		const p = new uPlot(
 			{
 				width: wrap.clientWidth,
 				height: HEIGHT,
 				cursor: cursor(),
 				scales: { y: { range: paddedRange } },
-				axes: [axis(), axis({ size: 45 })],
+				axes: [dateAxis(), axis({ size: 45 })],
 				series: [
-					{ label: 'Date' },
+					dateSeries(),
 					line(token('--primary'), {
-						label: `${label} (${unit})`,
+						label,
 						spanGaps: false,
-						points: { show: true, size: 5, filter: () => isolated(values) },
+						points: {
+							show: true,
+							size: 5,
+							filter: (u) => isolated(u.data[1] as (number | null)[])
+						},
 						value: (_u, v) => (v == null ? '–' : v.toFixed(1))
 					})
 				]
 			},
-			[dates.map((d) => Date.parse(`${d}T12:00:00Z`) / 1000), values],
+			untrack(build),
 			wrap
 		);
-		const ro = new ResizeObserver(() => plot.setSize({ width: wrap.clientWidth, height: HEIGHT }));
+		plot = p;
+		const ro = new ResizeObserver(() => p.setSize({ width: wrap.clientWidth, height: HEIGHT }));
 		ro.observe(wrap);
 		return () => {
 			ro.disconnect();
-			plot.destroy();
+			p.destroy();
+			plot = undefined;
 		};
+	});
+
+	$effect(() => {
+		const data = build();
+		const cancel = primed ? zoomTo(plot!, data) : undefined;
+		primed = true;
+		return cancel;
 	});
 </script>
 
@@ -51,6 +69,7 @@
 
 <style>
 	.chart {
+		min-width: 0;
 		color: var(--muted);
 	}
 </style>

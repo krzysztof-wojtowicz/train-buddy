@@ -45,6 +45,16 @@ export function formatLocalStart(iso: string, utcOffsetS: number): string {
 	});
 }
 
+// The activity's local date without time of day ("Sun, 20 Dec 2026").
+export const formatLocalDate = (iso: string, utcOffsetS: number): string =>
+	new Date(Date.parse(iso) + utcOffsetS * 1000).toLocaleDateString('en-GB', {
+		timeZone: 'UTC',
+		weekday: 'short',
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric'
+	});
+
 // Seconds as m:ss, or h:mm:ss from one hour (chart axes, pace).
 export function formatClock(s: number): string {
 	const t = Math.round(s);
@@ -72,3 +82,28 @@ export function formatWeekRange(mondayIso: string): string {
 // Calendar arithmetic on ISO dates in UTC, so it never drifts with DST or the browser's zone.
 export const addDays = (iso: string, n: number): string =>
 	new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// ISO Monday / Sunday of the week holding a date (Monday-first, local calendar).
+export const mondayOf = (d: Date): string => isoDate(weekStart(d));
+export const sundayOf = (mondayIso: string): string => addDays(mondayIso, 6);
+
+export const weekLabel = (mondayIso: string, currentIso: string): string =>
+	mondayIso === currentIso
+		? 'This week'
+		: mondayIso === addDays(currentIso, -7)
+			? 'Last week'
+			: formatWeekRange(mondayIso);
+
+// First day of the month of an ISO date, a month shifted by n, and "December 2026".
+export const monthStart = (iso: string): string => `${iso.slice(0, 8)}01`;
+export const addMonths = (iso: string, n: number): string => {
+	const d = new Date(`${monthStart(iso)}T00:00:00Z`);
+	d.setUTCMonth(d.getUTCMonth() + n);
+	return d.toISOString().slice(0, 10);
+};
+export const monthLabel = (iso: string): string =>
+	new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+		timeZone: 'UTC',
+		month: 'long',
+		year: 'numeric'
+	});

@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 SRPE_DIVISOR = 6  # 60 min at RPE 6 = load 60
 CTL_DAYS = 42
@@ -27,6 +27,7 @@ class SportTotal:
     sport_key: str
     moving_time_s: int
     load: float
+    distance_m: float | None
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class Week:
     week_start: date
     moving_time_s: int
     load: float
+    distance_m: float | None
     sports: list[SportTotal]
 
 
@@ -75,26 +77,35 @@ def daily_series(day_loads: Mapping[date, float], start: date, end: date) -> lis
 
 
 def weekly_totals(
-    rows: Iterable[tuple[date, str, int, float]], until: date, count: int
+    rows: Iterable[tuple[date, str, int, float, float | None]], until: date, count: int
 ) -> list[Week]:
-    """rows are (local day, sport key, moving seconds, load); Monday weeks, newest first."""
+    """rows are (day, sport key, moving s, load, distance m); Monday weeks, newest first."""
     newest = until - timedelta(days=until.weekday())
     starts = [newest - timedelta(weeks=i) for i in range(count)]
-    per_week: dict[date, dict[str, list[float]]] = {
-        s: defaultdict(lambda: [0, 0.0]) for s in starts
+    per_week: dict[date, dict[str, list[Any]]] = {
+        s: defaultdict(lambda: [0, 0.0, None]) for s in starts
     }
-    for day, sport, moving_s, load in rows:
+    for day, sport, moving_s, load, distance in rows:
         totals = per_week.get(day - timedelta(days=day.weekday()))
         if totals is not None:
             totals[sport][0] += moving_s
             totals[sport][1] += load
+            if distance is not None:
+                totals[sport][2] = (totals[sport][2] or 0) + distance
     weeks = []
     for s in starts:
         sports = sorted(
-            (SportTotal(k, int(v[0]), v[1]) for k, v in per_week[s].items()),
+            (SportTotal(k, int(v[0]), v[1], v[2]) for k, v in per_week[s].items()),
             key=lambda t: -t.load,
         )
+        dists = [t.distance_m for t in sports if t.distance_m is not None]
         weeks.append(
-            Week(s, sum(t.moving_time_s for t in sports), sum(t.load for t in sports), sports)
+            Week(
+                s,
+                sum(t.moving_time_s for t in sports),
+                sum(t.load for t in sports),
+                sum(dists) if dists else None,
+                sports,
+            )
         )
     return weeks

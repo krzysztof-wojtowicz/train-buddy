@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends string | number">
+	import { onMount } from 'svelte';
+
 	type Option = { value: T; label: string; title?: string };
 	let {
 		options,
@@ -7,10 +9,50 @@
 		label
 	}: { options: Option[]; value: T | null; clearable?: boolean; label: string } = $props();
 
+	let track: HTMLElement;
+	let l = $state(0);
+	let r = $state(0);
+	let ready = $state(false);
+	let dir = $state<'fwd' | 'back'>('fwd');
+	let snap = $state(false);
+	let prev = -1;
+	const idx = $derived(options.findIndex((o) => o.value === value));
+
+	function measure() {
+		const b = track?.querySelectorAll('button')[idx];
+		if (!b) return;
+		l = b.offsetLeft;
+		r = track.clientWidth - b.offsetLeft - b.offsetWidth;
+	}
+	$effect(() => {
+		dir = idx < prev ? 'back' : 'fwd';
+		snap = prev < 0; // no previous marker to slide from
+		prev = idx;
+		measure();
+	});
+	onMount(() => {
+		// ready only after the first measure is painted, so the thumb does not fly in
+		const f = requestAnimationFrame(() => (ready = true));
+		const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+		ro?.observe(track);
+		return () => {
+			cancelAnimationFrame(f);
+			ro?.disconnect();
+		};
+	});
+
 	const pick = (v: T) => (value = v === value && clearable ? null : v);
 </script>
 
-<div class="track" role="group" aria-label={label}>
+<div class="track" role="group" aria-label={label} bind:this={track}>
+	<span
+		class="thumb {dir}"
+		class:ready={ready && !snap}
+		class:off={idx < 0}
+		style:--l="{l}px"
+		style:--r="{r}px"
+		data-testid="thumb"
+	></span>
 	{#each options as o (o.value)}
 		<button
 			type="button"
@@ -31,8 +73,35 @@
 		padding: 2px;
 		background: var(--surface-2);
 		border-radius: var(--radius);
+		position: relative;
+	}
+	.thumb {
+		position: absolute;
+		top: 2px;
+		bottom: 2px;
+		left: var(--l);
+		right: var(--r);
+		background: var(--surface);
+		border-radius: var(--radius-sm);
+	}
+	.thumb.off {
+		opacity: 0;
+	}
+	/* the edge in the direction of travel moves first, the trailing edge follows */
+	@media (prefers-reduced-motion: no-preference) {
+		.thumb.ready.fwd {
+			transition:
+				left 160ms 80ms,
+				right 160ms;
+		}
+		.thumb.ready.back {
+			transition:
+				left 160ms,
+				right 160ms 80ms;
+		}
 	}
 	button {
+		position: relative;
 		border: 0;
 		background: transparent;
 		color: var(--muted);
@@ -43,7 +112,6 @@
 		cursor: pointer;
 	}
 	button.on {
-		background: var(--surface);
 		color: var(--text);
 	}
 	button:focus-visible {

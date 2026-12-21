@@ -191,7 +191,8 @@ export type LoadWeek = {
 	week_start: string;
 	moving_time_s: number;
 	load: number;
-	sports: { sport_key: string; moving_time_s: number; load: number }[];
+	distance_m: number | null;
+	sports: { sport_key: string; moving_time_s: number; distance_m: number | null; load: number }[];
 };
 
 export const getLoadDaily = async (start: string, end: string): Promise<LoadDay[]> =>
@@ -297,3 +298,15 @@ export async function pushWeek(monday: string): Promise<PushResult> {
 	}
 	return (await r.json()) as PushResult;
 }
+
+export type Recovery = {
+	hrv_7d: number | null;
+	hrv_mean_60d: number | null;
+	hrv_sd_60d: number | null;
+	rhr_7d: number | null;
+	rhr_mean_60d: number | null;
+	sleep: { date: string; seconds: number; score: number | null } | null;
+};
+
+export const getRecovery = async (today: string): Promise<Recovery> =>
+	json(await fetch(`/api/wellness/recovery?today=${today}`), 'recovery');

@@ -4,6 +4,7 @@ import {
 	formatClock,
 	formatDuration,
 	formatElevation,
+	formatLocalDate,
 	formatLocalStart,
 	formatPace,
 	formatSpeed,
@@ -96,4 +97,30 @@ test('formatWeekRange', async () => {
 	expect(formatWeekRange('2026-12-28')).toBe('28 Dec – 3 Jan');
 	expect(formatWeekRange('2026-03-30')).toBe('30 Mar – 5 Apr');
 	expect(formatWeekRange('2024-02-26')).toBe('26 Feb – 3 Mar'); // leap year
+});
+
+test('weekLabel and Monday helpers', async () => {
+	// spec: dashboard / Week picker (labels "This week", "Last week", date range)
+	const { weekLabel, mondayOf, sundayOf } = await import('./locale');
+	expect(weekLabel('2026-12-21', '2026-12-21')).toBe('This week');
+	expect(weekLabel('2026-12-14', '2026-12-21')).toBe('Last week');
+	expect(weekLabel('2026-12-07', '2026-12-21')).toBe('7–13 Dec');
+	expect(weekLabel('2026-12-28', '2027-01-04')).toBe('Last week'); // across a year boundary
+	expect(weekLabel('2026-12-21', '2027-01-04')).toBe('21–27 Dec');
+	expect(weekLabel('2026-03-30', '2026-12-21')).toBe('30 Mar – 5 Apr');
+	expect(mondayOf(new Date(2026, 11, 23))).toBe('2026-12-21'); // Wednesday
+	expect(mondayOf(new Date(2026, 11, 27))).toBe('2026-12-21'); // Sunday
+	expect(sundayOf('2026-12-28')).toBe('2027-01-03');
+});
+
+test('local date has no time and uses the stored offset', () => {
+	expect(formatLocalDate('2026-12-20T23:30:00Z', 3600)).toBe('Mon, 21 Dec 2026');
+});
+
+test('month helpers step months in UTC', async () => {
+	const { monthStart, addMonths, monthLabel } = await import('./locale');
+	expect(monthStart('2026-12-21')).toBe('2026-12-01');
+	expect(addMonths('2026-12-21', 1)).toBe('2027-01-01');
+	expect(addMonths('2026-01-31', -1)).toBe('2025-12-01');
+	expect(monthLabel('2026-12-01')).toBe('December 2026');
 });

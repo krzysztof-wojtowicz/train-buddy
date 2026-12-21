@@ -15,21 +15,98 @@ export const axis = (extra: uPlot.Axis = {}): uPlot.Axis => ({
 // Smoothed line without point markers; wellness re-enables points for isolated values.
 export const line = (color: string, extra: uPlot.Series = {}): uPlot.Series => ({
 	stroke: color,
-	width: 1.8,
+	width: 2.25,
 	paths: uPlot.paths.spline!(),
 	points: { show: false },
 	...extra
 });
 
-// Vertical line only (y off) plus a dot per series filled with the series color.
+// Vertical line only (y off) plus a filled dot per line series; bar series (with a fill) get none.
 export const cursor = (extra: uPlot.Cursor = {}): uPlot.Cursor => ({
 	y: false,
 	drag: { x: false, y: false },
 	points: {
-		size: 7,
-		width: 2,
-		stroke: token('--surface'),
-		fill: (u, i) => u.series[i].stroke as string
+		size: 10,
+		width: 0,
+		fill: (u, i) => {
+			// uPlot normalizes series stroke and fill to functions, so resolve both.
+			const s = u.series[i];
+			const f = typeof s.fill === 'function' ? s.fill(u, i) : s.fill;
+			if (f) return 'transparent';
+			return (typeof s.stroke === 'function' ? s.stroke(u, i) : s.stroke) as string;
+		}
 	},
 	...extra
 });
+
+const DAY = 86400;
+const fmt = (o: Intl.DateTimeFormatOptions, tz?: string) =>
+	new Intl.DateTimeFormat('en-GB', { ...o, timeZone: tz });
+
+// Day-or-longer ticks only, so a time of day never appears (design D3). Labels use local time because uPlot splits are local; dateSeries uses UTC because data sits at noon UTC. Do not unify.
+export const dateAxis = (extra: uPlot.Axis = {}): uPlot.Axis => {
+	const day = fmt({ day: 'numeric', month: 'short' });
+	const month = fmt({ month: 'short' });
+	const monthYear = fmt({ month: 'short', year: 'numeric' });
+	const year = fmt({ year: 'numeric' });
+	return axis({
+		incrs: [1, 2, 7, 14, 30, 91, 182, 365].map((d) => d * DAY),
+		values: (_u, splits, _i, _space, incr) =>
+			splits.map((t) => {
+				const d = new Date(t * 1000);
+				if (incr >= 365 * DAY) return year.format(d);
+				if (incr >= 28 * DAY) return (d.getMonth() === 0 ? monthYear : month).format(d);
+				return day.format(d);
+			}),
+		...extra
+	});
+};
+
+// x series whose hover shows the day, e.g. "Mon 14 Dec 2026". Data sits at noon UTC, so format in UTC.
+export const dateSeries = (): uPlot.Series => {
+	const f = fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, 'UTC');
+	return {
+		label: 'Date',
+		value: (_u, v) => (v == null ? '–' : f.format(new Date(v * 1000)).replace(',', ''))
+	};
+};
+
+export const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+export const lerpWindow = (
+	from: [number, number],
+	to: [number, number],
+	t: number
+): [number, number] => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+
+const frames = new WeakMap<uPlot, number>();
+
+// Zoom the x scale from the current window to the new data's window (design D9). Both sets end today, so the longer one holds the shorter.
+export const zoomTo = (u: uPlot, next: uPlot.AlignedData) => {
+	const cancel = () => cancelAnimationFrame(frames.get(u) ?? 0);
+	cancel();
+	const { min, max } = u.scales.x;
+	const nx = next[0];
+	if (
+		min == null ||
+		max == null ||
+		!nx.length ||
+		matchMedia('(prefers-reduced-motion: reduce)').matches
+	) {
+		u.setData(next);
+		return cancel;
+	}
+	if (nx.length > u.data[0].length) u.setData(next, false);
+	const from: [number, number] = [min, max];
+	const to: [number, number] = [nx[0], nx[nx.length - 1]];
+	let start: number | undefined;
+	const step = (ts: number) => {
+		start ??= ts;
+		const t = Math.min(1, (ts - start) / 350);
+		const [a, b] = lerpWindow(from, to, ease(t));
+		u.setScale('x', { min: a, max: b });
+		if (t < 1) frames.set(u, requestAnimationFrame(step));
+		else u.setData(next);
+	};
+	frames.set(u, requestAnimationFrame(step));
+	return cancel;
+};
