@@ -107,3 +107,20 @@ export const groupTotals = (week: LoadWeek, sports: Sport[]): GroupTotal[] => {
 		.map((g) => ({ ...g, pct: total > 0 ? (g.load / total) * 100 : 0 }))
 		.sort((a, b) => b.load - a.load);
 };
+
+/** HRV 7-day average against the normal range, the 60-day mean plus or minus one SD. */
+export const hrvStatus = (
+	avg: number | null,
+	mean: number | null,
+	sd: number | null
+): { name: string; color: string } =>
+	avg === null || mean === null || sd === null
+		? { name: 'No baseline', color: '--muted' }
+		: avg < mean - sd
+			? { name: 'Low', color: '--warning' }
+			: avg > mean + sd
+				? { name: 'High', color: '--warning' }
+				: { name: 'Balanced', color: '--success' };
+
+/** Token name for the resting heart rate difference to the 60-day mean. */
+export const rhrTone = (diff: number): string => (diff >= 3 ? '--warning' : '--muted');

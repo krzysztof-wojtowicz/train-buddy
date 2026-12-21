@@ -34,12 +34,12 @@
 
 ## 8. Recovery (spec: training-data / Recovery summary API; dashboard / Recovery card, HRV status, Resting heart rate change color, Dashboard widget layout)
 
-- [ ] 8.1 `app/domain/recovery.py` and `GET /api/wellness/recovery` (design D16). Write tests first: Full summary, Too little data, Sleep from yesterday, No recent sleep. Verify with the backend gates
-- [ ] 8.2 `hrvStatus`, `rhrTone`, `Recovery.svelte` as the first card in `.left`, and the API client (design D16, D17). Write tests first: Recovery shown, Recovery without data, Low HRV, No baseline yet, Elevated resting heart rate, plus the DOM order Recovery, Last activity, week card, calendar. Verify with the frontend gates
+- [x] 8.1 `app/domain/recovery.py` and `GET /api/wellness/recovery` (design D16). Write tests first: Full summary, Too little data, Sleep from yesterday, No recent sleep. Verify with the backend gates
+- [x] 8.2 `hrvStatus`, `rhrTone`, `Recovery.svelte` as the first card in `.left`, and the API client (design D16, D17). Write tests first: Recovery shown, Recovery without data, Low HRV, No baseline yet, Elevated resting heart rate, plus the DOM order Recovery, Last activity, week card, calendar. Verify with the frontend gates
 
 ## 5. Integration check
 
-- [ ] 5.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
+- [x] 5.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
 - [ ] 5.2 Visual check in a browser on real data, at desktop width and at 390 px: Desktop widget columns, Phone viewport, Desktop tile column, calendar dots and links, Last activity link, week distance columns aligned, refit on resize. Verify by listing each manual scenario as checked in the group report
 
 ## Workflow follow-up

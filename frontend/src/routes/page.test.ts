@@ -34,6 +34,14 @@ beforeEach(() => {
 			channels: { lat: [52, 52.01, 52.02], lng: [21, 21.02, 21.01] }
 		}),
 		'/api/plan/weeks': (url) => ({ week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] }),
+		'/api/wellness/recovery': () => ({
+			hrv_7d: 52.2,
+			hrv_mean_60d: 52,
+			hrv_sd_60d: 6,
+			rhr_7d: 51.6,
+			rhr_mean_60d: 49.4,
+			sleep: { date: '2026-12-20', seconds: 23700, score: 77 }
+		}),
 		'/api/sync/status': () => ({ activity_count: 5 }),
 		'/api/sports': () => [
 			{ key: 'run', name: 'Run', family: 'run', has_gps: true },
@@ -94,7 +102,7 @@ test('today values', async () => {
 	expect(text()).toContain('Fitness 49');
 	expect(text()).toContain('Fatigue 61');
 	expect(text()).toContain('Form -13');
-	expect(text()).not.toMatch(/HRV|Resting HR|Sleep/); // wellness cards removed from the Dashboard
+	expect(charts()).toHaveLength(1); // the HRV, resting HR and sleep charts are gone
 });
 
 test('default range', async () => {
@@ -227,13 +235,14 @@ test('sport without distance', async () => {
 	await vi.waitFor(() => expect(text()).toContain('Other 10 min – 5'));
 });
 
-test('widgets keep phone order with Last activity before the week card', async () => {
+test('widgets keep phone order Recovery, Last activity, week card, calendar', async () => {
 	// manual: dashboard / Dashboard widget layout (DOM order only, columns checked in 5.2)
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.widgets .left .week')).not.toBeNull());
+	await vi.waitFor(() => expect(text()).toContain('Balanced'));
 	const left = document.querySelector('.widgets .left')!;
-	expect(left.children[0].getAttribute('href')).toBe('/activities/a1');
-	expect(left.children[1].classList).toContain('week');
+	expect(left.children[0].textContent).toContain('HRV');
+	expect(left.children[1].getAttribute('href')).toBe('/activities/a1');
+	expect(left.children[2].classList).toContain('week');
 	expect(document.querySelector('.widgets')!.children[0].classList).toContain('left');
 	expect(document.querySelector('.widgets')!.children[1].classList).toContain('right');
 });
@@ -567,4 +576,46 @@ test('a failed streams request leaves the card without a thumbnail', async () =>
 	await flush();
 	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
 	expect(document.querySelector('.widgets')).not.toBeNull();
+});
+
+test('spec: dashboard / Recovery card / Recovery shown', async () => {
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Balanced'));
+	expect(text()).toContain('HRV 52 ms Balanced');
+	expect(text()).toContain('Resting HR 52 bpm +2 vs normal');
+	expect(text()).toContain('Sleep 6 h 35 min 77');
+});
+
+test('spec: dashboard / Recovery card / Recovery without data', async () => {
+	routes['/api/wellness/recovery'] = () => ({
+		hrv_7d: null,
+		hrv_mean_60d: null,
+		hrv_sd_60d: null,
+		rhr_7d: null,
+		rhr_mean_60d: null,
+		sleep: null
+	});
+	render();
+	await vi.waitFor(() => expect(text()).toContain('HRV –'));
+	expect(text()).toContain('Sleep –');
+});
+
+test('recovery colors and a zero resting heart rate difference', async () => {
+	// spec: dashboard / Resting heart rate change color, HRV status
+	routes['/api/wellness/recovery'] = () => ({
+		hrv_7d: 41,
+		hrv_mean_60d: 52,
+		hrv_sd_60d: 6,
+		rhr_7d: 49.6,
+		rhr_mean_60d: 49.4,
+		sleep: { date: '2026-12-20', seconds: 23700, score: null }
+	});
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Low'));
+	expect(text()).toContain('Resting HR 50 bpm 0 vs normal');
+	expect(text()).toContain('Sleep 6 h 35 min');
+	const low = [...document.querySelectorAll<HTMLElement>('.left small')].find(
+		(e) => e.textContent === 'Low'
+	)!;
+	expect(low.style.color).toBe('var(--warning)');
 });

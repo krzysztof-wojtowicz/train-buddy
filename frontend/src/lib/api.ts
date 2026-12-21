@@ -298,3 +298,15 @@ export async function pushWeek(monday: string): Promise<PushResult> {
 	}
 	return (await r.json()) as PushResult;
 }
+
+export type Recovery = {
+	hrv_7d: number | null;
+	hrv_mean_60d: number | null;
+	hrv_sd_60d: number | null;
+	rhr_7d: number | null;
+	rhr_mean_60d: number | null;
+	sleep: { date: string; seconds: number; score: number | null } | null;
+};
+
+export const getRecovery = async (today: string): Promise<Recovery> =>
+	json(await fetch(`/api/wellness/recovery?today=${today}`), 'recovery');

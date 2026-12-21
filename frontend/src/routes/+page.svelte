@@ -4,6 +4,7 @@
 	import {
 		getLoadDaily,
 		getLoadWeeks,
+		getRecovery,
 		getStreams,
 		getSyncStatus,
 		listActivities,
@@ -11,8 +12,10 @@
 		type ActivitySummary,
 		type LoadDay,
 		type LoadWeek,
+		type Recovery,
 		type Sport
 	} from '#lib/api.js';
+	import RecoveryCard from '#lib/Recovery.svelte';
 	import LastActivity from '#lib/LastActivity.svelte';
 	import MonthCalendar from '#lib/MonthCalendar.svelte';
 	import FitnessChart from '#lib/FitnessChart.svelte';
@@ -60,6 +63,7 @@
 	let sports = $state<Sport[]>([]);
 	let last = $state<ActivitySummary>();
 	let track = $state('');
+	let recovery = $state<Recovery>();
 	let ready = $state(false);
 
 	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
@@ -143,6 +147,9 @@
 				listSports(),
 				listActivities(0, 1, null)
 			]);
+			getRecovery(isoDate(new Date()))
+				.then((r) => (recovery = r))
+				.catch(() => {}); // no card on failure
 			if (last && sports.find((s) => s.key === last!.sport_key)?.has_gps) {
 				getStreams(last.id)
 					.then(({ channels: c }) => (track = trackPath(c.lat ?? [], c.lng ?? [], 96, 64)))
@@ -202,6 +209,7 @@
 
 	<div class="widgets">
 		<div class="left">
+			{#if recovery}<RecoveryCard {recovery} />{/if}
 			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} {track} />{/if}
 			<section class="card week">
 				<div class="row head">

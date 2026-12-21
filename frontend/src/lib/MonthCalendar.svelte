@@ -95,6 +95,10 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		padding: var(--space-2) var(--space-3);
+		height: 100%; /* fills the stretched column, natural height when stacked */
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
 	}
 	.head {
 		display: flex;
@@ -120,6 +124,9 @@
 		display: block;
 	}
 	.grid {
+		flex: 1;
+		grid-template-rows: auto;
+		grid-auto-rows: 1fr; /* weekday header keeps its height, week rows spread */
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 		gap: 2px;

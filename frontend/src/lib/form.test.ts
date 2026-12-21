@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadDay, LoadWeek, Sport } from './api';
-import { changeTone, formZone, groupTotals, weekAgo, weekChange } from './form';
+import { changeTone, hrvStatus, rhrTone, formZone, groupTotals, weekAgo, weekChange } from './form';
 
 const day = (date: string, ctl: number): LoadDay => ({
 	date,
@@ -187,5 +187,21 @@ describe('weekAgo', () => {
 		expect(weekAgo([day('2026-01-01', 1), day('2026-01-08', 2)])?.ctl).toBe(1);
 		expect(weekAgo([])).toBeUndefined();
 		expect(weekAgo([day('2026-01-02', 1), day('2026-01-08', 2)])).toBeUndefined();
+	});
+});
+
+describe('hrvStatus and rhrTone', () => {
+	it('spec: dashboard / HRV status / Low HRV', () => {
+		expect(hrvStatus(41, 52, 6)).toEqual({ name: 'Low', color: '--warning' });
+		expect(hrvStatus(60, 52, 6).name).toBe('High');
+		expect(hrvStatus(52, 52, 6).name).toBe('Balanced');
+	});
+	it('spec: dashboard / HRV status / No baseline yet', () => {
+		expect(hrvStatus(50, null, null)).toEqual({ name: 'No baseline', color: '--muted' });
+	});
+	it('spec: dashboard / Resting heart rate change color / Elevated resting heart rate', () => {
+		expect(rhrTone(4)).toBe('--warning');
+		expect(rhrTone(3)).toBe('--warning');
+		expect(rhrTone(2)).toBe('--muted');
 	});
 });

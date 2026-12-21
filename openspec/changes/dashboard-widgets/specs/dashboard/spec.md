@@ -159,7 +159,7 @@ The Dashboard SHALL show a Recovery card with three lines from the recovery summ
 
 #### Scenario: Recovery shown
 - **WHEN** the HRV 7-day average is 52 ms within its normal range, the resting heart rate 7-day average is 51.6 with a 60-day mean of 49.4, and last night's sleep is 6 h 35 min with score 77
-- **THEN** the card shows "Balanced 52 ms", "52 bpm +2 vs normal" and "6 h 35 min 77"
+- **THEN** the card shows HRV "52 ms" with "Balanced", Resting HR "52 bpm" with "+2 vs normal", and Sleep "6 h 35 min" with score 77
 
 #### Scenario: Recovery without data
 - **WHEN** the recovery summary has no HRV average and no sleep
