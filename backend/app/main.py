@@ -6,6 +6,7 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
+from sqlalchemy.orm import Session
 
 from app.api import activities, health, load, plan, sports, sync, wellness
 from app.core.config import Settings
@@ -14,6 +15,7 @@ from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
 from app.integrations.intervals import IntervalsClient
 from app.sync.service import SyncService
+from app.sync.store import fill_missing
 from app.sync.worker import SyncWorker
 
 
@@ -32,6 +34,8 @@ def create_app(settings: Settings | None = None, client: IntervalsClient | None 
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         engine = make_engine(settings.db_path)
         upgrade_to_head(engine)  # failing hard here aborts startup
+        with Session(engine) as session, session.begin():
+            fill_missing(session, settings.data_dir)
         app.state.engine = engine
         worker = None
         api_client = None

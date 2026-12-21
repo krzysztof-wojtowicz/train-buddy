@@ -1,7 +1,7 @@
 """Record anonymized intervals.icu fixtures into tests/fixtures/intervals/.
 
 Run once by hand with credentials in the environment or backend/.env:
-    uv run python scripts/record_intervals_fixtures.py
+    PYTHONPATH=. uv run python scripts/record_intervals_fixtures.py [--dynamics]
 Add `--dynamics` to record only streams_run_dynamics.json (newest Garmin run, extra channels).
 This is the only code outside tests that talks to the network.
 """
@@ -21,7 +21,7 @@ FAKE_ORIGIN = (52.0, 21.0)
 MAX_SAMPLES = 120
 STREAM_TYPES = "time,latlng,altitude,distance,heartrate,watts,cadence,velocity_smooth"
 DYNAMICS_TYPES = (
-    f"{STREAM_TYPES},grade_smooth,gap,stance_time,stance_time_balance,"
+    f"{STREAM_TYPES},grade_smooth,stance_time,stance_time_balance,"
     "vertical_oscillation,vertical_ratio,step_length"
 )
 DYNAMICS_SAMPLES = 300

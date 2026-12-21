@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
@@ -16,7 +17,14 @@ from app.integrations.intervals import (
     IntervalsError,
     NoRecording,
 )
-from app.sync.store import delete_activity, store_details, upsert_activity, upsert_wellness
+from app.sync.store import (
+    STREAM_CHANNELS_VERSION,
+    delete_activity,
+    store_details,
+    store_streams,
+    upsert_activity,
+    upsert_wellness,
+)
 
 INITIAL_DAYS = 90
 POLL_ACTIVITY_DAYS = 30
@@ -102,6 +110,7 @@ class SyncService:
             self.list_history()
             self.fetch_pending(should_stop=should_stop)
             self.refresh_wellness()
+            self.refresh_streams(should_stop=should_stop)
             self._record(None)
         except IntervalsAuthError as e:
             log.error("intervals.icu rejected the credentials")
@@ -224,6 +233,38 @@ class SyncService:
             if activity_id is None:
                 return
             self._fetch_details(activity_id)
+
+    def refresh_streams(self, should_stop: Callable[[], bool] = lambda: False) -> None:
+        """Streams only, newest first, for activities fetched with an older channel set (D5)."""
+        while not should_stop():
+            with Session(self._engine) as s:
+                activity_id = s.scalar(
+                    select(Activity.id)
+                    .where(
+                        Activity.detail_status == "done",
+                        Activity.streams_version < STREAM_CHANNELS_VERSION,
+                    )
+                    .order_by(Activity.start_time.desc())
+                    .limit(1)
+                )
+            if activity_id is None:
+                return
+            try:
+                streams = self._fetch_streams(activity_id)
+            except IntervalsAuthError:
+                raise
+            except (
+                IntervalsError
+            ) as e:  # skip it for good so one bad activity cannot block the rest
+                log.warning("streams refresh of %s failed: %s", activity_id, e)
+                streams = None
+            with Session(self._engine) as s, s.begin():
+                activity = s.get(Activity, activity_id)
+                assert activity is not None
+                store_streams(s, self._data_dir, activity, streams)
+
+    def _fetch_streams(self, activity_id: str) -> list[dict[str, Any]] | None:
+        return self._optional(lambda: [p.model_dump() for p in self._client.streams(activity_id)])
 
     def _fetch_details(self, activity_id: str) -> None:
         with Session(self._engine) as s, s.begin():

@@ -1,5 +1,7 @@
 """Training record: ORM models, stream codec and pure payload normalizers (no I/O)."""
 
+import io
+import math
 import sys
 import zlib
 from array import array
@@ -7,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
+import fitdecode
 from sqlalchemy import Date, DateTime, ForeignKey, ForeignKeyConstraint, LargeBinary, TypeDecorator
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -293,6 +296,64 @@ def streams_from_payload(payload: Sequence[Mapping[str, Any]]) -> dict[str, list
         elif s["type"] in _STREAM_TYPES:
             out[_STREAM_TYPES[s["type"]]] = clean(s["data"])
     return out
+
+
+def laps_from_fit(content: bytes, start: datetime) -> list[dict[str, Any]]:
+    """`ActivityLap` values in recorded order, zero-duration laps dropped; raises on bad input."""
+    laps: list[dict[str, Any]] = []
+    with fitdecode.FitReader(io.BytesIO(content)) as reader:
+        for frame in reader:
+            if not (isinstance(frame, fitdecode.FitDataMessage) and frame.name == "lap"):
+                continue
+
+            def get(name: str, frame: fitdecode.FitDataMessage = frame) -> Any:
+                return frame.get_value(name, fallback=None)
+
+            elapsed, began = get("total_elapsed_time"), get("start_time")
+            if not elapsed or not isinstance(began, datetime):
+                continue
+            speed = get("enhanced_avg_speed")
+            laps.append(
+                {
+                    "idx": len(laps),
+                    "start_offset_s": (began - start).total_seconds(),
+                    "elapsed_s": elapsed,
+                    "moving_s": get("total_timer_time"),
+                    "distance_m": get("total_distance"),
+                    "avg_speed": speed if speed is not None else get("avg_speed"),
+                    "avg_hr": get("avg_heart_rate"),
+                    "max_hr": get("max_heart_rate"),
+                    "avg_power": get("avg_power"),
+                    "avg_cadence": get("avg_cadence"),
+                    "ascent_m": get("total_ascent"),
+                }
+            )
+    return laps
+
+
+THUMB_W, THUMB_H, THUMB_POINTS = 96, 64, 64
+
+
+def track_thumb(lat: Sequence[float], lng: Sequence[float]) -> list[list[float]] | None:
+    """At most 64 points fitted into 96 x 64, aspect ratio kept; NaN samples skipped."""
+    pts = [(b, a) for a, b in zip(lat, lng, strict=False) if not (math.isnan(a) or math.isnan(b))]
+    if len(pts) < 2:
+        return None
+    k = math.cos(math.radians(sum(a for _, a in pts) / len(pts)))
+    step = math.ceil(len(pts) / THUMB_POINTS)
+    sampled = pts[::step]
+    if sampled[-1] != pts[-1]:
+        sampled = [*sampled[: THUMB_POINTS - 1], pts[-1]]  # the last point always stays
+    xy = [(lo * k, -la) for lo, la in sampled]
+    x0, x1 = min(x for x, _ in xy), max(x for x, _ in xy)
+    y0, y1 = min(y for _, y in xy), max(y for _, y in xy)
+    if x1 == x0 and y1 == y0:
+        return None
+    scale = min(
+        THUMB_W / (x1 - x0) if x1 > x0 else math.inf, THUMB_H / (y1 - y0) if y1 > y0 else math.inf
+    )
+    ox, oy = (THUMB_W - (x1 - x0) * scale) / 2, (THUMB_H - (y1 - y0) * scale) / 2
+    return [[round(ox + (x - x0) * scale, 1), round(oy + (y - y0) * scale, 1)] for x, y in xy]
 
 
 def wellness_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
