@@ -12,7 +12,7 @@
 
 ## 3. Segmented marker (spec: app-shell / Shared single-choice toggle)
 
-- [ ] 3.1 Replace the `button.on` background in `Segmented.svelte` with a measured sliding `.thumb` that stretches in the direction of travel, has no transition on first paint, is hidden when cleared and is static under reduced motion (design D4). Verify with `ui.test.ts`: Pick a chart range stays green, Cleared selection (no visible thumb), `aria-pressed` follows the selection. Marker slides is `manual: app-shell / Shared single-choice toggle / Marker slides`, checked in 6.2
+- [x] 3.1 Replace the `button.on` background in `Segmented.svelte` with a measured sliding `.thumb` that stretches in the direction of travel, has no transition on first paint, is hidden when cleared and is static under reduced motion (design D4). Verify with `ui.test.ts`: Pick a chart range stays green, Cleared selection (no visible thumb), `aria-pressed` follows the selection. Marker slides is `manual: app-shell / Shared single-choice toggle / Marker slides`, checked in 6.2
 
 ## 4. Dashboard top: tiles, header toggle, metric cards (spec: dashboard / Colored form changes, Page-wide range toggle, Current form, Wellness trends, Latest wellness value)
 

@@ -53,9 +53,9 @@ then:    week card
 
 ### D4. Sliding marker in `Segmented.svelte`
 - The selected background moves from `button.on` to one absolutely positioned `.thumb` span inside `.track`. An effect on `value` (and a `ResizeObserver` on the track) measures the selected button's `offsetLeft` and `offsetWidth` and sets `--l` and `--r` (left and right insets) on the thumb.
-- Stretch: the thumb uses `left: var(--l); right: var(--r)` with `transition: left 180ms, right 180ms`. The edge in the direction of travel gets no delay and the trailing edge gets an 80 ms delay. The thumb first grows toward the target and then catches up, which reads as motion. Direction is the sign of the index change.
+- Stretch: the thumb uses `left: var(--l); right: var(--r)` with `transition: left 160ms, right 160ms`. The edge in the direction of travel gets no delay and the trailing edge gets an 80 ms delay. The thumb first grows toward the target and then catches up, which reads as motion. Direction is the sign of the index change.
 - With no selection (clearable cleared) the thumb has `opacity: 0`. On the first measure there is no transition (a `ready` class is added after the first frame), so it does not fly in from 0.
-- Under `prefers-reduced-motion: reduce` the transition is `none`.
+- The transitions apply only under `prefers-reduced-motion: no-preference`. The thumb is placed without transition when there was no previous selection.
 - `aria-pressed` and markup of the buttons are unchanged. Existing toggle tests keep passing.
 
 ### D5. `MetricCard.svelte` driven by a metric list

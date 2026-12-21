@@ -71,6 +71,28 @@ test('clearable Segmented clears on the selected option', () => {
 	expect(pressed()).toEqual(['false', 'false']);
 });
 
+test('clearable Segmented hides the marker when cleared', () => {
+	// spec: app-shell / Shared single-choice toggle / Cleared selection
+	render(Segmented, { options, value: '1y', clearable: true, label: 'Range' });
+	const thumb = document.querySelector('[data-testid=thumb]')!;
+	expect(thumb.classList.contains('off')).toBe(false);
+	document.querySelectorAll('button')[1].click();
+	flushSync();
+	expect(thumb.classList.contains('off')).toBe(true);
+});
+
+test('Segmented thumb is shown and direction follows the selection', () => {
+	// spec: app-shell / Shared single-choice toggle / Marker slides
+	render(Segmented, { options, value: '1y', label: 'Range' });
+	const thumb = document.querySelector('[data-testid=thumb]')!;
+	expect(thumb.classList.contains('off')).toBe(false);
+	expect(thumb.classList.contains('fwd')).toBe(true);
+	document.querySelectorAll('button')[0].click();
+	flushSync();
+	expect(thumb.classList.contains('back')).toBe(true);
+	expect(thumb.classList.contains('off')).toBe(false);
+});
+
 test.each([
 	['error', 'alert', 'Could not save'],
 	['success', 'status', 'Saved'],
