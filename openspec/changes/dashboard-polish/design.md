@@ -17,8 +17,6 @@ Sync (`app/sync/service.py`) imports wellness once during the initial sync and t
 
 **Non-Goals:**
 - New wellness metrics (sleep score, stress, body battery). The data stays in `raw_json` for a later change.
-- Interpolating chart lines between ranges (option B or C in explore). A crossfade is enough.
-- Charts redrawing on window resize beyond what they do today.
 - An animation library. Plain CSS transitions and the Web Animations API cover everything.
 
 ## Decisions
@@ -50,6 +48,8 @@ then:    week card
 - `dateAxis()`: an x axis with day-or-longer increments only (1 day, 2, 7 and 14 days, 1, 3 and 6 months, 1 year), so uPlot never picks an hour tick. Labels are formatted by `Intl.DateTimeFormat('en-GB')`: `14 Dec` for day ticks, `Dec` for month ticks, with the year added on January ticks and on year ticks. `dateSeries()`: series 0 with `value` formatting the hovered day as `Mon 14 Dec 2026`. The fitness and wellness charts use both. `StreamCharts` keeps its elapsed-time axis.
 - `reveal(el)`: runs `el.animate([{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 180, easing: 'ease-out'})` unless `matchMedia('(prefers-reduced-motion: reduce)')` matches. Each chart's `$effect` calls it after it builds the new plot. The old data stays on screen until the response arrives (the page keeps `days` until then), so the user sees the old chart, then the new chart fading in, with no blank frame and no layout jump. The first render animates too, which is fine.
 *Alternatives:* a Svelte `{#key}` with `fade` (it overlaps the old and new node and shifts the layout); `setData` with tweened values (B, more code than the gain).
+
+> D3's `reveal()` fade is superseded by D9 (zoom). The dot fix and date helpers stay.
 
 ### D4. Sliding marker in `Segmented.svelte`
 - The selected background moves from `button.on` to one absolutely positioned `.thumb` span inside `.track`. An effect on `value` (and a `ResizeObserver` on the track) measures the selected button's `offsetLeft` and `offsetWidth` and sets `--l` and `--r` (left and right insets) on the thumb.
@@ -88,6 +88,38 @@ const METRICS: Metric[] = [
 - Polling stays as it is (`POLL_WELLNESS_DAYS = 7`). The daily refresh covers late uploads of any age.
 *Alternatives:* widening the poll window to 30 days (it misses older bulk uploads); a "Re-import wellness" button (the spec allows a single "Sync now" action, and it needs a manual step); a resumable cursor like the backfill (needless for about 5 cheap requests).
 
+### D9. Range change zooms the x scale (supersedes D3 `reveal`)
+- Each chart keeps one uPlot instance for its lifetime: one effect creates and destroys it, a second effect reacts to new data. The chart is no longer rebuilt on every range change.
+- A shared `zoomTo(u, next)` in `chart-style.ts` does the animation. Both datasets end today, so the longer of the old and the new one contains the shorter. The plot takes that longer set with `setData(longer, false)` and keeps the x scale at the old `[min, max]`. Then `requestAnimationFrame` steps `u.setScale('x', {min, max})` from the old window to the new one for 350 ms with ease-in-out cubic. y is an auto scale, so uPlot re-ranges it to the visible window on every step and the lines settle into the new y range too. At the end, `setData(next)` drops the extra days when the range shrank.
+- A new range picked mid-animation cancels the frame loop and starts from the current scale. On first render or under `prefers-reduced-motion: reduce` the helper only calls `setData(next)`.
+- The interpolation step `lerpWindow(from, to, t)` and the easing are pure functions with unit tests.
+*Alternatives:* CSS `scaleX` on the canvas (the axis labels stretch); fade (D3, replaced on user request); rebuilding the chart per frame (too slow).
+
+### D10. Cursor glide in CSS
+uPlot positions `.u-cursor-x` and `.u-cursor-pt` with `transform`. `tokens.css` adds `transition: transform 70ms ease-out` to both, but only under `.u-over:hover` and `prefers-reduced-motion: no-preference`. When the cursor leaves, the hover ends first, so the dots jump off-screen instead of sliding to the corner. This applies to every chart, `StreamCharts` included.
+*Alternatives:* interpolating the cursor in JS with `setCursor` (more code, fights uPlot's own cursor sync between stream charts).
+
+### D11. Compact, stable legend and thicker lines
+- `line()` width goes from 1.8 to 2.25. This applies to all line charts.
+- uPlot's own legend stays (it is synced with the cursor for free) and is restyled globally in `tokens.css`. Each series is an inline entry with an 8 px round marker in the series color (`border-radius: 50%`, border width 4 px), and the name sits at `--text-sm` in `--muted` with no colon. The value is mono with tabular digits, right-aligned, with a fixed `min-width` (6ch for values, 15ch for the date) so nothing shifts when the value changes or turns into "–". The legend is centered, with `--space-3` between entries.
+*Alternatives:* a custom Svelte legend fed from `setCursor` (duplicates uPlot, and stream charts sync through uPlot).
+
+### D12. Tiles: larger value, change on the right
+- The value grows to `--text-xl`. `dd` is a flex row (`align-items: baseline`, `flex-wrap: wrap`, gap `--space-2`) holding the value and then the change: the signed number in its tone color plus `vs 7d` in `--muted` at `--text-sm`. The zone stays on its own line in Form.
+- The tile column is `11rem` from 768 px. Below 768 px the tile row keeps three columns and the change wraps under the value when it does not fit (spec dashboard / Current form).
+
+### D13. Refit on resize
+The tiles do not shrink because grid and flex items default to `min-width: auto`. The uPlot canvas has a fixed pixel width, so it holds its track at the old width and the chart `ResizeObserver` never sees a smaller box. The fix:
+- `minmax(0, 1fr)` for the chart track and for the wellness columns;
+- `min-width: 0` on `.card`, the chart wrappers and the overview cells;
+- every chart's `ResizeObserver` calls `setSize` (Fitness already does, and Wellness gets the same).
+This replaces the earlier non-goal about resizing.
+
+### D14. Week picker fixes
+- Arrow buttons are `display: inline-grid; place-items: center` with a square size, and the `Icon` svg is `display: block`, so the chevron sits in the middle.
+- The trigger has a fixed `width: 10rem` with centered text. That fits the longest label, "26 Oct – 1 Nov", at `--text-sm`, so the arrows never move.
+- On open, the picker measures the trigger with `getBoundingClientRect()` and the list's height. When `innerHeight - rect.bottom` is less than the list height plus `--space-2`, it opens above (`bottom: 100%`). The list also has `max-height: 60vh; overflow: auto`, so it always fits.
+
 ### D8. Tests
 - `form.test.ts`: `changeTone` for every scenario in dashboard / Colored form changes.
 - `chart-style.test.ts`: the dot color resolves a function stroke to its color (the regression), the date formatter has no time at day, month and year scale, and `reveal` does nothing under reduced motion (stub `matchMedia` and `Element.animate`).
@@ -95,7 +127,8 @@ const METRICS: Metric[] = [
 - `WeekPicker` tests: previous arrow, next disabled on current, pick the fourth entry, Escape closes and refocuses.
 - `page.test.ts`: last week by default (fake the clock), week without training, segments by family on the single week, family marker on a sport row, change colors on the tiles, the toggle in the header, and the wellness cards rendered from `METRICS`. Remove the 8-week and legend tests that the spec drops.
 - Backend `tests/unit/test_sync_service.py` with the recorded wellness fixture and an injected clock: late upload is picked up, at most once a day, not before backfill, failed refresh is retried. Add a migration test if the existing migration tests cover new columns.
-- `manual` checks: Phone viewport, Desktop tile column, Desktop wellness row, the marker slide, the range animation feel.
+- Round 2: `lerpWindow` and the easing (unit), `zoomTo` with mocked uPlot and a fake `requestAnimationFrame` (intermediate `setScale` calls, cancel on a new range, only `setData` under reduced motion), the tile markup ("vs 7d" next to the value), the picker opening above when there is no room (stub `getBoundingClientRect` and `innerHeight`), and the fixed trigger width class.
+- `manual` checks: Phone viewport, Desktop tile column, Desktop wellness row, Window gets narrower, the marker slide, the zoom feel, Dots glide, Legend stays put, Arrows stay in place.
 
 ## Risks / Trade-offs
 

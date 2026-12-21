@@ -12,7 +12,7 @@
 
 ## 3. Segmented marker (spec: app-shell / Shared single-choice toggle)
 
-- [x] 3.1 Replace the `button.on` background in `Segmented.svelte` with a measured sliding `.thumb` that stretches in the direction of travel, has no transition on first paint, is hidden when cleared and is static under reduced motion (design D4). Verify with `ui.test.ts`: Pick a chart range stays green, Cleared selection (no visible thumb), `aria-pressed` follows the selection. Marker slides is `manual: app-shell / Shared single-choice toggle / Marker slides`, checked in 6.2
+- [x] 3.1 Replace the `button.on` background in `Segmented.svelte` with a measured sliding `.thumb` that stretches in the direction of travel, has no transition on first paint, is hidden when cleared and is static under reduced motion (design D4). Verify with `ui.test.ts`: Pick a chart range stays green, Cleared selection (no visible thumb), `aria-pressed` follows the selection. Marker slides is `manual: app-shell / Shared single-choice toggle / Marker slides`, checked in 9.2
 
 ## 4. Dashboard top: tiles, header toggle, metric cards (spec: dashboard / Colored form changes, Page-wide range toggle, Current form, Wellness trends, Latest wellness value)
 
@@ -26,10 +26,24 @@
 - [x] 5.2 Build `src/lib/ui/WeekPicker.svelte` (arrows, trigger, keyboard listbox of 12 weeks, outside click and Escape) (design D6). Verify with component tests: Previous week by arrow, No week after the current one, Pick from the list, Close by keyboard
 - [x] 5.3 Replace the 8-week list with the week card on the page, load one week per selection with stale-response protection and an error message, and remove the legend and column header (design D6). Verify with page tests: Last week by default (fake clock on Wednesday 23 Dec 2026), Week without training, Segments by family, Week without load, Sport rows carry family color. Delete the Recent weeks listed and Legend lists present families tests
 
-## 6. Integration check
+## 6. Chart motion, legend and lines (spec: app-shell / Smooth chart cursor, Stable chart legend, Chart style; dashboard / Animated range change)
 
-- [x] 6.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
-- [ ] 6.2 Visual check in a browser on real data, at desktop width and at 390 px: Phone viewport, Desktop tile column, Desktop wellness row, Marker slides (range, feel and RPE toggles), range change animation feel, filled hover dots on dashboard and activity charts, dates without time at all three ranges, the week picker by mouse and keyboard, and HRV and sleep charts filled after the first sync with the refresh. Verify by listing each manual scenario as checked in the group report
+- [ ] 6.1 Thicker lines (`line()` width 2.25), the compact fixed-width legend and the cursor glide in `tokens.css` (design D10, D11). Verify with tests: a `line()` width test, Hover and Isolated value stay green. Dots glide and Legend stay put are `manual: app-shell / Smooth chart cursor / Dots glide` and `manual: app-shell / Stable chart legend / Legend stays put`, checked in 9.2
+- [ ] 6.2 Keep one uPlot instance per chart and add `zoomTo`, `lerpWindow` and the easing to `chart-style.ts`. Use them in `FitnessChart` and `WellnessChart`, and remove `reveal()` and its tests (design D9). Write the tests first: `lerpWindow` and the easing (unit), then `zoomTo` with mocked uPlot and a fake `requestAnimationFrame`: Range grows zooms out (the window widens through intermediate `setScale` calls), Range shrinks zooms in (the longer data is kept until the end, then `setData(next)`), Reduced motion (only `setData`), and a range picked mid-animation cancels the previous loop. Rename the old Range change animates tests. Verify with the frontend gates
+
+## 7. Tiles and resize (spec: dashboard / Current form, Dashboard refits on resize, Dashboard on a phone)
+
+- [ ] 7.1 Tiles with the larger value and the change plus "vs 7d" to its right, wrapping on narrow tiles. Set the tile column to 11rem (design D12). Verify with page tests: Change reference shown ("vs 7d" inside the value row next to the value), while Today's values, Change against last week, No change, No entry a week ago and the change-tone tests stay green
+- [ ] 7.2 Refit on resize: `minmax(0, 1fr)` tracks, `min-width: 0` on cards and chart wrappers, and a `ResizeObserver` `setSize` in every chart (design D13). Verify with a test that WellnessChart calls `setSize` when its `ResizeObserver` fires with a smaller width. Window gets narrower is `manual: dashboard / Dashboard refits on resize / Window gets narrower`, checked in 9.2
+
+## 8. Week picker fixes (spec: dashboard / Stable week picker)
+
+- [ ] 8.1 Centered arrow icons, a fixed-width trigger, and a list that opens above when there is no room below and has `max-height: 60vh` (design D14). Verify with component tests: List stays on screen (stub `getBoundingClientRect` and `innerHeight`, the list gets the "above" placement), and the trigger has the same width class for every label. Arrows stay in place is `manual: dashboard / Stable week picker / Arrows stay in place`, checked in 9.2
+
+## 9. Integration check
+
+- [ ] 9.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
+- [ ] 9.2 Visual check in a browser on real data, at desktop width and at 390 px: Phone viewport, Desktop tile column, Desktop wellness row, Window gets narrower, Marker slides (range, feel and RPE toggles), zoom in and out at all three ranges, Dots glide, Legend stays put, filled hover dots on dashboard and activity charts, dates without time, the week picker by mouse and keyboard, Arrows stay in place, List stays on screen. Verify by listing each manual scenario as checked in the group report
 
 ## Workflow follow-up
 

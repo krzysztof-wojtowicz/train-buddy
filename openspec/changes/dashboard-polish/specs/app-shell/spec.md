@@ -1,5 +1,21 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Smooth chart cursor
+On every line chart the vertical cursor line and its dots SHALL glide to a new position with a short transition instead of jumping. When the user prefers reduced motion, they SHALL move without transition.
+
+#### Scenario: Dots glide
+- **WHEN** the user moves the cursor from one day to the next on any line chart
+- **THEN** the vertical line and the dots move to the new day with a short smooth transition
+
+### Requirement: Stable chart legend
+Every chart SHALL have a compact one-line legend naming each series with its color and its value at the cursor. Each legend entry SHALL keep a fixed position and width while values change or disappear.
+
+#### Scenario: Legend stays put
+- **WHEN** the user moves the cursor across a chart and the legend values change length, for example from 9.8 to 10.2
+- **THEN** no legend entry changes its position
+
 ## MODIFIED Requirements
 
 ### Requirement: Shared single-choice toggle

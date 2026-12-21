@@ -53,15 +53,19 @@ The chart range toggle SHALL sit in the Dashboard header next to the page title,
 - **THEN** the range toggle is shown in the header row with the "Dashboard" title and does not touch any card
 
 ### Requirement: Animated range change
-When the chart range changes, each chart SHALL appear with a short fade and slide lasting under 250 ms, after its new data has loaded. When the user prefers reduced motion, the charts SHALL change without animation.
+When the chart range changes and the new data has loaded, each chart SHALL animate its visible dates from the old range to the new one in under 400 ms: zooming out when the range grows and zooming in when it shrinks. When the user prefers reduced motion, the charts SHALL switch to the new range without animation.
 
-#### Scenario: Range change animates
-- **WHEN** the user picks 1 year and the data has loaded
-- **THEN** the fitness and wellness charts are redrawn with a short fade-in, without a page reload
+#### Scenario: Range grows zooms out
+- **WHEN** the user switches from 3 months to 1 year and the data has loaded
+- **THEN** the fitness and wellness charts zoom out from the last 3 months to the last year, without a page reload
+
+#### Scenario: Range shrinks zooms in
+- **WHEN** the user switches from 1 year to 6 weeks
+- **THEN** the charts zoom in from the last year to the last 6 weeks
 
 #### Scenario: Reduced motion
 - **WHEN** the user prefers reduced motion and picks a different range
-- **THEN** the charts are redrawn without animation
+- **THEN** the charts show the new range without animation
 
 ### Requirement: Week picker
 The week card SHALL offer previous and next arrows and a button showing the selected week that opens a list of the 12 most recent weeks, newest first, labelled "This week", "Last week" or the week's date range. Picking an entry or an arrow SHALL load that week. The next arrow SHALL be disabled on the current week. The list SHALL be operable by keyboard and close on Escape or on a click outside it.
@@ -108,7 +112,52 @@ The shown week SHALL have a horizontal bar of its load split into one segment pe
 - **WHEN** the shown week has a Trail run
 - **THEN** the Trail run row has a marker in the run family color
 
+### Requirement: Stable week picker
+The week button SHALL keep one width for every label, so the arrows never move. The week list SHALL open fully inside the viewport, above the button when there is no room below it.
+
+#### Scenario: Arrows stay in place
+- **WHEN** the user moves from "Last week" to "30 Nov – 6 Dec" with the previous arrow
+- **THEN** both arrows stay at the same position on screen
+
+#### Scenario: List stays on screen
+- **WHEN** the week card is near the bottom of the viewport and the user opens the week list
+- **THEN** the whole list is visible inside the viewport
+
+### Requirement: Dashboard refits on resize
+When the browser window is resized, wider or narrower, the tiles, cards and charts SHALL refit to the new width.
+
+#### Scenario: Window gets narrower
+- **WHEN** the user narrows the browser window from 1280 px to 800 px
+- **THEN** the tiles, cards and charts shrink to the new width and nothing extends past the screen
+
 ## MODIFIED Requirements
+
+### Requirement: Current form
+The Dashboard SHALL show today's fitness (CTL), fatigue (ATL) and form (TSB), where today is the browser's local date, as whole numbers. Each value SHALL be shown in its own tile with its change against the value 7 days earlier to the right of the value (below it under 768 px when it does not fit), as a signed whole number labelled "vs 7d"; without a series entry 7 days earlier no change SHALL be shown. The Form tile SHALL also show the form zone of today's form value.
+
+#### Scenario: Today's values
+- **WHEN** the user opens the Dashboard and today's series entry has CTL 48.6, ATL 61.2 and TSB -12.6
+- **THEN** the Dashboard shows Fitness 49, Fatigue 61 and Form -13
+
+#### Scenario: Change against last week
+- **WHEN** today's CTL is 48.6 and the CTL 7 days earlier was 45.2
+- **THEN** the Fitness tile shows a change of +3
+
+#### Scenario: Change reference shown
+- **WHEN** a tile shows a change on a viewport at least 768 px wide
+- **THEN** the change sits to the right of the value and is labelled "vs 7d"
+
+#### Scenario: No change
+- **WHEN** today's ATL differs from the ATL 7 days earlier by less than 0.5
+- **THEN** the Fatigue tile shows a change of 0
+
+#### Scenario: No entry a week ago
+- **WHEN** the daily series has no entry for the day 7 days before today
+- **THEN** the tiles show today's values without a change
+
+#### Scenario: Form zone
+- **WHEN** today's TSB is -12.6
+- **THEN** the Form tile shows the zone "Optimal"
 
 ### Requirement: Fitness chart
 The Dashboard SHALL chart daily CTL, ATL and TSB over a range the user picks from 6 weeks, 3 months and 1 year, ending today. The default range SHALL be 3 months. Hovering a day SHALL show its date, values and daily load. Dates on the axis and on hover SHALL show the day, month or year only, never a time of day.
