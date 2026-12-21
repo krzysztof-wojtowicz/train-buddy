@@ -74,6 +74,10 @@ class Activity(Base):
     source_feel: Mapped[int | None]
     source_load: Mapped[float | None]
     source_load_method: Mapped[str | None]
+    device_name: Mapped[str | None]
+    device_kind: Mapped[str] = mapped_column(default="other", server_default="other")
+    streams_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    laps_status: Mapped[str | None]  # NULL = not parsed yet, 'done' or 'none'
     raw_json: Mapped[str]
     detail_status: Mapped[str] = mapped_column(default="pending")
     detail_attempts: Mapped[int] = mapped_column(default=0)
@@ -106,6 +110,7 @@ class ActivityAnnotation(Base):
     comment: Mapped[str | None]
     feedback_saved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     sport_key: Mapped[str | None] = mapped_column(ForeignKey("sport.key"))
+    hidden: Mapped[bool] = mapped_column(default=False, server_default="0")
 
 
 class ActivityStream(Base):
@@ -123,6 +128,40 @@ class ActivityStream(Base):
     watts: Mapped[bytes | None] = mapped_column(LargeBinary)
     cadence: Mapped[bytes | None] = mapped_column(LargeBinary)
     velocity: Mapped[bytes | None] = mapped_column(LargeBinary)
+    grade: Mapped[bytes | None] = mapped_column(LargeBinary)
+    stance_time: Mapped[bytes | None] = mapped_column(LargeBinary)
+    stance_balance: Mapped[bytes | None] = mapped_column(LargeBinary)
+    vertical_oscillation: Mapped[bytes | None] = mapped_column(LargeBinary)
+    vertical_ratio: Mapped[bytes | None] = mapped_column(LargeBinary)
+    step_length: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+
+class ActivityLap(Base):
+    __tablename__ = "activity_lap"
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    idx: Mapped[int] = mapped_column(primary_key=True)
+    start_offset_s: Mapped[float]
+    elapsed_s: Mapped[float]
+    moving_s: Mapped[float | None]
+    distance_m: Mapped[float | None]
+    avg_speed: Mapped[float | None]
+    avg_hr: Mapped[float | None]
+    max_hr: Mapped[float | None]
+    avg_power: Mapped[float | None]
+    avg_cadence: Mapped[float | None]
+    ascent_m: Mapped[float | None]
+
+
+class ActivityTrackThumb(Base):
+    """Derived from the streams (design D7)."""
+
+    __tablename__ = "activity_track_thumb"
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    points: Mapped[str]  # JSON [[x, y], ...]
 
 
 class WellnessDay(Base):
@@ -186,8 +225,23 @@ def _source_load(payload: Mapping[str, Any]) -> tuple[float | None, str | None]:
     return load, "source"
 
 
+def device_from_payload(payload: Mapping[str, Any]) -> tuple[str | None, str]:
+    """Recording device name and kind, from the payload only (design D3)."""
+    name = payload.get("device_name") or None
+    low = (name or "").lower()
+    source = str(payload.get("source") or "").lower()
+    if source == "zwift" or "zwift" in low:
+        return name, "zwift"
+    if "edge" in low:
+        return name, "bike_computer"
+    if source == "garmin_connect" or "garmin" in low:
+        return name, "watch"
+    return name, "other"
+
+
 def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     source_load, source_load_method = _source_load(payload)
+    device_name, device_kind = device_from_payload(payload)
     start = datetime.fromisoformat(payload["start_date"]).astimezone(UTC)
     local = datetime.fromisoformat(payload["start_date_local"]).replace(tzinfo=UTC)
     return {
@@ -208,6 +262,8 @@ def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "source_feel": _feel_from_icu(payload.get("feel")),
         "source_load": source_load,
         "source_load_method": source_load_method,
+        "device_name": device_name,
+        "device_kind": device_kind,
     }
 
 

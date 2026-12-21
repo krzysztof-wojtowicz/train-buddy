@@ -8,6 +8,7 @@ import pytest
 from app.domain.training import (
     activity_from_payload,
     decode_channel,
+    device_from_payload,
     encode_channel,
     streams_from_payload,
     wellness_from_payload,
@@ -172,3 +173,30 @@ def test_source_load_recorded_fixtures() -> None:
     assert (a["source_load"], a["source_load_method"]) == (22, "power")
     a = activity_from_payload(_activity("Run"))
     assert (a["source_load"], a["source_load_method"]) == (42, "hr")
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (
+            {"device_name": "Garmin Forerunner 965", "source": "GARMIN_CONNECT"},
+            ("Garmin Forerunner 965", "watch"),
+        ),
+        ({"device_name": "Garmin Edge 840"}, ("Garmin Edge 840", "bike_computer")),
+        ({"source": "ZWIFT"}, (None, "zwift")),
+        ({"source": "STRAVA"}, (None, "other")),
+        ({"device_name": "", "source": "STRAVA"}, (None, "other")),
+        (
+            {"device_name": "garmin edge 540", "source": "garmin_connect"},
+            ("garmin edge 540", "bike_computer"),
+        ),
+        ({"device_name": "Zwift", "source": "GARMIN_CONNECT"}, ("Zwift", "zwift")),
+        ({"device_name": "Garmin Fenix 7", "source": "STRAVA"}, ("Garmin Fenix 7", "watch")),
+        ({"device_name": "Wahoo ELEMNT"}, ("Wahoo ELEMNT", "other")),
+    ],
+)
+def test_device_kind(payload: dict[str, str], expected: tuple[str | None, str]) -> None:
+    """spec: training-data / Recording device (Watch, Bike computer, Zwift, Unknown device)"""
+    assert device_from_payload(payload) == expected
+    a = activity_from_payload({**_activity("Run"), "device_name": None, "source": None, **payload})
+    assert (a["device_name"], a["device_kind"]) == expected

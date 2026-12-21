@@ -1,0 +1,28 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Feedback form on the detail screen
+The activity detail screen SHALL show the current RPE as a number out of 10, the current feel as a face colored from the danger color (1, very poor) to the success color (5, very good), and the comment below them when there is one, with source values visibly marked as such. In edit mode it SHALL offer RPE 1-10, feel 1-5 as faces and a comment, prefilled with the current values.
+
+#### Scenario: Prefilled from the source
+- **WHEN** the user opens an activity whose only RPE comes from intervals.icu
+- **THEN** the detail shows that RPE marked as from intervals.icu, and edit mode is prefilled with it
+
+#### Scenario: Save on screen
+- **WHEN** the user picks RPE 7, feel 4, writes a comment in edit mode and presses Save
+- **THEN** the feedback is stored, edit mode closes and the detail shows RPE 7, a feel 4 face and the comment as the user's own
+
+#### Scenario: Feel face colors
+- **WHEN** the detail of an activity with feel 1 is shown, and then one with feel 5
+- **THEN** the first shows a sad face in the danger color and the second a happy face in the success color
+
+#### Scenario: No comment
+- **WHEN** the detail of an activity without a comment is shown
+- **THEN** no comment area is shown outside edit mode
+
+## REMOVED Requirements
+
+### Requirement: Feedback marks the activity as reviewed
+**Reason**: The "no feedback" marker it powered is removed from the Activities screen; nothing else uses the flag.
+**Migration**: None. The list and detail API no longer report `has_feedback`. Whether the user saved feedback still decides between user and source values (see "Source values as starting values").

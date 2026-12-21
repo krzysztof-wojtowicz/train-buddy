@@ -2,10 +2,12 @@
 
 Run once by hand with credentials in the environment or backend/.env:
     uv run python scripts/record_intervals_fixtures.py
+Add `--dynamics` to record only streams_run_dynamics.json (newest Garmin run, extra channels).
 This is the only code outside tests that talks to the network.
 """
 
 import json
+import sys
 from copy import deepcopy
 from datetime import date, timedelta
 from pathlib import Path
@@ -18,6 +20,11 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "interval
 FAKE_ORIGIN = (52.0, 21.0)
 MAX_SAMPLES = 120
 STREAM_TYPES = "time,latlng,altitude,distance,heartrate,watts,cadence,velocity_smooth"
+DYNAMICS_TYPES = (
+    f"{STREAM_TYPES},grade_smooth,gap,stance_time,stance_time_balance,"
+    "vertical_oscillation,vertical_ratio,step_length"
+)
+DYNAMICS_SAMPLES = 300
 TEXT_KEYS = {"name", "description", "comments", "external_id", "device_name", "athlete_name"}
 # Identifying values seen in real payloads; nulled (the activity `id` is kept).
 NULL_KEYS = {
@@ -48,14 +55,16 @@ def anonymize_activity(activity: dict[str, Any], n: int) -> dict[str, Any]:
     return out
 
 
-def anonymize_streams(streams: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Truncate to MAX_SAMPLES and shift the track so its first point is the fake origin."""
+def anonymize_streams(
+    streams: list[dict[str, Any]], max_samples: int = MAX_SAMPLES
+) -> list[dict[str, Any]]:
+    """Truncate to max_samples and shift the track so its first point is the fake origin."""
     out = deepcopy(streams)
     origin: tuple[float, float] | None = None
     for s in out:
-        s["data"] = s["data"][:MAX_SAMPLES]
+        s["data"] = s["data"][:max_samples]
         if s.get("data2") is not None:
-            s["data2"] = s["data2"][:MAX_SAMPLES]
+            s["data2"] = s["data2"][:max_samples]
         if s["type"] == "latlng" and s["data"]:
             origin = (s["data"][0], s["data2"][0])
             pairs = [_shift(a, b, origin) for a, b in zip(s["data"], s["data2"], strict=True)]
@@ -82,6 +91,22 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with httpx.Client(base_url=BASE_URL, auth=auth, timeout=30) as client:
         activities = _get(client, f"{athlete}/activities", **window)
+        if "--dynamics" in sys.argv:
+            runs = [
+                a
+                for a in activities
+                if str(a.get("type", "")).endswith("Run")
+                and "latlng" in (a.get("stream_types") or [])
+                and a.get("source") == "GARMIN_CONNECT"
+            ]
+            if not runs:
+                raise SystemExit("No Garmin run with GPS in the last 30 days.")
+            run = max(runs, key=lambda a: a["start_date"])
+            raw = _get(client, f"/activity/{run['id']}/streams.json", types=DYNAMICS_TYPES)
+            out = OUT_DIR / "streams_run_dynamics.json"
+            out.write_text(json.dumps(anonymize_streams(raw, DYNAMICS_SAMPLES), indent=1) + "\n")
+            print(f"Wrote {out}. Review it for personal data before committing.")
+            return
 
         def has_gps(a: dict[str, Any]) -> bool:
             return "latlng" in (a.get("stream_types") or [])
