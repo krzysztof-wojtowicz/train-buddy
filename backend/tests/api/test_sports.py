@@ -99,3 +99,18 @@ def test_put_mapping_validation(client: TestClient) -> None:
     """spec: sport-catalog / External type mapping / User overrides a mapping (edge: bad body)"""
     assert client.put("/api/sport-mappings/x/y", json={}).status_code == 422
     assert client.get("/api/sport-mappings").status_code == 200
+
+
+def test_ride_kinds(client: TestClient) -> None:
+    """spec: sport-catalog / Built-in sport catalog / Ride kinds"""
+    s = _sports(client)
+    assert (s["ride"]["name"], s["mtb_ride"]["name"], s["gravel_ride"]["name"]) == (
+        "Road ride",
+        "MTB ride",
+        "Gravel ride",
+    )
+    assert all(
+        s[k]["family"] == "ride" and s[k]["has_gps"] for k in ("ride", "mtb_ride", "gravel_ride")
+    )
+    y = s["yoga"]
+    assert (y["name"], y["family"], y["indoor"], y["has_gps"]) == ("Yoga", "gym", True, False)

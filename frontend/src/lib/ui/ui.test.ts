@@ -5,6 +5,7 @@ import Segmented from './Segmented.svelte';
 import Message from './Message.svelte';
 import Icon from './Icon.svelte';
 import Num from './Num.svelte';
+import SportIcon from './SportIcon.svelte';
 
 let mounted: object[] = [];
 afterEach(() => {
@@ -271,4 +272,31 @@ test('List opens below when there is room', async () => {
 	trigger().click();
 	await vi.waitFor(() => expect(opts()).toHaveLength(5));
 	expect(document.querySelector('ul.above')).toBeNull();
+});
+
+test('spec: dashboard / Sport icons / Sport without icon', () => {
+	render(SportIcon, { key: 'kitesurf' });
+	expect(document.querySelector('svg')!.dataset.sportIcon).toBe('other');
+	expect(document.querySelectorAll('svg circle, svg path').length).toBeGreaterThan(0);
+});
+
+test('spec: dashboard / Sport icons (every catalog sport has its own icon)', async () => {
+	const { SPORT_ICONS } = await import('./sport-icons.js');
+	const keys = [
+		'run',
+		'trail_run',
+		'orienteering',
+		'ride',
+		'mtb_ride',
+		'gravel_ride',
+		'indoor_ride',
+		'swim',
+		'strength',
+		'yoga',
+		'mobility',
+		'padel',
+		'disc_golf',
+		'other'
+	];
+	for (const k of keys) expect(SPORT_ICONS[k], k).toBeTruthy();
 });

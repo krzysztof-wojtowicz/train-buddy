@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import type { ActivitySummary } from '#lib/api.js';
 	import { formatDistance, formatDuration, formatLocalDate } from '#lib/locale.js';
+	import SportIcon from '#lib/ui/SportIcon.svelte';
 	import Num from '#lib/ui/Num.svelte';
 
 	let {
@@ -14,7 +15,14 @@
 <a class="card" href={resolve('/activities/[id]', { id: activity.id })}>
 	<div class="text">
 		<small>Last activity</small>
-		<strong><i style:background="var(--sport-{family})"></i><span>{activity.name}</span></strong>
+		<strong>
+			<i style:background="var(--sport-{family})"></i><span
+				class="icon"
+				style:color="var(--sport-{family})"
+			>
+				<SportIcon key={activity.sport_key} size={18} />
+			</span><span>{activity.name}</span>
+		</strong>
 		<small>{formatLocalDate(activity.start_time, activity.utc_offset_s)}</small>
 		<span class="meta">
 			{#if activity.moving_time_s !== null}
@@ -71,7 +79,7 @@
 		align-items: center;
 		min-width: 0;
 	}
-	strong span {
+	strong span:not(.icon) {
 		min-width: 0;
 		white-space: nowrap;
 		overflow: hidden;
@@ -84,6 +92,11 @@
 	.meta {
 		display: flex;
 		gap: var(--space-3);
+	}
+	.icon {
+		display: flex;
+		flex: none;
+		margin-right: var(--space-1);
 	}
 	i {
 		flex: none;

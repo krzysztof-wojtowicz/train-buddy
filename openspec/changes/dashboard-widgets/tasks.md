@@ -29,8 +29,8 @@
 
 ## 7. Sport catalog split and icons (spec: sport-catalog / Built-in sport catalog, Ride kind and yoga mappings; dashboard / Sport icons)
 
-- [ ] 7.1 Migration 0010 with the new sports, the "Road ride" name and the guarded mapping updates (design D14). Bump the head revision in the migration tests. Write tests first: Ride kinds, Gravel ride after upgrade, User mapping kept, Override kept, Catalog available after first start. Verify with the backend gates
-- [ ] 7.2 `SportIcon.svelte` with the approved paths (source: /private/tmp/claude-501/s/656727642881/scratchpad/icons/index.html, object `I`; `road_ride` becomes key `ride`) and the icon on Last activity (design D15). Write tests first: Gravel icon on Last activity, Sport without icon. Verify with the frontend gates
+- [x] 7.1 Migration 0010 with the new sports, the "Road ride" name and the guarded mapping updates (design D14). Bump the head revision in the migration tests. Write tests first: Ride kinds, Gravel ride after upgrade, User mapping kept, Override kept, Catalog available after first start. Verify with the backend gates
+- [x] 7.2 `SportIcon.svelte` with the approved paths (source: /private/tmp/claude-501/s/656727642881/scratchpad/icons/index.html, object `I`; `road_ride` becomes key `ride`) and the icon on Last activity (design D15). Write tests first: Gravel icon on Last activity, Sport without icon. Verify with the frontend gates
 
 ## 8. Recovery (spec: training-data / Recovery summary API; dashboard / Recovery card, HRV status, Resting heart rate change color, Dashboard widget layout)
 

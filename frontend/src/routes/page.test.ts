@@ -41,6 +41,7 @@ beforeEach(() => {
 			{ key: 'orienteering', name: 'Orienteering', family: 'run', has_gps: true },
 			{ key: 'indoor', name: 'Indoor ride', family: 'ride', has_gps: false },
 			{ key: 'ride', name: 'Ride', family: 'ride' },
+			{ key: 'gravel_ride', name: 'Gravel ride', family: 'ride', has_gps: true },
 			{ key: 'gym', name: 'Gym', family: 'gym' }
 		],
 		'/api/activities': () => ({
@@ -505,6 +506,19 @@ test('newest activity shown', async () => {
 	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
 });
 
+test('spec: dashboard / Sport icons / Gravel icon on Last activity', async () => {
+	const base = routes['/api/activities']('') as { items: object[] };
+	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], sport_key: 'gravel_ride' }] });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	const icon = document.querySelector<HTMLElement>('.left a [data-sport-icon]')!;
+	expect(icon.dataset.sportIcon).toBe('gravel_ride');
+	expect(icon.parentElement!.style.color).toBe('var(--sport-ride)');
+	expect(document.querySelector<HTMLElement>('.left a i')!.style.background).toBe(
+		'var(--sport-ride)'
+	);
+});
+
 test('card opens the activity', async () => {
 	// spec: dashboard / Last activity card / Card opens the activity
 	render();
@@ -525,8 +539,10 @@ test('activity without distance', async () => {
 
 test('spec: dashboard / Last activity card / Track thumbnail', async () => {
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.left a svg path')).not.toBeNull());
-	const path = document.querySelector('.left a svg path')!;
+	await vi.waitFor(() =>
+		expect(document.querySelector('.left a svg[aria-label=Track] path')).not.toBeNull()
+	);
+	const path = document.querySelector('.left a svg[aria-label=Track] path')!;
 	expect(path.getAttribute('d')).toMatch(/^M[\d. ]+L/);
 	expect(path.getAttribute('stroke')).toBe('var(--sport-run)');
 	expect(urls('/api/activities/a1/streams')).toHaveLength(1);
@@ -538,7 +554,7 @@ test('spec: dashboard / Last activity card / No track', async () => {
 	render();
 	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
 	await flush();
-	expect(document.querySelector('.left a svg')).toBeNull();
+	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
 	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
 });
 
@@ -549,6 +565,6 @@ test('a failed streams request leaves the card without a thumbnail', async () =>
 	render();
 	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
 	await flush();
-	expect(document.querySelector('.left a svg')).toBeNull();
+	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
 	expect(document.querySelector('.widgets')).not.toBeNull();
 });
