@@ -84,6 +84,19 @@ When the last activity's sport has GPS (`Sport.has_gps`), the page calls `getStr
 ### D13. Vertically centered sport markers
 The family dots in Last activity and the week rows sit in `inline-flex; align-items: center` rows, or use `vertical-align: middle` with a line-height-matched box, so they center on the text's x-height instead of its baseline.
 
+### D14. Sport catalog split (migration 0010)
+The migration inserts the `mtb_ride` (MTB ride, ride, GPS), `gravel_ride` (Gravel ride, ride, GPS) and `yoga` (Yoga, gym, indoor, no GPS) sports and renames `ride` to "Road ride". It then runs `UPDATE sport_mapping SET sport_key=<new> WHERE source='intervals.icu' AND external_type=<type> AND sport_key=<old default>` for `MountainBikeRide`/`ride`, `GravelRide`/`ride` and `Yoga`/`mobility`. Activities resolve their sport through the mapping at read time, so existing activities follow, and overrides in `activity_annotation` win as before. The downgrade reverses the mappings and deletes the sports, failing if a planned workout or override references them.
+
+### D15. Sport icons (`src/lib/ui/SportIcon.svelte`)
+The icon paths approved by the user (the scratchpad proposal) move into a `SPORT_ICONS` record keyed by sport key, with `ride` using the road bike glyph. `SportIcon` takes `key` and `size` (default 16), renders the same stroke style as `Icon`, and falls back to `other`. The color comes from `currentColor`, so callers set `color: var(--sport-<family>)`. Last activity shows the dot, then the icon, then the name. The activity page will reuse it in a later change.
+
+### D16. Recovery summary
+`GET /api/wellness/recovery?today=YYYY-MM-DD` reads `wellness_daily` from `today-59` to `today` and returns `{hrv_7d, hrv_mean_60d, hrv_sd_60d, rhr_7d, rhr_mean_60d, sleep: {date, seconds, score} | null}`. It uses a population SD and the minimum counts from the spec, with a pure function in `app/domain/recovery.py` tested on plain lists. `WellnessDay.sleep_score` already exists. The client `hrvStatus()` and `rhrTone()` live in `form.ts`, next to `changeTone`.
+*Not used:* other Garmin metrics. The wellness fields from intervals.icu are hrv, restingHR, sleepSecs, sleepScore, sleepQuality, steps and floorsClimbed. There is no VO2max, stress, body battery or readiness, so the card uses only what exists.
+
+### D17. Recovery card placement
+`Recovery.svelte` is the first card in `.left`. It has three rows, each with a label on the left and a value plus a muted secondary value on the right, using the same row grid as the week card. The week card keeps `flex: 1`, so the left column stays level with the calendar.
+
 ## Risks / Trade-offs
 
 - [Up to 6 requests per month view] They are local, small and parallel. A dedicated calendar endpoint can replace them later without UI changes. `calendarDays` already isolates the shape.

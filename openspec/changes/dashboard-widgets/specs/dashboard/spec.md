@@ -73,15 +73,15 @@ A day with exactly one activity and no other entry SHALL link to that activity. 
 - **THEN** it is not a link
 
 ### Requirement: Dashboard widget layout
-On viewports at least 768 px wide, below the tiles and the fitness chart, the Dashboard SHALL show two equal columns: Last activity above the week card on the left and the calendar on the right. Below 768 px they SHALL stack in one column in the order Last activity, week card, calendar. The Dashboard SHALL be usable from 360 px width without horizontal scrolling.
+On viewports at least 768 px wide, below the tiles and the fitness chart, the Dashboard SHALL show two equal columns: Recovery, then Last activity, then the week card on the left, and the calendar on the right. Below 768 px they SHALL stack in one column in the order Recovery, Last activity, week card, calendar. The Dashboard SHALL be usable from 360 px width without horizontal scrolling.
 
 #### Scenario: Desktop widget columns
 - **WHEN** the Dashboard is opened on a viewport at least 768 px wide
-- **THEN** Last activity and the week card share the left half below the fitness chart and the calendar fills the right half
+- **THEN** Recovery, Last activity and the week card share the left half below the fitness chart and the calendar fills the right half
 
 #### Scenario: Phone viewport
 - **WHEN** the Dashboard is opened on a 390 px wide viewport
-- **THEN** the form tiles share one row above the fitness chart, the cards stack as Last activity, week card, calendar, and nothing needs horizontal scrolling
+- **THEN** the form tiles share one row above the fitness chart, the cards stack as Recovery, Last activity, week card, calendar, and nothing needs horizontal scrolling
 
 #### Scenario: Desktop tile column
 - **WHEN** the Dashboard is opened on a viewport at least 768 px wide
@@ -142,6 +142,46 @@ The week picker SHALL offer the current week and the 4 weeks before it, about on
 #### Scenario: Week list length
 - **WHEN** the user opens the week list
 - **THEN** it holds 5 entries, from "This week" to the week 4 weeks before it
+
+### Requirement: Sport icons
+Every catalog sport SHALL have an icon in one shared line style. A sport without its own icon SHALL use the icon of `other`. The Last activity card SHALL show the activity's sport icon in its family color next to its color marker.
+
+#### Scenario: Gravel icon on Last activity
+- **WHEN** the newest activity is a `gravel_ride`
+- **THEN** the Last activity card shows the gravel ride icon in the ride color next to the ride-colored marker
+
+#### Scenario: Sport without icon
+- **WHEN** a sport key has no icon of its own
+- **THEN** the `other` icon is shown
+
+### Requirement: Recovery card
+The Dashboard SHALL show a Recovery card with three lines from the recovery summary: HRV status with the 7-day HRV average in ms, resting heart rate as the 7-day average in bpm with its whole-number difference to the 60-day mean labelled "vs normal", and last night's sleep as duration and score. A value without data SHALL show a dash.
+
+#### Scenario: Recovery shown
+- **WHEN** the HRV 7-day average is 52 ms within its normal range, the resting heart rate 7-day average is 51.6 with a 60-day mean of 49.4, and last night's sleep is 6 h 35 min with score 77
+- **THEN** the card shows "Balanced 52 ms", "52 bpm +2 vs normal" and "6 h 35 min 77"
+
+#### Scenario: Recovery without data
+- **WHEN** the recovery summary has no HRV average and no sleep
+- **THEN** the HRV and sleep lines show a dash
+
+### Requirement: HRV status
+The HRV status SHALL compare the 7-day average with the normal range, the 60-day mean plus or minus one standard deviation: "Low" below it in the warning color, "High" above it in the warning color, "Balanced" inside it in the success color. Without a 7-day average or a baseline the status SHALL be "No baseline" in the muted color.
+
+#### Scenario: Low HRV
+- **WHEN** the HRV 7-day average is 41 and the baseline is 52 with a standard deviation of 6
+- **THEN** the status is "Low" in the warning color
+
+#### Scenario: No baseline yet
+- **WHEN** the HRV baseline is null
+- **THEN** the status is "No baseline" in the muted color
+
+### Requirement: Resting heart rate change color
+The resting heart rate difference SHALL be shown in the warning color when it is +3 or more, and in the muted color otherwise.
+
+#### Scenario: Elevated resting heart rate
+- **WHEN** the difference to the 60-day mean is +4
+- **THEN** it is shown in the warning color
 
 ## MODIFIED Requirements
 

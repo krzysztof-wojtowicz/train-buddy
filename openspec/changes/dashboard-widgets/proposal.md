@@ -12,6 +12,9 @@ The Dashboard answers "how is my form" well, but not "what did I just do" or "wh
 - New Calendar card: the current month, Monday first, with previous and next month arrows. Each day shows sport-colored dots: filled for activities done, outlined for workouts still planned, muted outline for skipped ones. Today is highlighted. A day with one activity and nothing else links to that activity; any other day with entries links to the planner on its week.
 - The week card shows distance per sport and in total, next to time and load. Sports without distance show a dash.
 - The weekly totals API reports distance per week and per sport.
+- The week card groups sports as All run, All ride, Orienteering, Padel, Disc golf and Other, and picks from about one month back. The calendar has a Today button and a fixed 6-week grid. Last activity shows a GPS track thumbnail and the sport icon.
+- The sport catalog splits rides into Road, MTB and Gravel and adds Yoga. Every sport gets an icon.
+- New Recovery card: HRV status against a 60-day baseline, resting heart rate against normal, and last night's sleep, served by a new recovery summary API.
 
 ## Capabilities
 
@@ -21,6 +24,8 @@ None.
 ### Modified Capabilities
 - `dashboard`: wellness cards removed, new Last activity and Calendar cards, two-column widget layout, week distance, range toggle and animation now apply to the fitness chart only.
 - `training-load`: the weekly totals API adds distance.
+- `sport-catalog`: new ride kinds and yoga, with "Road ride" as the name of `ride`, and their default mappings.
+- `training-data`: a recovery summary API.
 
 ## Impact
 
