@@ -279,13 +279,16 @@
 		padding: var(--space-2);
 	}
 	.tiles dt,
+	.zone {
+		font-size: var(--text-sm);
+	}
+	.tiles dt,
 	.zone,
 	.change small {
 		color: var(--muted);
-		font-size: var(--text-sm);
 	}
 	.change {
-		font-size: var(--text-sm);
+		font-size: var(--text-md);
 	}
 	.tiles dd {
 		display: flex;
@@ -293,7 +296,7 @@
 		align-items: baseline;
 		gap: 0 var(--space-2);
 		margin: 0;
-		font-size: var(--text-xl);
+		font-size: 2.25rem;
 	}
 	.widgets {
 		display: grid;

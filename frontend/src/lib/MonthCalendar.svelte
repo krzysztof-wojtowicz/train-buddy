@@ -7,6 +7,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Message from '#lib/ui/Message.svelte';
+	import SportIcon from '#lib/ui/SportIcon.svelte';
 
 	let { sports }: { sports: Sport[] } = $props();
 
@@ -82,6 +83,15 @@
 							aria-label={d.name}
 						></i>
 					{/each}
+					{#if c.dots.length === 1}
+						<span
+							style:color={c.dots[0].kind === 'skipped'
+								? 'var(--muted)'
+								: `var(--sport-${c.dots[0].family})`}
+						>
+							<SportIcon key={c.dots[0].sport} size={12} />
+						</span>
+					{/if}
 					{#if c.dots.length > 3}<small>+{c.dots.length - 3}</small>{/if}
 				</span>
 			</svelte:element>
@@ -112,6 +122,8 @@
 		gap: var(--space-1);
 	}
 	.nav strong {
+		min-width: 9.5em;
+		white-space: nowrap;
 		margin-right: var(--space-1);
 	}
 	.nav :global(.btn) {
@@ -160,6 +172,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
+		align-items: center;
 		gap: 2px;
 	}
 	i {

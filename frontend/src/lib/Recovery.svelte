@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Recovery } from '#lib/api.js';
-	import { hrvStatus, rhrTone } from '#lib/form.js';
+	import { hrvStatus, rhrTone, sleepTone } from '#lib/form.js';
 	import { formatDuration } from '#lib/locale.js';
 	import Num from '#lib/ui/Num.svelte';
 
@@ -56,7 +56,9 @@
 				<div>
 					<Num value={formatDuration(recovery.sleep.seconds)} />
 					{#if recovery.sleep.score !== null}
-						<small><Num value={String(Math.round(recovery.sleep.score))} /></small>
+						<small style:color="var({sleepTone(recovery.sleep.score)})">
+							<Num value={String(Math.round(recovery.sleep.score))} />
+						</small>
 					{/if}
 				</div>
 			{/if}

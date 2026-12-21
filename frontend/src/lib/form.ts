@@ -124,3 +124,7 @@ export const hrvStatus = (
 
 /** Token name for the resting heart rate difference to the 60-day mean. */
 export const rhrTone = (diff: number): string => (diff >= 3 ? '--warning' : '--muted');
+
+/** Token name for a sleep score: Garmin's Good or better, Fair, Poor bands. */
+export const sleepTone = (score: number): string =>
+	score >= 80 ? '--success' : score >= 60 ? '--warning' : '--danger';

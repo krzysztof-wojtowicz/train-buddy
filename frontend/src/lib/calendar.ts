@@ -2,7 +2,12 @@ import type { PlanWeek, Sport } from './api';
 import { familyOf } from './form';
 import { addDays, mondayOf } from './locale';
 
-export type Dot = { family: string; kind: 'done' | 'planned' | 'skipped'; name: string };
+export type Dot = {
+	family: string;
+	sport: string;
+	kind: 'done' | 'planned' | 'skipped';
+	name: string;
+};
 export type Cell = {
 	date: string;
 	inMonth: boolean;
@@ -32,11 +37,17 @@ export function calendarDays(
 			const ids: string[] = []; // ids of the activities behind the filled dots
 			for (const w of day?.workouts ?? []) {
 				if (w.status === 'skipped' || w.status === 'planned')
-					dots.push({ family: familyOf(w.sport_key, sports), kind: w.status, name: w.name });
+					dots.push({
+						family: familyOf(w.sport_key, sports),
+						sport: w.sport_key,
+						kind: w.status,
+						name: w.name
+					});
 				else if (w.activity) {
 					ids.push(w.activity.id);
 					dots.push({
 						family: familyOf(w.activity.sport_key, sports),
+						sport: w.activity.sport_key,
 						kind: 'done',
 						name: w.activity.name
 					});
@@ -44,7 +55,12 @@ export function calendarDays(
 			}
 			for (const a of day?.unplanned ?? []) {
 				ids.push(a.id);
-				dots.push({ family: familyOf(a.sport_key, sports), kind: 'done', name: a.name });
+				dots.push({
+					family: familyOf(a.sport_key, sports),
+					sport: a.sport_key,
+					kind: 'done',
+					name: a.name
+				});
 			}
 			const single = dots.length === 1 ? ids[0] : undefined;
 			return {

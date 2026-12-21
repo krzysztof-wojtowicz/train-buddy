@@ -39,7 +39,7 @@
 
 ## 9. Round 3 polish (spec: dashboard / Stable month header, Calendar day entries, Sleep score color, Current form)
 
-- [ ] 9.1 Fixed-width month label, icon next to a single calendar dot, `sleepTone` on the Recovery sleep score, and larger form tile numbers (design D18). Write tests first: Single entry shows its icon, Sleep score bands. Arrows stay in place is `manual: dashboard / Stable month header / Arrows stay in place`, checked in 5.2. Verify with the frontend gates
+- [x] 9.1 Fixed-width month label, icon next to a single calendar dot, `sleepTone` on the Recovery sleep score, and larger form tile numbers (design D18). Write tests first: Single entry shows its icon, Sleep score bands. Arrows stay in place is `manual: dashboard / Stable month header / Arrows stay in place`, checked in 5.2. Verify with the frontend gates
 
 ## 5. Integration check
 

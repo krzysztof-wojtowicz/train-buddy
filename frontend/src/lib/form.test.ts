@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadDay, LoadWeek, Sport } from './api';
-import { changeTone, hrvStatus, rhrTone, formZone, groupTotals, weekAgo, weekChange } from './form';
+import {
+	changeTone,
+	sleepTone,
+	hrvStatus,
+	rhrTone,
+	formZone,
+	groupTotals,
+	weekAgo,
+	weekChange
+} from './form';
 
 const day = (date: string, ctl: number): LoadDay => ({
 	date,
@@ -204,4 +213,14 @@ describe('hrvStatus and rhrTone', () => {
 		expect(rhrTone(3)).toBe('--warning');
 		expect(rhrTone(2)).toBe('--muted');
 	});
+});
+
+it('spec: dashboard / Sleep score color / Sleep score bands', () => {
+	expect([85, 80, 79, 60, 59].map(sleepTone)).toEqual([
+		'--success',
+		'--success',
+		'--warning',
+		'--warning',
+		'--danger'
+	]);
 });
