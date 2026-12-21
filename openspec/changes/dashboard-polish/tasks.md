@@ -1,0 +1,36 @@
+# Tasks
+
+## 1. Wellness history refresh (spec: intervals-sync / Daily wellness history refresh)
+
+- [ ] 1.1 Add the nullable `SyncState.wellness_refreshed_at` column with an Alembic migration (design D7). Verify that `uv run pytest -q` passes, including the existing migration and schema tests, and that a fresh database has the column
+- [ ] 1.2 Implement `SyncService.refresh_wellness()` and call it from `run()` after `fetch_pending` (design D7). Write the tests first in `tests/unit/test_sync_service.py` with recorded wellness fixtures and an injected clock: Late wellness upload is picked up, At most once a day, Not before backfill, Failed refresh is retried. Verify with the backend gates
+
+## 2. Shared chart look (spec: app-shell / Chart style; dashboard / Fitness chart, Animated range change)
+
+- [ ] 2.1 `chart-style.ts`: fix the cursor dot color (resolve a function stroke), set size 10, filled, with no dot on bar series. Add `dateAxis()`, `dateSeries()` and `reveal()` (design D3). Write tests first in `chart-style.test.ts`: the dot color for a function stroke (regression), no time of day at day, month and year scale, and `reveal` skipped under reduced motion. Verify with vitest
+- [ ] 2.2 Use `dateAxis`, `dateSeries` and `reveal` in `FitnessChart.svelte` and `WellnessChart.svelte`. `StreamCharts` keeps its time axis and gets the dot fix through `cursor()`. Verify with page tests: Hover (one dot per line series in its color), Dates without time, Range change animates (`animate` called after new data), Reduced motion (not called), Isolated value and Idle chart stay green
+
+## 3. Segmented marker (spec: app-shell / Shared single-choice toggle)
+
+- [ ] 3.1 Replace the `button.on` background in `Segmented.svelte` with a measured sliding `.thumb` that stretches in the direction of travel, has no transition on first paint, is hidden when cleared and is static under reduced motion (design D4). Verify with `ui.test.ts`: Pick a chart range stays green, Cleared selection (no visible thumb), `aria-pressed` follows the selection. Marker slides is `manual: app-shell / Shared single-choice toggle / Marker slides`, checked in 6.2
+
+## 4. Dashboard top: tiles, header toggle, metric cards (spec: dashboard / Colored form changes, Page-wide range toggle, Current form, Wellness trends, Latest wellness value)
+
+- [ ] 4.1 Add `changeTone` and `weekAgo` to `form.ts` with `FATIGUE_RAMP = 10` (design D1). Write the tests first in `form.test.ts`, covering every scenario of Colored form changes. Verify with vitest
+- [ ] 4.2 Header row with the title and range toggle, and the overview grid with smaller tiles (column from 768 px, row below), changes colored by `changeTone` (design D2). Verify with page tests: Toggle in the header, Fitness rises, Fatigue ramps sharply, Form moves deeper into high risk (token on the change element), and Today's values, Change against last week and Form zone stay green
+- [ ] 4.3 Add `src/lib/metrics.ts` (`METRICS`) and `MetricCard.svelte`, and render the wellness cards from the list (design D5). Verify with page tests: Latest value shown, Latest value follows the range, Gaps in wellness and Measure never recorded stay green, and one card per `METRICS` entry
+
+## 5. Week card and picker (spec: dashboard / Week totals by sport, Sport-colored week load, Week picker)
+
+- [ ] 5.1 Add `weekLabel` and the Monday helpers to `locale.ts` (design D6). Write the tests first in `locale.test.ts`: "This week", "Last week" and a date range, across a month and a year boundary. Verify with vitest
+- [ ] 5.2 Build `src/lib/ui/WeekPicker.svelte` (arrows, trigger, keyboard listbox of 12 weeks, outside click and Escape) (design D6). Verify with component tests: Previous week by arrow, No week after the current one, Pick from the list, Close by keyboard
+- [ ] 5.3 Replace the 8-week list with the week card on the page, load one week per selection with stale-response protection and an error message, and remove the legend and column header (design D6). Verify with page tests: Last week by default (fake clock on Wednesday 23 Dec 2026), Week without training, Segments by family, Week without load, Sport rows carry family color. Delete the Recent weeks listed and Legend lists present families tests
+
+## 6. Integration check
+
+- [ ] 6.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
+- [ ] 6.2 Visual check in a browser on real data, at desktop width and at 390 px: Phone viewport, Desktop tile column, Desktop wellness row, Marker slides (range, feel and RPE toggles), range change animation feel, filled hover dots on dashboard and activity charts, dates without time at all three ranges, the week picker by mouse and keyboard, and HRV and sleep charts filled after the first sync with the refresh. Verify by listing each manual scenario as checked in the group report
+
+## Workflow follow-up
+
+- Validate with `openspec validate dashboard-polish --strict`, then archive and sync the `dashboard`, `app-shell` and `intervals-sync` specs.
