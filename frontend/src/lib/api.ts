@@ -144,6 +144,7 @@ export type ActivityDetail = {
 	avg_hr: number | null;
 	max_hr: number | null;
 	avg_power_w: number | null;
+	avg_gap_speed: number | null;
 	detail_status: string;
 	has_streams: boolean;
 	device: Device;

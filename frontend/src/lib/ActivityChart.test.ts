@@ -4,7 +4,7 @@ import { flushSync, mount, unmount } from 'svelte';
 type Plot = {
 	opts: {
 		series: { label: string; scale?: string; fill?: string }[];
-		axes: { show?: boolean; side?: number; scale?: string }[];
+		axes: { show?: boolean; side?: number; scale?: string; stroke?: string }[];
 		scales: Record<string, { dir?: number }>;
 		hooks: { setCursor: ((u: unknown) => void)[] };
 	};
@@ -24,6 +24,7 @@ vi.mock('uplot', () => ({
 }));
 
 import ActivityChart from './ActivityChart.svelte';
+import MetricChart from './MetricChart.svelte';
 import type { Streams } from './api';
 
 const ride: Streams = {
@@ -54,6 +55,7 @@ afterEach(() => {
 	mounted = [];
 	document.body.innerHTML = '';
 	vi.unstubAllGlobals();
+	document.documentElement.removeAttribute('style');
 });
 
 const render = (streams: Streams = ride, family = 'ride', oncursor = vi.fn()) => {
@@ -122,11 +124,13 @@ test('turning heart rate off keeps the others', () => {
 
 test('two metrics get a left and a right axis', () => {
 	// spec: activity-analysis / Readable value axes / Two metrics shown
+	document.documentElement.style.setProperty('--metric-hr', '#ff0000');
+	document.documentElement.style.setProperty('--metric-speed', '#0000ff');
 	render();
 	const axes = plots.at(-1)!.opts.axes.slice(1);
-	expect(axes.map((a) => [a.scale, a.show, a.side])).toEqual([
-		['heartrate', true, 3],
-		['velocity', true, 1]
+	expect(axes.map((a) => [a.scale, a.show, a.side, a.stroke])).toEqual([
+		['heartrate', true, 3, '#ff0000'],
+		['velocity', true, 1, '#0000ff']
 	]);
 });
 
@@ -176,4 +180,23 @@ test('no axis toggle without a distance channel', () => {
 	render({ sample_count: 2, channels: { time: [0, 1], heartrate: [100, 101] } });
 	expect(document.querySelector('[role=group]')).toBeNull();
 	expect(plots.at(-1)!.data[0]).toEqual([0, 1]);
+});
+
+test('small chart shows its title, the average and the value under the cursor', () => {
+	// spec: activity-analysis / Per-metric charts / Run with running dynamics (average)
+	const series = { key: 'step_length', label: 'Step length', unit: 'm', values: [1.2, 1.3] };
+	const oncursor = vi.fn();
+	const props = { x: [0, 1], series, average: 1.25, index: 1, oncursor };
+	mounted.push(mount(MetricChart, { target: document.body, props }));
+	flushSync();
+	const text = document.querySelector('figcaption')!.textContent.replaceAll('\u00a0', ' ');
+	expect(text).toContain('Step length');
+	expect(text).toContain('1.25 m');
+	expect(text).toContain('1.30 m');
+	expect(plots.at(-1)!.data).toEqual([
+		[0, 1],
+		[1.2, 1.3]
+	]);
+	plots.at(-1)!.opts.hooks.setCursor[0]({ cursor: { idx: 0 } });
+	expect(oncursor).toHaveBeenCalledWith(0);
 });

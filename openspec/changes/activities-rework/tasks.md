@@ -45,8 +45,8 @@
 
 - [x] 7.1 `mainSeries` and `metricSeries` in `streams.ts`, plus distance x values and GAP per the D4 outcome (Minetti from velocity and grade if there is no stream) (design D4, D14, D15). Write unit tests first: only channels with data, pace for run family, run cadence x2, unit conversions for running dynamics, distance axis in km, GAP of flat ground equals pace. Verify with vitest
 - [x] 7.2 `ActivityChart.svelte` with `MetricToggle` chips, axis assignment, elevation area, `Segmented` Time | Distance; delete `StreamCharts.svelte` and its tests (design D14). Write tests first: Ride with all channels, Pace for a run, Metric without channel not offered, Default metrics, Turn a metric on, Turn a metric off, Two metrics shown, Four metrics shown, Switch to distance, Paused periods cut out, No distance channel. Verify with the frontend gates
-- [ ] 7.3 `ZoneBars.svelte` and `LapsTable.svelte` in the two-column row below the chart (design D15). Write tests first: Heart-rate zones shown, Activity without zones, Laps shown, Single lap hidden, power column only with power. Verify with the frontend gates
-- [ ] 7.4 `MetricChart.svelte` grid and the shared cursor key for all charts and the map (design D14, D15). Write tests first: Run with running dynamics, Ride shows cadence only, Nothing to show, Hover synchronizes charts and map, Details not downloaded yet (zones and laps still shown). Verify with the frontend gates
+- [x] 7.3 `ZoneBars.svelte` and `LapsTable.svelte` in the two-column row below the chart (design D15). Write tests first: Heart-rate zones shown, Activity without zones, Laps shown, Single lap hidden, power column only with power. Verify with the frontend gates
+- [x] 7.4 `MetricChart.svelte` grid and the shared cursor key for all charts and the map (design D14, D15). Write tests first: Run with running dynamics, Ride shows cadence only, Nothing to show, Hover synchronizes charts and map, Details not downloaded yet (zones and laps still shown). Verify with the frontend gates
 
 ## 8. Integration check
 

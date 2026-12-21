@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import {
+	averageOf,
 	distanceAxis,
+	formatValue,
 	mainSeries,
 	metricSeries,
 	movingTime,
@@ -91,11 +93,12 @@ test('ride without dynamics offers cadence only; nothing without channels', () =
 
 test('GAP of flat ground equals pace, uphill is faster, downhill slower', () => {
 	// spec: activity-analysis / Per-metric charts / Run with running dynamics (GAP)
-	const s = { sample_count: 3, channels: { velocity: [4, 4, 4], grade: [0, 10, -10] } };
+	const s = { sample_count: 4, channels: { velocity: [4, 4, 4, 1], grade: [0, 10, -10, 40] } };
 	const gap = metricSeries(s, 'run').find((x) => x.key === 'gap')!;
 	expect(gap.values[0]).toBeCloseTo(250);
 	expect(gap.values[1]!).toBeLessThan(250);
 	expect(gap.values[2]!).toBeGreaterThan(250); // steep downhill costs less, so flat equivalent is slower
+	expect(gap.values[3]).toBeNull(); // standstill is dropped by raw speed, as for plain pace
 	expect(metricSeries(s, 'ride').some((x) => x.key === 'gap')).toBe(false);
 });
 
@@ -127,21 +130,21 @@ test('no position channel means no track', () => {
 });
 
 test('position at cursor index', () => {
-	// spec: activity-log / Stream charts synchronized with the map / Hover synchronizes map (data)
+	// spec: activity-analysis / Charts synchronized with the map / Hover synchronizes charts and map (data)
 	expect(positionAt(ride, 0)).toEqual([21.0, 52.1]);
 	expect(positionAt(ride, 1)).toBeNull(); // gap
 	expect(positionAt(ride, 9)).toBeNull();
 });
 
 test('paused periods cut out', () => {
-	// spec: activity-log / Stream charts synchronized with the map / Paused periods cut out
+	// spec: activity-analysis / Time or distance axis / Paused periods cut out
 	const time = [0, 1, 2, 902, 903, 908, 909];
 	expect(movingTime(time)).toEqual([0, 1, 2, 3, 4, 9, 10]); // 15 min pause cut, 5 s gap kept
 	expect(timeAxis({ sample_count: 7, channels: { time } })).toEqual([0, 1, 2, 3, 4, 9, 10]);
 });
 
 test('missing time samples advance by one second', () => {
-	// spec: activity-log / Stream charts synchronized with the map / Paused periods cut out (edge)
+	// spec: activity-analysis / Time or distance axis / Paused periods cut out (edge)
 	expect(movingTime([null, 5, null, 7])).toEqual([0, 1, 2, 4]);
 });
 
@@ -165,7 +168,7 @@ test.each([[0], [1], [2]])('smoothTrack of %i points is unchanged', (n) => {
 test('GAP matches the Minetti 2002 polynomial at +10% and -10%', () => {
 	// spec: activity-analysis / Per-metric charts / Run with running dynamics (GAP, absolute values)
 	// C(0.1)=5.968214, C(-0.1)=2.151706, C(0)=3.6 (J/kg/m); gap = 1000 / (4 * C(i) / 3.6)
-	const s = { sample_count: 3, channels: { velocity: [4, 4, 4], grade: [0, 10, -10] } };
+	const s = { sample_count: 4, channels: { velocity: [4, 4, 4, 1], grade: [0, 10, -10, 40] } };
 	const gap = metricSeries(s, 'run').find((x) => x.key === 'gap')!;
 	expect(gap.values[0]).toBe(250);
 	expect(gap.values[1]).toBeCloseTo(150.8, 1);
@@ -197,4 +200,15 @@ test('null running dynamics samples stay null after conversion', () => {
 		[null, 9],
 		[1, null]
 	]);
+});
+
+test('GAP headline uses the source average, falling back to the sample mean', () => {
+	// spec: activity-analysis / Per-metric charts / Run with running dynamics (GAP headline, fallback)
+	const gap = { key: 'gap', label: 'GAP', unit: 'min/km', values: [300, null, 200] };
+	expect(averageOf(gap, 4)).toBe(250);
+	expect(averageOf(gap, null)).toBe(250);
+	expect(averageOf(gap, 0)).toBe(250);
+	expect(averageOf({ ...gap, values: [null] }, null)).toBeNull();
+	expect(formatValue(gap, 300)).toBe('5:00');
+	expect(formatValue(gap, null)).toBe('–');
 });

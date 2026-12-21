@@ -79,7 +79,7 @@ test.each([
 	[250, '4:10'],
 	[3725, '1:02:05']
 ])('formatClock(%i) = %s', (s, out) => {
-	// spec: activity-log / Stream charts synchronized with the map / Charts of available channels (axes)
+	// spec: activity-analysis / Time or distance axis (clock labels)
 	expect(formatClock(s)).toBe(out);
 });
 

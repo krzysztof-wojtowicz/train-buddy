@@ -104,6 +104,7 @@ class ActivityDetail(BaseModel):
     avg_hr: float | None
     max_hr: float | None
     avg_power_w: float | None
+    avg_gap_speed: float | None  # m/s, the source's grade-adjusted average (design D4)
     detail_status: str
     has_streams: bool
     device: DeviceOut
@@ -234,6 +235,7 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
         avg_hr=a.avg_hr,
         max_hr=a.max_hr,
         avg_power_w=a.avg_power_w,
+        avg_gap_speed=json.loads(a.raw_json).get("gap"),
         detail_status=a.detail_status,
         has_streams=session.get(ActivityStream, a.id) is not None,
         device=DeviceOut(name=a.device_name, kind=a.device_kind),

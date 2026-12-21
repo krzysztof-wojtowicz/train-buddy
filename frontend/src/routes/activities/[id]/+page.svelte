@@ -32,7 +32,19 @@
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import { positionAt, smoothTrack, trackCoords, type Coord } from '#lib/streams.js';
+	import {
+		averageOf,
+		distanceAxis,
+		metricSeries,
+		positionAt,
+		smoothTrack,
+		timeAxis,
+		trackCoords,
+		type Coord,
+		type Series
+	} from '#lib/streams.js';
+	import LapsTable from '#lib/LapsTable.svelte';
+	import ZoneBars from '#lib/ZoneBars.svelte';
 
 	const FEEL = ['Very poor', 'Poor', 'Normal', 'Good', 'Very good'];
 	const FEELS = [1, 2, 3, 4, 5];
@@ -59,10 +71,25 @@
 		$state<
 			Component<{ coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null; family: string }>
 		>();
+	let mode = $state<string | null>('time'); // x axis of every chart (design D14)
 	let Charts = $state<
+		Component<
+			{
+				streams: Streams;
+				family: string;
+				mode?: string | null;
+				oncursor: (i: number | null) => void;
+			},
+			Record<string, never>,
+			'mode'
+		>
+	>();
+	let MetricChart = $state<
 		Component<{
-			streams: Streams;
-			family: string;
+			x: number[];
+			series: Series;
+			average: number | null;
+			index: number | null;
 			oncursor: (i: number | null) => void;
 		}>
 	>();
@@ -75,6 +102,13 @@
 	const drawn = $derived(track ? smoothTrack(track.coords, 5) : []);
 	const draftSport = $derived(pick?.key ?? a?.sport_key ?? '');
 	const overridden = $derived(!!a && draftSport !== a.mapped_sport_key);
+	const metrics = $derived(streams ? metricSeries(streams, family) : []);
+	const metricX = $derived(
+		streams ? (mode === 'distance' && distanceAxis(streams)) || timeAxis(streams) : []
+	);
+	const zoneKinds = $derived(
+		(['hr', 'power', 'pace'] as const).flatMap((k) => (a?.zones[k] ? [k] : []))
+	);
 	const marker = $derived(streams && cursor !== null ? positionAt(streams, cursor) : null);
 
 	function show(d: ActivityDetail) {
@@ -89,6 +123,7 @@
 		const current = id;
 		a = null;
 		streams = null;
+		mode = 'time';
 		saveState = 'idle';
 		editing = false;
 		confirming = false;
@@ -107,6 +142,7 @@
 				);
 				void import('#lib/ActivityMap.svelte').then((m) => (MapView = m.default));
 				void import('#lib/ActivityChart.svelte').then((m) => (Charts = m.default));
+				void import('#lib/MetricChart.svelte').then((m) => (MetricChart = m.default));
 			},
 			() => (failed = true)
 		);
@@ -301,7 +337,30 @@
 				: 'The recording is not downloaded yet.'}
 		</p>
 	{:else if streams && Charts}
-		<Charts {streams} {family} oncursor={(i) => (cursor = i)} />
+		<Charts {streams} {family} bind:mode oncursor={(i) => (cursor = i)} />
+	{/if}
+
+	{#if zoneKinds.length || a.laps.length > 1}
+		<div class="analysis">
+			<div>
+				{#each zoneKinds as k (k)}<ZoneBars kind={k} zones={a.zones[k] ?? []} />{/each}
+			</div>
+			{#if a.laps.length > 1}<LapsTable laps={a.laps} {family} />{/if}
+		</div>
+	{/if}
+
+	{#if MetricChart && metrics.length}
+		<div class="metrics">
+			{#each metrics as s (s.key)}
+				<MetricChart
+					x={metricX}
+					series={s}
+					average={averageOf(s, a.avg_gap_speed)}
+					index={cursor}
+					oncursor={(i) => (cursor = i)}
+				/>
+			{/each}
+		</div>
 	{/if}
 {/if}
 
@@ -327,6 +386,22 @@
 		display: grid;
 		gap: var(--space-3);
 		margin-top: var(--space-3);
+	}
+	.analysis {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-3);
+	}
+	.metrics {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+		gap: var(--space-3);
+		margin-top: var(--space-3);
+	}
+	@media (min-width: 768px) {
+		.analysis {
+			grid-template-columns: 1fr 1fr;
+		}
 	}
 	.right {
 		order: -1;

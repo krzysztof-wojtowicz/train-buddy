@@ -245,6 +245,11 @@ def test_heart_rate_zones_of_a_run(client: TestClient, tmp_path: Path) -> None:
     assert hr[6]["high"] is None
 
 
+def test_detail_carries_the_source_gap_average(client: TestClient, tmp_path: Path) -> None:
+    """spec: activity-analysis / Per-metric charts / Run with running dynamics (GAP headline)"""
+    assert _detail(client, {**RUN, "gap": 3.09}, tmp_path)["avg_gap_speed"] == 3.09
+
+
 def test_no_power_zones_without_power(client: TestClient, tmp_path: Path) -> None:
     """spec: activity-analysis / Zones API / No power zones without power"""
     assert "power" not in _detail(client, RUN, tmp_path)["zones"]

@@ -1,4 +1,5 @@
 import type { Streams } from './api';
+import { formatClock } from './locale';
 
 export type Series = { key: string; label: string; unit: string; values: (number | null)[] };
 export type Coord = [lng: number, lat: number];
@@ -32,9 +33,9 @@ const pace = (v: number) => (dropped(v) ? null : 1000 / v);
 function gapPace(velocity: (number | null)[], grade: (number | null)[]): (number | null)[] {
 	return velocity.map((v, k) => {
 		const g = grade[k];
-		if (v == null || g == null) return null;
+		if (v == null || g == null || dropped(v)) return null; // same standstill cutoff as plain pace
 		const i = Math.max(-MAX_GRADE, Math.min(MAX_GRADE, g / 100));
-		return pace((v * minetti(i)) / minetti(0));
+		return (1000 * minetti(0)) / (v * minetti(i));
 	});
 }
 
@@ -133,4 +134,25 @@ export function smoothTrack(coords: Coord[], window: number): Coord[] {
 			part.reduce((a, p) => a + p[1], 0) / part.length
 		];
 	});
+}
+
+const DECIMALS: Record<string, number> = {
+	vertical_oscillation: 1,
+	vertical_ratio: 1,
+	stance_balance: 1,
+	step_length: 2
+};
+
+// A sample for display: pace as m:ss, other units rounded to what the sensor resolves.
+export function formatValue(s: Series, v: number | null): string {
+	if (v == null) return '–';
+	if (s.unit === 'min/km') return formatClock(v);
+	return v.toFixed(DECIMALS[s.key] ?? 0);
+}
+
+// The headline of a per-metric chart: the mean of the samples, except GAP, which uses the source's own average (design D4).
+export function averageOf(s: Series, gapSpeed: number | null): number | null {
+	if (s.key === 'gap' && gapSpeed) return 1000 / gapSpeed;
+	const v = s.values.filter((x): x is number => x !== null);
+	return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }

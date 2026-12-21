@@ -4,7 +4,7 @@
 	import type { Streams } from './api';
 	import { axis, cursor, line } from './chart-style';
 	import { formatClock } from './locale';
-	import { distanceAxis, mainSeries, timeAxis, type Series } from './streams';
+	import { distanceAxis, formatValue, mainSeries, timeAxis, type Series } from './streams';
 	import MetricToggle from './ui/MetricToggle.svelte';
 	import Segmented from './ui/Segmented.svelte';
 
@@ -40,8 +40,6 @@
 	const token = (name: string) =>
 		getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 	const isPace = (s: Series) => s.unit === 'min/km';
-	const fmt = (s: Series, v: number | null) =>
-		v == null ? '–' : isPace(s) ? formatClock(v) : String(Math.round(v));
 	const toggle = (key: string) =>
 		(shown = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key]);
 
@@ -80,7 +78,7 @@
 							side: rank === 0 ? 3 : 1,
 							size: 50,
 							stroke: token(COLOR[s.key]),
-							values: (_u, vals) => vals.map((v) => fmt(s, v))
+							values: (_u, vals) => vals.map((v) => formatValue(s, v))
 						});
 					})
 				],
@@ -121,7 +119,7 @@
 			label={s.label}
 			color="var({COLOR[s.key]})"
 			on={shown.includes(s.key)}
-			value={idx === null ? '' : fmt(s, s.values[idx] ?? null)}
+			value={idx === null ? '' : formatValue(s, s.values[idx] ?? null)}
 			ontoggle={() => toggle(s.key)}
 		/>
 	{/each}

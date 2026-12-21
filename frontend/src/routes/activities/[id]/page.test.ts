@@ -8,6 +8,9 @@ vi.mock('$app/navigation', () => nav);
 vi.mock('#lib/ActivityMap.svelte', async () => ({
 	default: (await import('./MapStub.test.svelte')).default
 }));
+vi.mock('#lib/MetricChart.svelte', async () => ({
+	default: (await import('./MetricStub.test.svelte')).default
+}));
 vi.mock('#lib/ActivityChart.svelte', async () => ({
 	default: (await import('./ChartsStub.test.svelte')).default
 }));
@@ -36,6 +39,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
 	avg_hr: 150,
 	max_hr: 170,
 	avg_power_w: null,
+	avg_gap_speed: null,
 	detail_status: 'done',
 	has_streams: false,
 	device: { name: 'Forerunner 965', kind: 'watch' },
@@ -140,7 +144,7 @@ test.each([
 	['pending', 'The recording is not downloaded yet.'],
 	['none', 'No recording for this activity.']
 ])('details not downloaded yet (%s)', async (status, note) => {
-	// spec: activity-log / Stream charts synchronized with the map / Details not downloaded yet
+	// spec: activity-analysis / Charts need the recording / Details not downloaded yet
 	routes['GET /api/activities/a1'] = () => detail({ detail_status: status });
 	render();
 	await vi.waitFor(() => expect(text()).toContain(note));
@@ -163,7 +167,7 @@ test('activity with GPS shows map and charts, hover moves the marker', async () 
 	expect(map.dataset.marker).toBe('null');
 	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
 	document.querySelector<HTMLButtonElement>('[data-testid="hover"]')!.click();
-	// spec: activity-log / Stream charts synchronized with the map / Hover synchronizes map (wiring)
+	// spec: activity-analysis / Charts synchronized with the map / Hover synchronizes charts and map (wiring)
 	await vi.waitFor(() => expect(map.dataset.marker).toBe('[21,52]'));
 });
 
@@ -461,4 +465,170 @@ test('failed delete shows a delete error, not a load error', async () => {
 	expect(text()).toContain('Could not delete');
 	expect(text()).not.toContain('Could not load');
 	expect(nav.goto).not.toHaveBeenCalled();
+});
+
+const lap = (idx: number, over: Record<string, unknown> = {}) => ({
+	idx,
+	start_offset_s: idx * 300,
+	elapsed_s: 300,
+	moving_s: 300,
+	distance_m: 1000,
+	avg_speed: 3.5,
+	avg_hr: 150,
+	max_hr: 160,
+	avg_power: null,
+	avg_cadence: null,
+	ascent_m: null,
+	...over
+});
+const metricKeys = () =>
+	[...document.querySelectorAll<HTMLElement>('[data-testid="metric"]')].map((e) => e.dataset.key);
+const withStreams = (channels: Record<string, number[]>, over: Record<string, unknown> = {}) => {
+	routes['GET /api/activities/a1'] = () => detail({ has_streams: true, ...over });
+	routes['GET /api/activities/a1/streams'] = () => ({ sample_count: 2, channels });
+};
+
+test('heart-rate zones shown with time and share', async () => {
+	// spec: activity-analysis / Zones on the detail screen / Heart-rate zones shown
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			zones: {
+				hr: [
+					{ zone: 1, low: 0, high: 135, secs: 1800 },
+					{ zone: 2, low: 135, high: 150, secs: 1200 }
+				]
+			}
+		});
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Heart-rate zones'));
+	expect(text()).toContain('Z2');
+	expect(text()).toContain('135-150 bpm');
+	expect(text()).toContain('20:00');
+	expect(text()).toContain('40 %');
+});
+
+test('no zone section without zones', async () => {
+	// spec: activity-analysis / Zones on the detail screen / Activity without zones
+	routes['GET /api/activities/a1'] = () => detail();
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Morning run'));
+	expect(text()).not.toContain('zones');
+});
+
+test('laps table lists the laps, also while the recording is pending', async () => {
+	// spec: activity-analysis / Laps table on the detail screen / Laps shown
+	routes['GET /api/activities/a1'] = () =>
+		detail({ detail_status: 'pending', laps: [0, 1, 2, 3, 4].map((i) => lap(i)) });
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(5));
+	const head = document.querySelector('thead')!.textContent;
+	for (const h of ['Time', 'Distance', 'Pace', 'Avg HR']) expect(head).toContain(h);
+	expect(head).not.toContain('power');
+	expect(text()).toContain('4:46 min/km');
+	expect(text()).toContain('The recording is not downloaded yet.');
+});
+
+test('a single lap is not shown as a table', async () => {
+	// spec: activity-analysis / Laps table on the detail screen / Single lap hidden
+	routes['GET /api/activities/a1'] = () => detail({ laps: [lap(0)] });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Morning run'));
+	expect(document.querySelector('table')).toBeNull();
+});
+
+test('power column only when a lap has power', async () => {
+	// spec: activity-analysis / Laps table on the detail screen / power column only with power
+	routes['GET /api/activities/a1'] = () =>
+		detail({ laps: [lap(0), lap(1, { avg_power: 210 })], sport_key: 'indoor_ride' });
+	render();
+	await vi.waitFor(() =>
+		expect(document.querySelector('thead')?.textContent).toContain('Avg power')
+	);
+	expect(text()).toContain('210 W');
+	expect(document.querySelector('thead')!.textContent).toContain('Speed');
+});
+
+test('run with running dynamics shows its small charts with the payload GAP average', async () => {
+	// spec: activity-analysis / Per-metric charts / Run with running dynamics
+	withStreams(
+		{
+			time: [0, 1],
+			cadence: [85, 86],
+			velocity: [3, 3],
+			grade: [0, 1],
+			stance_time: [240, 250],
+			stance_balance: [49, 50],
+			vertical_oscillation: [85, 86],
+			vertical_ratio: [8, 8],
+			step_length: [1200, 1210]
+		},
+		{ avg_gap_speed: 4 }
+	);
+	render();
+	await vi.waitFor(() => expect(metricKeys()).toHaveLength(7));
+	expect(metricKeys()).toEqual([
+		'cadence',
+		'gap',
+		'stance_time',
+		'stance_balance',
+		'vertical_oscillation',
+		'vertical_ratio',
+		'step_length'
+	]);
+	const gap = document.querySelector<HTMLElement>('[data-key="gap"]')!;
+	expect(gap.dataset.average).toBe('250'); // 4 m/s from the payload, not the computed mean
+});
+
+test('ride shows cadence only among the small charts', async () => {
+	// spec: activity-analysis / Per-metric charts / Ride shows cadence only
+	withStreams(
+		{ time: [0, 1], cadence: [90, 91], velocity: [8, 8], grade: [1, 1] },
+		{
+			sport_key: 'indoor_ride',
+			mapped_sport_key: 'indoor_ride'
+		}
+	);
+	render();
+	await vi.waitFor(() => expect(metricKeys()).toEqual(['cadence']));
+});
+
+test('no small charts without their channels', async () => {
+	// spec: activity-analysis / Per-metric charts / Nothing to show
+	withStreams({ time: [0, 1], heartrate: [100, 101] });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
+	expect(metricKeys()).toEqual([]);
+});
+
+test('hovering a small chart moves the map marker and the other charts', async () => {
+	// spec: activity-analysis / Charts synchronized with the map / Hover synchronizes charts and map
+	withStreams({ time: [0, 1], cadence: [85, 86], lat: [52, 52.1], lng: [21, 21.1] });
+	render();
+	await vi.waitFor(() => expect(metricKeys()).toEqual(['cadence']));
+	document.querySelector<HTMLButtonElement>('[data-testid="metric-hover"]')!.click();
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('[data-testid="map"]')!.dataset.marker).toBe(
+			'[21.1,52.1]'
+		)
+	);
+	expect(document.querySelector<HTMLElement>('[data-testid="metric"]')!.dataset.index).toBe('1');
+});
+
+test('pace zones are shown as pace, not speed', async () => {
+	// spec: activity-analysis / Zones on the detail screen / Heart-rate zones shown (pace zones)
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			zones: {
+				pace: [
+					{ zone: 1, low: 0, high: 2.5, secs: 600 },
+					{ zone: 2, low: 2.5, high: 4, secs: 600 },
+					{ zone: 3, low: 4, high: null, secs: 600 }
+				]
+			}
+		});
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Pace zones'));
+	expect(text()).toContain('> 6:40 min/km');
+	expect(text()).toContain('4:10-6:40 min/km');
+	expect(text()).toContain('< 4:10 min/km');
 });
