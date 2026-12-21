@@ -21,15 +21,62 @@ export const line = (color: string, extra: uPlot.Series = {}): uPlot.Series => (
 	...extra
 });
 
-// Vertical line only (y off) plus a dot per series filled with the series color.
+// Vertical line only (y off) plus a filled dot per line series; bar series (with a fill) get none.
 export const cursor = (extra: uPlot.Cursor = {}): uPlot.Cursor => ({
 	y: false,
 	drag: { x: false, y: false },
 	points: {
-		size: 7,
-		width: 2,
-		stroke: token('--surface'),
-		fill: (u, i) => u.series[i].stroke as string
+		size: 10,
+		width: 0,
+		fill: (u, i) => {
+			const s = u.series[i];
+			if (s.fill) return 'transparent';
+			return typeof s.stroke === 'function' ? s.stroke(u, i) : (s.stroke as string);
+		}
 	},
 	...extra
 });
+
+const DAY = 86400;
+const fmt = (o: Intl.DateTimeFormatOptions, tz?: string) =>
+	new Intl.DateTimeFormat('en-GB', { ...o, timeZone: tz });
+
+// Day-or-longer ticks only, so a time of day never appears (design D3). Labels use local time because uPlot splits are local; dateSeries uses UTC because data sits at noon UTC. Do not unify.
+export const dateAxis = (extra: uPlot.Axis = {}): uPlot.Axis => {
+	const day = fmt({ day: 'numeric', month: 'short' });
+	const month = fmt({ month: 'short' });
+	const monthYear = fmt({ month: 'short', year: 'numeric' });
+	const year = fmt({ year: 'numeric' });
+	return axis({
+		incrs: [1, 2, 7, 14, 30, 91, 182, 365].map((d) => d * DAY),
+		values: (_u, splits, _i, _space, incr) =>
+			splits.map((t) => {
+				const d = new Date(t * 1000);
+				if (incr >= 365 * DAY) return year.format(d);
+				if (incr >= 28 * DAY) return (d.getMonth() === 0 ? monthYear : month).format(d);
+				return day.format(d);
+			}),
+		...extra
+	});
+};
+
+// x series whose hover shows the day, e.g. "Mon 14 Dec 2026". Data sits at noon UTC, so format in UTC.
+export const dateSeries = (): uPlot.Series => {
+	const f = fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, 'UTC');
+	return {
+		label: 'Date',
+		value: (_u, v) => (v == null ? '–' : f.format(new Date(v * 1000)).replace(',', ''))
+	};
+};
+
+// Short fade and slide after a chart is built; skipped under reduced motion (design D3).
+export const reveal = (el: HTMLElement) => {
+	if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+	el.animate(
+		[
+			{ opacity: 0, transform: 'translateY(4px)' },
+			{ opacity: 1, transform: 'none' }
+		],
+		{ duration: 180, easing: 'ease-out' }
+	);
+};

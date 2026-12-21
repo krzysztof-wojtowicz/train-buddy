@@ -7,8 +7,8 @@
 
 ## 2. Shared chart look (spec: app-shell / Chart style; dashboard / Fitness chart, Animated range change)
 
-- [ ] 2.1 `chart-style.ts`: fix the cursor dot color (resolve a function stroke), set size 10, filled, with no dot on bar series. Add `dateAxis()`, `dateSeries()` and `reveal()` (design D3). Write tests first in `chart-style.test.ts`: the dot color for a function stroke (regression), no time of day at day, month and year scale, and `reveal` skipped under reduced motion. Verify with vitest
-- [ ] 2.2 Use `dateAxis`, `dateSeries` and `reveal` in `FitnessChart.svelte` and `WellnessChart.svelte`. `StreamCharts` keeps its time axis and gets the dot fix through `cursor()`. Verify with page tests: Hover (one dot per line series in its color), Dates without time, Range change animates (`animate` called after new data), Reduced motion (not called), Isolated value and Idle chart stay green
+- [x] 2.1 `chart-style.ts`: fix the cursor dot color (resolve a function stroke), set size 10, filled, with no dot on bar series. Add `dateAxis()`, `dateSeries()` and `reveal()` (design D3). Write tests first in `chart-style.test.ts`: the dot color for a function stroke (regression), no time of day at day, month and year scale, and `reveal` skipped under reduced motion. Verify with vitest
+- [x] 2.2 Use `dateAxis`, `dateSeries` and `reveal` in `FitnessChart.svelte` and `WellnessChart.svelte`. `StreamCharts` keeps its time axis and gets the dot fix through `cursor()`. Verify with page tests: Hover (one dot per line series in its color), Dates without time, Range change animates (`animate` called after new data), Reduced motion (not called), Isolated value and Idle chart stay green
 
 ## 3. Segmented marker (spec: app-shell / Shared single-choice toggle)
 

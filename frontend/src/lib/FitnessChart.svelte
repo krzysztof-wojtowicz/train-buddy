@@ -2,7 +2,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import { loadRange } from './chart-scales';
-	import { axis, cursor, line as smooth } from './chart-style';
+	import { axis, cursor, dateAxis, dateSeries, line as smooth, reveal } from './chart-style';
 	import type { LoadDay } from './api';
 
 	const HEIGHT = 260;
@@ -32,9 +32,9 @@
 				height: HEIGHT,
 				cursor: cursor(),
 				scales: { x: {}, y: {}, load: { range: loadRange } },
-				axes: [axis(), axis({ size: 45 }), { show: false, scale: 'load' }],
+				axes: [dateAxis(), axis({ size: 45 }), { show: false, scale: 'load' }],
 				series: [
-					{ label: 'Date' },
+					dateSeries(),
 					line('Fitness', '--chart-fitness'),
 					line('Fatigue', '--chart-fatigue'),
 					line('Form', '--chart-form'),
@@ -52,6 +52,7 @@
 			data,
 			wrap
 		);
+		reveal(wrap);
 		const ro = new ResizeObserver(() => plot.setSize({ width: wrap.clientWidth, height: HEIGHT }));
 		ro.observe(wrap);
 		return () => {

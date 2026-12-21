@@ -2,7 +2,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import { isolated, paddedRange } from './chart-scales';
-	import { axis, cursor, line } from './chart-style';
+	import { axis, cursor, dateAxis, dateSeries, line, reveal } from './chart-style';
 
 	const HEIGHT = 120;
 
@@ -24,9 +24,9 @@
 				height: HEIGHT,
 				cursor: cursor(),
 				scales: { y: { range: paddedRange } },
-				axes: [axis(), axis({ size: 45 })],
+				axes: [dateAxis(), axis({ size: 45 })],
 				series: [
-					{ label: 'Date' },
+					dateSeries(),
 					line(token('--primary'), {
 						label: `${label} (${unit})`,
 						spanGaps: false,
@@ -38,6 +38,7 @@
 			[dates.map((d) => Date.parse(`${d}T12:00:00Z`) / 1000), values],
 			wrap
 		);
+		reveal(wrap);
 		const ro = new ResizeObserver(() => plot.setSize({ width: wrap.clientWidth, height: HEIGHT }));
 		ro.observe(wrap);
 		return () => {
