@@ -74,3 +74,14 @@ Whether an activity is hidden SHALL be stored as user-entered data that import, 
 #### Scenario: Rebuild keeps hidden
 - **WHEN** normalized records are rebuilt from raw data
 - **THEN** every hidden activity is still hidden
+
+### Requirement: Name override is user data
+A per-activity name override SHALL be stored as user-entered data that import, poll and rebuild never change. It SHALL be removed only when its activity is removed or the user clears it. The stored source name SHALL keep following the source.
+
+#### Scenario: Renamed at the source keeps the override
+- **WHEN** an activity the user renamed to "Tempo 3x10" is renamed to "Evening Run" in intervals.icu and the next poll replaces it
+- **THEN** it still reports "Tempo 3x10", and after the user clears the override it reports "Evening Run"
+
+#### Scenario: Rebuild keeps the name override
+- **WHEN** normalized records are rebuilt from raw data
+- **THEN** every name override is unchanged

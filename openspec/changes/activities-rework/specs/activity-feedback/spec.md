@@ -3,15 +3,15 @@
 ## MODIFIED Requirements
 
 ### Requirement: Feedback form on the detail screen
-The activity detail screen SHALL show the current RPE as a number out of 10, the current feel as a face colored from the danger color (1, very poor) to the success color (5, very good), and the comment below them when there is one, with source values visibly marked as such. In edit mode it SHALL offer RPE 1-10, feel 1-5 as faces and a comment, prefilled with the current values.
+The activity detail screen SHALL show, without a "Feedback" heading, the current RPE as "n/10", next to it the current feel as a face colored from the danger color (1, very poor) to the success color (5, very good) with its label, and below them the comment when there is one. Source values SHALL be shown like user values, with no source marking. In edit mode it SHALL offer RPE 1-10, feel 1-5 as faces and a comment, prefilled with the current values.
 
 #### Scenario: Prefilled from the source
-- **WHEN** the user opens an activity whose only RPE comes from intervals.icu
-- **THEN** the detail shows that RPE marked as from intervals.icu, and edit mode is prefilled with it
+- **WHEN** the user opens an activity whose only RPE is 6 from intervals.icu
+- **THEN** the detail shows RPE 6/10 with no mention of intervals.icu, and edit mode is prefilled with 6
 
 #### Scenario: Save on screen
 - **WHEN** the user picks RPE 7, feel 4, writes a comment in edit mode and presses Save
-- **THEN** the feedback is stored, edit mode closes and the detail shows RPE 7, a feel 4 face and the comment as the user's own
+- **THEN** the feedback is stored, edit mode closes and the detail shows RPE 7/10, a feel 4 face with its label and the comment
 
 #### Scenario: Feel face colors
 - **WHEN** the detail of an activity with feel 1 is shown, and then one with feel 5
@@ -19,7 +19,20 @@ The activity detail screen SHALL show the current RPE as a number out of 10, the
 
 #### Scenario: No comment
 - **WHEN** the detail of an activity without a comment is shown
-- **THEN** no comment area is shown outside edit mode
+- **THEN** no comment area and no "Comment" label are shown outside edit mode
+
+## ADDED Requirements
+
+### Requirement: RPE color and comment label
+On the detail screen the RPE number SHALL be colored on a scale from the success color (1, easy) to the danger color (10, maximal), and the comment SHALL be shown under a small "Comment" label.
+
+#### Scenario: RPE colored by effort
+- **WHEN** the detail of an activity with RPE 1 is shown, and then one with RPE 10
+- **THEN** the first shows the 1 in the success color and the second the 10 in the danger color
+
+#### Scenario: Comment labeled
+- **WHEN** the detail of an activity with the comment "Legs heavy" is shown
+- **THEN** "Legs heavy" is shown below the RPE and feel under a "Comment" label
 
 ## REMOVED Requirements
 

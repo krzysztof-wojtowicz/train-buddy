@@ -91,7 +91,7 @@ The Activities screen SHALL list activities newest first as tiles, load further 
 - **THEN** the screen says that no activity matches and offers to clear the filters
 
 ### Requirement: Activity detail screen
-Selecting an activity SHALL open its detail screen at its own URL. Its header SHALL show a marker in the sport family color and the sport icon left of the name, and the local start date and time and the recording device above the name. Below it the available summary values SHALL be shown in metric units: distance, moving time, elapsed time, speed (km/h) or pace (min/km) for running sports, elevation gain, average and maximum heart rate.
+Selecting an activity SHALL open its detail screen at its own URL. Its header SHALL show the sport family marker and sport icon left of the name, and the local start date and time and the device above it. Below it the available summary values SHALL be shown in metric units, each as a small muted label above its value: distance, moving and elapsed time, speed (km/h) or pace (min/km) for running sports, elevation gain, average and maximum heart rate, average power and load.
 
 #### Scenario: Open detail
 - **WHEN** the user selects an activity in the list
@@ -107,7 +107,11 @@ Selecting an activity SHALL open its detail screen at its own URL. Its header SH
 
 #### Scenario: Header of a run
 - **WHEN** the detail of a run named "Morning Run" recorded on a Forerunner 965 is shown
-- **THEN** the header shows a run-colored marker and the run icon left of "Morning Run", and the local date with a watch icon and "Forerunner 965" above it
+- **THEN** the header shows a run-colored marker and the run icon left of "Morning Run", and above it the local date, a dot, a watch icon and "Forerunner 965"
+
+#### Scenario: Summary value with label above
+- **WHEN** the detail of a run of 28.7 km is shown
+- **THEN** the summary shows the muted label "Distance" with "28.7 km" below it
 
 #### Scenario: Missing values omitted
 - **WHEN** the detail of a strength session without distance and elevation is shown
@@ -147,7 +151,37 @@ The service SHALL let a client set or clear the sport override of one activity. 
 - **WHEN** the user picks Orienteering in the sport picker of a run's detail screen in edit mode
 - **THEN** the detail shows Orienteering as an overridden sport without a page reload, and offers a reset to the mapped sport
 
+### Requirement: Training load on the activity screens
+The Activities list and the activity detail screen SHALL show each activity's load with a short method label (Power, Pace, HR, Source, RPE). On the detail screen the load SHALL be one of the summary values, labeled "Load". An activity with method `none` SHALL show no load.
+
+#### Scenario: Load shown in the list
+- **WHEN** the list shows a run with load 42 from heart rate
+- **THEN** its entry shows "42" with the label "HR"
+
+#### Scenario: Load among the summary values
+- **WHEN** the detail of a run with load 64 from heart rate is shown
+- **THEN** the summary shows the label "Load" with "64 HR" below it, and no load is shown under the title
+
+#### Scenario: Feedback changes the shown load
+- **WHEN** the user saves RPE 9 on the detail screen of a 60-minute strength session without a source load
+- **THEN** the detail screen shows load 90 with the label "RPE" without a reload
+
+#### Scenario: No load shown
+- **WHEN** an activity has method `none`
+- **THEN** neither the list entry nor the detail screen shows a load
+
 ## ADDED Requirements
+
+### Requirement: Date and device line
+The detail header SHALL show the date and the device on one line separated by a dot, or on two lines without the dot when they do not fit on one line.
+
+#### Scenario: Date and device on one line
+- **WHEN** the detail of a run recorded on a Forerunner 965 is shown on a desktop viewport
+- **THEN** the date, a dot and the device are on one line
+
+#### Scenario: Date and device on two lines
+- **WHEN** the header is too narrow for the date and the device on one line
+- **THEN** the device is shown on its own line below the date and no dot is shown
 
 ### Requirement: Filter activities by name and date
 The activity list API SHALL accept a name text and a from and to date. It SHALL return only activities whose name contains the text, ignoring case, and whose local start date lies within the range, both ends included. Each filter SHALL be optional and they SHALL combine. A from date after the to date SHALL be a validation error.
@@ -206,7 +240,7 @@ The sport filter SHALL be a single-choice picker listing "All sports" and then t
 - **THEN** the sport filter is cleared
 
 ### Requirement: Date range and name filters on screen
-The Activities screen SHALL offer a date-range picker where the user picks a start and an end day on a month calendar and can clear the range, and a text field that filters by name as the user types.
+The Activities screen SHALL offer a date-range picker where the user picks a start and an end day on a month calendar and can clear the range, and a text field that filters by name as the user types. The date-range picker and the sport picker SHALL always stay together on one row, both with their text left-aligned. On narrow screens the search field SHALL take the whole first row and the two pickers SHALL share the second.
 
 #### Scenario: Pick a date range
 - **WHEN** the user picks 1 December 2026 and then 7 December 2026 in the date-range picker
@@ -220,6 +254,10 @@ The Activities screen SHALL offer a date-range picker where the user picks a sta
 - **WHEN** the user types "tempo" in the search field
 - **THEN** the list shows only activities whose name contains "tempo", ignoring case
 
+#### Scenario: Filter bar on a phone
+- **WHEN** the user opens Activities on a 360 px wide viewport
+- **THEN** the search field fills the first row and the date-range and sport pickers share the second row, both with left-aligned text
+
 ### Requirement: Filters kept in the URL
 The active filters SHALL be kept in the Activities screen's URL, so reloading the page or opening the URL shows the same filtered list.
 
@@ -228,7 +266,7 @@ The active filters SHALL be kept in the Activities screen's URL, so reloading th
 - **THEN** the same filters are active and the same list is shown
 
 ### Requirement: Edit mode on the detail screen
-The detail screen SHALL show sport, RPE, feel and comment read-only. An edit button on the right of the header SHALL switch to edit mode, which offers the sport picker, the feedback inputs, Save and Cancel, and Delete. Cancel SHALL leave edit mode and discard unsaved input; Save SHALL store it and leave edit mode.
+The detail screen SHALL show name, sport, RPE, feel and comment read-only. An edit button on the right of the header, showing a pencil icon and "Edit", SHALL switch to edit mode, which offers the name field, the sport picker, the feedback inputs, Save and Cancel, and Delete. Cancel SHALL leave edit mode and discard unsaved input; Save SHALL store it and leave edit mode.
 
 #### Scenario: Read-only by default
 - **WHEN** the user opens an activity's detail
@@ -236,7 +274,7 @@ The detail screen SHALL show sport, RPE, feel and comment read-only. An edit but
 
 #### Scenario: Enter edit mode
 - **WHEN** the user clicks the edit button
-- **THEN** the sport picker, RPE, feel and comment inputs, Save, Cancel and Delete are shown
+- **THEN** the name field prefilled with the current name, the sport picker, RPE, feel and comment inputs, Save, Cancel and Delete are shown
 
 #### Scenario: Cancel discards input
 - **WHEN** the user changes the RPE in edit mode and clicks Cancel
@@ -267,6 +305,25 @@ In edit mode the detail screen SHALL offer Delete. After the user confirms, the 
 #### Scenario: Delete not confirmed
 - **WHEN** the user clicks Delete and then declines the confirmation
 - **THEN** the activity is unchanged and the detail screen stays in edit mode
+
+### Requirement: Rename an activity
+The service SHALL let a client set or clear a name override for one activity. An empty name SHALL clear it. The activity list, the activity detail, the name filter and every other place that reports an activity's name SHALL use the override when it is set and the source name otherwise. In edit mode the detail screen SHALL offer the name as a text field.
+
+#### Scenario: Rename through the API
+- **WHEN** a client sets the name of "Morning Run" to "Tempo 3x10"
+- **THEN** the list and the detail report "Tempo 3x10"
+
+#### Scenario: Clear the name override
+- **WHEN** a client sets an empty name for an activity renamed to "Tempo 3x10" whose source name is "Morning Run"
+- **THEN** the list and the detail report "Morning Run" again
+
+#### Scenario: Name filter uses the new name
+- **WHEN** a client searches for "tempo" after "Morning Run" was renamed to "Tempo 3x10"
+- **THEN** that activity is returned, and a search for "morning" does not return it
+
+#### Scenario: Rename on screen
+- **WHEN** the user changes the name to "Tempo 3x10" in edit mode and clicks Save
+- **THEN** the header shows "Tempo 3x10" without a page reload
 
 ## REMOVED Requirements
 

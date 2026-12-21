@@ -17,6 +17,7 @@ The Activities screens are still the first-pass scaffolding: a bare list with on
 - Small charts for GAP, cadence and running dynamics (ground contact time and balance, vertical oscillation, vertical ratio, step length), each with its average. Only channels the recording has are shown. All charts share one cursor with the map.
 - Sync downloads the additional stream channels (running dynamics and what GAP needs) and downloads existing streams again once so history gets them too.
 - Detail API exposes the device, zone times and laps.
+- Round 2 (after the first UI review): the user can rename an activity in edit mode (a name override kept as user data, used everywhere the name is shown or searched). The filter bar keeps date and sport on one row. The detail header separates date and device with a dot, load becomes a summary value, summary values show a label above the value, RPE is colored by effort and source values are no longer marked. Chart section, zones and laps are separated more clearly. Per-metric charts get their own colors, running dynamics are drawn as dots colored by Garmin Connect quality bands, "Step length" becomes "Stride length" and running dynamics are shown for run-family sports only. The bottom navigation stays above the charts.
 
 ## Capabilities
 
@@ -29,10 +30,11 @@ The Activities screens are still the first-pass scaffolding: a bare list with on
 - `training-data`: more stream channels stored (running dynamics, grade), laps extracted from the original FIT file, and the recording device kept per activity.
 - `intervals-sync`: request the extra stream channels and download existing streams again once when the channel set grows.
 - `training-load`: hidden activities do not count toward daily load and weekly totals.
+- `app-shell`: the navigation stays above page content, charts included.
 
 ## Impact
 
-- Backend: `app/api/activities.py` (filters, thumbnails, device, zones, laps, hide endpoint), `app/api/load.py` (exclude hidden), `app/domain/training.py` (normalizers for device, zones, laps), `app/integrations/intervals.py` (`STREAM_TYPES`), `app/sync/` (stream refresh, lap extraction, thumbnails on store and rebuild), Alembic migration (hidden flag, laps table, thumbnail table, stream channel set marker).
+- Backend: `app/api/activities.py` (filters, thumbnails, device, zones, laps, hide and name endpoints), `app/api/load.py` (exclude hidden), `app/domain/training.py` (normalizers for device, zones, laps), `app/integrations/intervals.py` (`STREAM_TYPES`), `app/sync/` (stream refresh, lap extraction, thumbnails on store and rebuild), Alembic migrations (0011: hidden flag, laps table, thumbnail table, stream channel set marker; 0012: name override).
 - New dependency: a FIT decoder (`fitdecode`) for laps; a FIT encoder for test fixtures as a dev dependency.
 - New recorded fixture: streams of a Garmin run with all requested channels.
 - Frontend: `routes/activities/+page.svelte`, `routes/activities/[id]/+page.svelte`, `lib/ActivityMap.svelte`, `lib/StreamCharts.svelte` (replaced), `lib/streams.ts`, `lib/LastActivity.svelte` and the Dashboard (thumbnail from the API), new shared components in `lib/ui/` (sport picker, date-range picker, activity tile, feel face, device icon), new chart color tokens in `tokens.css`.

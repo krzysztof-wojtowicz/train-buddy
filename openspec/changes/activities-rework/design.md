@@ -14,7 +14,7 @@ See proposal.md (Why). Current state that shapes the approach:
 ## Goals / Non-Goals
 
 **Goals:**
-- One migration for all schema changes. Every new normalized value can be rebuilt from raw, and every derived value can be deleted and recomputed.
+- One migration for the first round (0011) and one for round 2 (0012, D16), because 0011 is already committed. Every new normalized value can be rebuilt from raw, and every derived value can be deleted and recomputed.
 - The list makes no per-item extra requests: thumbnails come with the page.
 - Shared pickers and tiles live in `lib/ui/` and are used by both screens (and the Dashboard where it fits).
 
@@ -50,7 +50,7 @@ A hidden activity that is deleted at the source is removed with its annotation, 
 *Alternative:* a tombstone table plus a hard delete. Rejected: not reversible, and it needs sync to consult a second table.
 
 ### D3. Device
-`device_from_payload(payload) -> (name, kind)` in `domain/training.py`, called from `activity_from_payload`: kind `zwift` if `source == "ZWIFT"` or the name contains "zwift"; else `bike_computer` if the name contains "edge"; else `watch` if `source == "GARMIN_CONNECT"` or the name contains "garmin"; else `other`. All checks ignore case. The UI shows the name without a leading "Garmin ". Icons (`DeviceIcon`): watch, bike computer, a generic indoor trainer/screen for Zwift (no brand logo), and a generic device.
+`device_from_payload(payload) -> (name, kind)` in `domain/training.py`, called from `activity_from_payload`: kind `zwift` if `source == "ZWIFT"` or the name contains "zwift"; else `bike_computer` if the name contains "edge"; else `watch` if `source == "GARMIN_CONNECT"` or the name contains "garmin"; else `other`. All checks ignore case. The UI shows the name without a leading "Garmin ", after the date with a dot separator (D12). Icons (`DeviceIcon`): watch, bike computer, a generic indoor trainer/screen for Zwift (no brand logo), and a generic device.
 
 ### D4. Stream channels and GAP (spike first)
 Task 1.1 records one real streams response of a Garmin run, requesting the current types plus `grade_smooth`, `gap`, `stance_time`, `stance_time_balance`, `vertical_oscillation`, `vertical_ratio`, `step_length`. The response is anonymized as fixture `streams_run_dynamics.json`. The result decides:
@@ -100,11 +100,15 @@ Zones stay in the payload because they are only needed on the detail screen. Nor
 - **`FeelFace`**: 24 x 24 face whose mouth curve goes from sad (1) to happy (5). Colors: 1 `--danger`, 2 `--warning`, 3 `--muted`, 4 `color-mix(--success 60%, --muted)`, 5 `--success`. Used for display and, as 5 toggle buttons, as the feel input in edit mode.
 - **`DeviceIcon`**: per D3.
 - **Tokens:** `--metric-hr: #ff6b6b`, `--metric-speed: var(--accent)`, `--metric-power: #c9a0f0`, `--metric-elevation: #7fcf9c`, plus an alpha variant of elevation for the area fill. `tokens.test.ts` gets the contrast checks it does for other chart tokens.
+- **Round-2 tokens:** `--metric-cadence: #f2994a` (orange), `--metric-stride: #68c4c4` (teal), and running-dynamics bands `--band-excellent: #c9a0f0` (purple), `--band-good: #7fa8e0` (blue), `--band-average: #7fcf9c` (green), `--band-fair: #f2994a` (orange), `--band-poor: #ff6b81` (red). `tokens.test.ts` checks them at 3:1 like the other chart tokens. GAP uses `--metric-speed`.
+- **Picker triggers:** `SportPicker` and `DateRangePicker` triggers share one style: content left-aligned (`justify-content: flex-start`), the chevron pushed right with `margin-left: auto`.
 
 ### D11. Activities screen
 ```
 h1 Activities
-[ search............ ] [ Any date v ] [ All sports v ]
+>= 640 px: [ search............ ] [ Any date      v ] [ All sports    v ]
+<  640 px: [ search.......................................... ]
+           [ Any date            v ] [ All sports           v ]
 +-----------------------------------------------------------+
 | (o)[icon] Morning Run                          /\_/\      |
 |           20 Dec 2026  10.2 km  52:10  64 HR   track     |
@@ -112,17 +116,25 @@ h1 Activities
 ```
 Filter state is one object parsed from and written to the URL (`q`, `from`, `to`, `sport` | `family`) with `goto(..., {replaceState, keepFocus, noScroll})`. A change resets pagination, guarded by a filter key the way `forSport` works today. Search is debounced by 250 ms. The infinite scroll sentinel is kept.
 
+The two pickers sit in one wrapper (`.pickers`, flex row), so they never separate. Below 640 px the wrapper takes `flex-basis: 100%` and each picker `flex: 1`, which puts the search alone on the first row.
+
 ### D12. Detail screen layout and edit mode
 ```
 >= 768 px: header (full width)
-           [ left: stats grid, RPE + face, comment ] [ right: map, sticky ]
+           [ left: stats grid (incl. Load), RPE + face, comment ] [ right: map, sticky ]
 <  768 px: header, map, stats, feedback   (map hidden when no GPS: left spans both)
-below:     combined chart, zones | laps (two columns >= 768), per-metric grid
+below:     <hr>, combined chart, zones | laps (two columns >= 768), per-metric grid
+
+header:    (o)[icon]  20 Dec 2026, 07:12 · [watch] Forerunner 965        [pencil Edit]
+                      Morning Run
 ```
-- `editing` and a `draft` (sport override, rpe, feel, comment) live in the page.
-- Save calls `setSport` only if the override changed, then `saveFeedback` only if feedback changed, then leaves edit mode. Cancel discards the draft.
+- `editing` and a `draft` (name, sport override, rpe, feel, comment) live in the page. The name field sits above the sport picker, prefilled with the current name.
+- Save calls `setName` only if the name changed, then `setSport` only if the override changed, then `saveFeedback` only if feedback changed, then leaves edit mode. Cancel discards the draft.
 - Delete is a two-step inline confirm (the button turns into "Delete activity?" with Confirm/Cancel) instead of `window.confirm`, so it is testable and styled. Confirm calls the hide endpoint and does `goto('/activities')`.
-- The edit button is a ghost `Button` with a pencil `Icon` at the header's right.
+- The edit button is a ghost `Button` with a pencil `Icon` and "Edit", vertically centered (UI conventions below), at the header's right.
+- Date and device line: a `flex-wrap` row of two items. The dot is the device item's `::before`, placed in its left margin; the row has a matching negative left margin and `overflow: hidden`. When the device wraps below the date, its dot falls into the clipped margin, so two lines show no dot. No JS measuring.
+- Summary values: `<dl>` of `<div><dt/><dd/></div>` cells in `repeat(auto-fill, minmax(7rem, 1fr))`. `dt` is muted and small above `dd`. Load is the last cell ("Load", value `64 HR` via `loadText`); nothing under the title.
+- Feedback block (read-only): no "Feedback" heading and no source marking (also not in edit mode). One row: `RPE` label, `n/10` where `n` has `color: color-mix(in oklab, var(--danger) p%, var(--success))` with `p = (n - 1) / 9 * 100`, then `FeelFace` and the feel label. Below, when a comment exists, a small muted "Comment" label above the text.
 
 ### D13. Map
 `smoothTrack(coords, 5)` in `streams.ts`: centered moving average over 5 points, ends kept. The cost is O(n) once per activity. The line uses `line-width: 4`, `line-join/cap: round`, color `--sport-<family>` passed as a prop. The cursor marker keeps the raw position for the sample.
@@ -130,16 +142,41 @@ below:     combined chart, zones | laps (two columns >= 768), per-metric grid
 ### D14. Combined chart (`ActivityChart.svelte`, replaces `StreamCharts.svelte`)
 - One uPlot with scales `hr`, `speed`, `power`, `elev`. Elevation is drawn first as a filled area. Pace uses `dir: -1` and a data-fitted range, as today.
 - Toggles are custom chips (`MetricToggle`) in the metric color. The uPlot legend is hidden. Each chip shows the value under the cursor, or nothing when not hovering. This covers "values appear under the cursor" for unlabeled metrics.
+- Layout: one flex row with the chips on the left and the `Segmented` Time | Distance on the right (`margin-left: auto`). The speed chip shows km/h with one decimal. A horizontal rule separates the chart section from the summary above.
+- Switching the axis must not move the page. The likely cause of the jump is the plot wrapper collapsing while uPlot is destroyed and recreated; the wrapper gets a fixed height so the document keeps its length. Confirm the cause in the browser first.
 - Axes: the visible metrics in fixed order hr, speed, power, elev. The first gets the left axis, the second the right axis, both with `stroke` in the metric color; the others get `show: false`.
 - A toggle or x-mode change rebuilds the plot. It is cheap at about 10k points and simpler than mutating axes.
 - X mode: `Segmented` Time | Distance. Time uses `movingTime`. Distance uses `distance / 1000` with the same pause handling (paused samples share a distance, so nothing to cut). Without a distance channel there is no toggle.
 - Cursor sync: one `uPlot.sync('activity')` key for the combined and per-metric charts. `oncursor` drives the map marker as today.
 
 ### D15. Zones, laps, per-metric charts
-- `ZoneBars.svelte`: rows "Z2 135-150 bpm ===== 20:00 40 %". Bar color is a lightness ramp of the metric color (HR red, power purple, pace blue).
+- `ZoneBars.svelte`: rows "Z2 135-150 bpm ===== 20:00 40 %". Bar color is a lightness ramp of the metric color (HR red, power purple, pace blue). One bar per zone the payload has: the count comes from the athlete's intervals.icu zone settings (7 HR zones there give 7 bars, which is intended). Each kind has an `h3` heading ("Heart rate zones", "Power zones", "Pace zones").
+- Zones and laps are two separate blocks with their own `h3` ("Laps") and `--space-5` between them (also when stacked below 768 px), so they do not read as one table.
 - `LapsTable.svelte`: right-aligned `Num` cells. The power column only when any lap has power. Pace or speed per family. Run cadence is not in the table.
-- `MetricChart.svelte`: 80 px uPlot, single series in `--accent`, title plus average (`Num`). The average is the mean of non-null samples, except GAP, which uses the payload average (D4). Grid `repeat(auto-fill, minmax(16rem, 1fr))`.
+- `MetricChart.svelte`: 80 px uPlot, title plus average (`Num`), or the value at the cursor while hovering. The average is the mean of non-null samples, except GAP, which uses the payload average (D4). The header is `white-space: nowrap` and the value has a fixed width in `ch`, so it never wraps.
+- Each `Series` from `metricSeries` carries `color` and `draw: 'line' | 'dots'`. GAP: line, `--metric-speed`. Cadence: dots, `--metric-cadence`. Stride length: dots, `--metric-stride`. Ground contact time, balance, vertical oscillation, vertical ratio: dots colored by band.
+- Dots: uPlot series with `paths: () => null` and `points: { show: true, size: 3 }`. A banded metric becomes one points-only series per band (samples outside the band are null), so uPlot draws the colors itself. The header value reads the unsplit samples.
+- Bands, `band(key, value)` in `streams.ts` (pure), Garmin Connect's five running-dynamics colors: purple "excellent", blue "good", green "average", orange "fair", red "poor":
+
+  | metric | purple | blue | green | orange | red |
+  |---|---|---|---|---|---|
+  | ground contact time (ms) | < 218 | 218 to < 249 | 249 to < 278 | 278 to 308 | > 308 |
+  | vertical oscillation (cm) | < 6.4 | 6.4 to < 8.2 | 8.2 to < 9.8 | 9.8 to 11.5 | > 11.5 |
+  | vertical ratio (%) | < 6.1 | 6.1 to < 7.5 | 7.5 to < 8.7 | 8.7 to 10.1 | > 10.1 |
+  | contact balance (% left) | none | none | 49.3 to 50.7 | 47.9 to < 49.3 or > 50.7 to 52.2 | outside 47.9 to 52.2 |
+
+  Half-open bounds leave no gaps between Garmin's integer or one-decimal limits.
+- Running dynamics (stance time, balance, vertical oscillation, vertical ratio, step length) are returned by `metricSeries` for the run family only. A ride never shows them, even when a channel has data. The UI label of `step_length` is "Stride length" (Garmin's name for the same per-step distance); the channel key stays `step_length`.
+- Grid: `repeat(auto-fill, minmax(min(100%, max(21rem, (100% - 2 * var(--space-4)) / 3)), 1fr))` with `gap: var(--space-4)` (was `--space-3`). Each chart is at least 21rem wide (or the full width when the screen is narrower), so narrow screens get one column, widths that fit 3 charts at the old 16rem get 2, and at most 3 columns. Each chart is a card (`--surface`, border, padding) so neighbors are clearly apart.
 - `chartSeries` in `streams.ts` splits into `mainSeries(streams, family)` and `metricSeries(streams, family)` returning only channels with data.
+
+### D16. Name override (round 2)
+Migration `0012_activity_name` adds `activity_annotation.name TEXT NULL` (user data, like `sport_key`). 0011 is committed and stays unchanged. `PUT /api/activities/{id}/name` with body `{"name": str | null}` (`max_length=200`) answers `ActivityDetail`, like the sport endpoint. The name is trimmed; empty or null clears the override. The effective name is `coalesce(activity_annotation.name, activity.name)`, used by the list, the detail, the `q` filter (`casefold` on the effective name) and `activity_rows` (plan week). Import, poll and rebuild never write it.
+*Alternative:* adding `name` to the feedback body. Rejected: the feedback endpoint has its own source fallback semantics, and Save already calls one endpoint per concern.
+
+### UI conventions
+- An icon next to text is always vertically centered with it (`display: inline-flex; align-items: center; gap: var(--space-1)` on the pair). This applies to the edit button, device, feel face and label, sport picker rows and any new icon+text pair.
+- The fixed navigation has `z-index: 20`, above popovers (10) and positioned chart elements, so charts never draw over the bottom bar.
 
 ## Risks / Trade-offs
 
@@ -156,5 +193,6 @@ below:     combined chart, zones | laps (two columns >= 768), per-metric grid
 1. Deploy runs migration 0011 (columns default to visible, `streams_version = 0`, device filled from raw).
 2. On startup `fill_missing` parses laps from stored FIT files and computes thumbnails.
 3. The worker refreshes streams newest first in the background. Running dynamics and GAP appear for older runs as they are refreshed.
+4. Round 2 deploy runs migration 0012 (`activity_annotation.name`, null for every activity, so all names stay the source names).
 
 Rollback: the previous build ignores the new columns and tables. Restoring the pre-deploy backup is not needed.
