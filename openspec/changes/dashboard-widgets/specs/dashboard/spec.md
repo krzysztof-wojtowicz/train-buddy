@@ -42,8 +42,15 @@ The Dashboard SHALL show a calendar card of one month, by default the month of t
 - **WHEN** the calendar shows February 2027, which spans 4 weeks, or May 2027, which spans 6
 - **THEN** both show 6 rows of weeks
 
+### Requirement: Stable month header
+The calendar's month name SHALL keep one width for every month, so the month arrows never move.
+
+#### Scenario: Arrows stay in place
+- **WHEN** the user moves from May 2027 to September 2027 with the next arrow
+- **THEN** both arrows stay at the same position on screen
+
 ### Requirement: Calendar day entries
-Each calendar day SHALL show one dot per entry in its sport family color: a filled dot per activity done that day, an outlined dot per planned workout with status `planned`, and a muted outlined dot per workout with status `skipped`. A planned workout fulfilled by an activity SHALL show only the activity's dot. Each dot SHALL have an accessible name with the entry's name.
+Each calendar day SHALL show one dot per entry in its sport family color: a filled dot per activity done that day, an outlined dot per planned workout with status `planned`, and a muted outlined dot per workout with status `skipped`. A planned workout fulfilled by an activity SHALL show only the activity's dot. A day with exactly one dot SHALL also show that entry's sport icon next to it. Each dot SHALL have an accessible name with the entry's name.
 
 #### Scenario: Done and planned days
 - **WHEN** 20 December has one run done and 23 December has one planned ride
@@ -52,6 +59,10 @@ Each calendar day SHALL show one dot per entry in its sport family color: a fill
 #### Scenario: Fulfilled plan shows once
 - **WHEN** a planned run on 18 December is fulfilled by a run activity
 - **THEN** 18 December shows one filled run-colored dot
+
+#### Scenario: Single entry shows its icon
+- **WHEN** 20 December has one gravel ride and 16 December has a run and a ride
+- **THEN** 20 December shows the ride-colored dot with the gravel ride icon and 16 December shows two dots without icons
 
 #### Scenario: Skipped workout
 - **WHEN** a planned workout on 15 December has status `skipped`
@@ -175,6 +186,13 @@ The HRV status SHALL compare the 7-day average with the normal range, the 60-day
 #### Scenario: No baseline yet
 - **WHEN** the HRV baseline is null
 - **THEN** the status is "No baseline" in the muted color
+
+### Requirement: Sleep score color
+The sleep score SHALL be colored by band: 80 or more in the success color, 60 to 79 in the warning color, below 60 in the danger color.
+
+#### Scenario: Sleep score bands
+- **WHEN** the sleep score is 85, 72 or 55
+- **THEN** it is shown in the success, warning or danger color respectively
 
 ### Requirement: Resting heart rate change color
 The resting heart rate difference SHALL be shown in the warning color when it is +3 or more, and in the muted color otherwise.

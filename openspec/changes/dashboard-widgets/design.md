@@ -97,6 +97,12 @@ The icon paths approved by the user (the scratchpad proposal) move into a `SPORT
 ### D17. Recovery card placement
 `Recovery.svelte` is the first card in `.left`. It has three rows, each with a label on the left and a value plus a muted secondary value on the right, using the same row grid as the week card. The week card keeps `flex: 1`, so the left column stays level with the calendar.
 
+### D18. Round 3 polish
+- Calendar month label: `min-width: 9.5em` plus `white-space: nowrap`, so the label is as wide as the longest month ("September 2027") and the arrows stay still.
+- Single entry icon: `calendarDays` gives each dot its sport key. A cell with exactly one dot renders `SportIcon` (12 px, the dot's family color) after the dot.
+- Sleep score: `sleepTone(score)` in `form.ts` returns `--success` for 80 or more, `--warning` for 60 to 79 and `--danger` below 60. The bands are those Garmin uses: Excellent or Good, Fair, Poor.
+- Form tiles: the value goes from `--text-xl` to 2.25rem, and the change with "vs 7d" from `--text-sm` to `--text-md`. The 11rem tile column stays, and the change still wraps under the value when it does not fit.
+
 ## Risks / Trade-offs
 
 - [Up to 6 requests per month view] They are local, small and parallel. A dedicated calendar endpoint can replace them later without UI changes. `calendarDays` already isolates the shape.
