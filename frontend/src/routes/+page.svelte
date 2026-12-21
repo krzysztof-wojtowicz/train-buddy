@@ -5,11 +5,14 @@
 		getLoadDaily,
 		getLoadWeeks,
 		getSyncStatus,
+		listActivities,
 		listSports,
+		type ActivitySummary,
 		type LoadDay,
 		type LoadWeek,
 		type Sport
 	} from '#lib/api.js';
+	import LastActivity from '#lib/LastActivity.svelte';
 	import FitnessChart from '#lib/FitnessChart.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
@@ -51,6 +54,7 @@
 	let latestWeek = 0;
 	let week = $state<LoadWeek>();
 	let sports = $state<Sport[]>([]);
+	let last = $state<ActivitySummary>();
 	let ready = $state(false);
 
 	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
@@ -122,7 +126,19 @@
 				empty = true;
 				return;
 			}
-			[, , sports] = await Promise.all([loadDaily(rangeDays), pickWeek(weekStart), listSports()]);
+			[
+				,
+				,
+				sports,
+				{
+					items: [last]
+				}
+			] = await Promise.all([
+				loadDaily(rangeDays),
+				pickWeek(weekStart),
+				listSports(),
+				listActivities(0, 1, null)
+			]);
 		} catch {
 			failed = true;
 		} finally {
@@ -177,6 +193,7 @@
 
 	<div class="widgets">
 		<div class="left">
+			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} />{/if}
 			<section class="card week">
 				<div class="row head">
 					<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>

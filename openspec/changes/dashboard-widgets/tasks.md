@@ -12,7 +12,7 @@
 
 ## 3. Last activity card (spec: dashboard / Last activity card)
 
-- [ ] 3.1 `src/lib/LastActivity.svelte` and the page loading it with `listActivities({ limit: 1 })` (design D5). Write tests first: Newest activity shown, Card opens the activity (the card's link points at `/activities/<id>`), Activity without distance. Verify with vitest
+- [x] 3.1 `src/lib/LastActivity.svelte` and the page loading it with `listActivities({ limit: 1 })` (design D5). Write tests first: Newest activity shown, Card opens the activity (the card's link points at `/activities/<id>`), Activity without distance. Verify with vitest
 
 ## 4. Calendar (spec: dashboard / Month calendar, Calendar day entries, Calendar day links)
 

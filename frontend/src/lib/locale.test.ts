@@ -4,6 +4,7 @@ import {
 	formatClock,
 	formatDuration,
 	formatElevation,
+	formatLocalDate,
 	formatLocalStart,
 	formatPace,
 	formatSpeed,
@@ -110,4 +111,8 @@ test('weekLabel and Monday helpers', async () => {
 	expect(mondayOf(new Date(2026, 11, 23))).toBe('2026-12-21'); // Wednesday
 	expect(mondayOf(new Date(2026, 11, 27))).toBe('2026-12-21'); // Sunday
 	expect(sundayOf('2026-12-28')).toBe('2027-01-03');
+});
+
+test('local date has no time and uses the stored offset', () => {
+	expect(formatLocalDate('2026-12-20T23:30:00Z', 3600)).toBe('Mon, 21 Dec 2026');
 });

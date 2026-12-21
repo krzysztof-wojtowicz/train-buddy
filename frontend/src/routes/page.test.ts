@@ -36,6 +36,22 @@ beforeEach(() => {
 			{ key: 'ride', name: 'Ride', family: 'ride' },
 			{ key: 'gym', name: 'Gym', family: 'gym' }
 		],
+		'/api/activities': () => ({
+			items: [
+				{
+					id: 'a1',
+					name: 'Morning Run',
+					start_time: '2026-12-20T07:00:00Z',
+					utc_offset_s: 3600,
+					sport_key: 'run',
+					distance_m: 10200,
+					moving_time_s: 3120,
+					load: 64,
+					load_method: 'hr'
+				}
+			],
+			has_more: false
+		}),
 		'/api/load/daily': (url) => {
 			const q = new URLSearchParams(url.split('?')[1]);
 			const n = (Date.parse(q.get('end')!) - Date.parse(q.get('start')!)) / 86400000;
@@ -202,10 +218,13 @@ test('sport without distance', async () => {
 	await vi.waitFor(() => expect(text()).toContain('Gym 10 min – 5'));
 });
 
-test('widgets keep phone order with the calendar after the week card', async () => {
+test('widgets keep phone order with Last activity before the week card', async () => {
 	// manual: dashboard / Dashboard widget layout (DOM order only, columns checked in 5.2)
 	render();
 	await vi.waitFor(() => expect(document.querySelector('.widgets .left .week')).not.toBeNull());
+	const left = document.querySelector('.widgets .left')!;
+	expect(left.children[0].getAttribute('href')).toBe('/activities/a1');
+	expect(left.children[1].classList).toContain('week');
 	expect(document.querySelector('.widgets')!.children[0].classList).toContain('left');
 	expect(document.querySelector('.widgets')!.children[1].classList).toContain('right');
 });
@@ -464,4 +483,34 @@ test('first week load fails and the picker retries', async () => {
 	document.querySelector<HTMLElement>('[aria-label="Previous week"]')!.click();
 	await vi.waitFor(() => expect(weekCard().textContent).toContain('7–13 Dec'));
 	expect(text()).not.toContain('Could not load this week');
+});
+
+test('newest activity shown', async () => {
+	// spec: dashboard / Last activity card / Newest activity shown
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	const a = document.querySelector<HTMLElement>('.left a')!;
+	expect(a.textContent.replaceAll('\u00a0', ' ')).toMatch(
+		/Morning Run Sun, 20 Dec 2026 52 min.*10\.2 km.*64/
+	);
+	expect(a.textContent).not.toMatch(/\d:\d\d/); // no time of day
+	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
+});
+
+test('card opens the activity', async () => {
+	// spec: dashboard / Last activity card / Card opens the activity
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	expect(document.querySelector('.left a')!.getAttribute('href')).toBe('/activities/a1');
+});
+
+test('activity without distance', async () => {
+	// spec: dashboard / Last activity card / Activity without distance
+	const base = routes['/api/activities']('') as { items: object[] };
+	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], distance_m: null }] });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	const t = (document.querySelector('.left a')!.textContent ?? '').replaceAll('\u00a0', ' ');
+	expect(t).toContain('52 min');
+	expect(t).not.toMatch(/km/);
 });

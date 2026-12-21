@@ -45,6 +45,16 @@ export function formatLocalStart(iso: string, utcOffsetS: number): string {
 	});
 }
 
+// The activity's local date without time of day ("Sun, 20 Dec 2026").
+export const formatLocalDate = (iso: string, utcOffsetS: number): string =>
+	new Date(Date.parse(iso) + utcOffsetS * 1000).toLocaleDateString('en-GB', {
+		timeZone: 'UTC',
+		weekday: 'short',
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric'
+	});
+
 // Seconds as m:ss, or h:mm:ss from one hour (chart axes, pace).
 export function formatClock(s: number): string {
 	const t = Math.round(s);
