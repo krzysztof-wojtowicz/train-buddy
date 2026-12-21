@@ -259,7 +259,7 @@ def get_activity(activity_id: str, session: SessionDep) -> ActivityDetail:
 
 @router.get("/activities/{activity_id}/streams", response_model=Streams)
 def get_streams(activity_id: str, session: SessionDep) -> Streams:
-    row = session.get(ActivityStream, activity_id)
+    row = session.get(ActivityStream, _get(session, activity_id).id)
     if row is None:
         raise HTTPException(status_code=404, detail="No streams for this activity")
     channels: dict[str, list[float | None]] = {}

@@ -253,3 +253,18 @@ def test_failed_push_request_logged_without_key(caplog: pytest.LogCaptureFixture
     text = caplog.text + str(e.value)
     assert "401" in text and "POST" in text
     assert KEY not in text and "authorization" not in text.lower() and "Basic" not in text
+
+
+def test_streams_request_asks_for_running_dynamics() -> None:
+    """spec: intervals-sync / Extended stream channels / Run streams with running dynamics"""
+    seen: list[httpx.Request] = []
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        seen.append(r)
+        return httpx.Response(200, json=fixture("streams_run_dynamics.json"))
+
+    streams = make(handler, FakeClock()).streams("i1")
+    asked = set(seen[0].url.params["types"].split(","))
+    assert {"grade_smooth", "stance_time", "stance_time_balance", "vertical_oscillation"} <= asked
+    assert {"vertical_ratio", "step_length"} <= asked and "gap" not in asked
+    assert "stance_time" in {s.type for s in streams}

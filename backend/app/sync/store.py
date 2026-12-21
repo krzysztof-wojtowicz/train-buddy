@@ -30,7 +30,7 @@ from app.domain.training import (
     wellness_from_payload,
 )
 
-STREAM_CHANNELS_VERSION = 1  # raise when the requested stream channels change (design D5)
+STREAM_CHANNELS_VERSION = 2  # raise when the requested stream channels change (design D5)
 
 log = logging.getLogger(__name__)
 

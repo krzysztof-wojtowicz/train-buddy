@@ -200,3 +200,35 @@ def test_device_kind(payload: dict[str, str], expected: tuple[str | None, str]) 
     assert device_from_payload(payload) == expected
     a = activity_from_payload({**_activity("Run"), "device_name": None, "source": None, **payload})
     assert (a["device_name"], a["device_kind"]) == expected
+
+
+def test_run_with_running_dynamics_streams() -> None:
+    """spec: training-data / Activity streams / Run with running dynamics"""
+    s = streams_from_payload(_load("streams_run_dynamics.json"))
+    assert {
+        "grade",
+        "stance_time",
+        "stance_balance",
+        "vertical_oscillation",
+        "vertical_ratio",
+        "step_length",
+    } <= s.keys()
+    assert {len(v) for v in s.values()} == {300}
+    ranges = {  # a swapped mapping lands outside its own range
+        "stance_time": (244, 765),
+        "stance_balance": (41, 51),
+        "vertical_oscillation": (25, 126),
+        "vertical_ratio": (3, 32),
+        "step_length": (390, 1623),
+        "grade": (-4, 2),
+    }
+    for ch, (lo, hi) in ranges.items():
+        vals = [v for v in s[ch] if v is not None]
+        assert lo <= min(vals) and max(vals) <= hi, ch
+        assert max(vals) - min(vals) > (hi - lo) / 2, ch
+
+
+def test_channels_the_source_lacks() -> None:
+    """spec: training-data / Activity streams / Channels the source lacks"""
+    s = streams_from_payload(_load("streams_indoor.json"))
+    assert set(s) == {"time", "heartrate"}

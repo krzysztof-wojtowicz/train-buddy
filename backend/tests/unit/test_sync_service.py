@@ -16,6 +16,7 @@ from app.db.migrate import upgrade_to_head
 from app.domain.training import Activity, ActivityAnnotation, ActivityStream, SyncState, WellnessDay
 from app.integrations.intervals import IntervalsClient
 from app.sync.service import SyncService, sync_status
+from app.sync.store import STREAM_CHANNELS_VERSION
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "intervals"
 NOW = datetime(2026, 12, 19, 12, tzinfo=UTC)
@@ -429,7 +430,7 @@ def test_streams_history_refreshed_once(
     newest_first = sorted(ids, key=lambda i: rows(engine)[i].start_time, reverse=True)
     assert server.streams_requests == newest_first
     assert server.files == []
-    assert {a.streams_version for a in rows(engine).values()} == {1}
+    assert {a.streams_version for a in rows(engine).values()} == {STREAM_CHANNELS_VERSION}
 
 
 def test_streams_refresh_resumes_after_restart(
@@ -480,7 +481,7 @@ def test_streams_refresh_error_does_not_block_wellness_or_loop(
         s.get(SyncState, 1).wellness_refreshed_at = NOW - timedelta(hours=25)  # type: ignore[union-attr]
     server.fail.add(ids[0])
     make_service().run()  # does not raise, every activity is passed over once
-    assert {a.streams_version for a in rows(engine).values()} == {1}
+    assert {a.streams_version for a in rows(engine).values()} == {STREAM_CHANNELS_VERSION}
     with Session(engine) as s:
         assert s.get(WellnessDay, date(2025, 6, 1)) is not None
         assert s.get(ActivityStream, ids[0]) is not None  # the old row survives the failure

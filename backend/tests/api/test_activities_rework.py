@@ -289,3 +289,12 @@ def test_run_with_three_laps(client: TestClient, tmp_path: Path) -> None:
 def test_no_fit_file(client: TestClient, tmp_path: Path) -> None:
     """spec: activity-analysis / Laps API / No FIT file"""
     assert _detail(client, RUN, tmp_path, b"<gpx/>")["laps"] == []
+
+
+def test_hidden_activity_streams_not_found(client: TestClient, tmp_path: Path) -> None:
+    """spec: activity-log / Activity detail API / Hidden activity not found"""
+    _seed(client, _payload("a", "Run", 5))
+    with Session(_engine(client)) as s, s.begin():
+        store_details(s, tmp_path, s.get_one(Activity, "a"), None, [{"type": "time", "data": [0]}])
+    _hide(client, "a")
+    assert client.get("/api/activities/a/streams").status_code == 404

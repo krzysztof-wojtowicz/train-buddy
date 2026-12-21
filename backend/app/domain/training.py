@@ -27,6 +27,12 @@ CHANNELS = (
     "watts",
     "cadence",
     "velocity",
+    "grade",
+    "stance_time",
+    "stance_balance",
+    "vertical_oscillation",
+    "vertical_ratio",
+    "step_length",
 )
 # intervals.icu stream type -> our channel (latlng is split into lat and lng)
 _STREAM_TYPES = {
@@ -37,6 +43,12 @@ _STREAM_TYPES = {
     "watts": "watts",
     "cadence": "cadence",
     "velocity_smooth": "velocity",
+    "grade_smooth": "grade",
+    "stance_time": "stance_time",
+    "stance_time_balance": "stance_balance",
+    "vertical_oscillation": "vertical_oscillation",
+    "vertical_ratio": "vertical_ratio",
+    "step_length": "step_length",
 }
 
 
