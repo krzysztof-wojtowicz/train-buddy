@@ -8,7 +8,7 @@ vi.mock('$app/navigation', () => nav);
 vi.mock('#lib/ActivityMap.svelte', async () => ({
 	default: (await import('./MapStub.test.svelte')).default
 }));
-vi.mock('#lib/StreamCharts.svelte', async () => ({
+vi.mock('#lib/ActivityChart.svelte', async () => ({
 	default: (await import('./ChartsStub.test.svelte')).default
 }));
 
@@ -162,7 +162,6 @@ test('activity with GPS shows map and charts, hover moves the marker', async () 
 	]);
 	expect(map.dataset.marker).toBe('null');
 	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
-	expect(text()).toContain('Heart rate,Power');
 	document.querySelector<HTMLButtonElement>('[data-testid="hover"]')!.click();
 	// spec: activity-log / Stream charts synchronized with the map / Hover synchronizes map (wiring)
 	await vi.waitFor(() => expect(map.dataset.marker).toBe('[21,52]'));

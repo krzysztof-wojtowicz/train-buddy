@@ -32,7 +32,7 @@
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import { chartSeries, positionAt, smoothTrack, trackCoords, type Coord } from '#lib/streams.js';
+	import { positionAt, smoothTrack, trackCoords, type Coord } from '#lib/streams.js';
 
 	const FEEL = ['Very poor', 'Poor', 'Normal', 'Good', 'Very good'];
 	const FEELS = [1, 2, 3, 4, 5];
@@ -61,8 +61,8 @@
 		>();
 	let Charts = $state<
 		Component<{
-			x: number[];
-			series: ReturnType<typeof chartSeries>['series'];
+			streams: Streams;
+			family: string;
 			oncursor: (i: number | null) => void;
 		}>
 	>();
@@ -75,7 +75,6 @@
 	const drawn = $derived(track ? smoothTrack(track.coords, 5) : []);
 	const draftSport = $derived(pick?.key ?? a?.sport_key ?? '');
 	const overridden = $derived(!!a && draftSport !== a.mapped_sport_key);
-	const charts = $derived(streams ? chartSeries(streams, family) : null);
 	const marker = $derived(streams && cursor !== null ? positionAt(streams, cursor) : null);
 
 	function show(d: ActivityDetail) {
@@ -107,7 +106,7 @@
 					() => (failed = true)
 				);
 				void import('#lib/ActivityMap.svelte').then((m) => (MapView = m.default));
-				void import('#lib/StreamCharts.svelte').then((m) => (Charts = m.default));
+				void import('#lib/ActivityChart.svelte').then((m) => (Charts = m.default));
 			},
 			() => (failed = true)
 		);
@@ -301,8 +300,8 @@
 				? 'No recording for this activity.'
 				: 'The recording is not downloaded yet.'}
 		</p>
-	{:else if charts && Charts}
-		<Charts x={charts.x} series={charts.series} oncursor={(i) => (cursor = i)} />
+	{:else if streams && Charts}
+		<Charts {streams} {family} oncursor={(i) => (cursor = i)} />
 	{/if}
 {/if}
 

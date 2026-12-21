@@ -20,25 +20,81 @@ export function movingTime(time: (number | null)[]): number[] {
 	return out;
 }
 
-// Charts to draw, in display order, with values converted for display (design D6).
-export function chartSeries(s: Streams, family: string): { x: number[]; series: Series[] } {
-	const ch = s.channels;
-	const xs = ch.time?.length
-		? movingTime(ch.time)
-		: Array.from({ length: s.sample_count }, (_, i) => i);
+// Energy cost of running per metre (J/kg/m) at grade i as a fraction (Minetti 2002); 3.6 on flat ground.
+const minetti = (i: number) =>
+	155.4 * i ** 5 - 30.4 * i ** 4 - 43.3 * i ** 3 + 46.3 * i ** 2 + 19.5 * i + 3.6;
+const MAX_GRADE = 0.45; // the polynomial is only fitted up to here
+
+const dropped = (v: number) => v < MIN_PACE_SPEED;
+const pace = (v: number) => (dropped(v) ? null : 1000 / v);
+
+// Grade-adjusted pace in s/km: the pace on flat ground that costs the same energy (design D4).
+function gapPace(velocity: (number | null)[], grade: (number | null)[]): (number | null)[] {
+	return velocity.map((v, k) => {
+		const g = grade[k];
+		if (v == null || g == null) return null;
+		const i = Math.max(-MAX_GRADE, Math.min(MAX_GRADE, g / 100));
+		return pace((v * minetti(i)) / minetti(0));
+	});
+}
+
+// Series with data only, values converted for display (design D14, D15).
+function pick(
+	s: Streams,
+	specs: [key: string, label: string, unit: string, f?: (v: number) => number | null][]
+) {
 	const out: Series[] = [];
-	const add = (key: string, label: string, unit: string, f = (v: number): number | null => v) => {
-		const values = ch[key]?.map((v) => (v === null ? null : f(v)));
+	for (const [key, label, unit, f = (v: number) => v] of specs) {
+		const values = s.channels[key]?.map((v) => (v === null ? null : f(v)));
 		if (values?.some((v) => v !== null)) out.push({ key, label, unit, values });
-	};
-	add('heartrate', 'Heart rate', 'bpm');
-	add('watts', 'Power', 'W');
-	if (family === 'run')
-		add('velocity', 'Pace', 'min/km', (v) => (v < MIN_PACE_SPEED ? null : 1000 / v));
-	else add('velocity', 'Speed', 'km/h', (v) => v * 3.6);
-	add('altitude', 'Altitude', 'm');
-	add('cadence', 'Cadence', family === 'run' ? 'spm' : 'rpm');
-	return { x: xs, series: out };
+	}
+	return out;
+}
+
+// The metrics of the combined chart in fixed order: heart rate, speed or pace, power, elevation.
+export function mainSeries(s: Streams, family: string): Series[] {
+	const run = family === 'run';
+	return pick(s, [
+		['heartrate', 'Heart rate', 'bpm'],
+		run ? ['velocity', 'Pace', 'min/km', pace] : ['velocity', 'Speed', 'km/h', (v) => v * 3.6],
+		['watts', 'Power', 'W'],
+		['altitude', 'Elevation', 'm']
+	]);
+}
+
+// The small per-metric charts: cadence, GAP (run family) and running dynamics.
+export function metricSeries(s: Streams, family: string): Series[] {
+	const run = family === 'run';
+	const out = pick(s, [
+		['cadence', 'Cadence', run ? 'spm' : 'rpm', (v) => (run ? v * 2 : v)],
+		['stance_time', 'Ground contact time', 'ms'],
+		['stance_balance', 'Ground contact balance', '% L'],
+		['vertical_oscillation', 'Vertical oscillation', 'cm', (v) => v / 10],
+		['vertical_ratio', 'Vertical ratio', '%'],
+		['step_length', 'Step length', 'm', (v) => v / 1000]
+	]);
+	const { velocity, grade } = s.channels;
+	if (run && velocity && grade) {
+		const values = gapPace(velocity, grade);
+		if (values.some((v) => v !== null))
+			out.splice(1, 0, { key: 'gap', label: 'GAP', unit: 'min/km', values });
+	}
+	return out;
+}
+
+// X values in moving seconds, or the sample index when there is no time channel.
+export function timeAxis(s: Streams): number[] {
+	return s.channels.time?.length
+		? movingTime(s.channels.time)
+		: Array.from({ length: s.sample_count }, (_, i) => i);
+}
+
+// X values in km, or null without a distance channel. Gaps repeat the last distance.
+export function distanceAxis(s: Streams): number[] | null {
+	const d = s.channels.distance;
+	if (!d?.some((v) => v !== null)) return null;
+	let last = 0;
+	return d.map((v) => (last = (v ?? last * 1000) / 1000));
 }
 
 export function positionAt(s: Streams, i: number): Coord | null {
