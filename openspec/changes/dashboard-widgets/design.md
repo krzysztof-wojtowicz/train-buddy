@@ -57,6 +57,33 @@ Props: `activity: ActivitySummary | null` and `sports`. The page loads it once w
 ### D7. Month helpers
 `locale.ts` gains `monthStart(iso)`, `addMonths(iso, n)` and `monthLabel(iso)` ("December 2026"). They are UTC-safe, like the existing `addDays`.
 
+### D8. Level columns and a fixed calendar grid
+The calendar always renders 6 week rows (`monthMondays` returns 6 Mondays), so its height never changes between months. The `.widgets` grid keeps the default `align-items: stretch`. `.left` becomes a flex column, and the week card gets `flex: 1`, so it fills down to the calendar's bottom edge. The week's rows stay top-aligned inside it, so a short week leaves empty space at the bottom of the card, not a shorter card. Below 768 px the cards return to their natural height.
+
+### D9. Week sport groups (`form.ts`)
+`weekGroup(sportKey, sports)` returns one of `all_run` (keys `run`, `trail_run`), `all_ride` (any sport of family `ride`), `orienteering`, `padel`, `disc_golf` or `other`. `GROUPS` holds the label and color token of each group:
+- All run: `--sport-run`
+- All ride: `--sport-ride`
+- Orienteering: a new `--sport-orienteering` token (a pink, distinct from every other sport color)
+- Padel: `--sport-racket`
+- Disc golf: `--sport-target`
+- Other: `--sport-other`
+
+`groupTotals(week, sports)` sums the API's per-sport time, distance and load into groups, sorted by load. A group's distance is null when no member had one. It replaces `familyLoads` for the bar. `familyOf` stays, because the calendar and Last activity dots use family colors. No backend change is needed.
+*Alternative:* group on the server. It is a pure presentation choice, so it stays in the client.
+
+### D10. Recent weeks only
+`WeekPicker` gets `count = 5`: the current week and 4 earlier ones. The previous arrow is disabled when the shown week is the oldest entry.
+
+### D11. Calendar header and dots
+Header: `[month label][prev][next] .......... [Today]`. Today is a ghost `Button`, disabled when today's month is already shown. The today cell's outline uses `--primary`. Dots grow from 6 px to 8 px, and the "+n" text stays.
+
+### D12. Last activity track thumbnail
+When the last activity's sport has GPS (`Sport.has_gps`), the page calls `getStreams(id)` and the card receives the `lat`/`lng` channels. A pure helper `trackPath(lat, lng, w, h)` in `src/lib/streams.ts` drops null samples and downsamples to about 200 points. It projects with an equirectangular projection scaled by `cos(mean lat)`, fits the result into the box with its aspect ratio kept, and returns an SVG path `d`. The card renders a 96x64 `<svg>` on its right with that path in the family color, with no fill and no map. A fetch failure, or fewer than 2 points, renders no thumbnail.
+
+### D13. Vertically centered sport markers
+The family dots in Last activity and the week rows sit in `inline-flex; align-items: center` rows, or use `vertical-align: middle` with a line-height-matched box, so they center on the text's x-height instead of its baseline.
+
 ## Risks / Trade-offs
 
 - [Up to 6 requests per month view] They are local, small and parallel. A dedicated calendar endpoint can replace them later without UI changes. `calendarDays` already isolates the shape.

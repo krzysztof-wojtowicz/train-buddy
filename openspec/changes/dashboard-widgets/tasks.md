@@ -19,9 +19,17 @@
 - [x] 4.1 Month helpers `monthStart`, `addMonths`, `monthLabel` in `locale.ts` and `calendarDays` in `src/lib/calendar.ts` (design D6, D7). Write tests first in `locale.test.ts` and `calendar.test.ts`: Current month by default (grid starts Monday 30 November 2026, today flagged), Done and planned days, Fulfilled plan shows once, Skipped workout, Single activity day, Day with plans, Empty day, and more than 3 entries giving "+n". Verify with vitest
 - [x] 4.2 `src/lib/MonthCalendar.svelte` in the right column: weekday header, month label, arrows, parallel `getPlanWeek` per shown Monday with a stale-response guard, error message on failure (design D6). Write component tests: Next month (label and requests for January 2027), the stale response of a previous month is ignored, dots carry accessible names. Verify with the frontend gates
 
+## 6. Round 2: layout, groups, calendar and track (spec: dashboard / Level widget columns, Week sport groups, Recent weeks only, Week totals by sport, Month calendar, Last activity card)
+
+- [ ] 6.1 Week sport groups: `weekGroup`, `GROUPS`, `groupTotals` in `form.ts`, a new `--sport-orienteering` token, and week rows and bar by group (design D9). Write tests first: Run and trail run together, Orienteering on its own, Other sports, Segments by group, Distance by sport, Sport without distance. Verify with vitest
+- [ ] 6.2 Recent weeks only: the picker has 5 entries and the previous arrow is disabled on the oldest (design D10). Write tests first: Oldest week reached, Week list length. Previous week by arrow, No week after the current one, Pick from the list and Close by keyboard stay green. Verify with vitest
+- [ ] 6.3 Calendar: 6 fixed rows, header with the arrows beside the month and Today on the right, today outlined in `--primary`, 8 px dots (design D8, D11). Write tests first: Back to today, Fixed number of weeks, Current month by default (the today flag). Next month stays green. Verify with vitest
+- [ ] 6.4 Level columns: a flex `.left` with the week card at `flex: 1`, and vertically centered sport markers (design D8, D13). Week change keeps height is `manual: dashboard / Level widget columns / Week change keeps height`, checked in 5.2. Verify with the frontend gates
+- [ ] 6.5 Last activity track thumbnail: `trackPath` in `streams.ts`, streams loaded for GPS sports, and a 96x64 svg on the card's right (design D12). Write tests first: Track thumbnail, No track (a non-GPS sport makes no streams request), `trackPath` keeps the aspect ratio and skips null samples. Verify with the frontend gates
+
 ## 5. Integration check
 
-- [x] 5.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
+- [ ] 5.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
 - [ ] 5.2 Visual check in a browser on real data, at desktop width and at 390 px: Desktop widget columns, Phone viewport, Desktop tile column, calendar dots and links, Last activity link, week distance columns aligned, refit on resize. Verify by listing each manual scenario as checked in the group report
 
 ## Workflow follow-up
