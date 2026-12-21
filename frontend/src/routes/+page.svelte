@@ -14,12 +14,11 @@
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
+	import WeekPicker from '#lib/ui/WeekPicker.svelte';
 	import MetricCard from '#lib/MetricCard.svelte';
 	import { METRICS } from '#lib/metrics.js';
-	import { formatDuration, formatWeekRange, isoDate } from '#lib/locale.js';
+	import { addDays, formatDuration, isoDate, mondayOf, sundayOf, weekLabel } from '#lib/locale.js';
 	import {
-		FAMILIES,
-		FAMILY_NAMES,
 		familyLoads,
 		familyOf as familyOfKey,
 		changeTone,
@@ -40,16 +39,17 @@
 	let rangeFailed = $state(false);
 	let latest = 0;
 	let days = $state<LoadDay[]>([]);
-	let weeks = $state<LoadWeek[]>([]);
+	const current = mondayOf(new Date());
+	let weekStart = $state(addDays(current, -7));
+	let weekFailed = $state(false);
+	let latestWeek = 0;
+	let week = $state<LoadWeek>();
 	let sports = $state<Sport[]>([]);
 	let ready = $state(false);
 
 	const sportName = (key: string) => sports.find((s) => s.key === key)?.name ?? key;
 	const today = $derived(days.at(-1));
 	const familyOf = (key: string) => familyOfKey(key, sports);
-	const legend = $derived(
-		FAMILIES.filter((f) => weeks.some((w) => w.sports.some((s) => familyOf(s.sport_key) === f)))
-	);
 	const tiles = $derived(
 		today
 			? (
@@ -92,17 +92,30 @@
 		}
 	}
 
+	async function pickWeek(monday: string) {
+		const before = weekStart;
+		weekStart = monday;
+		const mine = ++latestWeek;
+		try {
+			const [w] = await getLoadWeeks(sundayOf(monday), 1);
+			if (mine !== latestWeek) return; // drop stale responses
+			week = w;
+			weekFailed = false;
+		} catch {
+			if (mine === latestWeek) {
+				weekFailed = true;
+				weekStart = week?.week_start ?? before; // never a week that did not render
+			}
+		}
+	}
+
 	onMount(async () => {
 		try {
 			if ((await getSyncStatus()).activity_count === 0) {
 				empty = true;
 				return;
 			}
-			[, weeks, sports] = await Promise.all([
-				loadDaily(rangeDays),
-				getLoadWeeks(isoDate(new Date()), 8),
-				listSports()
-			]);
+			[, , sports] = await Promise.all([loadDaily(rangeDays), pickWeek(weekStart), listSports()]);
 		} catch {
 			failed = true;
 		} finally {
@@ -157,42 +170,38 @@
 		{/each}
 	</div>
 
-	<h2>Weeks</h2>
-	<p class="legend">
-		{#each legend as f (f)}
-			<span><i style:background="var(--sport-{f})"></i>{FAMILY_NAMES[f]}</span>
-		{/each}
-	</p>
-	<div class="row cols"><span></span><span>Time</span><span>Load</span></div>
-	<ul class="weeks">
-		{#each weeks as w (w.week_start)}
-			<li class:rest={w.sports.length === 0}>
-				<div class="row head">
-					<strong>{formatWeekRange(w.week_start)}</strong>
-					<span><Num value={formatDuration(w.moving_time_s)} /></span>
-					<span><Num value={String(Math.round(w.load))} /></span>
-				</div>
-				<div class="stack" aria-hidden="true">
-					{#each familyLoads(w, sports) as f (f.family)}
-						<span style:width="{f.pct}%" style:background="var(--sport-{f.family})"></span>
-					{/each}
-				</div>
-				{#each w.sports as s (s.sport_key)}
-					<div class="row sport">
-						<span>
-							<i style:background="var(--sport-{familyOf(s.sport_key)})"></i>{sportName(
-								s.sport_key
-							)}
-						</span>
-						<span><Num value={formatDuration(s.moving_time_s)} /></span>
-						<span><Num value={String(Math.round(s.load))} /></span>
-					</div>
-				{:else}
-					<p class="none">No training</p>
+	<section class="card week">
+		<div class="row head">
+			<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>
+			<span class="picker">
+				<WeekPicker bind:value={() => weekStart, (m) => void pickWeek(m)} {current} />
+			</span>
+		</div>
+		{#if weekFailed}<Message kind="error">Could not load this week</Message>{/if}
+		{#if week}
+			<div class="row totals">
+				<span>Total</span>
+				<span><Num value={formatDuration(week.moving_time_s)} /></span>
+				<span><Num value={String(Math.round(week.load))} /></span>
+			</div>
+			<div class="stack" aria-hidden="true">
+				{#each familyLoads(week, sports) as f (f.family)}
+					<span style:width="{f.pct}%" style:background="var(--sport-{f.family})"></span>
 				{/each}
-			</li>
-		{/each}
-	</ul>
+			</div>
+			{#each week.sports as s (s.sport_key)}
+				<div class="row sport">
+					<span>
+						<i style:background="var(--sport-{familyOf(s.sport_key)})"></i>{sportName(s.sport_key)}
+					</span>
+					<span><Num value={formatDuration(s.moving_time_s)} /></span>
+					<span><Num value={String(Math.round(s.load))} /></span>
+				</div>
+			{:else}
+				<p class="none">No training</p>
+			{/each}
+		{/if}
+	</section>
 {/if}
 
 <style>
@@ -247,14 +256,6 @@
 			grid-template-columns: repeat(3, 1fr);
 		}
 	}
-	.legend {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin: 0 0 var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--muted);
-	}
 	i {
 		display: inline-block;
 		width: 8px;
@@ -269,17 +270,7 @@
 		overflow: hidden;
 		margin-bottom: var(--space-1);
 	}
-	.weeks {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-		display: grid;
-		gap: var(--space-2);
-	}
-	.weeks li {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
+	.week {
 		padding: var(--space-2) var(--space-3);
 	}
 	.row {
@@ -290,15 +281,13 @@
 	.row span:nth-child(n + 2) {
 		text-align: right;
 	}
-	.cols {
-		color: var(--muted);
-		font-size: var(--text-sm);
-		padding: 0 calc(var(--space-3) + 1px) var(--space-1);
-	}
-	.rest {
-		color: var(--muted);
-	}
 	.head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-bottom: var(--space-1);
+	}
+	.totals {
 		padding-bottom: var(--space-1);
 	}
 	.sport {

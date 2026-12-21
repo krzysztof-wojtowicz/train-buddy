@@ -72,3 +72,14 @@ export function formatWeekRange(mondayIso: string): string {
 // Calendar arithmetic on ISO dates in UTC, so it never drifts with DST or the browser's zone.
 export const addDays = (iso: string, n: number): string =>
 	new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// ISO Monday / Sunday of the week holding a date (Monday-first, local calendar).
+export const mondayOf = (d: Date): string => isoDate(weekStart(d));
+export const sundayOf = (mondayIso: string): string => addDays(mondayIso, 6);
+
+export const weekLabel = (mondayIso: string, currentIso: string): string =>
+	mondayIso === currentIso
+		? 'This week'
+		: mondayIso === addDays(currentIso, -7)
+			? 'Last week'
+			: formatWeekRange(mondayIso);

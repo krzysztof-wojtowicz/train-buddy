@@ -141,3 +141,90 @@ test.each([
 	expect([...document.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(nums);
 	expect(document.body.textContent).toBe(all);
 });
+
+// WeekPicker: current week is Monday 21 Dec 2026
+import WeekPicker from './WeekPicker.svelte';
+const CUR = '2026-12-21';
+const picker = (value: string) => {
+	const props = {
+		current: CUR,
+		get value() {
+			return value;
+		},
+		set value(v: string) {
+			value = v;
+		}
+	};
+	render(WeekPicker, props);
+	return props;
+};
+const btn = (label: string) =>
+	document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+const trigger = () => document.querySelector<HTMLButtonElement>('.trigger')!;
+const opts = () => [...document.querySelectorAll<HTMLElement>('[role=option]')];
+const press = (el: Element, key: string) => {
+	el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+	flushSync();
+};
+
+test('Previous week by arrow', () => {
+	// spec: dashboard / Week picker / Previous week by arrow
+	const p = picker('2026-12-14');
+	btn('Previous week').click();
+	flushSync();
+	expect(p.value).toBe('2026-12-07');
+});
+
+test('No week after the current one', () => {
+	// spec: dashboard / Week picker / No week after the current one
+	const p = picker(CUR);
+	expect(btn('Next week').disabled).toBe(true);
+	btn('Next week').click();
+	expect(p.value).toBe(CUR);
+});
+
+test('Pick from the list', () => {
+	// spec: dashboard / Week picker / Pick from the list
+	const p = picker('2026-12-14');
+	trigger().click();
+	flushSync();
+	expect(trigger().getAttribute('aria-expanded')).toBe('true');
+	expect(opts()).toHaveLength(12);
+	expect(
+		opts()
+			.map((o) => o.textContent?.trim())
+			.slice(0, 3)
+	).toEqual(['This week', 'Last week', '7–13 Dec']);
+	expect(opts()[1].getAttribute('aria-selected')).toBe('true');
+	opts()[3].click();
+	flushSync();
+	expect(p.value).toBe('2026-11-30');
+	expect(document.querySelector('[role=listbox]')).toBeNull();
+});
+
+test('Close by keyboard', async () => {
+	// spec: dashboard / Week picker / Close by keyboard
+	const p = picker('2026-12-14');
+	trigger().click();
+	await vi.waitFor(() => expect(document.activeElement).toBe(opts()[1]));
+	press(opts()[1], 'ArrowDown');
+	expect(document.activeElement).toBe(opts()[2]);
+	press(opts()[2], 'Escape');
+	expect(document.querySelector('[role=listbox]')).toBeNull();
+	expect(document.activeElement).toBe(trigger());
+	expect(p.value).toBe('2026-12-14');
+	trigger().click();
+	await vi.waitFor(() => expect(opts()).toHaveLength(12));
+	press(document.activeElement!, 'Enter');
+	expect(p.value).toBe('2026-12-14');
+});
+
+test('Click outside closes the list', async () => {
+	// spec: dashboard / Week picker (list closes on a click outside it)
+	picker(CUR);
+	trigger().click();
+	await vi.waitFor(() => expect(opts()).toHaveLength(12));
+	document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+	flushSync();
+	expect(document.querySelector('[role=listbox]')).toBeNull();
+});

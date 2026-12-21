@@ -22,9 +22,9 @@
 
 ## 5. Week card and picker (spec: dashboard / Week totals by sport, Sport-colored week load, Week picker)
 
-- [ ] 5.1 Add `weekLabel` and the Monday helpers to `locale.ts` (design D6). Write the tests first in `locale.test.ts`: "This week", "Last week" and a date range, across a month and a year boundary. Verify with vitest
-- [ ] 5.2 Build `src/lib/ui/WeekPicker.svelte` (arrows, trigger, keyboard listbox of 12 weeks, outside click and Escape) (design D6). Verify with component tests: Previous week by arrow, No week after the current one, Pick from the list, Close by keyboard
-- [ ] 5.3 Replace the 8-week list with the week card on the page, load one week per selection with stale-response protection and an error message, and remove the legend and column header (design D6). Verify with page tests: Last week by default (fake clock on Wednesday 23 Dec 2026), Week without training, Segments by family, Week without load, Sport rows carry family color. Delete the Recent weeks listed and Legend lists present families tests
+- [x] 5.1 Add `weekLabel` and the Monday helpers to `locale.ts` (design D6). Write the tests first in `locale.test.ts`: "This week", "Last week" and a date range, across a month and a year boundary. Verify with vitest
+- [x] 5.2 Build `src/lib/ui/WeekPicker.svelte` (arrows, trigger, keyboard listbox of 12 weeks, outside click and Escape) (design D6). Verify with component tests: Previous week by arrow, No week after the current one, Pick from the list, Close by keyboard
+- [x] 5.3 Replace the 8-week list with the week card on the page, load one week per selection with stale-response protection and an error message, and remove the legend and column header (design D6). Verify with page tests: Last week by default (fake clock on Wednesday 23 Dec 2026), Week without training, Segments by family, Week without load, Sport rows carry family color. Delete the Recent weeks listed and Legend lists present families tests
 
 ## 6. Integration check
 

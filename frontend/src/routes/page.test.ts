@@ -47,7 +47,7 @@ beforeEach(() => {
 				day(new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10))
 			);
 		},
-		'/api/load/weeks': () => []
+		'/api/load/weeks': () => [{ week_start: '2026-12-14', moving_time_s: 0, load: 0, sports: [] }]
 	};
 	vi.stubGlobal('fetch', fetchMock);
 });
@@ -124,32 +124,73 @@ const week = (week_start: string, over: Record<string, unknown> = {}) => ({
 	...over
 });
 
-test('recent weeks listed', async () => {
-	// spec: dashboard / Weekly totals by sport / Recent weeks listed
-	routes['/api/load/weeks'] = () =>
-		Array.from({ length: 8 }, (_, i) =>
-			week(new Date(Date.UTC(2026, 11, 14 - 7 * i)).toISOString().slice(0, 10), {
-				moving_time_s: i === 0 ? 3600 : 0,
-				load: i === 0 ? 80 : 0,
-				sports: i === 0 ? [{ sport_key: 'run', moving_time_s: 3600, load: 80 }] : []
-			})
-		);
+// Wednesday 23 Dec 2026: the current week starts Monday 21 Dec, so last week is 14-20 Dec
+const clock = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) });
+afterEach(() => vi.useRealTimers());
+const weekCard = () => document.querySelector('.week')!;
+
+test('last week by default', async () => {
+	// spec: dashboard / Week totals by sport / Last week by default
+	clock();
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', {
+			moving_time_s: 3600,
+			load: 80,
+			sports: [{ sport_key: 'run', moving_time_s: 3600, load: 80 }]
+		})
+	];
 	render();
-	await vi.waitFor(() => expect(document.querySelectorAll('.weeks > li')).toHaveLength(8));
-	expect(urls('/api/load/weeks')[0]).toMatch(/until=\d{4}-\d\d-\d\d&count=8$/);
-	expect(text()).toContain('14–20 Dec');
+	await vi.waitFor(() => expect(weekCard().textContent).toContain('Last week'));
+	expect(urls('/api/load/weeks')).toEqual(['/api/load/weeks?until=2026-12-20&count=1']);
+	expect(text()).toContain('Total 1 h 0 min 80');
 	expect(text()).toContain('Run 1 h 0 min 80');
-	expect(document.querySelector('.cols')?.textContent).toBe('TimeLoad');
+	expect(document.querySelector('.cols, .legend')).toBeNull();
+});
+
+test('previous arrow loads the week before', async () => {
+	// spec: dashboard / Week picker / Previous week by arrow
+	clock();
+	routes['/api/load/weeks'] = (url) => [week(url.includes('12-20') ? '2026-12-14' : '2026-12-07')];
+	render();
+	await vi.waitFor(() => expect(weekCard().textContent).toContain('Last week'));
+	document.querySelector<HTMLElement>('[aria-label="Previous week"]')!.click();
+	await vi.waitFor(() => expect(weekCard().textContent).toContain('7–13 Dec'));
+	expect(urls('/api/load/weeks')[1]).toBe('/api/load/weeks?until=2026-12-13&count=1');
+});
+
+test('stale week response is dropped and a failure keeps the card', async () => {
+	// spec: dashboard / Week picker (edge: out-of-order and failed responses)
+	clock();
+	let release!: () => void;
+	const slow = new Promise<void>((r) => (release = r));
+	let calls = 0;
+	routes['/api/load/weeks'] = (url) => {
+		calls++;
+		if (calls === 2) return slow.then(() => [week('2026-12-07')]);
+		if (calls === 4) throw new Error('boom');
+		return [week(url.includes('12-20') ? '2026-12-14' : '2026-11-30')];
+	};
+	render();
+	await vi.waitFor(() => expect(weekCard().textContent).toContain('Last week'));
+	const prev = () => document.querySelector<HTMLElement>('[aria-label="Previous week"]')!;
+	prev().click(); // slow
+	prev().click(); // newer
+	await vi.waitFor(() => expect(weekCard().textContent).toContain('30 Nov'));
+	release();
+	await flush();
+	expect(weekCard().textContent).toContain('30 Nov');
+	prev().click(); // fails
+	await vi.waitFor(() => expect(text()).toContain('Could not load this week'));
+	expect(weekCard().textContent).toContain('30 Nov');
 });
 
 test('week without training', async () => {
-	// spec: dashboard / Weekly totals by sport / Week without training
+	// spec: dashboard / Week totals by sport / Week without training
 	routes['/api/load/weeks'] = () => [week('2026-12-14')];
 	render();
-	await vi.waitFor(() => expect(text()).toContain('14–20 Dec'));
+	await vi.waitFor(() => expect(text()).toContain('Last week'));
 	expect(text()).toContain('No training');
-	expect(text()).toContain('0 s 0');
-	expect(document.querySelector('.weeks li.rest')).not.toBeNull();
+	expect(text()).toContain('Total 0 s 0');
 });
 
 const bySeg = () =>
@@ -159,7 +200,7 @@ const bySeg = () =>
 	]);
 
 test('segments by family', async () => {
-	// spec: dashboard / Sport-colored weekly load / Segments by family
+	// spec: dashboard / Sport-colored week load / Segments by family
 	routes['/api/load/weeks'] = () => [
 		week('2026-12-14', {
 			load: 300,
@@ -177,34 +218,31 @@ test('segments by family', async () => {
 		['40%', 'var(--sport-ride)']
 	]);
 	expect(document.querySelector('.stack')!.getAttribute('aria-hidden')).toBe('true');
-	expect(document.querySelectorAll('.sport i')).toHaveLength(3);
+});
+
+test('sport rows carry family color', async () => {
+	// spec: dashboard / Sport-colored week load / Sport rows carry family color
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', {
+			load: 30,
+			sports: [{ sport_key: 'trail', moving_time_s: 600, load: 30 }]
+		})
+	];
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('.sport i')).toHaveLength(1));
+	expect(document.querySelector<HTMLElement>('.sport i')!.style.background).toBe(
+		'var(--sport-run)'
+	);
 });
 
 test('week without load has no segments', async () => {
-	// spec: dashboard / Sport-colored weekly load / Week without load
+	// spec: dashboard / Sport-colored week load / Week without load
 	routes['/api/load/weeks'] = () => [
 		week('2026-12-14', { sports: [{ sport_key: 'run', moving_time_s: 600, load: 0 }] })
 	];
 	render();
 	await vi.waitFor(() => expect(document.querySelector('.stack')).not.toBeNull());
 	expect(bySeg()).toEqual([]);
-});
-
-test('legend lists present families', async () => {
-	// spec: dashboard / Sport-colored weekly load / Legend lists present families
-	routes['/api/load/weeks'] = () => [
-		week('2026-12-14', {
-			load: 20,
-			sports: [
-				{ sport_key: 'gym', moving_time_s: 600, load: 10 },
-				{ sport_key: 'run', moving_time_s: 600, load: 10 }
-			]
-		})
-	];
-	render();
-	await vi.waitFor(() => expect(document.querySelector('.legend')).not.toBeNull());
-	await vi.waitFor(() => expect(document.querySelectorAll('.legend span')).toHaveLength(2));
-	expect(document.querySelector('.legend')!.textContent).toBe('RunGym');
 });
 
 const tileDays = (ctlAgo: number | null) => {
@@ -418,4 +456,20 @@ test('one card per metric', async () => {
 	render();
 	await vi.waitFor(() => expect(charts()).toHaveLength(4));
 	expect(document.querySelectorAll('.wellness > section')).toHaveLength(METRICS.length);
+});
+
+test('first week load fails and the picker retries', async () => {
+	// spec: dashboard / Week picker (edge: first load failed, picker stays usable)
+	clock();
+	let fail = true;
+	routes['/api/load/weeks'] = () => {
+		if (fail) throw new Error('boom');
+		return [week('2026-12-07')];
+	};
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Could not load this week'));
+	fail = false;
+	document.querySelector<HTMLElement>('[aria-label="Previous week"]')!.click();
+	await vi.waitFor(() => expect(weekCard().textContent).toContain('7–13 Dec'));
+	expect(text()).not.toContain('Could not load this week');
 });
