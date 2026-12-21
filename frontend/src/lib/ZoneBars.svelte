@@ -6,7 +6,7 @@
 	let { kind, zones }: { kind: 'hr' | 'power' | 'pace'; zones: Zone[] } = $props();
 
 	const META = {
-		hr: { title: 'Heart-rate zones', color: '--metric-hr' },
+		hr: { title: 'Heart rate zones', color: '--metric-hr' },
 		power: { title: 'Power zones', color: '--metric-power' },
 		pace: { title: 'Pace zones', color: '--metric-speed' }
 	};

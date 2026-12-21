@@ -113,16 +113,19 @@
 	});
 </script>
 
+<hr />
 <div class="bar">
-	{#each all as s (s.key)}
-		<MetricToggle
-			label={s.label}
-			color="var({COLOR[s.key]})"
-			on={shown.includes(s.key)}
-			value={idx === null ? '' : formatValue(s, s.values[idx] ?? null)}
-			ontoggle={() => toggle(s.key)}
-		/>
-	{/each}
+	<div class="chips">
+		{#each all as s (s.key)}
+			<MetricToggle
+				label={s.label}
+				color="var({COLOR[s.key]})"
+				on={shown.includes(s.key)}
+				value={idx === null ? '' : formatValue(s, s.values[idx] ?? null)}
+				ontoggle={() => toggle(s.key)}
+			/>
+		{/each}
+	</div>
 	{#if km}
 		<Segmented
 			label="X axis"
@@ -137,14 +140,28 @@
 <div bind:this={wrap} class="plot"></div>
 
 <style>
+	hr {
+		border: 0;
+		border-top: 1px solid var(--border);
+		margin: var(--space-4) 0;
+	}
 	.bar {
+		display: flex;
+		gap: var(--space-2);
+		align-items: flex-start;
+		justify-content: space-between;
+		margin-bottom: var(--space-2);
+	}
+	.chips {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-1);
-		align-items: center;
-		margin-bottom: var(--space-2);
+	}
+	.bar :global([role='group']) {
+		flex: none;
 	}
 	.plot {
+		height: 220px; /* keeps the page length while the plot is rebuilt, so an axis switch does not scroll */
 		color: var(--muted);
 	}
 </style>

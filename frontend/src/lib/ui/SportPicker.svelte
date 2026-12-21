@@ -89,7 +89,7 @@
 <div class="picker" bind:this={root}>
 	<button
 		type="button"
-		class="trigger picker-trigger"
+		class="trigger"
 		bind:this={trigger}
 		aria-haspopup="listbox"
 		aria-expanded={open}
@@ -141,6 +141,8 @@
 		font-size: var(--text-sm);
 		height: 32px;
 		min-width: 10rem;
+		justify-content: flex-start;
+		text-align: left;
 		padding: 0 var(--space-2);
 		border-radius: var(--radius);
 		cursor: pointer;

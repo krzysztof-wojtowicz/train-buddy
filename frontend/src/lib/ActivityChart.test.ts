@@ -3,7 +3,14 @@ import { flushSync, mount, unmount } from 'svelte';
 
 type Plot = {
 	opts: {
-		series: { label: string; scale?: string; fill?: string }[];
+		series: {
+			label: string;
+			scale?: string;
+			fill?: string;
+			stroke?: string;
+			paths?: () => null;
+			points?: { show: boolean };
+		}[];
 		axes: { show?: boolean; side?: number; scale?: string; stroke?: string }[];
 		scales: Record<string, { dir?: number }>;
 		hooks: { setCursor: ((u: unknown) => void)[] };
@@ -26,6 +33,7 @@ vi.mock('uplot', () => ({
 import ActivityChart from './ActivityChart.svelte';
 import MetricChart from './MetricChart.svelte';
 import type { Streams } from './api';
+import type { Series } from './streams';
 
 const ride: Streams = {
 	sample_count: 3,
@@ -182,21 +190,124 @@ test('no axis toggle without a distance channel', () => {
 	expect(plots.at(-1)!.data[0]).toEqual([0, 1]);
 });
 
-test('small chart shows its title, the average and the value under the cursor', () => {
-	// spec: activity-analysis / Per-metric charts / Run with running dynamics (average)
-	const series = { key: 'step_length', label: 'Step length', unit: 'm', values: [1.2, 1.3] };
-	const oncursor = vi.fn();
-	const props = { x: [0, 1], series, average: 1.25, index: 1, oncursor };
+const dots = { color: '--metric-cadence', draw: 'dots' } as const;
+const mountMetric = (series: Series, index: number | null = null, oncursor = vi.fn()) => {
+	const props = { x: [0, 1], series, average: 1.25, index, oncursor };
 	mounted.push(mount(MetricChart, { target: document.body, props }));
 	flushSync();
-	const text = document.querySelector('figcaption')!.textContent.replaceAll('\u00a0', ' ');
-	expect(text).toContain('Step length');
-	expect(text).toContain('1.25 m');
-	expect(text).toContain('1.30 m');
+	return document.querySelector('figcaption')!.textContent.replaceAll('\u00a0', ' ');
+};
+
+test('small chart shows its title and the average, or the value under the cursor', () => {
+	// spec: activity-analysis / Per-metric charts / Run with running dynamics (average)
+	const series = { key: 'cadence', label: 'Cadence', unit: 'spm', values: [170, 172], ...dots };
+	const oncursor = vi.fn();
+	const text = mountMetric(series, 1, oncursor);
+	expect(text).toContain('Cadence');
+	expect(text).toContain('172 spm');
+	expect(text).not.toContain('1.25');
 	expect(plots.at(-1)!.data).toEqual([
 		[0, 1],
-		[1.2, 1.3]
+		[170, 172]
 	]);
 	plots.at(-1)!.opts.hooks.setCursor[0]({ cursor: { idx: 0 } });
 	expect(oncursor).toHaveBeenCalledWith(0);
+});
+
+test('without a cursor the heading shows the average', () => {
+	// spec: activity-analysis / Per-metric charts / Run with running dynamics (average)
+	const series = {
+		key: 'step_length',
+		label: 'Stride length',
+		unit: 'm',
+		values: [1.2, 1.3],
+		...dots
+	};
+	expect(mountMetric(series)).toContain('1.25 m');
+});
+
+test('GAP is a line and cadence is dots in orange', () => {
+	// spec: activity-analysis / Per-metric chart style / Dots and lines
+	document.documentElement.style.setProperty('--metric-speed', '#0000ff');
+	document.documentElement.style.setProperty('--metric-cadence', '#ff8800');
+	mountMetric({
+		key: 'gap',
+		label: 'GAP',
+		unit: 'min/km',
+		values: [300, 310],
+		color: '--metric-speed',
+		draw: 'line'
+	});
+	let s = plots.at(-1)!.opts.series[1];
+	expect([s.stroke, s.points?.show]).toEqual(['#0000ff', false]);
+	mountMetric({ key: 'cadence', label: 'Cadence', unit: 'spm', values: [170, 172], ...dots });
+	s = plots.at(-1)!.opts.series[1];
+	expect([s.stroke, s.points?.show, s.paths?.()]).toEqual(['#ff8800', true, null]);
+});
+
+test('ground contact time dots are split and colored by band', () => {
+	// spec: activity-analysis / Running dynamics quality bands / Ground contact time bands
+	for (const b of ['excellent', 'good', 'average', 'fair', 'poor'])
+		document.documentElement.style.setProperty(`--band-${b}`, `#00000${b.length}`);
+	const values = [210, 230, 260, 300, 320];
+	mountMetric({
+		key: 'stance_time',
+		label: 'Ground contact time',
+		unit: 'ms',
+		values,
+		color: '--accent',
+		draw: 'dots'
+	});
+	const p = plots.at(-1)!;
+	expect(p.data.slice(1)).toEqual([
+		[210, null, null, null, null],
+		[null, 230, null, null, null],
+		[null, null, 260, null, null],
+		[null, null, null, 300, null],
+		[null, null, null, null, 320]
+	]);
+	expect(p.opts.series.slice(1).map((s) => s.stroke)).toEqual([
+		'#000009',
+		'#000004',
+		'#000007',
+		'#000004',
+		'#000004'
+	]);
+});
+
+test('null samples in a banded series draw nothing and keep every band series aligned', () => {
+	// spec: activity-analysis / Running dynamics quality bands (edge: missing samples)
+	mountMetric({
+		key: 'stance_time',
+		label: 'Ground contact time',
+		unit: 'ms',
+		values: [null, 230, null],
+		color: '--accent',
+		draw: 'dots'
+	});
+	const d = plots.at(-1)!.data.slice(1);
+	expect(d.every((col) => col.length === 3)).toBe(true);
+	expect(d.flat().filter((v) => v !== null)).toEqual([230]);
+});
+
+test('a hairline separates the chart section from the summary', () => {
+	// spec: activity-analysis / Combined stream chart (section separated)
+	render();
+	expect(document.querySelector('hr')).not.toBeNull();
+});
+
+test('speed shows one decimal under the cursor', () => {
+	// spec: activity-analysis / Metric toggles / Speed with one decimal
+	render({ ...ride, channels: { ...ride.channels, velocity: [7.5962, 5, 5] } });
+	plots.at(-1)!.opts.hooks.setCursor[0]({ cursor: { idx: 0 } });
+	flushSync();
+	expect(chip('Speed').textContent).toContain('27.3');
+});
+
+test('chips and the axis switch share one row, switch on the right', () => {
+	// spec: activity-analysis / Time or distance axis / Switch to distance (layout)
+	render();
+	const bar = document.querySelector('.bar')!;
+	expect(bar.children[0].classList.contains('chips')).toBe(true);
+	expect(bar.children[1].getAttribute('role')).toBe('group');
 });

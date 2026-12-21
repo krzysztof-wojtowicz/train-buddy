@@ -309,7 +309,7 @@
 
 			{#if editing}
 				<form onsubmit={(e) => (e.preventDefault(), void save())}>
-					<label class="comment">
+					<label class="field">
 						Name
 						<input bind:value={name} maxlength="200" />
 					</label>
@@ -393,7 +393,7 @@
 
 	{#if zoneKinds.length || a.laps.length > 1}
 		<div class="analysis">
-			<div>
+			<div class="zones">
 				{#each zoneKinds as k (k)}<ZoneBars kind={k} zones={a.zones[k] ?? []} />{/each}
 			</div>
 			{#if a.laps.length > 1}<LapsTable laps={a.laps} {family} />{/if}
@@ -484,14 +484,22 @@
 	}
 	.analysis {
 		display: grid;
-		gap: var(--space-3);
-		margin-top: var(--space-3);
+		gap: var(--space-5);
+		margin-top: var(--space-5);
 	}
+	.zones {
+		display: grid;
+		gap: var(--space-4);
+	}
+	/* at least 21rem per chart, at most three columns */
 	.metrics {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-		gap: var(--space-3);
-		margin-top: var(--space-3);
+		grid-template-columns: repeat(
+			auto-fill,
+			minmax(min(100%, max(21rem, (100% - 2 * var(--space-4)) / 3)), 1fr)
+		);
+		gap: var(--space-4);
+		margin-top: var(--space-5);
 	}
 	@media (min-width: 768px) {
 		.analysis {
@@ -574,7 +582,8 @@
 	legend {
 		margin-bottom: var(--space-1);
 	}
-	.comment {
+	.comment,
+	.field {
 		display: grid;
 		gap: var(--space-1);
 	}

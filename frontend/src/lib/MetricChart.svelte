@@ -1,9 +1,9 @@
 <script lang="ts">
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
-	import { axis, cursor, line } from './chart-style';
+	import { axis, cursor, dots, line } from './chart-style';
 	import { formatClock } from './locale';
-	import { formatValue, type Series } from './streams';
+	import { BANDS, band, formatValue, isBanded, type Series } from './streams';
 	import Num from './ui/Num.svelte';
 
 	const HEIGHT = 80;
@@ -31,6 +31,18 @@
 
 	$effect(() => {
 		const key = uPlot.sync('activity').key; // shared with the combined chart (design D14)
+		// Banded metrics become one points-only series per band, so uPlot draws the colors (design D15).
+		const drawn = isBanded(series.key)
+			? BANDS.map((b) => ({
+					style: dots(token(`--band-${b}`)),
+					values: series.values.map((v) => (band(series.key, v) === b ? v : null))
+				}))
+			: [
+					{
+						style: (series.draw === 'dots' ? dots : line)(token(series.color)),
+						values: series.values
+					}
+				];
 		const pace = series.unit === 'min/km';
 		const plot = new uPlot(
 			{
@@ -47,10 +59,10 @@
 					axis({ show: false, values: (_u, vals) => vals.map(formatClock) }),
 					axis({ size: 44, values: (_u, vals) => vals.map((v) => formatValue(series, v)) })
 				],
-				series: [{}, line(token('--accent'))],
+				series: [{}, ...drawn.map((d) => d.style)],
 				hooks: { setCursor: [(u) => oncursor(u.cursor.idx ?? null)] }
 			},
-			[x, series.values],
+			[x, ...drawn.map((d) => d.values)],
 			wrap
 		);
 		const ro = new ResizeObserver(() => plot.setSize({ width: wrap.clientWidth, height: HEIGHT }));
@@ -65,28 +77,41 @@
 <figure>
 	<figcaption>
 		<span class="name">{series.label}</span>
-		<Num value={average === null ? '–' : formatValue(series, average) + unit} />
-		{#if at !== null}<span class="at"><Num value={formatValue(series, at) + unit} /></span>{/if}
+		<span class="value">
+			<Num
+				value={at === null && average === null ? '–' : formatValue(series, at ?? average) + unit}
+			/>
+		</span>
 	</figcaption>
-	<div bind:this={wrap}></div>
+	<div bind:this={wrap} class="plot"></div>
 </figure>
 
 <style>
 	figure {
 		margin: 0;
+		padding: var(--space-3);
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
 		color: var(--muted);
 	}
 	figcaption {
 		display: flex;
 		gap: var(--space-2);
 		align-items: baseline;
+		white-space: nowrap;
 		font-size: var(--text-sm);
 	}
 	.name {
 		color: var(--text);
 	}
-	.at {
+	/* fixed width: the value changing while hovering never moves the heading */
+	.value {
 		margin-left: auto;
-		color: var(--accent);
+		min-width: 12ch;
+		text-align: right;
+	}
+	.plot {
+		height: 80px; /* keeps the page length while the plot is rebuilt */
 	}
 </style>

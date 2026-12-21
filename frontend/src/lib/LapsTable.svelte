@@ -10,28 +10,36 @@
 	const dash = (v: number | null, f: (n: number) => string) => (v ? f(v) : '-');
 </script>
 
-<table>
-	<thead>
-		<tr>
-			<th>#</th><th>Time</th><th>Distance</th><th>{run ? 'Pace' : 'Speed'}</th><th>Avg HR</th>
-			{#if hasPower}<th>Avg power</th>{/if}
-		</tr>
-	</thead>
-	<tbody>
-		{#each laps as l (l.idx)}
+<section>
+	<h3>Laps</h3>
+	<table>
+		<thead>
 			<tr>
-				<td><Num value={String(l.idx + 1)} /></td>
-				<td><Num value={formatClock(l.elapsed_s)} /></td>
-				<td><Num value={dash(l.distance_m, formatDistance)} /></td>
-				<td><Num value={dash(l.avg_speed, run ? formatPace : formatSpeed)} /></td>
-				<td><Num value={dash(l.avg_hr, (n) => `${Math.round(n)} bpm`)} /></td>
-				{#if hasPower}<td><Num value={dash(l.avg_power, (n) => `${Math.round(n)} W`)} /></td>{/if}
+				<th>#</th><th>Time</th><th>Distance</th><th>{run ? 'Pace' : 'Speed'}</th><th>Avg HR</th>
+				{#if hasPower}<th>Avg power</th>{/if}
 			</tr>
-		{/each}
-	</tbody>
-</table>
+		</thead>
+		<tbody>
+			{#each laps as l (l.idx)}
+				<tr>
+					<td><Num value={String(l.idx + 1)} /></td>
+					<td><Num value={formatClock(l.elapsed_s)} /></td>
+					<td><Num value={dash(l.distance_m, formatDistance)} /></td>
+					<td><Num value={dash(l.avg_speed, run ? formatPace : formatSpeed)} /></td>
+					<td><Num value={dash(l.avg_hr, (n) => `${Math.round(n)} bpm`)} /></td>
+					{#if hasPower}<td><Num value={dash(l.avg_power, (n) => `${Math.round(n)} W`)} /></td>{/if}
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+</section>
 
 <style>
+	h3 {
+		margin: 0 0 var(--space-1);
+		font-size: var(--text-sm);
+		color: var(--muted);
+	}
 	table {
 		width: 100%;
 		border-collapse: collapse;

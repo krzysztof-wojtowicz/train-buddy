@@ -181,12 +181,12 @@ test('pick a date range and clear it', async () => {
 	await vi.waitFor(() => expect(entries()[0].textContent).toContain('Act a'));
 });
 
-test('date and sport pickers share a wrapper and left-aligned triggers', async () => {
+test('date and sport pickers share one wrapper', async () => {
 	// spec: activity-log / Date range and name filters on screen / Filter bar on a phone (structure)
 	pages[BASE] = { items: [], has_more: false };
 	render();
 	await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-	expect(document.querySelectorAll('.pickers .trigger.picker-trigger')).toHaveLength(2);
+	expect(document.querySelectorAll('.pickers .trigger')).toHaveLength(2);
 	expect(document.querySelector('.pickers input')).toBeNull();
 });
 

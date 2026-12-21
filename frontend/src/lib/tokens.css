@@ -33,6 +33,13 @@
 	--metric-speed: var(--accent);
 	--metric-power: #c9a0f0;
 	--metric-elevation: #7fcf9c;
+	--metric-cadence: #f2994a;
+	--metric-stride: #68c4c4;
+	--band-excellent: #c9a0f0;
+	--band-good: #7fa8e0;
+	--band-average: #7fcf9c;
+	--band-fair: #f2994a;
+	--band-poor: #ff6b81;
 	--metric-elevation-fill: rgb(127 207 156 / 0.18);
 
 	--sport-ride: #ff9479;
@@ -111,13 +118,6 @@ textarea {
 :focus-visible {
 	outline: 2px solid var(--primary);
 	outline-offset: 2px;
-}
-
-.picker-trigger {
-	display: inline-flex;
-	align-items: center;
-	justify-content: flex-start;
-	text-align: left;
 }
 
 .num {

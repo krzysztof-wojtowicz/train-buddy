@@ -4,6 +4,7 @@ import {
 	distanceAxis,
 	formatValue,
 	mainSeries,
+	band,
 	metricSeries,
 	movingTime,
 	positionAt,
@@ -82,11 +83,15 @@ test('running dynamics are converted for display', () => {
 		['%', 8.1],
 		['m', 1.23]
 	]);
+	expect(out.at(-1)!.label).toBe('Stride length');
 });
 
-test('ride without dynamics offers cadence only; nothing without channels', () => {
+test('ride offers cadence only even with running dynamics channels; nothing without channels', () => {
 	// spec: activity-analysis / Per-metric charts / Ride shows cadence only, Nothing to show
-	const r = { sample_count: 1, channels: { cadence: [90], velocity: [8], grade: [3] } };
+	const r = {
+		sample_count: 1,
+		channels: { cadence: [90], velocity: [8], grade: [3], step_length: [1000], stance_time: [250] }
+	};
 	expect(metricSeries(r, 'ride').map((x) => x.key)).toEqual(['cadence']);
 	expect(metricSeries({ sample_count: 1, channels: { time: [0] } }, 'run')).toEqual([]);
 });
@@ -204,11 +209,88 @@ test('null running dynamics samples stay null after conversion', () => {
 
 test('GAP headline uses the source average, falling back to the sample mean', () => {
 	// spec: activity-analysis / Per-metric charts / Run with running dynamics (GAP headline, fallback)
-	const gap = { key: 'gap', label: 'GAP', unit: 'min/km', values: [300, null, 200] };
+	const gap = {
+		key: 'gap',
+		label: 'GAP',
+		unit: 'min/km',
+		values: [300, null, 200],
+		color: '--metric-speed',
+		draw: 'line' as const
+	};
 	expect(averageOf(gap, 4)).toBe(250);
 	expect(averageOf(gap, null)).toBe(250);
 	expect(averageOf(gap, 0)).toBe(250);
 	expect(averageOf({ ...gap, values: [null] }, null)).toBeNull();
 	expect(formatValue(gap, 300)).toBe('5:00');
 	expect(formatValue(gap, null)).toBe('–');
+});
+
+test('metric series carry a color and a draw style', () => {
+	// spec: activity-analysis / Per-metric chart style / Dots and lines
+	const s = {
+		sample_count: 1,
+		channels: { cadence: [85], velocity: [3], grade: [0], step_length: [1200], stance_time: [240] }
+	};
+	const by = Object.fromEntries(metricSeries(s, 'run').map((x) => [x.key, [x.color, x.draw]]));
+	expect(by).toEqual({
+		cadence: ['--metric-cadence', 'dots'],
+		gap: ['--metric-speed', 'line'],
+		stance_time: ['--accent', 'dots'],
+		step_length: ['--metric-stride', 'dots']
+	});
+});
+
+test.each([
+	['stance_time', [210, 230, 260, 300, 320], ['excellent', 'good', 'average', 'fair', 'poor']],
+	[
+		'vertical_oscillation',
+		[6.4, 8.2, 9.7, 9.8, 11.5],
+		['good', 'average', 'average', 'fair', 'fair']
+	],
+	['vertical_ratio', [6.0, 7.4, 8.6, 10.1, 10.2], ['excellent', 'good', 'average', 'fair', 'poor']],
+	['stance_balance', [50.0, 48.5, 53.0], ['average', 'fair', 'poor']]
+])('bands of %s', (key, values, expected) => {
+	// spec: activity-analysis / Running dynamics quality bands / Ground contact time bands; Vertical oscillation and ratio bands / Band limits, Vertical ratio bands; Ground contact balance bands / Balance bands
+	expect(values.map((v) => band(key, v))).toEqual(expected);
+});
+
+test('band of a missing sample or an unbanded metric is null', () => {
+	// spec: activity-analysis / Running dynamics quality bands (edge)
+	expect([band('stance_time', null), band('cadence', 170)]).toEqual([null, null]);
+});
+
+test.each([
+	['stance_time', [217.9, 218, 248, 249, 277, 278, 308, 308.1]],
+	['vertical_oscillation', [6.3, 6.4, 8.1, 8.2, 9.7, 9.8, 11.5, 11.6]],
+	['vertical_ratio', [6.0, 6.1, 7.4, 7.5, 8.6, 8.7, 10.1, 10.2]]
+])(
+	'exact band edges of %s: lower edge belongs to the worse band, upper fair limit is inclusive',
+	(key, v) => {
+		// spec: activity-analysis / Running dynamics quality bands; Vertical oscillation and ratio bands (edge)
+		expect(v.map((x) => band(key, x))).toEqual([
+			'excellent',
+			'good',
+			'good',
+			'average',
+			'average',
+			'fair',
+			'fair',
+			'poor'
+		]);
+	}
+);
+
+test('balance bands are symmetric around 50 at the exact edges', () => {
+	// spec: activity-analysis / Ground contact balance bands (edge)
+	const v = [47.8, 47.9, 49.2, 49.3, 50.7, 50.8, 52.2, 52.3];
+	expect(v.map((x) => band('stance_balance', x))).toEqual([
+		'poor',
+		'fair',
+		'fair',
+		'average',
+		'average',
+		'fair',
+		'fair',
+		'poor'
+	]);
 });

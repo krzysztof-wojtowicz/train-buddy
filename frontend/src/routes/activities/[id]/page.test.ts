@@ -253,6 +253,7 @@ test('enter edit mode', async () => {
 	render();
 	await edit();
 	expect(document.querySelector('.trigger')).not.toBeNull();
+	expect(document.querySelector<HTMLInputElement>('.field input')!.value).toBe('Morning run');
 	expect(document.querySelectorAll('[aria-label="Feel"], .face')).toHaveLength(5);
 	for (const t of ['Save', 'Cancel', 'Delete']) expect(byText('button', t)).toBeTruthy();
 });
@@ -576,7 +577,7 @@ test('heart-rate zones shown with time and share', async () => {
 			}
 		});
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Heart-rate zones'));
+	await vi.waitFor(() => expect(text()).toContain('Heart rate zones'));
 	expect(text()).toContain('Z2');
 	expect(text()).toContain('135-150 bpm');
 	expect(text()).toContain('20:00');
@@ -653,6 +654,23 @@ test('run with running dynamics shows its small charts with the payload GAP aver
 	]);
 	const gap = document.querySelector<HTMLElement>('[data-key="gap"]')!;
 	expect(gap.dataset.average).toBe('250'); // 4 m/s from the payload, not the computed mean
+});
+
+test('zones and laps are separate blocks with their own headings', async () => {
+	// spec: activity-analysis / Laps table on the detail screen / Zones and laps apart
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			zones: { hr: [{ zone: 1, low: 0, high: 120, secs: 60 }] },
+			laps: [
+				{ idx: 0, elapsed_s: 300, distance_m: 1000, avg_speed: 3, avg_hr: 140, avg_power: null },
+				{ idx: 1, elapsed_s: 300, distance_m: 1000, avg_speed: 3, avg_hr: 150, avg_power: null }
+			]
+		});
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Laps'));
+	const heads = [...document.querySelectorAll('.analysis h3')].map((h) => h.textContent);
+	expect(heads).toEqual(['Heart rate zones', 'Laps']);
+	expect(document.querySelectorAll('.analysis section')).toHaveLength(2);
 });
 
 test('ride shows cadence only among the small charts', async () => {

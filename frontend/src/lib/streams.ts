@@ -1,7 +1,14 @@
 import type { Streams } from './api';
 import { formatClock } from './locale';
 
-export type Series = { key: string; label: string; unit: string; values: (number | null)[] };
+export type Series = {
+	key: string;
+	label: string;
+	unit: string;
+	values: (number | null)[];
+	color: string; // CSS custom property; banded metrics are recolored per sample by `band`
+	draw: 'line' | 'dots';
+};
 export type Coord = [lng: number, lat: number];
 
 const PAUSE_GAP = 10; // s; a longer step between samples is a pause (design D8)
@@ -39,15 +46,61 @@ function gapPace(velocity: (number | null)[], grade: (number | null)[]): (number
 	});
 }
 
+// Banded metrics are recolored per sample by `band`; their color here is only a fallback.
+const STYLE: Record<string, [color: string, draw: Series['draw']]> = {
+	cadence: ['--metric-cadence', 'dots'],
+	step_length: ['--metric-stride', 'dots'],
+	stance_time: ['--accent', 'dots'],
+	stance_balance: ['--accent', 'dots'],
+	vertical_oscillation: ['--accent', 'dots'],
+	vertical_ratio: ['--accent', 'dots']
+};
+
+export type Band = 'excellent' | 'good' | 'average' | 'fair' | 'poor';
+export const BANDS: Band[] = ['excellent', 'good', 'average', 'fair', 'poor'];
+// Upper limits of excellent, good and average (exclusive) and of fair (inclusive), Garmin Connect's running dynamics (design D15).
+const LIMITS: Record<string, [number, number, number, number]> = {
+	stance_time: [218, 249, 278, 308],
+	vertical_oscillation: [6.4, 8.2, 9.8, 11.5],
+	vertical_ratio: [6.1, 7.5, 8.7, 10.1]
+};
+export const isBanded = (key: string) => key === 'stance_balance' || key in LIMITS;
+
+// The quality band of one displayed sample, or null for a missing sample or an unbanded metric.
+export function band(key: string, v: number | null): Band | null {
+	if (v === null) return null;
+	if (key === 'stance_balance') {
+		if (v >= 49.3 && v <= 50.7) return 'average';
+		return v >= 47.9 && v <= 52.2 ? 'fair' : 'poor';
+	}
+	const l = LIMITS[key];
+	if (!l) return null;
+	return v < l[0]
+		? 'excellent'
+		: v < l[1]
+			? 'good'
+			: v < l[2]
+				? 'average'
+				: v <= l[3]
+					? 'fair'
+					: 'poor';
+}
+
 // Series with data only, values converted for display (design D14, D15).
 function pick(
 	s: Streams,
-	specs: [key: string, label: string, unit: string, f?: (v: number) => number | null][]
+	specs: readonly (readonly [
+		key: string,
+		label: string,
+		unit: string,
+		f?: (v: number) => number | null
+	])[]
 ) {
 	const out: Series[] = [];
 	for (const [key, label, unit, f = (v: number) => v] of specs) {
 		const values = s.channels[key]?.map((v) => (v === null ? null : f(v)));
-		if (values?.some((v) => v !== null)) out.push({ key, label, unit, values });
+		const [color, draw] = STYLE[key] ?? ['--accent', 'line'];
+		if (values?.some((v) => v !== null)) out.push({ key, label, unit, values, color, draw });
 	}
 	return out;
 }
@@ -68,17 +121,28 @@ export function metricSeries(s: Streams, family: string): Series[] {
 	const run = family === 'run';
 	const out = pick(s, [
 		['cadence', 'Cadence', run ? 'spm' : 'rpm', (v) => (run ? v * 2 : v)],
-		['stance_time', 'Ground contact time', 'ms'],
-		['stance_balance', 'Ground contact balance', '% L'],
-		['vertical_oscillation', 'Vertical oscillation', 'cm', (v) => v / 10],
-		['vertical_ratio', 'Vertical ratio', '%'],
-		['step_length', 'Step length', 'm', (v) => v / 1000]
+		...(run
+			? ([
+					['stance_time', 'Ground contact time', 'ms'],
+					['stance_balance', 'Ground contact balance', '% L'],
+					['vertical_oscillation', 'Vertical oscillation', 'cm', (v: number) => v / 10],
+					['vertical_ratio', 'Vertical ratio', '%'],
+					['step_length', 'Stride length', 'm', (v: number) => v / 1000]
+				] as const)
+			: [])
 	]);
 	const { velocity, grade } = s.channels;
 	if (run && velocity && grade) {
 		const values = gapPace(velocity, grade);
 		if (values.some((v) => v !== null))
-			out.splice(1, 0, { key: 'gap', label: 'GAP', unit: 'min/km', values });
+			out.splice(1, 0, {
+				key: 'gap',
+				label: 'GAP',
+				unit: 'min/km',
+				values,
+				color: '--metric-speed',
+				draw: 'line'
+			});
 	}
 	return out;
 }
@@ -137,6 +201,7 @@ export function smoothTrack(coords: Coord[], window: number): Coord[] {
 }
 
 const DECIMALS: Record<string, number> = {
+	velocity: 1,
 	vertical_oscillation: 1,
 	vertical_ratio: 1,
 	stance_balance: 1,
