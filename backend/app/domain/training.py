@@ -242,6 +242,50 @@ def device_from_payload(payload: Mapping[str, Any]) -> tuple[str | None, str]:
     return name, "other"
 
 
+def _zone_list(
+    uppers: Sequence[float] | None,
+    secs: Sequence[int | None] | None,
+    scale: float = 1,
+) -> list[dict[str, Any]]:
+    """Zones from upper bounds; the last zone is open. Empty when nothing was spent in them."""
+    if not uppers or not secs or not any(secs):
+        return []
+    low = 0.0
+    out = []
+    for i, up in enumerate(uppers):
+        high = round(up * scale, 2) if i < len(uppers) - 1 else None
+        out.append(
+            {
+                "zone": i + 1,
+                "low": low,
+                "high": high,
+                "secs": int(secs[i] or 0) if i < len(secs) else 0,
+            }
+        )
+        low = round(up * scale, 2)
+    return out
+
+
+def zones_from_payload(payload: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """Time in heart-rate, power and pace zones as the source reports them (design D9)."""
+    ftp, threshold = payload.get("icu_ftp"), payload.get("threshold_pace")
+    power_secs = {z["id"]: z["secs"] for z in payload.get("icu_zone_times") or []}
+    pace_pct = payload.get("pace_zones")
+    zones = {
+        "hr": _zone_list(payload.get("icu_hr_zones"), payload.get("icu_hr_zone_times")),
+        # Sweet Spot overlaps the other zones, so only Z1..Zn are read
+        "power": _zone_list(
+            payload.get("icu_power_zones") if ftp else None,
+            [power_secs.get(f"Z{i + 1}") for i in range(len(payload.get("icu_power_zones") or []))],
+            (ftp or 0) / 100,
+        ),
+        "pace": _zone_list(
+            pace_pct if threshold else None, payload.get("pace_zone_times"), (threshold or 0) / 100
+        ),
+    }
+    return {k: v for k, v in zones.items() if v}
+
+
 def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     source_load, source_load_method = _source_load(payload)
     device_name, device_kind = device_from_payload(payload)

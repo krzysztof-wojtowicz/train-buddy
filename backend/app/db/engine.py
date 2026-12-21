@@ -12,6 +12,10 @@ def make_engine(db_path: Path) -> Engine:
         dbapi_conn.isolation_level = None  # we emit BEGIN ourselves, see on_begin
         dbapi_conn.execute("PRAGMA journal_mode=WAL")
         dbapi_conn.execute("PRAGMA foreign_keys=ON")
+        # SQLite's lower()/LIKE fold only ASCII, and activity names have Polish letters
+        dbapi_conn.create_function(
+            "casefold", 1, lambda s: s.casefold() if s is not None else None, deterministic=True
+        )
 
     @event.listens_for(engine, "begin")
     def on_begin(conn: Any) -> None:

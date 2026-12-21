@@ -76,6 +76,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
         )
         .join(Activity.mapping)
         .outerjoin(Activity.annotation)
+        .where(ActivityAnnotation.hidden.is_not(True))
     )
     rows = []
     for (

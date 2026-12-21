@@ -8,6 +8,8 @@ from typing import Any
 import fitdecode
 import pytest
 from fastapi.testclient import TestClient
+from fit_tool.fit_file_builder import FitFileBuilder
+from fit_tool.profile.messages.lap_message import LapMessage
 from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
@@ -218,7 +220,19 @@ def test_track_thumb_never_exceeds_64_points() -> None:
         assert pts is not None and len(pts) <= 64
 
 
-def test_lap_with_integer_start_is_skipped_and_import_survives(
+def test_lap_without_datetime_start_is_skipped() -> None:
+    """spec: training-data / Laps from the original file / Unreadable file (odd timestamps)"""
+    b = FitFileBuilder(auto_define=True)
+    for start in (None, START):
+        m = LapMessage()
+        if start:
+            m.start_time = int(start.timestamp() * 1000)
+        m.total_elapsed_time = 60.0
+        b.add(m)
+    assert [lap["idx"] for lap in laps_from_fit(b.build().to_bytes(), START)] == [0]
+
+
+def test_laps_from_fit_error_leaves_import_intact(
     engine: Engine, tmp_path: Path, run: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """spec: training-data / Laps from the original file / Unreadable file (odd timestamps)"""

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
-from app.domain.training import Activity, ActivityAnnotation, SyncState, WellnessDay
+from app.domain.training import Activity, ActivityAnnotation, ActivityStream, SyncState, WellnessDay
 from app.integrations.intervals import IntervalsClient
 from app.sync.service import SyncService, sync_status
 
@@ -475,6 +475,12 @@ def test_streams_refresh_error_does_not_block_wellness_or_loop(
     make_service().run()
     ids = list(rows(engine))
     _old_streams(engine, ids)
+    server.wellness.append({"id": "2025-06-01", "hrv": 61.0, "sleepSecs": 27000})
+    with Session(engine) as s, s.begin():
+        s.get(SyncState, 1).wellness_refreshed_at = NOW - timedelta(hours=25)  # type: ignore[union-attr]
     server.fail.add(ids[0])
-    make_service().refresh_streams()  # does not raise, every activity is passed over once
+    make_service().run()  # does not raise, every activity is passed over once
     assert {a.streams_version for a in rows(engine).values()} == {1}
+    with Session(engine) as s:
+        assert s.get(WellnessDay, date(2025, 6, 1)) is not None
+        assert s.get(ActivityStream, ids[0]) is not None  # the old row survives the failure
