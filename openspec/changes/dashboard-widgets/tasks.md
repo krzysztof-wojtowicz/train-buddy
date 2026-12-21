@@ -21,11 +21,21 @@
 
 ## 6. Round 2: layout, groups, calendar and track (spec: dashboard / Level widget columns, Week sport groups, Recent weeks only, Week totals by sport, Month calendar, Last activity card)
 
-- [ ] 6.1 Week sport groups: `weekGroup`, `GROUPS`, `groupTotals` in `form.ts`, a new `--sport-orienteering` token, and week rows and bar by group (design D9). Write tests first: Run and trail run together, Orienteering on its own, Other sports, Segments by group, Distance by sport, Sport without distance. Verify with vitest
-- [ ] 6.2 Recent weeks only: the picker has 5 entries and the previous arrow is disabled on the oldest (design D10). Write tests first: Oldest week reached, Week list length. Previous week by arrow, No week after the current one, Pick from the list and Close by keyboard stay green. Verify with vitest
-- [ ] 6.3 Calendar: 6 fixed rows, header with the arrows beside the month and Today on the right, today outlined in `--primary`, 8 px dots (design D8, D11). Write tests first: Back to today, Fixed number of weeks, Current month by default (the today flag). Next month stays green. Verify with vitest
-- [ ] 6.4 Level columns: a flex `.left` with the week card at `flex: 1`, and vertically centered sport markers (design D8, D13). Week change keeps height is `manual: dashboard / Level widget columns / Week change keeps height`, checked in 5.2. Verify with the frontend gates
-- [ ] 6.5 Last activity track thumbnail: `trackPath` in `streams.ts`, streams loaded for GPS sports, and a 96x64 svg on the card's right (design D12). Write tests first: Track thumbnail, No track (a non-GPS sport makes no streams request), `trackPath` keeps the aspect ratio and skips null samples. Verify with the frontend gates
+- [x] 6.1 Week sport groups: `weekGroup`, `GROUPS`, `groupTotals` in `form.ts`, a new `--sport-orienteering` token, and week rows and bar by group (design D9). Write tests first: Run and trail run together, Orienteering on its own, Other sports, Segments by group, Distance by sport, Sport without distance. Verify with vitest
+- [x] 6.2 Recent weeks only: the picker has 5 entries and the previous arrow is disabled on the oldest (design D10). Write tests first: Oldest week reached, Week list length. Previous week by arrow, No week after the current one, Pick from the list and Close by keyboard stay green. Verify with vitest
+- [x] 6.3 Calendar: 6 fixed rows, header with the arrows beside the month and Today on the right, today outlined in `--primary`, 8 px dots (design D8, D11). Write tests first: Back to today, Fixed number of weeks, Current month by default (the today flag). Next month stays green. Verify with vitest
+- [x] 6.4 Level columns: a flex `.left` with the week card at `flex: 1`, and vertically centered sport markers (design D8, D13). Week change keeps height is `manual: dashboard / Level widget columns / Week change keeps height`, checked in 5.2. Verify with the frontend gates
+- [x] 6.5 Last activity track thumbnail: `trackPath` in `streams.ts`, streams loaded for GPS sports, and a 96x64 svg on the card's right (design D12). Write tests first: Track thumbnail, No track (a non-GPS sport makes no streams request), `trackPath` keeps the aspect ratio and skips null samples. Verify with the frontend gates
+
+## 7. Sport catalog split and icons (spec: sport-catalog / Built-in sport catalog, Ride kind and yoga mappings; dashboard / Sport icons)
+
+- [ ] 7.1 Migration 0010 with the new sports, the "Road ride" name and the guarded mapping updates (design D14). Bump the head revision in the migration tests. Write tests first: Ride kinds, Gravel ride after upgrade, User mapping kept, Override kept, Catalog available after first start. Verify with the backend gates
+- [ ] 7.2 `SportIcon.svelte` with the approved paths (source: /private/tmp/claude-501/s/656727642881/scratchpad/icons/index.html, object `I`; `road_ride` becomes key `ride`) and the icon on Last activity (design D15). Write tests first: Gravel icon on Last activity, Sport without icon. Verify with the frontend gates
+
+## 8. Recovery (spec: training-data / Recovery summary API; dashboard / Recovery card, HRV status, Resting heart rate change color, Dashboard widget layout)
+
+- [ ] 8.1 `app/domain/recovery.py` and `GET /api/wellness/recovery` (design D16). Write tests first: Full summary, Too little data, Sleep from yesterday, No recent sleep. Verify with the backend gates
+- [ ] 8.2 `hrvStatus`, `rhrTone`, `Recovery.svelte` as the first card in `.left`, and the API client (design D16, D17). Write tests first: Recovery shown, Recovery without data, Low HRV, No baseline yet, Elevated resting heart rate, plus the DOM order Recovery, Last activity, week card, calendar. Verify with the frontend gates
 
 ## 5. Integration check
 

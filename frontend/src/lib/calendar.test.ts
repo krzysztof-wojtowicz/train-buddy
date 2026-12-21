@@ -21,11 +21,16 @@ const week = (days: PlanDay[]) => ({ days }) as PlanWeek;
 const cell = (days: PlanDay[], date: string) =>
 	calendarDays([week(days)], '2026-12-01', '2026-12-21', sports).find((c) => c.date === date)!;
 
-test('spec: Current month by default', () => {
+test('spec: dashboard / Month calendar / Current month by default', () => {
 	const cells = calendarDays([], '2026-12-01', '2026-12-21', sports);
 	expect(cells[0]).toMatchObject({ date: '2026-11-30', inMonth: false });
-	expect(cells.length).toBe(35);
+	expect(cells.length).toBe(42);
 	expect(cells.filter((c) => c.today).map((c) => c.date)).toEqual(['2026-12-21']);
+});
+
+test('spec: dashboard / Month calendar / Fixed number of weeks', () => {
+	for (const m of ['2027-02-01', '2027-05-01'])
+		expect(calendarDays([], m, '2026-12-21', sports).length).toBe(42);
 });
 
 test('spec: Done and planned days', () => {

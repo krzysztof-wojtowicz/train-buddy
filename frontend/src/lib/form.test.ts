@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadDay, LoadWeek, Sport } from './api';
-import { changeTone, familyLoads, formZone, weekAgo, weekChange } from './form';
+import { changeTone, formZone, groupTotals, weekAgo, weekChange } from './form';
 
 const day = (date: string, ctl: number): LoadDay => ({
 	date,
@@ -52,7 +52,9 @@ describe('formZone', () => {
 
 const sports = [
 	{ key: 'run', family: 'run' },
-	{ key: 'trail', family: 'run' },
+	{ key: 'trail_run', family: 'run' },
+	{ key: 'gym', family: 'gym' },
+	{ key: 'swim', family: 'swim' },
 	{ key: 'ride', family: 'ride' }
 ] as Sport[];
 const week = (s: [string, number][]): LoadWeek => ({
@@ -63,33 +65,84 @@ const week = (s: [string, number][]): LoadWeek => ({
 	sports: s.map(([sport_key, load]) => ({ sport_key, moving_time_s: 0, distance_m: null, load }))
 });
 
-describe('familyLoads', () => {
-	it('spec: Segments by family', () => {
-		const r = familyLoads(
+const g = (r: ReturnType<typeof groupTotals>) => r.map((x) => [x.group, x.load]);
+describe('groupTotals', () => {
+	it('spec: dashboard / Week sport groups / Run and trail run together', () => {
+		const r = groupTotals(
+			week([
+				['run', 50],
+				['trail_run', 30]
+			]),
+			sports
+		);
+		expect(g(r)).toEqual([['all_run', 80]]);
+	});
+	it('spec: dashboard / Week sport groups / Orienteering on its own', () => {
+		const r = groupTotals(
+			week([
+				['run', 60],
+				['orienteering', 20]
+			]),
+			sports
+		);
+		expect(g(r)).toEqual([
+			['all_run', 60],
+			['orienteering', 20]
+		]);
+	});
+	it('spec: dashboard / Week sport groups / Other sports', () => {
+		const r = groupTotals(
+			week([
+				['gym', 10],
+				['swim', 5]
+			]),
+			sports
+		);
+		expect(g(r)).toEqual([['other', 15]]);
+	});
+	it('spec: dashboard / Week sport groups / Segments by group', () => {
+		const r = groupTotals(
 			week([
 				['run', 150],
-				['trail', 30],
+				['trail_run', 30],
 				['ride', 120]
 			]),
 			sports
 		);
-		expect(r.map((s) => [s.family, s.pct])).toEqual([
-			['run', 60],
-			['ride', 40]
+		expect(r.map((s) => [s.group, s.pct])).toEqual([
+			['all_run', 60],
+			['all_ride', 40]
 		]);
 	});
-	it('spec: Week without load', () => {
-		expect(familyLoads(week([['run', 0]]), sports)).toEqual([]);
-	});
-	it('counts an unknown sport key as other', () => {
-		const r = familyLoads(
+	it('puts padel and disc golf in their own groups and any ride family in All ride', () => {
+		const r = groupTotals(
 			week([
-				['ride', 50],
-				['mystery', 50]
+				['padel', 3],
+				['disc_golf', 2],
+				['indoor', 1]
 			]),
-			sports
+			[...sports, { key: 'indoor', family: 'ride' } as Sport]
 		);
-		expect(r.map((s) => s.family)).toEqual(['ride', 'other']);
+		expect(g(r)).toEqual([
+			['padel', 3],
+			['disc_golf', 2],
+			['all_ride', 1]
+		]);
+	});
+	it('spec: dashboard / Week totals by sport / Distance by sport', () => {
+		const w = week([
+			['run', 10],
+			['trail_run', 5],
+			['ride', 5]
+		]);
+		[10000, 5000, 45000].forEach((d, i) => (w.sports[i].distance_m = d));
+		expect(groupTotals(w, sports).map((x) => x.distance_m)).toEqual([15000, 45000]);
+	});
+	it('spec: dashboard / Week totals by sport / Sport without distance', () => {
+		expect(groupTotals(week([['gym', 5]]), sports)[0].distance_m).toBeNull();
+	});
+	it('a week without load has no shares', () => {
+		expect(groupTotals(week([['run', 0]]), sports)[0].pct).toBe(0);
 	});
 });
 

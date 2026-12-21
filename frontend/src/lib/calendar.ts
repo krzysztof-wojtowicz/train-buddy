@@ -1,6 +1,6 @@
 import type { PlanWeek, Sport } from './api';
 import { familyOf } from './form';
-import { addDays, addMonths, mondayOf } from './locale';
+import { addDays, mondayOf } from './locale';
 
 export type Dot = { family: string; kind: 'done' | 'planned' | 'skipped'; name: string };
 export type Cell = {
@@ -13,14 +13,9 @@ export type Cell = {
 
 const local = (iso: string) => new Date(`${iso}T00:00:00`);
 
-/** Mondays of the weeks shown for a month (Monday-first grid). */
-export const monthMondays = (month: string): string[] => {
-	const first = mondayOf(local(month));
-	const last = mondayOf(local(addDays(addMonths(month, 1), -1)));
-	const out: string[] = [];
-	for (let m = first; m <= last; m = addDays(m, 7)) out.push(m);
-	return out;
-};
+/** The 6 Mondays shown for a month (Monday-first grid), so the height never changes. */
+export const monthMondays = (month: string): string[] =>
+	Array.from({ length: 6 }, (_, i) => addDays(mondayOf(local(month)), 7 * i));
 
 export function calendarDays(
 	weeks: PlanWeek[],

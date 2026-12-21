@@ -4,13 +4,17 @@
 	import Icon from './Icon.svelte';
 	import { addDays, weekLabel } from '../locale.js';
 
-	let { value = $bindable(), current }: { value: string; current: string } = $props();
+	let {
+		value = $bindable(),
+		current,
+		count = 5
+	}: { value: string; current: string; count?: number } = $props();
 
 	let open = $state(false);
 	let above = $state(false);
 	let root: HTMLElement;
 	let trigger: HTMLButtonElement;
-	const weeks = $derived(Array.from({ length: 12 }, (_, i) => addDays(current, -7 * i)));
+	const weeks = $derived(Array.from({ length: count }, (_, i) => addDays(current, -7 * i)));
 
 	const items = () => [...root.querySelectorAll<HTMLElement>('[role=option]')];
 	async function show() {
@@ -48,7 +52,12 @@
 </script>
 
 <div class="picker" bind:this={root}>
-	<Button variant="ghost" aria-label="Previous week" onclick={() => (value = addDays(value, -7))}>
+	<Button
+		variant="ghost"
+		aria-label="Previous week"
+		disabled={value <= weeks.at(-1)!}
+		onclick={() => (value = addDays(value, -7))}
+	>
 		<Icon name="prev" />
 	</Button>
 	<button

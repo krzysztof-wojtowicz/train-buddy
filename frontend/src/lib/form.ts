@@ -64,17 +64,46 @@ export const familyOf = (key: string, sports: Sport[]): string => {
 	return FAMILIES.includes(f as (typeof FAMILIES)[number]) ? (f as string) : 'other';
 };
 
-/** Load share per sport family of one week, in fixed family order; empty without load. */
-export const familyLoads = (week: LoadWeek, sports: Sport[]): { family: string; pct: number }[] => {
+export const GROUPS: Record<string, { label: string; color: string }> = {
+	all_run: { label: 'All run', color: '--sport-run' },
+	all_ride: { label: 'All ride', color: '--sport-ride' },
+	orienteering: { label: 'Orienteering', color: '--sport-orienteering' },
+	padel: { label: 'Padel', color: '--sport-racket' },
+	disc_golf: { label: 'Disc golf', color: '--sport-target' },
+	other: { label: 'Other', color: '--sport-other' }
+};
+
+/** Week group of a sport key (design D9); unknown sports count as `other`. */
+export const weekGroup = (key: string, sports: Sport[]): string =>
+	key === 'run' || key === 'trail_run'
+		? 'all_run'
+		: key in GROUPS
+			? key
+			: familyOf(key, sports) === 'ride'
+				? 'all_ride'
+				: 'other';
+
+export type GroupTotal = {
+	group: string;
+	moving_time_s: number;
+	distance_m: number | null;
+	load: number;
+	pct: number;
+};
+
+/** Time, distance and load per week group, highest load first; pct is the share of the week's load. */
+export const groupTotals = (week: LoadWeek, sports: Sport[]): GroupTotal[] => {
 	const total = week.sports.reduce((a, s) => a + s.load, 0);
-	if (total <= 0) return [];
-	const sums: Record<string, number> = {};
+	const sums = new Map<string, GroupTotal>();
 	for (const s of week.sports) {
-		const family = familyOf(s.sport_key, sports);
-		sums[family] = (sums[family] ?? 0) + s.load;
+		const group = weekGroup(s.sport_key, sports);
+		const g = sums.get(group) ?? { group, moving_time_s: 0, distance_m: null, load: 0, pct: 0 };
+		g.moving_time_s += s.moving_time_s;
+		g.load += s.load;
+		if (s.distance_m !== null) g.distance_m = (g.distance_m ?? 0) + s.distance_m;
+		sums.set(group, g);
 	}
-	return FAMILIES.filter((f) => sums[f] > 0).map((family) => ({
-		family,
-		pct: (sums[family] / total) * 100
-	}));
+	return [...sums.values()]
+		.map((g) => ({ ...g, pct: total > 0 ? (g.load / total) * 100 : 0 }))
+		.sort((a, b) => b.load - a.load);
 };

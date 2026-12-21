@@ -185,13 +185,32 @@ test('No week after the current one', () => {
 	expect(p.value).toBe(CUR);
 });
 
+test('spec: dashboard / Recent weeks only / Oldest week reached', () => {
+	picker('2026-11-23');
+	expect(btn('Previous week').disabled).toBe(true);
+});
+
+test('spec: dashboard / Recent weeks only / Week list length', () => {
+	picker('2026-12-14');
+	trigger().click();
+	flushSync();
+	expect(opts().map((o) => o.textContent?.trim())).toEqual([
+		'This week',
+		'Last week',
+		'7–13 Dec',
+		'30 Nov – 6 Dec',
+		'23–29 Nov'
+	]);
+	expect(btn('Previous week').disabled).toBe(false);
+});
+
 test('Pick from the list', () => {
 	// spec: dashboard / Week picker / Pick from the list
 	const p = picker('2026-12-14');
 	trigger().click();
 	flushSync();
 	expect(trigger().getAttribute('aria-expanded')).toBe('true');
-	expect(opts()).toHaveLength(12);
+	expect(opts()).toHaveLength(5);
 	expect(
 		opts()
 			.map((o) => o.textContent?.trim())
@@ -216,7 +235,7 @@ test('Close by keyboard', async () => {
 	expect(document.activeElement).toBe(trigger());
 	expect(p.value).toBe('2026-12-14');
 	trigger().click();
-	await vi.waitFor(() => expect(opts()).toHaveLength(12));
+	await vi.waitFor(() => expect(opts()).toHaveLength(5));
 	press(document.activeElement!, 'Enter');
 	expect(p.value).toBe('2026-12-14');
 });
@@ -225,7 +244,7 @@ test('Click outside closes the list', async () => {
 	// spec: dashboard / Week picker (list closes on a click outside it)
 	picker(CUR);
 	trigger().click();
-	await vi.waitFor(() => expect(opts()).toHaveLength(12));
+	await vi.waitFor(() => expect(opts()).toHaveLength(5));
 	document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 	flushSync();
 	expect(document.querySelector('[role=listbox]')).toBeNull();
@@ -250,6 +269,6 @@ test('List opens below when there is room', async () => {
 	});
 	picker(CUR);
 	trigger().click();
-	await vi.waitFor(() => expect(opts()).toHaveLength(12));
+	await vi.waitFor(() => expect(opts()).toHaveLength(5));
 	expect(document.querySelector('ul.above')).toBeNull();
 });

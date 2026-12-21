@@ -4,28 +4,48 @@
 	import { formatDistance, formatDuration, formatLocalDate } from '#lib/locale.js';
 	import Num from '#lib/ui/Num.svelte';
 
-	let { activity, family }: { activity: ActivitySummary; family: string } = $props();
+	let {
+		activity,
+		family,
+		track = ''
+	}: { activity: ActivitySummary; family: string; track?: string } = $props();
 </script>
 
 <a class="card" href={resolve('/activities/[id]', { id: activity.id })}>
-	<small>Last activity</small>
-	<strong><i style:background="var(--sport-{family})"></i>{activity.name}</strong>
-	<small>{formatLocalDate(activity.start_time, activity.utc_offset_s)}</small>
-	<span class="meta">
-		{#if activity.moving_time_s !== null}
-			<span><Num value={formatDuration(activity.moving_time_s)} /></span>
-		{/if}
-		{#if activity.distance_m !== null}
-			<span><Num value={formatDistance(activity.distance_m)} /></span>
-		{/if}
-		<span><Num value={String(Math.round(activity.load))} /> <small>load</small></span>
-	</span>
+	<div class="text">
+		<small>Last activity</small>
+		<strong><i style:background="var(--sport-{family})"></i><span>{activity.name}</span></strong>
+		<small>{formatLocalDate(activity.start_time, activity.utc_offset_s)}</small>
+		<span class="meta">
+			{#if activity.moving_time_s !== null}
+				<span><Num value={formatDuration(activity.moving_time_s)} /></span>
+			{/if}
+			{#if activity.distance_m !== null}
+				<span><Num value={formatDistance(activity.distance_m)} /></span>
+			{/if}
+			<span><Num value={String(Math.round(activity.load))} /> <small>load</small></span>
+		</span>
+	</div>
+	{#if track}
+		<svg viewBox="0 0 96 64" width="96" height="64" aria-label="Track" role="img">
+			<path
+				d={track}
+				fill="none"
+				stroke="var(--sport-{family})"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/>
+		</svg>
+	{/if}
 </a>
 
 <style>
 	.card {
-		display: grid;
-		gap: var(--space-1);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
 		padding: var(--space-2) var(--space-3);
 		background: var(--surface);
 		border: 1px solid var(--border);
@@ -37,7 +57,21 @@
 		background: var(--surface-2);
 		border-color: var(--muted);
 	}
+	.text {
+		display: grid;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+	svg {
+		flex: none;
+		overflow: visible;
+	}
 	strong {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+	}
+	strong span {
 		min-width: 0;
 		white-space: nowrap;
 		overflow: hidden;
@@ -52,7 +86,7 @@
 		gap: var(--space-3);
 	}
 	i {
-		display: inline-block;
+		flex: none;
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;

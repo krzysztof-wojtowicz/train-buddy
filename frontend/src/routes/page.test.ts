@@ -29,11 +29,17 @@ const fetchMock = vi.fn((url: string) => {
 let mounted: object[] = [];
 beforeEach(() => {
 	routes = {
+		'/api/activities/a1/streams': () => ({
+			sample_count: 3,
+			channels: { lat: [52, 52.01, 52.02], lng: [21, 21.02, 21.01] }
+		}),
 		'/api/plan/weeks': (url) => ({ week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] }),
 		'/api/sync/status': () => ({ activity_count: 5 }),
 		'/api/sports': () => [
-			{ key: 'run', name: 'Run', family: 'run' },
-			{ key: 'trail', name: 'Trail run', family: 'run' },
+			{ key: 'run', name: 'Run', family: 'run', has_gps: true },
+			{ key: 'trail_run', name: 'Trail run', family: 'run', has_gps: true },
+			{ key: 'orienteering', name: 'Orienteering', family: 'run', has_gps: true },
+			{ key: 'indoor', name: 'Indoor ride', family: 'ride', has_gps: false },
 			{ key: 'ride', name: 'Ride', family: 'ride' },
 			{ key: 'gym', name: 'Gym', family: 'gym' }
 		],
@@ -141,7 +147,7 @@ test('last week by default', async () => {
 	await vi.waitFor(() => expect(weekCard().textContent).toContain('Last week'));
 	expect(urls('/api/load/weeks')).toEqual(['/api/load/weeks?until=2026-12-20&count=1']);
 	expect(text()).toContain('Total 1 h 0 min 10.0 km 80');
-	expect(text()).toContain('Run 1 h 0 min 10.0 km 80');
+	expect(text()).toContain('All run 1 h 0 min 10.0 km 80');
 	expect(document.querySelector('.cols, .legend')).toBeNull();
 });
 
@@ -197,15 +203,16 @@ test('distance by sport', async () => {
 		week('2026-12-14', {
 			distance_m: 67000,
 			sports: [
-				{ sport_key: 'run', moving_time_s: 600, distance_m: 22000, load: 1 },
+				{ sport_key: 'run', moving_time_s: 300, distance_m: 10000, load: 1 },
+				{ sport_key: 'trail_run', moving_time_s: 300, distance_m: 12000, load: 1 },
 				{ sport_key: 'ride', moving_time_s: 600, distance_m: 45000, load: 1 }
 			]
 		})
 	];
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Total 0 s 67.0 km'));
-	expect(text()).toContain('Run 10 min 22.0 km');
-	expect(text()).toContain('Ride 10 min 45.0 km');
+	expect(text()).toContain('All run 10 min 22.0 km');
+	expect(text()).toContain('All ride 10 min 45.0 km');
 });
 
 test('sport without distance', async () => {
@@ -216,7 +223,7 @@ test('sport without distance', async () => {
 		})
 	];
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Gym 10 min – 5'));
+	await vi.waitFor(() => expect(text()).toContain('Other 10 min – 5'));
 });
 
 test('widgets keep phone order with Last activity before the week card', async () => {
@@ -236,14 +243,14 @@ const bySeg = () =>
 		e.style.background
 	]);
 
-test('segments by family', async () => {
-	// spec: dashboard / Sport-colored week load / Segments by family
+test('segments by group', async () => {
+	// spec: dashboard / Week sport groups / Segments by group
 	routes['/api/load/weeks'] = () => [
 		week('2026-12-14', {
 			load: 300,
 			sports: [
 				{ sport_key: 'run', moving_time_s: 600, load: 150 },
-				{ sport_key: 'trail', moving_time_s: 600, load: 30 },
+				{ sport_key: 'trail_run', moving_time_s: 600, load: 30 },
 				{ sport_key: 'ride', moving_time_s: 600, load: 120 }
 			]
 		})
@@ -257,23 +264,23 @@ test('segments by family', async () => {
 	expect(document.querySelector('.stack')!.getAttribute('aria-hidden')).toBe('true');
 });
 
-test('sport rows carry family color', async () => {
-	// spec: dashboard / Sport-colored week load / Sport rows carry family color
+test('sport rows carry group color', async () => {
+	// spec: dashboard / Week sport groups / Orienteering on its own
 	routes['/api/load/weeks'] = () => [
 		week('2026-12-14', {
 			load: 30,
-			sports: [{ sport_key: 'trail', moving_time_s: 600, load: 30 }]
+			sports: [{ sport_key: 'orienteering', moving_time_s: 600, load: 30 }]
 		})
 	];
 	render();
 	await vi.waitFor(() => expect(document.querySelectorAll('.sport i')).toHaveLength(1));
 	expect(document.querySelector<HTMLElement>('.sport i')!.style.background).toBe(
-		'var(--sport-run)'
+		'var(--sport-orienteering)'
 	);
 });
 
 test('week without load has no segments', async () => {
-	// spec: dashboard / Sport-colored week load / Week without load
+	// spec: dashboard / Week sport groups (edge: week without load)
 	routes['/api/load/weeks'] = () => [
 		week('2026-12-14', { sports: [{ sport_key: 'run', moving_time_s: 600, load: 0 }] })
 	];
@@ -514,4 +521,34 @@ test('activity without distance', async () => {
 	const t = (document.querySelector('.left a')!.textContent ?? '').replaceAll('\u00a0', ' ');
 	expect(t).toContain('52 min');
 	expect(t).not.toMatch(/km/);
+});
+
+test('spec: dashboard / Last activity card / Track thumbnail', async () => {
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.left a svg path')).not.toBeNull());
+	const path = document.querySelector('.left a svg path')!;
+	expect(path.getAttribute('d')).toMatch(/^M[\d. ]+L/);
+	expect(path.getAttribute('stroke')).toBe('var(--sport-run)');
+	expect(urls('/api/activities/a1/streams')).toHaveLength(1);
+});
+
+test('spec: dashboard / Last activity card / No track', async () => {
+	const base = routes['/api/activities']('') as { items: object[] };
+	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], sport_key: 'indoor' }] });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	await flush();
+	expect(document.querySelector('.left a svg')).toBeNull();
+	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
+});
+
+test('a failed streams request leaves the card without a thumbnail', async () => {
+	routes['/api/activities/a1/streams'] = () => {
+		throw new Error('boom');
+	};
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	await flush();
+	expect(document.querySelector('.left a svg')).toBeNull();
+	expect(document.querySelector('.widgets')).not.toBeNull();
 });

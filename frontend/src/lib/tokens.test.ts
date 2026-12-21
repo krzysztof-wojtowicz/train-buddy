@@ -58,6 +58,7 @@ const chartNames = [
 	'sport-gym',
 	'sport-racket',
 	'sport-target',
+	'sport-orienteering',
 	'sport-other'
 ];
 

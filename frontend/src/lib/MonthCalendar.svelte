@@ -37,12 +37,26 @@
 
 <section class="card">
 	<div class="head">
-		<Button variant="ghost" aria-label="Previous month" onclick={() => show(addMonths(month, -1))}>
-			<Icon name="prev" />
-		</Button>
-		<strong>{monthLabel(month)}</strong>
-		<Button variant="ghost" aria-label="Next month" onclick={() => show(addMonths(month, 1))}>
-			<Icon name="next" />
+		<span class="nav">
+			<strong>{monthLabel(month)}</strong>
+			<Button
+				variant="ghost"
+				aria-label="Previous month"
+				onclick={() => show(addMonths(month, -1))}
+			>
+				<Icon name="prev" />
+			</Button>
+			<Button variant="ghost" aria-label="Next month" onclick={() => show(addMonths(month, 1))}>
+				<Icon name="next" />
+			</Button>
+		</span>
+		<Button
+			variant="ghost"
+			aria-label="Today"
+			disabled={month === monthStart(today)}
+			onclick={() => show(monthStart(today))}
+		>
+			Today
 		</Button>
 	</div>
 	{#if failed}<Message kind="error">Could not load the calendar</Message>{/if}
@@ -88,7 +102,15 @@
 		align-items: center;
 		padding-bottom: var(--space-1);
 	}
-	.head :global(.btn) {
+	.nav {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.nav strong {
+		margin-right: var(--space-1);
+	}
+	.nav :global(.btn) {
 		display: inline-grid;
 		place-items: center;
 		width: 32px;
@@ -125,7 +147,7 @@
 		opacity: 0.4;
 	}
 	.today {
-		outline: 1px solid var(--accent);
+		outline: 1px solid var(--primary);
 	}
 	.dots {
 		display: flex;

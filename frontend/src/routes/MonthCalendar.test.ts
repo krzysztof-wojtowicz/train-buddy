@@ -58,7 +58,7 @@ test('spec: dashboard / Month calendar / Next month', async () => {
 	next();
 	await tick();
 	expect(document.body.textContent).toContain('January 2027');
-	expect(urls.at(-1)).toContain('weeks/2027-01-25');
+	expect(urls.at(-1)).toContain('weeks/2027-02-01');
 	expect(urls.some((u) => u.includes('weeks/2026-12-28'))).toBe(true);
 });
 
@@ -74,7 +74,7 @@ test('a stale response of a previous month is ignored', async () => {
 	pending.forEach((r) => r()); // January answers arrive late, carrying a December-visible day
 	await tick();
 	expect(document.body.textContent).toContain('December 2026');
-	expect(document.querySelectorAll('.cell').length).toBe(35);
+	expect(document.querySelectorAll('.cell').length).toBe(42);
 	expect(document.querySelector('[aria-label="Leak"]')).toBeNull();
 });
 
@@ -109,7 +109,7 @@ test('a failed load shows an error and an empty grid', async () => {
 	mounted.push(mount(MonthCalendar as never, { target: document.body, props: { sports } }));
 	await tick();
 	expect(document.body.textContent).toContain('Could not load the calendar');
-	expect(document.querySelectorAll('.cell').length).toBe(35);
+	expect(document.querySelectorAll('.cell').length).toBe(42);
 });
 
 test('more than three entries show +n', async () => {
@@ -126,4 +126,20 @@ test('more than three entries show +n', async () => {
 	await tick();
 	expect(document.body.textContent).toContain('+2');
 	expect(document.querySelectorAll('.cell i').length).toBe(3);
+});
+
+test('spec: dashboard / Month calendar / Back to today', async () => {
+	setup();
+	await tick();
+	next();
+	next();
+	next();
+	await tick();
+	expect(document.body.textContent).toContain('March 2027');
+	const today = () => document.querySelector<HTMLButtonElement>('[aria-label="Today"]')!;
+	today().click();
+	await tick();
+	expect(document.body.textContent).toContain('December 2026');
+	expect(today().disabled).toBe(true);
+	expect(document.querySelector('.cell.today')!.textContent).toContain('21');
 });

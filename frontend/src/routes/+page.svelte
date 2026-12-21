@@ -4,6 +4,7 @@
 	import {
 		getLoadDaily,
 		getLoadWeeks,
+		getStreams,
 		getSyncStatus,
 		listActivities,
 		listSports,
@@ -19,6 +20,7 @@
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import WeekPicker from '#lib/ui/WeekPicker.svelte';
+	import { trackPath } from '#lib/streams.js';
 	import {
 		addDays,
 		formatDistance,
@@ -29,7 +31,8 @@
 		weekLabel
 	} from '#lib/locale.js';
 	import {
-		familyLoads,
+		GROUPS,
+		groupTotals,
 		familyOf as familyOfKey,
 		changeTone,
 		formZone,
@@ -56,10 +59,10 @@
 	let week = $state<LoadWeek>();
 	let sports = $state<Sport[]>([]);
 	let last = $state<ActivitySummary>();
+	let track = $state('');
 	let ready = $state(false);
 
 	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
-	const sportName = (key: string) => sports.find((s) => s.key === key)?.name ?? key;
 	const today = $derived(days.at(-1));
 	const familyOf = (key: string) => familyOfKey(key, sports);
 	const tiles = $derived(
@@ -140,6 +143,11 @@
 				listSports(),
 				listActivities(0, 1, null)
 			]);
+			if (last && sports.find((s) => s.key === last!.sport_key)?.has_gps) {
+				getStreams(last.id)
+					.then(({ channels: c }) => (track = trackPath(c.lat ?? [], c.lng ?? [], 96, 64)))
+					.catch(() => {}); // no thumbnail on failure
+			}
 		} catch {
 			failed = true;
 		} finally {
@@ -194,7 +202,7 @@
 
 	<div class="widgets">
 		<div class="left">
-			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} />{/if}
+			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} {track} />{/if}
 			<section class="card week">
 				<div class="row head">
 					<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>
@@ -210,21 +218,20 @@
 						<span><Num value={dist(week.distance_m)} /></span>
 						<span><Num value={String(Math.round(week.load))} /></span>
 					</div>
+					{@const groups = groupTotals(week, sports)}
 					<div class="stack" aria-hidden="true">
-						{#each familyLoads(week, sports) as f (f.family)}
-							<span style:width="{f.pct}%" style:background="var(--sport-{f.family})"></span>
+						{#each groups.filter((g) => g.pct > 0) as g (g.group)}
+							<span style:width="{g.pct}%" style:background="var({GROUPS[g.group].color})"></span>
 						{/each}
 					</div>
-					{#each week.sports as s (s.sport_key)}
+					{#each groups as g (g.group)}
 						<div class="row sport">
-							<span>
-								<i style:background="var(--sport-{familyOf(s.sport_key)})"></i>{sportName(
-									s.sport_key
-								)}
+							<span class="name">
+								<i style:background="var({GROUPS[g.group].color})"></i>{GROUPS[g.group].label}
 							</span>
-							<span><Num value={formatDuration(s.moving_time_s)} /></span>
-							<span><Num value={dist(s.distance_m)} /></span>
-							<span><Num value={String(Math.round(s.load))} /></span>
+							<span><Num value={formatDuration(g.moving_time_s)} /></span>
+							<span><Num value={dist(g.distance_m)} /></span>
+							<span><Num value={String(Math.round(g.load))} /></span>
 						</div>
 					{:else}
 						<p class="none">No training</p>
@@ -280,11 +287,14 @@
 		margin: 0;
 		font-size: var(--text-xl);
 	}
-	.widgets,
-	.left {
+	.widgets {
 		display: grid;
 		gap: var(--space-3);
-		align-content: start;
+	}
+	.left {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
 	}
 	@media (min-width: 768px) {
 		.overview {
@@ -298,7 +308,7 @@
 		}
 	}
 	i {
-		display: inline-block;
+		flex: none;
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
@@ -313,6 +323,15 @@
 	}
 	.week {
 		padding: var(--space-2) var(--space-3);
+	}
+	@media (min-width: 768px) {
+		.week {
+			flex: 1; /* as tall as the calendar, whatever the week holds */
+		}
+	}
+	.name {
+		display: flex;
+		align-items: center;
 	}
 	.row {
 		display: grid;
