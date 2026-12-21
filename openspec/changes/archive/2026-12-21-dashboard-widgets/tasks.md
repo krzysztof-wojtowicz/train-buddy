@@ -44,7 +44,7 @@
 ## 5. Integration check
 
 - [x] 5.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
-- [ ] 5.2 Visual check in a browser on real data, at desktop width and at 390 px: Desktop widget columns, Phone viewport, Desktop tile column, calendar dots and links, Last activity link, week distance columns aligned, refit on resize. Verify by listing each manual scenario as checked in the group report
+- [x] 5.2 Visual check in a browser on real data, at desktop width and at 390 px: Desktop widget columns, Phone viewport, Desktop tile column, calendar dots and links, Last activity link, week distance columns aligned, refit on resize. Verify by listing each manual scenario as checked in the group report
 
 ## Workflow follow-up
 
