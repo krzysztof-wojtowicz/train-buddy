@@ -29,6 +29,7 @@ const fetchMock = vi.fn((url: string) => {
 let mounted: object[] = [];
 beforeEach(() => {
 	routes = {
+		'/api/plan/weeks': (url) => ({ week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] }),
 		'/api/sync/status': () => ({ activity_count: 5 }),
 		'/api/sports': () => [
 			{ key: 'run', name: 'Run', family: 'run' },

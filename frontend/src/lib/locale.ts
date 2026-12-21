@@ -93,3 +93,17 @@ export const weekLabel = (mondayIso: string, currentIso: string): string =>
 		: mondayIso === addDays(currentIso, -7)
 			? 'Last week'
 			: formatWeekRange(mondayIso);
+
+// First day of the month of an ISO date, a month shifted by n, and "December 2026".
+export const monthStart = (iso: string): string => `${iso.slice(0, 8)}01`;
+export const addMonths = (iso: string, n: number): string => {
+	const d = new Date(`${monthStart(iso)}T00:00:00Z`);
+	d.setUTCMonth(d.getUTCMonth() + n);
+	return d.toISOString().slice(0, 10);
+};
+export const monthLabel = (iso: string): string =>
+	new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+		timeZone: 'UTC',
+		month: 'long',
+		year: 'numeric'
+	});

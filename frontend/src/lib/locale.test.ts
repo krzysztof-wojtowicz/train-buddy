@@ -116,3 +116,11 @@ test('weekLabel and Monday helpers', async () => {
 test('local date has no time and uses the stored offset', () => {
 	expect(formatLocalDate('2026-12-20T23:30:00Z', 3600)).toBe('Mon, 21 Dec 2026');
 });
+
+test('month helpers step months in UTC', async () => {
+	const { monthStart, addMonths, monthLabel } = await import('./locale');
+	expect(monthStart('2026-12-21')).toBe('2026-12-01');
+	expect(addMonths('2026-12-21', 1)).toBe('2027-01-01');
+	expect(addMonths('2026-01-31', -1)).toBe('2025-12-01');
+	expect(monthLabel('2026-12-01')).toBe('December 2026');
+});

@@ -16,8 +16,8 @@
 
 ## 4. Calendar (spec: dashboard / Month calendar, Calendar day entries, Calendar day links)
 
-- [ ] 4.1 Month helpers `monthStart`, `addMonths`, `monthLabel` in `locale.ts` and `calendarDays` in `src/lib/calendar.ts` (design D6, D7). Write tests first in `locale.test.ts` and `calendar.test.ts`: Current month by default (grid starts Monday 30 November 2026, today flagged), Done and planned days, Fulfilled plan shows once, Skipped workout, Single activity day, Day with plans, Empty day, and more than 3 entries giving "+n". Verify with vitest
-- [ ] 4.2 `src/lib/MonthCalendar.svelte` in the right column: weekday header, month label, arrows, parallel `getPlanWeek` per shown Monday with a stale-response guard, error message on failure (design D6). Write component tests: Next month (label and requests for January 2027), the stale response of a previous month is ignored, dots carry accessible names. Verify with the frontend gates
+- [x] 4.1 Month helpers `monthStart`, `addMonths`, `monthLabel` in `locale.ts` and `calendarDays` in `src/lib/calendar.ts` (design D6, D7). Write tests first in `locale.test.ts` and `calendar.test.ts`: Current month by default (grid starts Monday 30 November 2026, today flagged), Done and planned days, Fulfilled plan shows once, Skipped workout, Single activity day, Day with plans, Empty day, and more than 3 entries giving "+n". Verify with vitest
+- [x] 4.2 `src/lib/MonthCalendar.svelte` in the right column: weekday header, month label, arrows, parallel `getPlanWeek` per shown Monday with a stale-response guard, error message on failure (design D6). Write component tests: Next month (label and requests for January 2027), the stale response of a previous month is ignored, dots carry accessible names. Verify with the frontend gates
 
 ## 5. Integration check
 

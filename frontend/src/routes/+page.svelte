@@ -13,6 +13,7 @@
 		type Sport
 	} from '#lib/api.js';
 	import LastActivity from '#lib/LastActivity.svelte';
+	import MonthCalendar from '#lib/MonthCalendar.svelte';
 	import FitnessChart from '#lib/FitnessChart.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
@@ -231,7 +232,7 @@
 				{/if}
 			</section>
 		</div>
-		<div class="right"></div>
+		<div class="right"><MonthCalendar {sports} /></div>
 	</div>
 {/if}
 

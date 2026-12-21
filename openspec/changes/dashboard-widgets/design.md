@@ -51,7 +51,7 @@ Props: `activity: ActivitySummary | null` and `sports`. The page loads it once w
 - Grid: from `mondayOf(first of month)` to the Sunday of the last week of the month, so 4 to 6 rows of 7 cells. Weekday header M T W T F S S. Days outside the month get a `.out` class (dimmed). Today gets `.today` (accent ring or underline, tokens only).
 - Data: for each shown Monday, `getPlanWeek(monday, today)` in parallel (`Promise.all`). A month change discards stale responses with a request counter, the same pattern as `pickWeek`. On failure the card shows a short `Message` and keeps the grid.
 - Entries per day: every activity (unplanned, plus the fulfilling activity of `done`/`modified` workouts) is a filled dot. Workouts with status `planned` are an outlined dot. `skipped` is a muted outlined dot. Dot color is `var(--sport-<family>)` via `familyOf`. Each dot gets `title`/`aria-label` with the entry name. At most 3 dots per cell. Beyond that the cell shows "+n".
-- Links: exactly one activity and no workouts makes the cell an `<a>` to `/activities/<id>`. Any other non-empty cell links to `/planner?week=<monday>`. An empty cell is plain text.
+- Links: a cell whose only dot is one activity (unplanned, or the fulfilling activity of a `done`/`modified` workout) is an `<a>` to `/activities/<id>`. Any other non-empty cell links to `/planner?week=<monday>`. An empty cell is plain text.
 - A pure helper `calendarDays(weeks: PlanWeek[], month, today)` in `src/lib/calendar.ts` turns the API weeks into cells `{ date, inMonth, today, dots[], href | null }`. Unit tests target it, and the component stays thin.
 
 ### D7. Month helpers
