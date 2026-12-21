@@ -9,6 +9,7 @@ vi.mock('#lib/WellnessChart.svelte', async () => ({
 }));
 
 import Page from './+page.svelte';
+import { METRICS } from '#lib/metrics.js';
 
 const day = (date: string, over: Record<string, unknown> = {}) => ({
 	date,
@@ -371,4 +372,50 @@ test('range error is an alert', async () => {
 	await vi.waitFor(() =>
 		expect(document.querySelector('[role=alert]')!.textContent).toContain('this range')
 	);
+});
+
+const changeColor = (label: string) =>
+	[...document.querySelectorAll<HTMLElement>('.tiles > div')]
+		.find((t) => t.querySelector('dt')?.textContent === label)!
+		.querySelector<HTMLElement>('.change')!.style.color;
+const twoDays = (a: Record<string, unknown>, b: Record<string, unknown>) => {
+	routes['/api/load/daily'] = () => [day('2026-12-13', a), day('2026-12-20', b)];
+};
+
+test('toggle in the header', async () => {
+	// spec: dashboard / Page-wide range toggle / Toggle in the header
+	render();
+	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	const header = document.querySelector('header')!;
+	expect(header.querySelector('h1')?.textContent).toBe('Dashboard');
+	expect(header.textContent).toContain('1 year');
+	expect(document.querySelector('.card')!.contains(header)).toBe(false);
+});
+
+test('fitness rises', async () => {
+	// spec: dashboard / Colored form changes / Fitness rises
+	twoDays({ ctl: 45 }, { ctl: 48 });
+	render();
+	await vi.waitFor(() => expect(changeColor('Fitness')).toBe('var(--success)'));
+});
+
+test('fatigue ramps sharply', async () => {
+	// spec: dashboard / Colored form changes / Fatigue ramps sharply
+	twoDays({ atl: 50 }, { atl: 62 });
+	render();
+	await vi.waitFor(() => expect(changeColor('Fatigue')).toBe('var(--warning)'));
+});
+
+test('form moves deeper into high risk', async () => {
+	// spec: dashboard / Colored form changes / Form moves deeper into high risk
+	twoDays({ tsb: -32 }, { tsb: -38 });
+	render();
+	await vi.waitFor(() => expect(changeColor('Form')).toBe('var(--danger)'));
+});
+
+test('one card per metric', async () => {
+	// one card per METRICS entry (design D5)
+	render();
+	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	expect(document.querySelectorAll('.wellness > section')).toHaveLength(METRICS.length);
 });

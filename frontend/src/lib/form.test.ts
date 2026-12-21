@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadDay, LoadWeek, Sport } from './api';
-import { familyLoads, formZone, weekChange } from './form';
+import { changeTone, familyLoads, formZone, weekAgo, weekChange } from './form';
 
 const day = (date: string, ctl: number): LoadDay => ({
 	date,
@@ -89,5 +89,49 @@ describe('familyLoads', () => {
 			sports
 		);
 		expect(r.map((s) => s.family)).toEqual(['ride', 'other']);
+	});
+});
+
+describe('changeTone', () => {
+	it('spec: dashboard / Colored form changes / Fitness rises', () =>
+		expect(changeTone('ctl', 3, 0, 0)).toBe('--success'));
+	it('spec: dashboard / Colored form changes / Fitness falls', () =>
+		expect(changeTone('ctl', -2, 0, 0)).toBe('--danger'));
+	it('spec: dashboard / Colored form changes / Fatigue ramps sharply', () =>
+		expect(changeTone('atl', 12, 0, 0)).toBe('--warning'));
+	it('spec: dashboard / Colored form changes / Fatigue rises moderately', () =>
+		expect(changeTone('atl', 6, 0, 0)).toBe('--muted'));
+	it('spec: dashboard / Colored form changes / Fatigue falls', () =>
+		expect(changeTone('atl', -5, 0, 0)).toBe('--success'));
+	it('spec: dashboard / Colored form changes / Form moves deeper into high risk', () =>
+		expect(changeTone('tsb', -6, -38, -32)).toBe('--danger'));
+	it('spec: dashboard / Colored form changes / Form recovers toward the band', () =>
+		expect(changeTone('tsb', 8, -28, -36)).toBe('--success'));
+	it('spec: dashboard / Colored form changes / Form moves further into transition', () =>
+		expect(changeTone('tsb', 4, 26, 22)).toBe('--warning'));
+	it('spec: dashboard / Colored form changes / Form moves inside the band', () =>
+		expect(changeTone('tsb', 10, -5, -15)).toBe('--muted'));
+	it('spec: dashboard / Colored form changes / Zero change', () => {
+		for (const k of ['ctl', 'atl', 'tsb'] as const)
+			expect(changeTone(k, 0, -40, -40)).toBe('--muted');
+	});
+});
+
+describe('changeTone edges', () => {
+	it('spec: Colored form changes (form band boundaries and crossing)', () => {
+		expect(changeTone('tsb', 5, -30, -35)).toBe('--success'); // reaches band edge
+		expect(changeTone('tsb', 5, 20, 15)).toBe('--muted'); // inside band, edge
+		expect(changeTone('tsb', 5, 25, 20)).toBe('--warning'); // leaves band upward
+		expect(changeTone('tsb', 65, 25, -40)).toBe('--success'); // crosses band, ends nearer
+		expect(changeTone('tsb', -5, -35, -30)).toBe('--danger'); // leaves band downward
+		expect(changeTone('atl', 9, 0, 0)).toBe('--muted');
+	});
+});
+
+describe('weekAgo', () => {
+	it('finds the entry by date', () => {
+		expect(weekAgo([day('2026-01-01', 1), day('2026-01-08', 2)])?.ctl).toBe(1);
+		expect(weekAgo([])).toBeUndefined();
+		expect(weekAgo([day('2026-01-02', 1), day('2026-01-08', 2)])).toBeUndefined();
 	});
 });

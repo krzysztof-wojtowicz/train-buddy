@@ -16,9 +16,9 @@
 
 ## 4. Dashboard top: tiles, header toggle, metric cards (spec: dashboard / Colored form changes, Page-wide range toggle, Current form, Wellness trends, Latest wellness value)
 
-- [ ] 4.1 Add `changeTone` and `weekAgo` to `form.ts` with `FATIGUE_RAMP = 10` (design D1). Write the tests first in `form.test.ts`, covering every scenario of Colored form changes. Verify with vitest
-- [ ] 4.2 Header row with the title and range toggle, and the overview grid with smaller tiles (column from 768 px, row below), changes colored by `changeTone` (design D2). Verify with page tests: Toggle in the header, Fitness rises, Fatigue ramps sharply, Form moves deeper into high risk (token on the change element), and Today's values, Change against last week and Form zone stay green
-- [ ] 4.3 Add `src/lib/metrics.ts` (`METRICS`) and `MetricCard.svelte`, and render the wellness cards from the list (design D5). Verify with page tests: Latest value shown, Latest value follows the range, Gaps in wellness and Measure never recorded stay green, and one card per `METRICS` entry
+- [x] 4.1 Add `changeTone` and `weekAgo` to `form.ts` with `FATIGUE_RAMP = 10` (design D1). Write the tests first in `form.test.ts`, covering every scenario of Colored form changes. Verify with vitest
+- [x] 4.2 Header row with the title and range toggle, and the overview grid with smaller tiles (column from 768 px, row below), changes colored by `changeTone` (design D2). Verify with page tests: Toggle in the header, Fitness rises, Fatigue ramps sharply, Form moves deeper into high risk (token on the change element), and Today's values, Change against last week and Form zone stay green
+- [x] 4.3 Add `src/lib/metrics.ts` (`METRICS`) and `MetricCard.svelte`, and render the wellness cards from the list (design D5). Verify with page tests: Latest value shown, Latest value follows the range, Gaps in wellness and Measure never recorded stay green, and one card per `METRICS` entry
 
 ## 5. Week card and picker (spec: dashboard / Week totals by sport, Sport-colored week load, Week picker)
 

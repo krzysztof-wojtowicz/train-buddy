@@ -2,13 +2,37 @@ import type { LoadDay, LoadWeek, Sport } from './api';
 
 const DAY_MS = 86_400_000;
 
+const weekAgoDate = (days: LoadDay[]) =>
+	new Date(Date.parse(days.at(-1)!.date) - 7 * DAY_MS).toISOString().slice(0, 10);
+
+/** The entry 7 days before the last one, or undefined. */
+export const weekAgo = (days: LoadDay[]): LoadDay | undefined =>
+	days.length ? days.find((d) => d.date === weekAgoDate(days)) : undefined;
+
 /** Whole-number change of a metric against the entry 7 days before the last one, or null. */
 export const weekChange = (days: LoadDay[], key: 'ctl' | 'atl' | 'tsb'): number | null => {
-	const today = days.at(-1);
-	if (!today) return null;
-	const ago = new Date(Date.parse(today.date) - 7 * DAY_MS).toISOString().slice(0, 10);
-	const prev = days.find((d) => d.date === ago);
-	return prev ? Math.round(today[key] - prev[key]) || 0 : null;
+	const prev = weekAgo(days);
+	return prev ? Math.round(days.at(-1)![key] - prev[key]) || 0 : null;
+};
+
+export const FATIGUE_RAMP = 10;
+
+const bandDistance = (tsb: number) => Math.max(-30 - tsb, tsb - 20, 0);
+
+/** Token name for a tile's change; what the change means depends on the metric. */
+export const changeTone = (
+	key: 'ctl' | 'atl' | 'tsb',
+	change: number,
+	tsbToday: number,
+	tsbWeekAgo: number
+): string => {
+	if (change === 0) return '--muted';
+	if (key === 'ctl') return change > 0 ? '--success' : '--danger';
+	if (key === 'atl')
+		return change >= FATIGUE_RAMP ? '--warning' : change < 0 ? '--success' : '--muted';
+	const [now, ago] = [bandDistance(tsbToday), bandDistance(tsbWeekAgo)];
+	if (now < ago) return '--success';
+	return now === ago ? '--muted' : tsbToday < -30 ? '--danger' : '--warning';
 };
 
 export const formZone = (tsb: number): { name: string; color: string } =>

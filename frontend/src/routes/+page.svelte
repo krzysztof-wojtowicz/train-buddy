@@ -14,14 +14,17 @@
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import WellnessChart from '#lib/WellnessChart.svelte';
+	import MetricCard from '#lib/MetricCard.svelte';
+	import { METRICS } from '#lib/metrics.js';
 	import { formatDuration, formatWeekRange, isoDate } from '#lib/locale.js';
 	import {
 		FAMILIES,
 		FAMILY_NAMES,
 		familyLoads,
 		familyOf as familyOfKey,
+		changeTone,
 		formZone,
+		weekAgo,
 		weekChange
 	} from '#lib/form.js';
 
@@ -59,6 +62,7 @@
 					const c = weekChange(days, k);
 					return {
 						label,
+						tone: c === null ? '--muted' : changeTone(k, c, today.tsb, weekAgo(days)!.tsb),
 						value: String(Math.round(today[k])),
 						change: c === null ? null : c > 0 ? `+${c}` : String(c),
 						zone: k === 'tsb' ? formZone(today.tsb) : null
@@ -66,37 +70,6 @@
 				})
 			: []
 	);
-	const lastOf = (pick: (d: LoadDay) => number | null) => {
-		const v = days.findLast((d) => pick(d) != null);
-		return v ? pick(v) : null;
-	};
-	const wellness = $derived([
-		{
-			label: 'HRV',
-			unit: 'ms',
-			values: days.map((d) => d.hrv),
-			latest: lastOf((d) => d.hrv)
-		},
-		{
-			label: 'Resting HR',
-			unit: 'bpm',
-			values: days.map((d) => d.resting_hr),
-			latest: lastOf((d) => d.resting_hr)
-		},
-		{
-			label: 'Sleep',
-			unit: 'h',
-			values: days.map((d) => (d.sleep_s == null ? null : d.sleep_s / 3600)),
-			latest: lastOf((d) => d.sleep_s)
-		}
-	]);
-	const latestText = (w: (typeof wellness)[number]) =>
-		w.latest === null
-			? ''
-			: w.label === 'Sleep'
-				? formatDuration(w.latest)
-				: `${Math.round(w.latest)} ${w.unit}`;
-
 	async function loadDaily(n: number) {
 		const end = new Date();
 		const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - n);
@@ -138,7 +111,16 @@
 	});
 </script>
 
-<h1>Dashboard</h1>
+<header>
+	<h1>Dashboard</h1>
+	{#if ready && !empty && !failed}
+		<Segmented
+			label="Range"
+			options={RANGES}
+			bind:value={() => rangeDays, (n) => n !== null && void pick(n)}
+		/>
+	{/if}
+</header>
 
 {#if empty}
 	<p>
@@ -149,45 +131,29 @@
 {:else if failed}
 	<Message kind="error">Could not load the dashboard.</Message>
 {:else if ready}
-	{#if today}
-		<dl class="tiles">
-			{#each tiles as t (t.label)}
-				<div>
-					<dt>{t.label}</dt>
-					<dd><Num value={t.value} /></dd>
-					{#if t.change !== null}<div class="change"><Num value={t.change} /></div>{/if}
-					{#if t.zone}<div class="zone" style:color="var({t.zone.color})">{t.zone.name}</div>{/if}
-				</div>
-			{/each}
-		</dl>
-	{/if}
-
-	<Segmented
-		label="Range"
-		options={RANGES}
-		bind:value={() => rangeDays, (n) => n !== null && void pick(n)}
-	/>
-
 	{#if rangeFailed}<Message kind="error">Could not load this range.</Message>{/if}
 
-	<div class="card"><FitnessChart {days} /></div>
+	<div class="overview">
+		{#if today}
+			<dl class="tiles">
+				{#each tiles as t (t.label)}
+					<div>
+						<dt>{t.label}</dt>
+						<dd><Num value={t.value} /></dd>
+						{#if t.change !== null}
+							<div class="change" style:color="var({t.tone})"><Num value={t.change} /></div>
+						{/if}
+						{#if t.zone}<div class="zone" style:color="var({t.zone.color})">{t.zone.name}</div>{/if}
+					</div>
+				{/each}
+			</dl>
+		{/if}
+		<div class="card"><FitnessChart {days} /></div>
+	</div>
 
 	<div class="wellness">
-		{#each wellness as w (w.label)}
-			<section class="card">
-				<h2>{w.label}</h2>
-				{#if w.values.every((v) => v == null)}
-					<p>No data</p>
-				{:else}
-					<p class="latest"><Num value={latestText(w)} /></p>
-					<WellnessChart
-						dates={days.map((d) => d.date)}
-						values={w.values}
-						label={w.label}
-						unit={w.unit}
-					/>
-				{/if}
-			</section>
+		{#each METRICS as m (m.label)}
+			<MetricCard {days} metric={m} />
 		{/each}
 	</div>
 
@@ -230,46 +196,53 @@
 {/if}
 
 <style>
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+	.overview {
+		display: grid;
+		gap: var(--space-2);
+		margin-bottom: var(--space-3);
+	}
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		gap: var(--space-2);
-		margin: 0 0 var(--space-3);
+		margin: 0;
 	}
 	.tiles > div,
 	.card {
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2);
 	}
 	.tiles dt,
-	.change {
+	.change,
+	.zone {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	.tiles dd {
 		margin: 0;
-		font-size: var(--text-xl);
-	}
-	.zone {
-		font-size: var(--text-sm);
-	}
-	.card {
-		margin-bottom: var(--space-3);
+		font-size: var(--text-lg);
 	}
 	.wellness {
 		display: grid;
 		gap: var(--space-3);
-	}
-	.wellness h2,
-	.latest {
-		margin: 0;
-	}
-	.latest {
-		font-size: var(--text-lg);
+		margin-bottom: var(--space-3);
 	}
 	@media (min-width: 768px) {
+		.overview {
+			grid-template-columns: 9rem 1fr;
+		}
+		.tiles {
+			grid-template-columns: 1fr;
+		}
 		.wellness {
 			grid-template-columns: repeat(3, 1fr);
 		}
