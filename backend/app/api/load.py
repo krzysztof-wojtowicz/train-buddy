@@ -32,12 +32,14 @@ class SportOut(BaseModel):
     sport_key: str
     moving_time_s: int
     load: float
+    distance_m: float | None
 
 
 class WeekOut(BaseModel):
     week_start: date
     moving_time_s: int
     load: float
+    distance_m: float | None
     sports: list[SportOut]
 
 
@@ -52,6 +54,7 @@ class ActivityRow:
     moving_s: int
     load: float
     method: str
+    distance_m: float | None
 
 
 def activity_rows(session: SessionDep) -> list[ActivityRow]:
@@ -67,6 +70,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
             Activity.moving_time_s,
             Activity.elapsed_time_s,
             Activity.source_rpe,
+            Activity.distance_m,
             ActivityAnnotation.rpe,
             func.coalesce(ActivityAnnotation.sport_key, SportMapping.sport_key),
         )
@@ -84,6 +88,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
         moving,
         elapsed,
         src_rpe,
+        distance,
         rpe,
         sport,
     ) in session.execute(q):
@@ -100,13 +105,14 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
                 moving or 0,
                 float(load),
                 m,
+                distance,
             )
         )
     return rows
 
 
-def _loads(session: SessionDep) -> list[tuple[date, str, int, float]]:
-    return [(r.day, r.sport_key, r.moving_s, r.load) for r in activity_rows(session)]
+def _loads(session: SessionDep) -> list[tuple[date, str, int, float, float | None]]:
+    return [(r.day, r.sport_key, r.moving_s, r.load, r.distance_m) for r in activity_rows(session)]
 
 
 @router.get("/load/daily", response_model=list[DayOut])
@@ -114,7 +120,7 @@ def load_daily(session: SessionDep, start: date, end: date) -> list[DayOut]:
     if start > end or (end - start).days >= MAX_DAYS:
         raise HTTPException(status_code=422, detail=f"Range must be 1 to {MAX_DAYS} days")
     per_day: defaultdict[date, float] = defaultdict(float)
-    for day, _, _, load in _loads(session):
+    for day, _, _, load, _ in _loads(session):
         per_day[day] += load
     wellness = {
         w.date: w
@@ -147,9 +153,13 @@ def load_weeks(
             week_start=w.week_start,
             moving_time_s=w.moving_time_s,
             load=round(w.load, 2),
+            distance_m=w.distance_m,
             sports=[
                 SportOut(
-                    sport_key=s.sport_key, moving_time_s=s.moving_time_s, load=round(s.load, 2)
+                    sport_key=s.sport_key,
+                    moving_time_s=s.moving_time_s,
+                    load=round(s.load, 2),
+                    distance_m=s.distance_m,
                 )
                 for s in w.sports
             ],

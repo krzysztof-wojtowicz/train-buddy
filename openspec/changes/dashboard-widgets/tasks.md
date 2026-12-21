@@ -2,7 +2,7 @@
 
 ## 1. Week distance in the API (spec: training-load / Weekly totals API)
 
-- [ ] 1.1 Add `distance_m` to `ActivityRow` and to the rows of `weekly_totals`, plus `distance_m: float | None` on the sport and week totals and on `SportOut`/`WeekOut` (design D3). Write tests first in the existing load domain and API tests: Distance by sport, Sport without distance. Week split by sport, Override moves time between sports, Empty week and Week count out of range stay green. Verify with the backend gates
+- [x] 1.1 Add `distance_m` to `ActivityRow` and to the rows of `weekly_totals`, plus `distance_m: float | None` on the sport and week totals and on `SportOut`/`WeekOut` (design D3). Write tests first in the existing load domain and API tests: Distance by sport, Sport without distance. Week split by sport, Override moves time between sports, Empty week and Week count out of range stay green. Verify with the backend gates
 
 ## 2. Dashboard without wellness, new layout and week distance (spec: dashboard / Dashboard widget layout, Week totals by sport, Fitness chart, Page-wide range toggle, Animated range change, Dashboard empty state)
 

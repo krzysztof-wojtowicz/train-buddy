@@ -160,3 +160,29 @@ def test_no_load_in_the_list_and_detail(client: TestClient) -> None:
     assert client.get("/api/activities").json()["items"][0]["load_method"] == "none"
     d = client.get("/api/activities/n1").json()
     assert (d["load"], d["load_method"]) == (0, "none")
+
+
+def test_distance_in_weeks(client: TestClient) -> None:
+    """spec: training-load / Weekly totals API / Distance by sport"""
+    _seed(
+        client,
+        _payload("r1", "Run", 96, distance=10000, moving_time=60),
+        _payload("r2", "Run", 72, distance=12000, moving_time=60),
+        _payload("b1", "Ride", 48, distance=45000, moving_time=60),
+        _payload("g1", "WeightTraining", 48, distance=None, moving_time=60),
+    )
+    (w,) = client.get("/api/load/weeks", params={"until": "2026-12-19", "count": 1}).json()
+    assert w["distance_m"] == 67000
+    assert {s["sport_key"]: s["distance_m"] for s in w["sports"]}["run"] == 22000
+
+
+def test_sport_without_distance_is_null(client: TestClient) -> None:
+    """spec: training-load / Weekly totals API / Sport without distance"""
+    _seed(
+        client,
+        _payload("g1", "WeightTraining", 48, distance=None, moving_time=60),
+        _payload("r1", "Run", 48, distance=8000, moving_time=60),
+    )
+    (w,) = client.get("/api/load/weeks", params={"until": "2026-12-19", "count": 1}).json()
+    assert {s["sport_key"]: s["distance_m"] for s in w["sports"]}["strength"] is None
+    assert w["distance_m"] == 8000
