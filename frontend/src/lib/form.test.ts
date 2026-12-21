@@ -58,8 +58,9 @@ const sports = [
 const week = (s: [string, number][]): LoadWeek => ({
 	week_start: '2026-01-05',
 	moving_time_s: 0,
+	distance_m: null,
 	load: s.reduce((a, [, l]) => a + l, 0),
-	sports: s.map(([sport_key, load]) => ({ sport_key, moving_time_s: 0, load }))
+	sports: s.map(([sport_key, load]) => ({ sport_key, moving_time_s: 0, distance_m: null, load }))
 });
 
 describe('familyLoads', () => {

@@ -4,12 +4,8 @@ import { mount, unmount } from 'svelte';
 vi.mock('#lib/FitnessChart.svelte', async () => ({
 	default: (await import('./ChartStub.test.svelte')).default
 }));
-vi.mock('#lib/WellnessChart.svelte', async () => ({
-	default: (await import('./ChartStub.test.svelte')).default
-}));
 
 import Page from './+page.svelte';
-import { METRICS } from '#lib/metrics.js';
 
 const day = (date: string, over: Record<string, unknown> = {}) => ({
 	date,
@@ -47,7 +43,9 @@ beforeEach(() => {
 				day(new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10))
 			);
 		},
-		'/api/load/weeks': () => [{ week_start: '2026-12-14', moving_time_s: 0, load: 0, sports: [] }]
+		'/api/load/weeks': () => [
+			{ week_start: '2026-12-14', moving_time_s: 0, distance_m: null, load: 0, sports: [] }
+		]
 	};
 	vi.stubGlobal('fetch', fetchMock);
 });
@@ -72,6 +70,7 @@ test('today values', async () => {
 	expect(text()).toContain('Fitness 49');
 	expect(text()).toContain('Fatigue 61');
 	expect(text()).toContain('Form -13');
+	expect(text()).not.toMatch(/HRV|Resting HR|Sleep/); // wellness cards removed from the Dashboard
 });
 
 test('default range', async () => {
@@ -86,39 +85,20 @@ test('default range', async () => {
 test('change range', async () => {
 	// spec: dashboard / Fitness chart / Change range
 	render();
-	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	await vi.waitFor(() => expect(charts()).toHaveLength(1));
 	[...document.querySelectorAll('button')].find((b) => b.textContent === '1 year')!.click();
 	await vi.waitFor(() => expect(urls('/api/load/daily')).toHaveLength(2));
 	const q = new URLSearchParams(urls('/api/load/daily')[1].split('?')[1]);
 	const ms = Date.parse(q.get('end')! + 'T00:00:00Z') - Date.parse(q.get('start')! + 'T00:00:00Z');
 	expect(ms / 86400000).toBe(365);
-	await vi.waitFor(() => expect(charts().map((c) => c.dataset.n)).toEqual(Array(4).fill('365')));
+	await vi.waitFor(() => expect(charts().map((c) => c.dataset.n)).toEqual(Array(1).fill('365')));
 	expect(urls('/api/load/weeks')).toHaveLength(1);
-});
-
-test('gaps in wellness reach the chart', async () => {
-	// spec: dashboard / Wellness trends / Gaps in wellness
-	routes['/api/load/daily'] = () => [day('2026-12-19', { hrv: null }), day('2026-12-20')];
-	render();
-	await vi.waitFor(() => expect(charts()).toHaveLength(4));
-	expect(charts().find((c) => c.dataset.label === 'HRV')!.dataset.values).toBe('[null,50]');
-});
-
-test('measure never recorded', async () => {
-	// spec: dashboard / Wellness trends / Measure never recorded
-	routes['/api/load/daily'] = () => [
-		day('2026-12-19', { sleep_s: null }),
-		day('2026-12-20', { sleep_s: null })
-	];
-	render();
-	await vi.waitFor(() => expect(text()).toContain('No data'));
-	expect(charts()).toHaveLength(3);
-	expect(charts().some((c) => c.dataset.label === 'Sleep')).toBe(false);
 });
 
 const week = (week_start: string, over: Record<string, unknown> = {}) => ({
 	week_start,
 	moving_time_s: 0,
+	distance_m: null,
 	load: 0,
 	sports: [],
 	...over
@@ -135,15 +115,16 @@ test('last week by default', async () => {
 	routes['/api/load/weeks'] = () => [
 		week('2026-12-14', {
 			moving_time_s: 3600,
+			distance_m: 10000,
 			load: 80,
-			sports: [{ sport_key: 'run', moving_time_s: 3600, load: 80 }]
+			sports: [{ sport_key: 'run', moving_time_s: 3600, distance_m: 10000, load: 80 }]
 		})
 	];
 	render();
 	await vi.waitFor(() => expect(weekCard().textContent).toContain('Last week'));
 	expect(urls('/api/load/weeks')).toEqual(['/api/load/weeks?until=2026-12-20&count=1']);
-	expect(text()).toContain('Total 1 h 0 min 80');
-	expect(text()).toContain('Run 1 h 0 min 80');
+	expect(text()).toContain('Total 1 h 0 min 10.0 km 80');
+	expect(text()).toContain('Run 1 h 0 min 10.0 km 80');
 	expect(document.querySelector('.cols, .legend')).toBeNull();
 });
 
@@ -190,7 +171,43 @@ test('week without training', async () => {
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Last week'));
 	expect(text()).toContain('No training');
-	expect(text()).toContain('Total 0 s 0');
+	expect(text()).toContain('Total 0 s – 0');
+});
+
+test('distance by sport', async () => {
+	// spec: dashboard / Week totals by sport / Distance by sport
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', {
+			distance_m: 67000,
+			sports: [
+				{ sport_key: 'run', moving_time_s: 600, distance_m: 22000, load: 1 },
+				{ sport_key: 'ride', moving_time_s: 600, distance_m: 45000, load: 1 }
+			]
+		})
+	];
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Total 0 s 67.0 km'));
+	expect(text()).toContain('Run 10 min 22.0 km');
+	expect(text()).toContain('Ride 10 min 45.0 km');
+});
+
+test('sport without distance', async () => {
+	// spec: dashboard / Week totals by sport / Sport without distance
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', {
+			sports: [{ sport_key: 'gym', moving_time_s: 600, distance_m: null, load: 5 }]
+		})
+	];
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Gym 10 min – 5'));
+});
+
+test('widgets keep phone order with the calendar after the week card', async () => {
+	// manual: dashboard / Dashboard widget layout (DOM order only, columns checked in 5.2)
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.widgets .left .week')).not.toBeNull());
+	expect(document.querySelector('.widgets')!.children[0].classList).toContain('left');
+	expect(document.querySelector('.widgets')!.children[1].classList).toContain('right');
 });
 
 const bySeg = () =>
@@ -282,32 +299,6 @@ test('form zone', async () => {
 	await vi.waitFor(() => expect(text()).toContain('Form -13 0 vs 7d Optimal'));
 });
 
-test('latest value shown', async () => {
-	// spec: dashboard / Latest wellness value / Latest value shown
-	routes['/api/load/daily'] = () => [
-		day('2026-12-18', { hrv: 62 }),
-		day('2026-12-19', { hrv: null }),
-		day('2026-12-20', { hrv: null })
-	];
-	render();
-	await vi.waitFor(() => expect(text()).toContain('HRV 62 ms'));
-	expect(text()).toContain('Sleep 8 h 0 min');
-});
-
-test('latest value follows the range', async () => {
-	// spec: dashboard / Latest wellness value / Latest value follows the range
-	routes['/api/load/daily'] = (url) => {
-		const n =
-			(Date.parse(url.match(/end=([\d-]+)/)![1]) - Date.parse(url.match(/start=([\d-]+)/)![1])) /
-			86400000;
-		return [day('2026-12-19', { hrv: n > 100 ? 70 : 62 })];
-	};
-	render();
-	await vi.waitFor(() => expect(text()).toContain('HRV 62 ms'));
-	clickRange('1 year');
-	await vi.waitFor(() => expect(text()).toContain('HRV 70 ms'));
-});
-
 test('no activities', async () => {
 	// spec: dashboard / Dashboard empty state / No activities
 	routes['/api/sync/status'] = () => ({ activity_count: 0 });
@@ -344,13 +335,13 @@ test('stale range response is dropped', async () => {
 	let calls = 0;
 	routes['/api/load/daily'] = (url) => (++calls === 2 ? slow.then(() => base(url)) : base(url));
 	render();
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('91')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 	clickRange('1 year'); // slow
 	clickRange('6 weeks'); // fast, newer
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('42')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('42')));
 	release();
 	await flush();
-	expect(sizes()).toEqual(Array(4).fill('42'));
+	expect(sizes()).toEqual(Array(1).fill('42'));
 });
 
 test('range change failure keeps data and buttons, then recovers', async () => {
@@ -362,17 +353,17 @@ test('range change failure keeps data and buttons, then recovers', async () => {
 		return base(url);
 	};
 	render();
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('91')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 	fail = true;
 	clickRange('1 year');
 	await vi.waitFor(() => expect(text()).toContain('Could not load this range.'));
 	expect(text()).not.toContain('Could not load the dashboard.');
 	expect(document.querySelectorAll('[aria-label=Range] button')).toHaveLength(3);
-	expect(sizes()).toEqual(Array(4).fill('91'));
+	expect(sizes()).toEqual(Array(1).fill('91'));
 	fail = false;
 	clickRange('6 weeks');
 	await vi.waitFor(() => expect(text()).not.toContain('Could not load this range.'));
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('42')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('42')));
 });
 
 test('stale range failure is ignored', async () => {
@@ -383,24 +374,24 @@ test('stale range failure is ignored', async () => {
 	let calls = 0;
 	routes['/api/load/daily'] = (url) => (++calls === 2 ? slow : base(url));
 	render();
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('91')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 	clickRange('1 year'); // slow, will fail
 	clickRange('6 weeks');
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('42')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('42')));
 	fail();
 	await flush();
 	expect(text()).not.toContain('Could not load this range.');
-	expect(sizes()).toEqual(Array(4).fill('42'));
+	expect(sizes()).toEqual(Array(1).fill('42'));
 });
 
 test('pick a chart range', async () => {
 	// spec: app-shell / Shared single-choice toggle / Pick a chart range
 	render();
-	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	await vi.waitFor(() => expect(charts()).toHaveLength(1));
 	clickRange('1 year');
 	const on = () => [...document.querySelectorAll('[aria-pressed=true]')].map((b) => b.textContent);
 	await vi.waitFor(() => expect(on()).toEqual(['1 year']));
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(4).fill('365')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('365')));
 });
 
 test('range error is an alert', async () => {
@@ -412,7 +403,7 @@ test('range error is an alert', async () => {
 	};
 	let fail = false;
 	render();
-	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	await vi.waitFor(() => expect(charts()).toHaveLength(1));
 	fail = true;
 	clickRange('1 year');
 	await vi.waitFor(() =>
@@ -431,7 +422,7 @@ const twoDays = (a: Record<string, unknown>, b: Record<string, unknown>) => {
 test('toggle in the header', async () => {
 	// spec: dashboard / Page-wide range toggle / Toggle in the header
 	render();
-	await vi.waitFor(() => expect(charts()).toHaveLength(4));
+	await vi.waitFor(() => expect(charts()).toHaveLength(1));
 	const header = document.querySelector('header')!;
 	expect(header.querySelector('h1')?.textContent).toBe('Dashboard');
 	expect(header.textContent).toContain('1 year');
@@ -457,13 +448,6 @@ test('form moves deeper into high risk', async () => {
 	twoDays({ tsb: -32 }, { tsb: -38 });
 	render();
 	await vi.waitFor(() => expect(changeColor('Form')).toBe('var(--danger)'));
-});
-
-test('one card per metric', async () => {
-	// one card per METRICS entry (design D5)
-	render();
-	await vi.waitFor(() => expect(charts()).toHaveLength(4));
-	expect(document.querySelectorAll('.wellness > section')).toHaveLength(METRICS.length);
 });
 
 test('first week load fails and the picker retries', async () => {

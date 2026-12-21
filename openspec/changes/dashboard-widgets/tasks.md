@@ -6,9 +6,9 @@
 
 ## 2. Dashboard without wellness, new layout and week distance (spec: dashboard / Dashboard widget layout, Week totals by sport, Fitness chart, Page-wide range toggle, Animated range change, Dashboard empty state)
 
-- [ ] 2.1 Remove the wellness cards from `+page.svelte` and move the wellness page tests to a direct `MetricCard` component test without `spec:` tags (design D2). Update the Change range, Dates without time, Range grows zooms out, Range shrinks zooms in, Reduced motion and No activities tests to the fitness chart only. Verify with the frontend gates
-- [ ] 2.2 Add `distance_m` to `LoadWeek` types and show time, distance and load columns per sport and in total, with "–" for null (design D4). Write tests first: Distance by sport, Sport without distance. Last week by default and Week without training stay green. Verify with vitest
-- [ ] 2.3 Add the `.widgets` two-column grid with the left column (Last activity slot, week card) and the right column (calendar slot), one column below 768 px (design D1). Verify with a page test that checks the DOM order Last activity, week card, calendar. Desktop widget columns, Phone viewport and Desktop tile column are `manual: dashboard / Dashboard widget layout / <scenario>`, checked in 5.2
+- [x] 2.1 Remove the wellness cards from `+page.svelte` and move the wellness page tests to a direct `MetricCard` component test without `spec:` tags (design D2). Update the Change range, Dates without time, Range grows zooms out, Range shrinks zooms in, Reduced motion and No activities tests to the fitness chart only. Verify with the frontend gates
+- [x] 2.2 Add `distance_m` to `LoadWeek` types and show time, distance and load columns per sport and in total, with "–" for null (design D4). Write tests first: Distance by sport, Sport without distance. Last week by default and Week without training stay green. Verify with vitest
+- [x] 2.3 Add the `.widgets` two-column grid with the left column (Last activity slot, week card) and the right column (calendar slot), one column below 768 px (design D1). Verify with a page test that checks the DOM order Last activity, week card, calendar. Desktop widget columns, Phone viewport and Desktop tile column are `manual: dashboard / Dashboard widget layout / <scenario>`, checked in 5.2
 
 ## 3. Last activity card (spec: dashboard / Last activity card)
 

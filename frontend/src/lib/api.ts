@@ -191,7 +191,8 @@ export type LoadWeek = {
 	week_start: string;
 	moving_time_s: number;
 	load: number;
-	sports: { sport_key: string; moving_time_s: number; load: number }[];
+	distance_m: number | null;
+	sports: { sport_key: string; moving_time_s: number; distance_m: number | null; load: number }[];
 };
 
 export const getLoadDaily = async (start: string, end: string): Promise<LoadDay[]> =>

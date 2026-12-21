@@ -15,9 +15,15 @@
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import WeekPicker from '#lib/ui/WeekPicker.svelte';
-	import MetricCard from '#lib/MetricCard.svelte';
-	import { METRICS } from '#lib/metrics.js';
-	import { addDays, formatDuration, isoDate, mondayOf, sundayOf, weekLabel } from '#lib/locale.js';
+	import {
+		addDays,
+		formatDistance,
+		formatDuration,
+		isoDate,
+		mondayOf,
+		sundayOf,
+		weekLabel
+	} from '#lib/locale.js';
 	import {
 		familyLoads,
 		familyOf as familyOfKey,
@@ -47,6 +53,7 @@
 	let sports = $state<Sport[]>([]);
 	let ready = $state(false);
 
+	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
 	const sportName = (key: string) => sports.find((s) => s.key === key)?.name ?? key;
 	const today = $derived(days.at(-1));
 	const familyOf = (key: string) => familyOfKey(key, sports);
@@ -168,44 +175,47 @@
 		<div class="card"><FitnessChart {days} /></div>
 	</div>
 
-	<div class="wellness">
-		{#each METRICS as m (m.label)}
-			<MetricCard {days} metric={m} />
-		{/each}
-	</div>
-
-	<section class="card week">
-		<div class="row head">
-			<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>
-			<span class="picker">
-				<WeekPicker bind:value={() => weekStart, (m) => void pickWeek(m)} {current} />
-			</span>
-		</div>
-		{#if weekFailed}<Message kind="error">Could not load this week</Message>{/if}
-		{#if week}
-			<div class="row totals">
-				<span>Total</span>
-				<span><Num value={formatDuration(week.moving_time_s)} /></span>
-				<span><Num value={String(Math.round(week.load))} /></span>
-			</div>
-			<div class="stack" aria-hidden="true">
-				{#each familyLoads(week, sports) as f (f.family)}
-					<span style:width="{f.pct}%" style:background="var(--sport-{f.family})"></span>
-				{/each}
-			</div>
-			{#each week.sports as s (s.sport_key)}
-				<div class="row sport">
-					<span>
-						<i style:background="var(--sport-{familyOf(s.sport_key)})"></i>{sportName(s.sport_key)}
+	<div class="widgets">
+		<div class="left">
+			<section class="card week">
+				<div class="row head">
+					<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>
+					<span class="picker">
+						<WeekPicker bind:value={() => weekStart, (m) => void pickWeek(m)} {current} />
 					</span>
-					<span><Num value={formatDuration(s.moving_time_s)} /></span>
-					<span><Num value={String(Math.round(s.load))} /></span>
 				</div>
-			{:else}
-				<p class="none">No training</p>
-			{/each}
-		{/if}
-	</section>
+				{#if weekFailed}<Message kind="error">Could not load this week</Message>{/if}
+				{#if week}
+					<div class="row totals">
+						<span>Total</span>
+						<span><Num value={formatDuration(week.moving_time_s)} /></span>
+						<span><Num value={dist(week.distance_m)} /></span>
+						<span><Num value={String(Math.round(week.load))} /></span>
+					</div>
+					<div class="stack" aria-hidden="true">
+						{#each familyLoads(week, sports) as f (f.family)}
+							<span style:width="{f.pct}%" style:background="var(--sport-{f.family})"></span>
+						{/each}
+					</div>
+					{#each week.sports as s (s.sport_key)}
+						<div class="row sport">
+							<span>
+								<i style:background="var(--sport-{familyOf(s.sport_key)})"></i>{sportName(
+									s.sport_key
+								)}
+							</span>
+							<span><Num value={formatDuration(s.moving_time_s)} /></span>
+							<span><Num value={dist(s.distance_m)} /></span>
+							<span><Num value={String(Math.round(s.load))} /></span>
+						</div>
+					{:else}
+						<p class="none">No training</p>
+					{/each}
+				{/if}
+			</section>
+		</div>
+		<div class="right"></div>
+	</div>
 {/if}
 
 <style>
@@ -252,10 +262,11 @@
 		margin: 0;
 		font-size: var(--text-xl);
 	}
-	.wellness {
+	.widgets,
+	.left {
 		display: grid;
 		gap: var(--space-3);
-		margin-bottom: var(--space-3);
+		align-content: start;
 	}
 	@media (min-width: 768px) {
 		.overview {
@@ -264,8 +275,8 @@
 		.tiles {
 			grid-template-columns: 1fr;
 		}
-		.wellness {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
+		.widgets {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 	i {
@@ -287,7 +298,7 @@
 	}
 	.row {
 		display: grid;
-		grid-template-columns: 1fr 6rem 3rem;
+		grid-template-columns: 1fr 6rem 5rem 3rem;
 		gap: var(--space-2);
 	}
 	.row span:nth-child(n + 2) {
