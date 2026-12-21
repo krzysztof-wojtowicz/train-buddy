@@ -29,9 +29,11 @@ export const cursor = (extra: uPlot.Cursor = {}): uPlot.Cursor => ({
 		size: 10,
 		width: 0,
 		fill: (u, i) => {
+			// uPlot normalizes series stroke and fill to functions, so resolve both.
 			const s = u.series[i];
-			if (s.fill) return 'transparent';
-			return typeof s.stroke === 'function' ? s.stroke(u, i) : (s.stroke as string);
+			const f = typeof s.fill === 'function' ? s.fill(u, i) : s.fill;
+			if (f) return 'transparent';
+			return (typeof s.stroke === 'function' ? s.stroke(u, i) : s.stroke) as string;
 		}
 	},
 	...extra

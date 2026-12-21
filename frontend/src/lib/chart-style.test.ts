@@ -47,7 +47,11 @@ test('spec: Hover - tokens.css styles the vertical cursor line', () => {
 test('spec: Hover - dot color resolves a function stroke, and bar series get no visible dot', () => {
 	const fill = cursor().points!.fill as (u: uPlot, i: number) => string;
 	const u = {
-		series: [{}, { stroke: () => '#0f0' }, { stroke: '#00f', fill: '#00f' }]
+		series: [
+			{},
+			{ stroke: () => '#0f0', fill: () => null },
+			{ stroke: () => '#00f', fill: () => '#00f' }
+		]
 	} as unknown as uPlot;
 	expect(fill(u, 1)).toBe('#0f0');
 	expect(fill(u, 2)).toBe('transparent');

@@ -28,7 +28,7 @@
 
 ## 6. Integration check
 
-- [ ] 6.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
+- [x] 6.1 Run all backend and frontend gates and `npm run build`. Verify with the command output
 - [ ] 6.2 Visual check in a browser on real data, at desktop width and at 390 px: Phone viewport, Desktop tile column, Desktop wellness row, Marker slides (range, feel and RPE toggles), range change animation feel, filled hover dots on dashboard and activity charts, dates without time at all three ranges, the week picker by mouse and keyboard, and HRV and sleep charts filled after the first sync with the refresh. Verify by listing each manual scenario as checked in the group report
 
 ## Workflow follow-up
