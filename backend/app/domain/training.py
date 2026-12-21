@@ -149,6 +149,7 @@ class SyncState(Base):
     last_error: Mapped[str | None]
     last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     auth_failed: Mapped[bool] = mapped_column(default=False)
+    wellness_refreshed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 # Stream codec (design D4): little-endian arrays, float64 for position, float32 otherwise, zlib.

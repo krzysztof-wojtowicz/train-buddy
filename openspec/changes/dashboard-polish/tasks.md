@@ -2,8 +2,8 @@
 
 ## 1. Wellness history refresh (spec: intervals-sync / Daily wellness history refresh)
 
-- [ ] 1.1 Add the nullable `SyncState.wellness_refreshed_at` column with an Alembic migration (design D7). Verify that `uv run pytest -q` passes, including the existing migration and schema tests, and that a fresh database has the column
-- [ ] 1.2 Implement `SyncService.refresh_wellness()` and call it from `run()` after `fetch_pending` (design D7). Write the tests first in `tests/unit/test_sync_service.py` with recorded wellness fixtures and an injected clock: Late wellness upload is picked up, At most once a day, Not before backfill, Failed refresh is retried. Verify with the backend gates
+- [x] 1.1 Add the nullable `SyncState.wellness_refreshed_at` column with an Alembic migration (design D7). Verify that `uv run pytest -q` passes, including the existing migration and schema tests, and that a fresh database has the column
+- [x] 1.2 Implement `SyncService.refresh_wellness()` and call it from `run()` after `fetch_pending` (design D7). Write the tests first in `tests/unit/test_sync_service.py` with recorded wellness fixtures and an injected clock: Late wellness upload is picked up, At most once a day, Not before backfill, Failed refresh is retried. Verify with the backend gates
 
 ## 2. Shared chart look (spec: app-shell / Chart style; dashboard / Fitness chart, Animated range change)
 
