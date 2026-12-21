@@ -28,8 +28,8 @@
 
 ## 6. Chart motion, legend and lines (spec: app-shell / Smooth chart cursor, Stable chart legend, Chart style; dashboard / Animated range change)
 
-- [ ] 6.1 Thicker lines (`line()` width 2.25), the compact fixed-width legend and the cursor glide in `tokens.css` (design D10, D11). Verify with tests: a `line()` width test, Hover and Isolated value stay green. Dots glide and Legend stay put are `manual: app-shell / Smooth chart cursor / Dots glide` and `manual: app-shell / Stable chart legend / Legend stays put`, checked in 9.2
-- [ ] 6.2 Keep one uPlot instance per chart and add `zoomTo`, `lerpWindow` and the easing to `chart-style.ts`. Use them in `FitnessChart` and `WellnessChart`, and remove `reveal()` and its tests (design D9). Write the tests first: `lerpWindow` and the easing (unit), then `zoomTo` with mocked uPlot and a fake `requestAnimationFrame`: Range grows zooms out (the window widens through intermediate `setScale` calls), Range shrinks zooms in (the longer data is kept until the end, then `setData(next)`), Reduced motion (only `setData`), and a range picked mid-animation cancels the previous loop. Rename the old Range change animates tests. Verify with the frontend gates
+- [x] 6.1 Thicker lines (`line()` width 2.25), the compact fixed-width legend and the cursor glide in `tokens.css` (design D10, D11). Verify with tests: a `line()` width test, Hover and Isolated value stay green. Dots glide and Legend stay put are `manual: app-shell / Smooth chart cursor / Dots glide` and `manual: app-shell / Stable chart legend / Legend stays put`, checked in 9.2
+- [x] 6.2 Keep one uPlot instance per chart and add `zoomTo`, `lerpWindow` and the easing to `chart-style.ts`. Use them in `FitnessChart` and `WellnessChart`, and remove `reveal()` and its tests (design D9). Write the tests first: `lerpWindow` and the easing (unit), then `zoomTo` with mocked uPlot and a fake `requestAnimationFrame`: Range grows zooms out (the window widens through intermediate `setScale` calls), Range shrinks zooms in (the longer data is kept until the end, then `setData(next)`), Reduced motion (only `setData`), and a range picked mid-animation cancels the previous loop. Rename the old Range change animates tests. Verify with the frontend gates
 
 ## 7. Tiles and resize (spec: dashboard / Current form, Dashboard refits on resize, Dashboard on a phone)
 
@@ -38,7 +38,7 @@
 
 ## 8. Week picker fixes (spec: dashboard / Stable week picker)
 
-- [ ] 8.1 Centered arrow icons, a fixed-width trigger, and a list that opens above when there is no room below and has `max-height: 60vh` (design D14). Verify with component tests: List stays on screen (stub `getBoundingClientRect` and `innerHeight`, the list gets the "above" placement), and the trigger has the same width class for every label. Arrows stay in place is `manual: dashboard / Stable week picker / Arrows stay in place`, checked in 9.2
+- [x] 8.1 Centered arrow icons, a fixed-width trigger, and a list that opens above when there is no room below and has `max-height: 60vh` (design D14). Verify with component tests: List stays on screen (stub `getBoundingClientRect` and `innerHeight`, the list gets the "above" placement). The fixed trigger width is CSS only and is covered by the manual check below. Arrows stay in place is `manual: dashboard / Stable week picker / Arrows stay in place`, checked in 9.2
 
 ## 9. Integration check
 

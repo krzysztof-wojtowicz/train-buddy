@@ -15,7 +15,7 @@ export const axis = (extra: uPlot.Axis = {}): uPlot.Axis => ({
 // Smoothed line without point markers; wellness re-enables points for isolated values.
 export const line = (color: string, extra: uPlot.Series = {}): uPlot.Series => ({
 	stroke: color,
-	width: 1.8,
+	width: 2.25,
 	paths: uPlot.paths.spline!(),
 	points: { show: false },
 	...extra
@@ -71,14 +71,42 @@ export const dateSeries = (): uPlot.Series => {
 	};
 };
 
-// Short fade and slide after a chart is built; skipped under reduced motion (design D3).
-export const reveal = (el: HTMLElement) => {
-	if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-	el.animate(
-		[
-			{ opacity: 0, transform: 'translateY(4px)' },
-			{ opacity: 1, transform: 'none' }
-		],
-		{ duration: 180, easing: 'ease-out' }
-	);
+export const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+export const lerpWindow = (
+	from: [number, number],
+	to: [number, number],
+	t: number
+): [number, number] => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+
+const frames = new WeakMap<uPlot, number>();
+
+// Zoom the x scale from the current window to the new data's window (design D9). Both sets end today, so the longer one holds the shorter.
+export const zoomTo = (u: uPlot, next: uPlot.AlignedData) => {
+	const cancel = () => cancelAnimationFrame(frames.get(u) ?? 0);
+	cancel();
+	const { min, max } = u.scales.x;
+	const nx = next[0];
+	if (
+		min == null ||
+		max == null ||
+		!nx.length ||
+		matchMedia('(prefers-reduced-motion: reduce)').matches
+	) {
+		u.setData(next);
+		return cancel;
+	}
+	if (nx.length > u.data[0].length) u.setData(next, false);
+	const from: [number, number] = [min, max];
+	const to: [number, number] = [nx[0], nx[nx.length - 1]];
+	let start: number | undefined;
+	const step = (ts: number) => {
+		start ??= ts;
+		const t = Math.min(1, (ts - start) / 350);
+		const [a, b] = lerpWindow(from, to, ease(t));
+		u.setScale('x', { min: a, max: b });
+		if (t < 1) frames.set(u, requestAnimationFrame(step));
+		else u.setData(next);
+	};
+	frames.set(u, requestAnimationFrame(step));
+	return cancel;
 };

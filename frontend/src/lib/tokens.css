@@ -115,3 +115,49 @@ textarea {
 	border-right-color: var(--muted) !important;
 	border-right-style: solid !important;
 }
+
+/* Cursor glide (design D10): only while hovering, so the dots do not slide away on leave. */
+@media (prefers-reduced-motion: no-preference) {
+	.u-over:hover .u-cursor-x,
+	.u-over:hover .u-cursor-pt {
+		transition: transform 70ms ease-out;
+	}
+}
+
+/* Compact, stable legend (design D11): fixed-width values so entries never shift. */
+.u-legend {
+	font-size: var(--text-sm);
+}
+.u-legend.u-inline tr {
+	margin: 0 var(--space-3);
+}
+.u-legend .u-series > * {
+	padding: 2px;
+}
+.u-legend .u-marker {
+	width: 0;
+	height: 0;
+	border-radius: 50%;
+	border-width: 4px !important;
+	border-style: solid;
+	background: none !important;
+}
+.u-legend th {
+	font-weight: 400;
+	color: var(--muted);
+}
+.u-legend.u-inline.u-live th::after {
+	content: none;
+}
+.u-legend .u-value {
+	min-width: 6ch;
+	text-align: right;
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+.u-legend .u-series:first-child th {
+	display: none;
+}
+.u-legend .u-series:first-child .u-value {
+	min-width: 15ch;
+}

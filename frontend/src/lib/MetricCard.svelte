@@ -18,12 +18,7 @@
 		<p class="latest">
 			<Num value={metric.format ? metric.format(latest) : `${Math.round(latest)} ${metric.unit}`} />
 		</p>
-		<WellnessChart
-			dates={days.map((d) => d.date)}
-			{values}
-			label={metric.label}
-			unit={metric.unit}
-		/>
+		<WellnessChart dates={days.map((d) => d.date)} {values} label={metric.label} />
 	{/if}
 </section>
 

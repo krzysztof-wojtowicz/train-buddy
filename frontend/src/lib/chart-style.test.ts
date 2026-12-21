@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import uPlot from 'uplot';
 import { isolated } from './chart-scales';
-import { axis, cursor, dateAxis, dateSeries, line, reveal } from './chart-style';
+import { axis, cursor, dateAxis, dateSeries, line, ease, lerpWindow, zoomTo } from './chart-style';
 
 vi.stubGlobal('document', { documentElement: {} });
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => ' x ' }));
@@ -76,13 +76,96 @@ test('spec: Dates without time - hover shows the day only', () => {
 	expect(v({} as uPlot, Date.parse('2026-12-14T12:00:00Z') / 1000)).toBe('Mon 14 Dec 2026');
 });
 
-test('spec: Range change animates / Reduced motion', () => {
-	const animate = vi.fn();
-	const el = { animate } as unknown as HTMLElement;
-	vi.stubGlobal('matchMedia', () => ({ matches: false }));
-	reveal(el);
-	expect(animate).toHaveBeenCalledOnce();
-	vi.stubGlobal('matchMedia', () => ({ matches: true }));
-	reveal(el);
-	expect(animate).toHaveBeenCalledOnce();
+test('lines are 2.25 wide', () => {
+	expect(line('#f00').width).toBe(2.25);
+});
+
+test('lerpWindow and ease interpolate from start to end', () => {
+	expect(lerpWindow([0, 10], [10, 30], 0.5)).toEqual([5, 20]);
+	expect([ease(0), ease(0.5), ease(1)]).toEqual([0, 0.5, 1]);
+	expect(ease(0.25)).toBeLessThan(0.25);
+});
+
+const setup = (reduced: boolean, min: number, max: number, len: number) => {
+	let frame = 0;
+	const q = new Map<number, FrameRequestCallback>();
+	vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+	vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (q.set(++frame, cb), frame));
+	vi.stubGlobal('cancelAnimationFrame', (id: number) => q.delete(id));
+	const setData = vi.fn();
+	const u = {
+		scales: { x: { min, max } },
+		data: [Array(len).fill(0)],
+		setData,
+		setScale: vi.fn((_k: string, r: { min: number; max: number }) => (u.scales.x = r))
+	};
+	const run = (ts: number) => {
+		const cbs = [...q.values()];
+		q.clear();
+		cbs.forEach((cb) => cb(ts));
+	};
+	return { u: u as unknown as uPlot, x: () => u.scales.x, setData, setScale: u.setScale, run, q };
+};
+const days = (n: number) =>
+	[Array.from({ length: n }, (_, i) => 1000 + i * 10)] as uPlot.AlignedData;
+
+test('spec: dashboard / Animated range change / Range grows zooms out', () => {
+	const { u, x, setData, run } = setup(false, 1900, 2000, 11);
+	zoomTo(u, days(31));
+	expect(setData).toHaveBeenCalledWith(expect.anything(), false);
+	run(0);
+	run(175);
+	const mid = x();
+	expect(mid.min).toBeGreaterThan(1000);
+	expect(mid.min).toBeLessThan(1900);
+	run(350);
+	expect(x()).toEqual({ min: 1000, max: 1300 });
+});
+
+test('spec: dashboard / Animated range change / Range shrinks zooms in', () => {
+	const { u, x, setData, run } = setup(false, 1000, 1300, 31);
+	zoomTo(u, days(11));
+	expect(setData).not.toHaveBeenCalled();
+	run(0);
+	run(350);
+	expect(setData).toHaveBeenCalledOnce();
+	expect(x()).toEqual({ min: 1000, max: 1100 });
+});
+
+test('spec: dashboard / Animated range change / Reduced motion', () => {
+	const { u, q, setData, setScale } = setup(true, 1000, 1300, 31);
+	zoomTo(u, days(11));
+	expect(setData).toHaveBeenCalledOnce();
+	expect(setScale).not.toHaveBeenCalled();
+	expect(q.size).toBe(0);
+});
+
+test('a range picked mid-animation cancels the previous loop', () => {
+	const { u, x, setData, run, q } = setup(false, 1000, 1300, 31);
+	zoomTo(u, days(11));
+	zoomTo(u, days(21));
+	expect(q.size).toBe(1);
+	run(0);
+	run(350);
+	expect(setData).toHaveBeenCalledOnce();
+	expect(x()).toEqual({ min: 1000, max: 1200 });
+});
+
+test.each([
+	['empty next data', 1000, 1300, [[]] as uPlot.AlignedData],
+	['unset scale', undefined as unknown as number, undefined as unknown as number, days(11)]
+])('zoomTo sets data without animating on %s', (_n, min, max, next) => {
+	const { u, q, setData, setScale } = setup(false, min, max, 31);
+	zoomTo(u, next);
+	expect(setData).toHaveBeenCalledOnce();
+	expect(setScale).not.toHaveBeenCalled();
+	expect(q.size).toBe(0);
+});
+
+test('cursor glide and legend css rules', () => {
+	const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
+	expect(css).toMatch(
+		/prefers-reduced-motion:\s*no-preference\)\s*{[^@]*\.u-cursor-pt[^}]*transition:\s*transform/
+	);
+	expect(css).toMatch(/\.u-legend \.u-value\s*{[^}]*min-width:\s*\d+ch/);
 });
