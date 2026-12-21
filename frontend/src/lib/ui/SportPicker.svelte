@@ -99,7 +99,12 @@
 		{#if current}{@render label(current)}{:else}<span>Sport</span>{/if}
 	</button>
 	{#if open}
-		<ul role="listbox" aria-label="Sport" class:above>
+		<ul
+			role="listbox"
+			aria-label="Sport"
+			class:above
+			onfocusout={(e) => root.contains(e.relatedTarget as Node | null) || close(false)}
+		>
 			{#each rows as r (r.kind + r.key)}
 				{#if selectable(r)}
 					<li

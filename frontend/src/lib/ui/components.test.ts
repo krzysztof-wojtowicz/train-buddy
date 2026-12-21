@@ -55,10 +55,16 @@ test('Tile of a run', () => {
 	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
 	expect(a.querySelector('[data-sport-icon=run]')).not.toBeNull();
 	const t = a.textContent.replaceAll(' ', ' ');
-	expect(t).toMatch(/Morning Run.*20 Dec 2026.*52 min.*10\.2 km.*64/);
+	expect(t).toMatch(/Morning Run.*20 Dec 2026.*52 min.*10\.2 km.*64 HR/);
 	const line = a.querySelector('polyline')!;
 	expect(line.getAttribute('points')).toBe('0,32 48,10 96,32');
 	expect(line.getAttribute('stroke')).toBe('var(--sport-run)');
+});
+
+test('Tile shows no load when the method is none', () => {
+	// spec: training-load / No load shown
+	render(ActivityTile, { activity: { ...run, load: 0, load_method: 'none' }, family: 'run' });
+	expect(document.querySelector('a')!.textContent).not.toMatch(/HR|load|\b0\b/i);
 });
 
 test('Tile without track', () => {
@@ -181,6 +187,18 @@ test('SportPicker keyboard: open, arrows, Enter, Escape', async () => {
 	expect(p.value).toEqual({ kind: 'sport', key: 'ride' });
 });
 
+test('SportPicker closes when focus leaves the list', async () => {
+	// spec: activity-log / Sport filter picker (keyboard)
+	sportPicker(null);
+	click(trigger());
+	await vi.waitFor(() => expect(document.activeElement).toBe(opts()[0]));
+	opts()[0].dispatchEvent(
+		new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body })
+	);
+	flushSync();
+	expect(document.querySelector('[role=listbox]')).toBeNull();
+});
+
 test('SportPicker opens above near the bottom edge', async () => {
 	// spec: activity-log / Sport filter picker (list stays on screen)
 	vi.stubGlobal('innerHeight', 700);
@@ -231,6 +249,19 @@ test('a second click before the start swaps the days', () => {
 	click(day('2026-12-15'));
 	click(day('2026-12-02'));
 	expect([p.from, p.to]).toEqual(['2026-12-02', '2026-12-15']);
+});
+
+test('DateRangePicker focuses the popup so Escape closes it', async () => {
+	// spec: activity-log / Date range and name filters on screen (keyboard)
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('.pop')));
+	press(document.activeElement!, 'Escape');
+	expect(document.querySelector('.pop')).toBeNull();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
+	press(document.querySelector('.trigger')!, 'Escape');
+	expect(document.querySelector('.pop')).toBeNull();
 });
 
 test('Clear empties the range', () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { ActivitySummary } from '#lib/api.js';
+	import { LOAD_LABELS, type ActivitySummary } from '#lib/api.js';
 	import { formatDistance, formatDuration, formatLocalDate } from '#lib/locale.js';
 	import SportIcon from './SportIcon.svelte';
 	import Num from './Num.svelte';
@@ -28,7 +28,12 @@
 			{#if activity.distance_m !== null}
 				<span><Num value={formatDistance(activity.distance_m)} /></span>
 			{/if}
-			<span><Num value={String(Math.round(activity.load))} /> <small>load</small></span>
+			{#if activity.load_method !== 'none'}
+				<span>
+					<Num value={String(Math.round(activity.load))} />
+					<small>{LOAD_LABELS[activity.load_method]}</small>
+				</span>
+			{/if}
 		</span>
 	</div>
 	{#if activity.track}

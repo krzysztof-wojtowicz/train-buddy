@@ -32,7 +32,7 @@
 
 ## 5. Activities screen (spec: activity-log / Activities screen, Activity tiles, Sport filter picker, Date range and name filters on screen, Filters kept in the URL; training-load / Training load on the activity screens)
 
-- [ ] 5.1 Rewrite `routes/activities/+page.svelte`: filter bar (search debounced 250 ms, `DateRangePicker`, `SportPicker` with families and all), tile list, URL state, pagination reset with a stale-response guard (design D11). Write tests first: Browse the list, Load more, Filter on screen, Missing feedback marked (no marker), No activities, No match (with Clear filters), Pick a sport, Pick a family, Back to all, Pick a date range, Clear the range, Search by name, Reload keeps filters, Load shown in the list, No load shown. Verify with the frontend gates
+- [x] 5.1 Rewrite `routes/activities/+page.svelte`: filter bar (search debounced 250 ms, `DateRangePicker`, `SportPicker` with families and all), tile list, URL state, pagination reset with a stale-response guard (design D11). Write tests first: Browse the list, Load more, Filter on screen, Missing feedback marked (no marker), No activities, No match (with Clear filters), Pick a sport, Pick a family, Back to all, Pick a date range, Clear the range, Search by name, Reload keeps filters, Load shown in the list, No load shown. Verify with the frontend gates
 
 ## 6. Detail screen: header, summary, feedback, edit, map (spec: activity-log / Activity detail screen, Map of the track, Edit mode on the detail screen, Change the sport of one activity, Delete on the detail screen, Training load on the activity screens; activity-feedback / Feedback form on the detail screen)
 

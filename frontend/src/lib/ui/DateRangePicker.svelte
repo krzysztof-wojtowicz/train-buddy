@@ -35,7 +35,9 @@
 		open = true;
 		if (from) month = monthStart(from);
 		await tick();
-		const pop = root.querySelector('.pop')?.getBoundingClientRect().height ?? 0;
+		const el = root.querySelector<HTMLElement>('.pop');
+		el?.focus();
+		const pop = el?.getBoundingClientRect().height ?? 0;
 		// 8 mirrors --space-2
 		above = innerHeight - trigger.getBoundingClientRect().bottom < pop + 8;
 	}
@@ -73,6 +75,7 @@
 		aria-haspopup="dialog"
 		aria-expanded={open}
 		onclick={() => (open ? close(false) : void show())}
+		onkeydown={(e) => e.key === 'Escape' && close(false)}
 	>
 		{label}
 	</button>
