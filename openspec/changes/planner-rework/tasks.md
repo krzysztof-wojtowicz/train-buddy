@@ -31,4 +31,4 @@
 
 ## 5. Integration check
 
-- [ ] 5.1 Full gates from CLAUDE.md for backend and frontend, plus `grep -rn "spec: planner\|spec: training-plan\|spec: app-shell" backend/tests frontend/src` covering every scenario of this change's specs, except the `manual` ones listed in 4.5. Then a manual run in the dev stack: add, edit, move, read-only past and delete flows, and Push on a week with sync configured
+- [x] 5.1 Full gates from CLAUDE.md for backend and frontend, plus `grep -rn "spec: planner\|spec: training-plan\|spec: app-shell" backend/tests frontend/src` covering every scenario of this change's specs, except the `manual` ones listed in 4.5. Then a manual run in the dev stack: add, edit, move, read-only past and delete flows, and Push on a week with sync configured
