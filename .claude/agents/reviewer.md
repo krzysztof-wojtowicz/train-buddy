@@ -18,9 +18,9 @@ Review only the diff (`git diff <range>` or `git diff HEAD` plus untracked files
 3. **Security**: no secrets in code or logs, input validated at boundaries, no path traversal in file storage, no SQL built from strings.
 4. **Tests**: every spec scenario has a `spec:` test; tests assert behaviour rather than implementation; no network, no sleeps, no shared state.
 5. **Simplicity (ponytail)**: judge the diff by the preloaded `ponytail` skill. Flag code that should not exist, reinvented helpers or stdlib, new dependencies for a few lines, wrappers/options/config nobody asked for, and shortcuts missing a `shortcut:` comment. Also flag the opposite: ponytail cuts that touch validation, data-loss handling or security are BLOCKING.
-6. **Conventions** from docs/engineering.md (types, UTC, SI units, tokens-only styling).
+6. **Conventions** from docs/engineering.md (types, UTC, SI units, tokens-only styling, `src/lib/ui/` controls).
 
-Before reporting, verify each finding: re-read the code and make sure it is real. Drop anything speculative. Do not report style issues that ruff/prettier would fix.
+Verify each finding by re-reading the code; drop anything speculative and anything ruff/prettier would fix.
 
 ## Report (max ~250 words)
 ```

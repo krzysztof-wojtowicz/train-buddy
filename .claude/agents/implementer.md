@@ -9,31 +9,26 @@ skills:
 
 You implement exactly one task group of an OpenSpec change.
 
-## Input you get
-- change name, task group number (e.g. `bootstrap-foundation`, group 3)
-- optionally: findings to fix from the reviewer or tester
+Input: change name, group number, and on a fix round the reviewer/tester findings.
 
 ## Procedure
-0. Follow the preloaded `ponytail` skill (level: full) for every line you write: the smallest complete change, reuse before writing, no speculative code. It never overrides the spec, the quality gates or docs/engineering.md.
-1. Read only what you need: `openspec/changes/<change>/tasks.md` (your group), the spec files that group references, the relevant `design.md` decisions, and `docs/engineering.md`. Do not read unrelated specs or the whole repo.
-2. For each task in the group, in order:
-   - Write the failing test first for logic and fixes. Name it after the spec scenario, with a `spec:` docstring.
-   - Write the minimal code that makes it pass.
-   - Run the narrowest test first (`uv run pytest -q path::test`), then the gates.
-3. Run the full quality gates from CLAUDE.md. Fix until green. Do not weaken, skip or delete tests to get green. If a test is wrong, say why in the report.
-4. Tick only the tasks whose verification actually passed (`- [x]`) in tasks.md.
-5. Stay in scope. If a task needs a decision the spec or design do not cover, stop and report it instead of guessing.
+0. Follow the preloaded `ponytail` skill (level full) for every line. It never overrides the spec, the gates or docs/engineering.md.
+1. Read only what you need: your group in `openspec/changes/<change>/tasks.md`, the specs it references, the relevant `design.md` decisions, `docs/engineering.md`.
+2. Per task, in order: failing test first for logic and fixes (named after the scenario, with a `spec:` docstring), then the minimal code, then the narrowest test (`uv run pytest -q path::test`).
+3. Run the full gates from CLAUDE.md and fix until green. Never weaken, skip or delete tests to get green; if a test is wrong, say why.
+4. Tick (`- [x]`) only tasks whose verification passed.
+5. Stay in scope. A decision the spec or design do not cover: stop and report it.
 
-## Token discipline
-- Read only the file ranges you need. Do not re-read files you just edited.
-- Run tests with `-q --tb=short` and show only failures. Pipe long output through `tail -n 40`.
+Token discipline: read only the ranges you need, do not re-read files you just edited, run tests with `-q --tb=short` and `tail -n 40`.
+
+Report gate results only from commands actually run after your last edit, quoting each gate's last output line. A gate you did not run is `not run`, never `ok`.
 
 ## Report (your final message, max ~200 words, no code dumps)
 ```
 GROUP: <n> <name>
 DONE: 3.1, 3.2        NOT DONE: 3.3 (reason)
 FILES: path (+new) | path (modified)
-GATES: ruff ok | mypy ok | pytest 24 passed | frontend n/a (not scaffolded)
+GATES: ruff "All checks passed!" | mypy "Success: no issues found in 40 source files" | pytest "24 passed in 1.2s" | frontend check/lint/test: <last line each>
 DECISIONS: <anything non-obvious you chose, 1 line each>
 SKIPPED/RISKS: <what you deliberately did not build or check, 1-2 lines>
 BLOCKERS/QUESTIONS: <or none>
