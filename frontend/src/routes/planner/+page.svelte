@@ -13,10 +13,13 @@
 		type Sport,
 		type WeekWorkout
 	} from '#lib/api.js';
-	import { addDays, formatDuration, formatWeekRange, isoDate, weekStart } from '#lib/locale.js';
+	import { formatDuration, isoDate, weekStart } from '#lib/locale.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import Message from '#lib/ui/Message.svelte';
+	import SportIcon from '#lib/ui/SportIcon.svelte';
+	import WeekActivityTile from '#lib/ui/WeekActivityTile.svelte';
+	import WeekPicker from '#lib/ui/WeekPicker.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import WorkoutForm from '#lib/WorkoutForm.svelte';
 
@@ -73,7 +76,7 @@
 		void goto(resolve(`/planner?week=${to}`));
 	}
 
-	const sportName = (key: string) => sports.find((s) => s.key === key)?.name ?? key;
+	const family = (key: string) => sports.find((s) => s.key === key)?.family ?? 'other';
 	const dayLabel = (iso: string) =>
 		new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
 			timeZone: 'UTC',
@@ -85,7 +88,7 @@
 	async function drop(date: string) {
 		const w = data?.days.flatMap((d) => d.workouts).find((x) => x.id === dragId);
 		dragId = null;
-		if (!w || w.date === date) return;
+		if (!w || w.date === date || date < today || w.date < today) return;
 		try {
 			await updateWorkout(
 				w.id,
@@ -136,53 +139,48 @@
 	const sunday = $derived(data?.days[6]);
 </script>
 
-<h1>Planner</h1>
-<nav class="weeknav" aria-label="Week">
-	<button onclick={() => go(addDays(week, -7))}>Previous week</button>
-	<button onclick={() => go(thisWeek)}>This week</button>
-	<button onclick={() => go(addDays(week, 7))}>Next week</button>
-	<strong>{formatWeekRange(week)}</strong>
-</nav>
+<header class="bar">
+	<h1>Planner</h1>
+	<WeekPicker bind:value={() => week, go} current={thisWeek} count={5} after={8} limit={false} />
+	<span class="push">
+		{#if data}<span class="chip">{pushText}</span>{/if}
+		<Button variant="primary" disabled={!configured || pushing} onclick={push}>Push</Button>
+	</span>
+	{#if data}
+		<div class="summary" aria-label="Week summary">
+			<span>
+				Planned <Num value={formatDuration(data.planned.moving_time_s)} />, load
+				<Num value={String(Math.round(data.planned.load))} />
+			</span>
+			<span>
+				Done <Num value={formatDuration(data.done.moving_time_s)} />, load
+				<Num value={String(Math.round(data.done.load))} />
+			</span>
+			{#if sunday}
+				<span>
+					End of week{sunday.projected ? ' (projected)' : ''}: Fitness
+					<Num value={String(Math.round(sunday.ctl))} />, Fatigue
+					<Num value={String(Math.round(sunday.atl))} />, Form
+					<Num value={String(Math.round(sunday.tsb))} />
+				</span>
+			{/if}
+		</div>
+	{/if}
+</header>
 
 {#if failed}<Message kind="error">{failed}</Message>{/if}
+{#if !configured}
+	<p>Sync is not configured. See <a href={resolve('/settings')}>Settings</a>.</p>
+{/if}
+{#if pushError}<Message kind="error">{pushError}</Message>{/if}
+{#if pushFailed.length}
+	<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
+{/if}
 
 {#if data}
-	<section class="summary" aria-label="Week summary">
-		<p>
-			Planned <Num value={formatDuration(data.planned.moving_time_s)} />, load
-			<Num value={String(Math.round(data.planned.load))} />
-		</p>
-		<p>
-			Done <Num value={formatDuration(data.done.moving_time_s)} />, load
-			<Num value={String(Math.round(data.done.load))} />
-		</p>
-		{#if sunday}
-			<p>
-				End of week{sunday.projected ? ' (projected)' : ''}: Fitness
-				<Num value={String(Math.round(sunday.ctl))} />, Fatigue
-				<Num value={String(Math.round(sunday.atl))} />, Form
-				<Num value={String(Math.round(sunday.tsb))} />
-			</p>
-		{/if}
-		<p>{pushText}</p>
-		<Button
-			variant="primary"
-			style="justify-self: start"
-			disabled={!configured || pushing}
-			onclick={push}
-		>
-			Push
-		</Button>
-		{#if !configured}
-			<p>Sync is not configured. See <a href={resolve('/settings')}>Settings</a>.</p>
-		{/if}
-		{#if pushError}<Message kind="error">{pushError}</Message>{/if}
-		{#if pushFailed.length}
-			<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
-		{/if}
-	</section>
-
-	{#if empty}<p>Nothing planned this week. Add a workout to a day.</p>{/if}
+	{#if empty && data.days.some((d) => d.date >= today)}
+		<p>Nothing planned this week. Add a workout to a day.</p>
+	{/if}
 
 	<div class="grid">
 		{#each data.days as d (d.date)}
@@ -191,7 +189,7 @@
 				class:today={d.date === today}
 				aria-label={dayLabel(d.date)}
 				aria-current={d.date === today ? 'date' : undefined}
-				ondragover={(e) => e.preventDefault()}
+				ondragover={(e) => d.date >= today && e.preventDefault()}
 				ondrop={(e) => {
 					e.preventDefault();
 					void drop(d.date);
@@ -204,38 +202,49 @@
 					</span>
 				</h2>
 				{#each d.workouts as w (w.id)}
-					<Card tag="article" compact dashed muted={w.status === 'skipped'}>
-						<button
-							class="open"
-							draggable="true"
-							ondragstart={() => (dragId = w.id)}
-							onclick={() => (form = { workout: w, date: w.date })}
-						>
-							<strong>{w.name}</strong>
-							<span>{sportName(w.sport_key)}</span>
-							<span>
-								<Num value={w.duration_s ? formatDuration(w.duration_s) : '-'} />, load
-								<Num value={w.load == null ? '-' : String(w.load)} />
-							</span>
-							<span class="chip">{w.status}</span>
-						</button>
-						{#if w.activity}
-							<a href={resolve('/activities/[id]', { id: w.activity.id })}>
-								{w.activity.name}: <Num value={formatDuration(w.activity.moving_time_s)} />, load
-								<Num value={String(Math.round(w.activity.load))} />
-							</a>
-						{/if}
-					</Card>
+					{#if w.activity}
+						<WeekActivityTile
+							activity={w.activity}
+							family={family(w.activity.sport_key)}
+							planned={w.name}
+						/>
+					{:else}
+						<Card tag="article" compact dashed muted={w.status === 'skipped'}>
+							<button
+								class="open"
+								draggable={w.date >= today}
+								ondragstart={() => (dragId = w.id)}
+								onclick={() => (form = { workout: w, date: w.date })}
+							>
+								<strong>
+									<span class="icon" style:color="var(--sport-{family(w.sport_key)})">
+										<SportIcon key={w.sport_key} size={16} />
+									</span>
+									{w.name}
+								</strong>
+								{#if w.duration_s || w.load != null}
+									<span>
+										{#if w.duration_s}<Num value={formatDuration(w.duration_s)} />{/if}
+										{#if w.load != null}<Num value={String(w.load)} />{/if}
+									</span>
+								{/if}
+								<span class="chip">{w.status}</span>
+							</button>
+						</Card>
+					{/if}
 				{/each}
 				{#each d.unplanned as a (a.id)}
-					<a class="unplanned" href={resolve('/activities/[id]', { id: a.id })}>
-						{a.name}: <Num value={formatDuration(a.moving_time_s)} />, load
-						<Num value={String(Math.round(a.load))} /> (unplanned)
-					</a>
+					<WeekActivityTile activity={a} family={family(a.sport_key)} />
 				{/each}
-				<Button variant="ghost" onclick={() => (form = { workout: null, date: d.date })}>
-					Add workout
-				</Button>
+				{#if d.date >= today}
+					<Button
+						variant="ghost"
+						aria-label="Add workout"
+						onclick={() => (form = { workout: null, date: d.date })}
+					>
+						+ Add
+					</Button>
+				{/if}
 			</section>
 		{/each}
 	</div>
@@ -253,23 +262,37 @@
 {/if}
 
 <style>
-	.weeknav {
+	.bar {
+		position: sticky;
+		top: 0;
+		z-index: 5;
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
 		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		padding: var(--space-2) 0;
+		background: var(--bg);
+	}
+	h1 {
+		margin: 0;
+		font-size: var(--text-lg);
+	}
+	.push {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
 	}
 	.summary {
-		display: grid;
-		gap: var(--space-1);
-		margin: var(--space-3) 0;
-	}
-	.summary p {
-		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		flex-basis: 100%;
+		font-size: var(--text-sm);
+		color: var(--muted);
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(7, minmax(0, 1fr));
+		grid-template-columns: 1fr;
 		gap: var(--space-2);
 	}
 	.day {
@@ -278,7 +301,7 @@
 		gap: var(--space-2);
 		padding: var(--space-2);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-lg);
 		min-width: 0;
 	}
 	.day.today {
@@ -291,20 +314,35 @@
 	.tsb {
 		display: block;
 		font-size: var(--text-sm);
+		color: var(--muted);
 	}
 	.projected {
-		color: var(--muted);
 		font-style: italic;
 	}
 	.open {
 		display: grid;
+		width: 100%;
 		text-align: left;
 		gap: var(--space-1);
 		background: none;
 		border: 0;
 		color: inherit;
+		font: inherit;
 		padding: 0;
+		cursor: pointer;
+	}
+	.open[draggable='true'] {
 		cursor: grab;
+	}
+	.open strong {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+	}
+	.icon {
+		display: flex;
+		flex: none;
+		margin-right: var(--space-1);
 	}
 	.chip {
 		font-size: var(--text-sm);
@@ -313,13 +351,12 @@
 	:global(.muted) .chip {
 		color: var(--muted);
 	}
-	.unplanned {
-		font-size: var(--text-sm);
-		color: var(--muted);
-	}
-	@media (max-width: 767px) {
+	@media (min-width: 1100px) {
+		.bar {
+			position: static;
+		}
 		.grid {
-			grid-template-columns: 1fr;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
 		}
 	}
 </style>

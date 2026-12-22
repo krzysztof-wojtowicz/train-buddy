@@ -113,9 +113,12 @@ const render = async () => {
 };
 const text = () => document.body.textContent.replace(/\s+/g, ' ');
 const btn = (label: string) =>
-	[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === label)!;
+	[...document.querySelectorAll('button')].find(
+		(b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === label
+	)!;
 const calls = (m: string) => fetchMock.mock.calls.filter((c) => c[1]?.method === m);
 const days = () => [...document.querySelectorAll('section.day')];
+const dnd = (type: string) => new Event(type, { bubbles: true, cancelable: true });
 
 test('opens on the current week', async () => {
 	// spec: planner / Week grid / Opens on the current week
@@ -150,10 +153,10 @@ test('done workout links to its activity', async () => {
 		{ 1: { workouts: [wk({ status: 'done', activity: act })] } }
 	);
 	await render();
-	const a = document.querySelector<HTMLAnchorElement>('article a')!;
+	const a = document.querySelector<HTMLAnchorElement>('section.day a')!;
 	expect(a.getAttribute('href')).toBe('/activities/i1');
-	expect(a.textContent).toMatch(/30\s+min, load\s+30/);
-	expect(text()).toContain('done');
+	expect(a.textContent).toContain('Planned: Easy run');
+	expect(document.querySelector('article')).toBeNull();
 });
 
 test('skipped workout is muted', async () => {
@@ -168,7 +171,7 @@ test('unplanned activity is listed', async () => {
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 0: { unplanned: [act] } });
 	await render();
 	expect(days()[0].textContent).toContain('Morning run');
-	expect(days()[0].textContent).toContain('unplanned');
+	expect(days()[0].textContent).not.toContain('Planned:');
 });
 
 test('add a workout reloads the week', async () => {
@@ -190,7 +193,7 @@ test('add a workout reloads the week', async () => {
 	expect(calls('POST')[0][0]).toBe('/api/plan/workouts?today=2026-12-23');
 	expect(document.querySelector('form')).toBeNull();
 	expect(text()).toContain('Threshold');
-	expect(text()).toContain('1 h 0 min, load 42');
+	expect(text()).toMatch(/1 h 0 min 42/);
 });
 
 test('delete a workout removes it from the day', async () => {
@@ -212,7 +215,7 @@ test('drag to another day sends PUT with the new date and reloads', async () => 
 	// spec: planner / Move workouts between days / Drag to another day
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 1: { workouts: [wk()] } });
 	await render();
-	document.querySelector('.open')!.dispatchEvent(new Event('dragstart', { bubbles: true }));
+	document.querySelector('.open')!.dispatchEvent(dnd('dragstart'));
 	const before = fetchMock.mock.calls.length;
 	days()[4].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
 	await settle();
@@ -228,7 +231,7 @@ test('change the date in the form', async () => {
 	await render();
 	document.querySelector<HTMLElement>('.open')!.click();
 	await settle();
-	document.querySelector<HTMLElement>('.picker .trigger')!.click();
+	document.querySelector<HTMLElement>('form .trigger')!.click();
 	await settle();
 	document.querySelector<HTMLElement>('[data-date="2026-12-29"]')!.click();
 	weeks['2026-12-21'] = week('2026-12-21');
@@ -262,6 +265,21 @@ test('projected end of week', async () => {
 	expect(text()).toContain('End of week (projected): Fitness 51, Fatigue 58, Form -7');
 });
 
+test('day header marks projected form', async () => {
+	// spec: planner / Week summary and projected form / Day form
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{
+			3: { ctl: 50, atl: 59, tsb: -9.4, projected: true },
+			1: { ctl: 50, atl: 55, tsb: -5, projected: false }
+		}
+	);
+	await render();
+	expect(days()[3].textContent).toContain('Form -9 (projected)');
+	expect(days()[1].textContent).not.toContain('(projected)');
+});
+
 test('planner numbers use the mono font', async () => {
 	// spec: app-shell / Typography / Numbers align in columns
 	weeks['2026-12-21'] = week(
@@ -272,8 +290,8 @@ test('planner numbers use the mono font', async () => {
 	await render();
 	const nums = [...document.querySelectorAll('.num')].map((n) => n.textContent);
 	expect(nums).toEqual(expect.arrayContaining(['51', '58', '-7', '30']));
-	const unplanned = [...days()[6].querySelectorAll('.unplanned .num')].map((n) => n.textContent);
-	expect(unplanned).toEqual(['30', '30']);
+	const tile = [...days()[6].querySelectorAll('a .num')].map((n) => n.textContent);
+	expect(tile).toEqual(['30', '30']);
 });
 
 test('push the week', async () => {
@@ -343,4 +361,122 @@ test('push is primary, add is ghost', async () => {
 	await render();
 	expect(btn('Push').dataset.variant).toBe('primary');
 	expect(btn('Add workout').dataset.variant).toBe('ghost');
+});
+
+test('far future week', async () => {
+	// spec: planner / Week grid / Far future week
+	url.current = new URL('http://x/planner?week=2027-02-15');
+	weeks['2027-02-15'] = week('2027-02-15');
+	await render();
+	btn('Next week').click();
+	await settle();
+	expect(nav.goto).toHaveBeenCalledWith('/planner?week=2027-02-22');
+});
+
+test('pick from the week list', async () => {
+	// spec: planner / Week grid / Pick from the week list
+	await render();
+	document.querySelector<HTMLElement>('.trigger')!.click();
+	await settle();
+	const opts = [...document.querySelectorAll('[role=option]')].map((o) => o.textContent.trim());
+	expect(opts).toHaveLength(13);
+	expect(opts).toContain('This week');
+	[...document.querySelectorAll<HTMLElement>('[role=option]')]
+		.find((o) => o.textContent.trim() === 'Next week')!
+		.click();
+	await settle();
+	expect(nav.goto).toHaveBeenCalledWith('/planner?week=2026-12-28');
+});
+
+test('planned tile', async () => {
+	// spec: planner / Planned tiles / Planned tile
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{ 3: { workouts: [wk({ duration_s: 4200, load: 85 })] } }
+	);
+	await render();
+	const t = document.querySelector('article')!;
+	expect(t.className).toContain('dashed');
+	expect(t.textContent.replace(/\s+/g, ' ')).toContain('1 h 10 min');
+	expect(t.textContent).toContain('85');
+	expect(t.textContent).toContain('planned');
+	expect(t.querySelector('svg')).not.toBeNull();
+});
+
+test('free text without estimate', async () => {
+	// spec: planner / Planned tiles / Free text without estimate
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{ 3: { workouts: [wk({ name: 'Padel', duration_s: null, load: null })] } }
+	);
+	await render();
+	const t = document.querySelector('article')!;
+	expect(t.querySelectorAll('.num')).toHaveLength(0);
+	expect(t.textContent).toContain('Padel');
+});
+
+test('no add in the past', async () => {
+	// spec: planner / Add and edit workouts / No add in the past
+	await render();
+	const adds = days().map((d) => d.querySelector('[aria-label="Add workout"]') !== null);
+	expect(adds).toEqual([false, false, true, true, true, true, true]);
+});
+
+test('empty past week has no add controls or hint', async () => {
+	// spec: planner / Empty week / Empty past week
+	url.current = new URL('http://x/planner?week=2026-12-14');
+	weeks['2026-12-14'] = week('2026-12-14');
+	await render();
+	expect(days()).toHaveLength(7);
+	expect(document.querySelector('[aria-label="Add workout"]')).toBeNull();
+	expect(text()).not.toContain('Add a workout');
+});
+
+test('drop on a past day is refused', async () => {
+	// spec: planner / Move workouts between days / Drop on a past day refused
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	document.querySelector('.open')!.dispatchEvent(dnd('dragstart'));
+	const over = dnd('dragover');
+	days()[1].dispatchEvent(over);
+	expect(over.defaultPrevented).toBe(false);
+	days()[1].dispatchEvent(dnd('drop'));
+	await settle();
+	expect(calls('PUT')).toHaveLength(0);
+	const ok = dnd('dragover');
+	days()[4].dispatchEvent(ok);
+	expect(ok.defaultPrevented).toBe(true);
+});
+
+test('past workout is not draggable', async () => {
+	// spec: planner / Past workouts read-only / Past workout not draggable
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{ 0: { workouts: [wk({ date: '2026-12-21', status: 'skipped' })] } }
+	);
+	await render();
+	expect(document.querySelector('.open')!.getAttribute('draggable')).toBe('false');
+});
+
+test('delete a past workout', async () => {
+	// spec: planner / Past workouts read-only / Delete a past workout
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{ 0: { workouts: [wk({ date: '2026-12-21', status: 'skipped' })] } }
+	);
+	await render();
+	document.querySelector<HTMLElement>('.open')!.click();
+	await settle();
+	expect(btn('Save')).toBeUndefined();
+	weeks['2026-12-21'] = week('2026-12-21');
+	btn('Delete').click();
+	await settle();
+	btn('Confirm delete').click();
+	await settle();
+	expect(calls('DELETE')).toHaveLength(1);
+	expect(text()).not.toContain('Easy run');
 });
