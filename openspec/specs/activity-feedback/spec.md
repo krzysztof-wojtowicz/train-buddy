@@ -44,17 +44,6 @@ When the user has not entered an RPE or feel for an activity, the service SHALL 
 - **WHEN** neither the user nor the source has an RPE for an activity
 - **THEN** reading the activity reports no RPE
 
-### Requirement: Feedback marks the activity as reviewed
-An activity SHALL count as having feedback when the user has saved feedback for it, even if every field was left empty. Source values alone SHALL NOT count as feedback.
-
-#### Scenario: Source values only
-- **WHEN** an activity has an RPE from intervals.icu but the user never saved feedback
-- **THEN** the activity is reported as having no feedback
-
-#### Scenario: Empty feedback saved
-- **WHEN** the user saves feedback with all fields empty
-- **THEN** the activity is reported as having feedback
-
 ### Requirement: Feedback is never written to the source
 Saving feedback SHALL NOT send any request to intervals.icu.
 
@@ -78,12 +67,31 @@ User-entered feedback SHALL be kept unchanged when its activity is imported agai
 - **THEN** its feedback is removed with it
 
 ### Requirement: Feedback form on the detail screen
-The activity detail screen SHALL offer a feedback form with RPE 1-10, feel 1-5 and a comment, prefilled with the current values, where source values are visibly marked as such. Saving SHALL be the screen's primary action.
+The activity detail screen SHALL show, without a "Feedback" heading, the current RPE as "n/10", next to it the current feel as a face colored from the danger color (1, very poor) to the success color (5, very good) with its label, and below them the comment when there is one. Source values SHALL be shown like user values, with no source marking. In edit mode it SHALL offer RPE 1-10 and feel 1-5 as sliders (feel with face steps) and a comment, prefilled with the current values.
 
 #### Scenario: Prefilled from the source
-- **WHEN** the user opens an activity whose only RPE comes from intervals.icu
-- **THEN** the form shows that RPE marked as from intervals.icu
+- **WHEN** the user opens an activity whose only RPE is 6 from intervals.icu
+- **THEN** the detail shows RPE 6/10 with no mention of intervals.icu, and edit mode is prefilled with 6
 
 #### Scenario: Save on screen
-- **WHEN** the user picks RPE 7, feel 4, writes a comment and presses Save
-- **THEN** the feedback is stored, the form shows the saved values as the user's own, and the activity no longer carries the "no feedback" marker in the list
+- **WHEN** the user picks RPE 7, feel 4, writes a comment in edit mode and presses Save
+- **THEN** the feedback is stored, edit mode closes and the detail shows RPE 7/10, a feel 4 face with its label and the comment
+
+#### Scenario: Feel face colors
+- **WHEN** the detail of an activity with feel 1 is shown, and then one with feel 5
+- **THEN** the first shows a sad face in the danger color and the second a happy face in the success color
+
+#### Scenario: No comment
+- **WHEN** the detail of an activity without a comment is shown
+- **THEN** no comment area and no "Comment" label are shown outside edit mode
+
+### Requirement: RPE color and comment label
+On the detail screen the RPE number SHALL be colored on a scale from the success color (1, easy) to the danger color (10, maximal), and the comment SHALL be shown under a small "Comment" label.
+
+#### Scenario: RPE colored by effort
+- **WHEN** the detail of an activity with RPE 1 is shown, and then one with RPE 10
+- **THEN** the first shows the 1 in the success color and the second the 10 in the danger color
+
+#### Scenario: Comment labeled
+- **WHEN** the detail of an activity with the comment "Legs heavy" is shown
+- **THEN** "Legs heavy" is shown below the RPE and feel under a "Comment" label
