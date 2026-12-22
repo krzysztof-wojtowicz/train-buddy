@@ -274,13 +274,13 @@ test('List opens below when there is room', async () => {
 	expect(document.querySelector('ul.above')).toBeNull();
 });
 
-test('spec: dashboard / Sport icons / Sport without icon', () => {
+test('spec: app-shell / Sport icons / Sport without icon', () => {
 	render(SportIcon, { key: 'kitesurf' });
 	expect(document.querySelector('svg')!.dataset.sportIcon).toBe('other');
 	expect(document.querySelectorAll('svg circle, svg path').length).toBeGreaterThan(0);
 });
 
-test('spec: dashboard / Sport icons (every catalog sport has its own icon)', async () => {
+test('spec: app-shell / Sport icons (every catalog sport has its own icon)', async () => {
 	const { SPORT_ICONS } = await import('./sport-icons.js');
 	const keys = [
 		'run',

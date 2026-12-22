@@ -262,7 +262,7 @@ test('no match offers to clear the filters', async () => {
 });
 
 test('missing feedback marked', async () => {
-	// spec: activity-log / Activities screen / Missing feedback marked
+	// spec: activity-log / Activities screen / No feedback marker
 	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
 	render();
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));

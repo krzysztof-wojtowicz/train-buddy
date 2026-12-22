@@ -171,3 +171,10 @@ Every chart SHALL have a compact legend with each series' color, name and cursor
 #### Scenario: Legend stays put
 - **WHEN** the cursor moves and a legend value changes length, e.g. 9.8 to 10.2
 - **THEN** no legend entry moves
+
+### Requirement: Sport icons
+Every catalog sport SHALL have an icon in one shared line style, falling back to the `other` icon.
+
+#### Scenario: Sport without icon
+- **WHEN** a sport key has no icon of its own
+- **THEN** the `other` icon is shown

@@ -97,7 +97,7 @@ The Activities screen SHALL list activities newest first as tiles, load more at 
 - **WHEN** the user picks a sport in the filter
 - **THEN** only activities of that sport are listed
 
-#### Scenario: Missing feedback marked
+#### Scenario: No feedback marker
 - **WHEN** an activity has no feedback
 - **THEN** its tile carries no "no feedback" marker and looks like any other tile
 

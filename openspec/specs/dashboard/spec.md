@@ -318,16 +318,12 @@ The week picker SHALL offer the current week and the 4 before it, newest first; 
 - **WHEN** the user opens the week list
 - **THEN** it holds 5 entries, from "This week" to 4 weeks before it
 
-### Requirement: Sport icons
-Every catalog sport SHALL have an icon in one shared line style, falling back to the `other` icon. The Last activity card SHALL show the sport icon in its family color next to its marker.
+### Requirement: Sport icon on Last activity
+The Last activity card SHALL show the sport icon (app-shell / Sport icons) in its family color next to its marker.
 
 #### Scenario: Gravel icon on Last activity
 - **WHEN** the newest activity is a `gravel_ride`
 - **THEN** the card shows the gravel ride icon in the ride color next to the ride-colored marker
-
-#### Scenario: Sport without icon
-- **WHEN** a sport key has no icon of its own
-- **THEN** the `other` icon is shown
 
 ### Requirement: Recovery card
 The Dashboard SHALL show a Recovery card from the recovery summary: HRV status with the 7-day HRV average in ms; resting HR as 7-day average in bpm with its whole-number difference to the 60-day mean labelled "vs normal"; last night's sleep duration and score. Missing values SHALL show a dash.

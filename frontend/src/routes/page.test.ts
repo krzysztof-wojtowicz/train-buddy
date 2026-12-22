@@ -516,7 +516,7 @@ test('newest activity shown', async () => {
 	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
 });
 
-test('spec: dashboard / Sport icons / Gravel icon on Last activity', async () => {
+test('spec: dashboard / Sport icon on Last activity / Gravel icon on Last activity', async () => {
 	const base = routes['/api/activities']('') as { items: object[] };
 	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], sport_key: 'gravel_ride' }] });
 	render();
