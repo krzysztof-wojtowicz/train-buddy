@@ -151,7 +151,7 @@ test('skipped workout is muted', async () => {
 	// spec: planner / Day contents / Skipped workout
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 1: { workouts: [wk({ status: 'skipped' })] } });
 	await render();
-	expect(document.querySelector('article.skipped')!.textContent).toContain('skipped');
+	expect(document.querySelector('article.muted')!.textContent).toContain('skipped');
 });
 
 test('unplanned activity is listed', async () => {

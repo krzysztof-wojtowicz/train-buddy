@@ -7,14 +7,18 @@
 	let {
 		value = $bindable(),
 		current,
-		count = 5
-	}: { value: string; current: string; count?: number } = $props();
+		count = 5,
+		after = 0,
+		limit = true
+	}: { value: string; current: string; count?: number; after?: number; limit?: boolean } = $props();
 
 	let open = $state(false);
 	let above = $state(false);
 	let root: HTMLElement;
 	let trigger: HTMLButtonElement;
-	const weeks = $derived(Array.from({ length: count }, (_, i) => addDays(current, -7 * i)));
+	const weeks = $derived(
+		Array.from({ length: count + after }, (_, i) => addDays(current, 7 * (after - i)))
+	);
 
 	const items = () => [...root.querySelectorAll<HTMLElement>('[role=option]')];
 	async function show() {
@@ -55,7 +59,7 @@
 	<Button
 		variant="ghost"
 		aria-label="Previous week"
-		disabled={value <= weeks.at(-1)!}
+		disabled={limit && value <= weeks.at(-1)!}
 		onclick={() => (value = addDays(value, -7))}
 	>
 		<Icon name="prev" />
@@ -73,7 +77,7 @@
 	<Button
 		variant="ghost"
 		aria-label="Next week"
-		disabled={value >= current}
+		disabled={limit && value >= current}
 		onclick={() => (value = addDays(value, 7))}
 	>
 		<Icon name="next" />

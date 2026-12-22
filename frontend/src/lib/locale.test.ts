@@ -104,6 +104,7 @@ test('weekLabel and Monday helpers', async () => {
 	const { weekLabel, mondayOf, sundayOf } = await import('./locale');
 	expect(weekLabel('2026-12-21', '2026-12-21')).toBe('This week');
 	expect(weekLabel('2026-12-14', '2026-12-21')).toBe('Last week');
+	expect(weekLabel('2026-12-28', '2026-12-21')).toBe('Next week');
 	expect(weekLabel('2026-12-07', '2026-12-21')).toBe('7–13 Dec');
 	expect(weekLabel('2026-12-28', '2027-01-04')).toBe('Last week'); // across a year boundary
 	expect(weekLabel('2026-12-21', '2027-01-04')).toBe('21–27 Dec');

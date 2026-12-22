@@ -43,6 +43,7 @@
 		type Coord,
 		type Series
 	} from '#lib/streams.js';
+	import { effort } from '#lib/ui/effort.js';
 	import LapsTable from '#lib/LapsTable.svelte';
 	import ZoneBars from '#lib/ZoneBars.svelte';
 
@@ -194,9 +195,6 @@
 			deleteFailed = true;
 		}
 	}
-
-	// 0% (RPE 1) is fully success, 100% (RPE 10) fully danger.
-	const effort = (n: number) => `${((n - 1) / 9) * 100}%`;
 </script>
 
 {#if failed}<Message kind="error">Could not load the activity</Message>{/if}

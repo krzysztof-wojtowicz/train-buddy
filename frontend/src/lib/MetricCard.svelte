@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { LoadDay } from './api';
 	import type { Metric } from './metrics';
+	import Card from './ui/Card.svelte';
 	import Num from './ui/Num.svelte';
 	import WellnessChart from './WellnessChart.svelte';
 
@@ -10,7 +11,7 @@
 	const latest = $derived(values.findLast((v) => v != null) ?? null);
 </script>
 
-<section class="card">
+<Card compact>
 	<h2>{metric.label}</h2>
 	{#if latest === null}
 		<p>No data</p>
@@ -20,16 +21,9 @@
 		</p>
 		<WellnessChart dates={days.map((d) => d.date)} {values} label={metric.label} />
 	{/if}
-</section>
+</Card>
 
 <style>
-	.card {
-		min-width: 0;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		padding: var(--space-2);
-	}
 	h2,
 	.latest {
 		margin: 0;

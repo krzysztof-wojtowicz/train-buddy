@@ -4,6 +4,7 @@
 	import { getPlanWeek, type Sport } from '#lib/api.js';
 	import { calendarDays, monthMondays, type Cell } from '#lib/calendar.js';
 	import { addMonths, isoDate, monthLabel, monthStart } from '#lib/locale.js';
+	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Message from '#lib/ui/Message.svelte';
@@ -36,7 +37,7 @@
 	onMount(() => show(month));
 </script>
 
-<section class="card">
+<Card class="month-cal">
 	<div class="head">
 		<span class="nav">
 			<strong>{monthLabel(month)}</strong>
@@ -97,16 +98,11 @@
 			</svelte:element>
 		{/each}
 	</div>
-</section>
+</Card>
 
 <style>
-	.card {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		padding: var(--space-2) var(--space-3);
+	:global(.month-cal) {
 		height: 100%; /* fills the stretched column, natural height when stacked */
-		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
 	}

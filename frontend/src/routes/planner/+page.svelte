@@ -15,6 +15,7 @@
 	} from '#lib/api.js';
 	import { addDays, formatDuration, formatWeekRange, isoDate, weekStart } from '#lib/locale.js';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import WorkoutForm from '#lib/WorkoutForm.svelte';
@@ -199,7 +200,7 @@
 					</span>
 				</h2>
 				{#each d.workouts as w (w.id)}
-					<article class="card" class:skipped={w.status === 'skipped'}>
+					<Card tag="article" compact dashed muted={w.status === 'skipped'}>
 						<button
 							class="open"
 							draggable="true"
@@ -220,7 +221,7 @@
 								<Num value={String(Math.round(w.activity.load))} />
 							</a>
 						{/if}
-					</article>
+					</Card>
 				{/each}
 				{#each d.unplanned as a (a.id)}
 					<a class="unplanned" href={resolve('/activities/[id]', { id: a.id })}>
@@ -286,17 +287,9 @@
 		display: block;
 		font-size: var(--text-sm);
 	}
-	.projected,
-	.skipped {
+	.projected {
 		color: var(--muted);
 		font-style: italic;
-	}
-	.card {
-		background: var(--surface);
-		border-radius: var(--radius);
-		padding: var(--space-2);
-		display: grid;
-		gap: var(--space-1);
 	}
 	.open {
 		display: grid;
@@ -312,7 +305,7 @@
 		font-size: var(--text-sm);
 		color: var(--primary);
 	}
-	.skipped .chip {
+	:global(.muted) .chip {
 		color: var(--muted);
 	}
 	.unplanned {

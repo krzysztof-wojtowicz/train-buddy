@@ -76,3 +76,36 @@ test('DateRangePicker label updates after picking and clearing', async () => {
 	void unmount(m);
 	document.body.innerHTML = '';
 });
+
+test('DateRangePicker single label shows the picked date', async () => {
+	// spec: planner / Add and edit workouts (single date picker label)
+	const s = $state({ from: '', to: '' });
+	const m = mount(DateRangePicker, {
+		target: document.body,
+		props: {
+			single: true,
+			get from() {
+				return s.from;
+			},
+			set from(v: string) {
+				s.from = v;
+			},
+			get to() {
+				return s.to;
+			},
+			set to(v: string) {
+				s.to = v;
+			}
+		}
+	});
+	flushSync();
+	const trigger = () => document.querySelector<HTMLButtonElement>('.trigger')!;
+	trigger().click();
+	flushSync();
+	document.querySelector<HTMLElement>('[data-date="2026-12-09"]')!.click();
+	flushSync();
+	expect(trigger().textContent.trim()).toBe('9 Dec 2026');
+	await new Promise((r) => setTimeout(r));
+	void unmount(m);
+	document.body.innerHTML = '';
+});

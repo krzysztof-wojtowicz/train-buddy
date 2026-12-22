@@ -4,12 +4,13 @@
 	import { formatDistance, formatDuration, formatLocalDate } from '#lib/locale.js';
 	import SportIcon from './SportIcon.svelte';
 	import Num from './Num.svelte';
+	import Card from './Card.svelte';
 
 	let { activity, family, label }: { activity: ActivitySummary; family: string; label?: string } =
 		$props();
 </script>
 
-<a class="card" href={resolve('/activities/[id]', { id: activity.id })}>
+<Card class="activity-tile" href={resolve('/activities/[id]', { id: activity.id })}>
 	<div class="text">
 		{#if label}<small>{label}</small>{/if}
 		<strong>
@@ -48,24 +49,15 @@
 			/>
 		</svg>
 	{/if}
-</a>
+</Card>
 
 <style>
-	.card {
+	:global(.activity-tile) {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
 		padding: var(--space-2) var(--space-3);
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		color: inherit;
-		text-decoration: none;
-	}
-	.card:hover {
-		background: var(--surface-2);
-		border-color: var(--muted);
 	}
 	.text {
 		display: grid;

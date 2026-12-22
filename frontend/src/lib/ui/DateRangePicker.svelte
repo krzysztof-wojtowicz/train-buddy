@@ -5,7 +5,12 @@
 	import { monthMondays } from '../calendar.js';
 	import { addDays, addMonths, isoDate, monthLabel, monthStart } from '../locale.js';
 
-	let { from = $bindable(''), to = $bindable('') }: { from?: string; to?: string } = $props();
+	let {
+		from = $bindable(''),
+		to = $bindable(''),
+		single = false,
+		min = ''
+	}: { from?: string; to?: string; single?: boolean; min?: string } = $props();
 
 	let open = $state(false);
 	let above = $state(false);
@@ -54,13 +59,16 @@
 		if (refocus) trigger.focus();
 	}
 	function pick(d: string) {
-		if (!picking) {
+		if (single) {
+			[from, to] = [d, d];
+			close(true);
+		} else if (!picking) {
 			[from, to] = [d, d];
 			picking = true;
-			return;
+		} else {
+			[from, to] = d < from ? [d, from] : [from, d];
+			close(true);
 		}
-		[from, to] = d < from ? [d, from] : [from, d];
-		close(true);
 	}
 	function clear() {
 		[from, to] = ['', ''];
@@ -124,6 +132,7 @@
 						class:in={from && d >= from && d <= to}
 						class:edge={d === from || d === to}
 						data-date={d}
+						disabled={d < min}
 						aria-pressed={d === from || d === to}
 						onclick={() => pick(d)}
 					>
@@ -131,7 +140,7 @@
 					</button>
 				{/each}
 			</div>
-			<Button variant="ghost" onclick={clear}>Clear</Button>
+			{#if !single}<Button variant="ghost" onclick={clear}>Clear</Button>{/if}
 		</div>
 	{/if}
 </div>
@@ -219,6 +228,10 @@
 		font: inherit;
 		font-size: var(--text-sm);
 		cursor: pointer;
+	}
+	.day:disabled {
+		opacity: 0.35;
+		cursor: not-allowed;
 	}
 	.day.out {
 		color: var(--muted);
