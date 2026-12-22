@@ -107,7 +107,7 @@ Selecting an activity SHALL open its detail screen at its own URL. Its header SH
 
 #### Scenario: Header of a run
 - **WHEN** the detail of a run named "Morning Run" recorded on a Forerunner 965 is shown
-- **THEN** the header shows a run-colored marker and the run icon left of "Morning Run", and above it the local date, a dot, a watch icon and "Forerunner 965"
+- **THEN** the header shows a run-colored marker and the run icon left of "Morning Run", and above it the local date, a dot and the device name "Forerunner 965" without an icon
 
 #### Scenario: Summary value with label above
 - **WHEN** the detail of a run of 28.7 km is shown
@@ -241,10 +241,10 @@ The sport filter SHALL be a single-choice picker listing "All sports" and then t
 
 #### Scenario: Popup stays in the viewport
 - **WHEN** the user opens a sport or date-range picker near the bottom or the right edge of the screen
-- **THEN** its popup opens upward, scrolls or aligns to the right edge so that it stays fully inside the viewport, and on screens 640 px or wider it is exactly as wide as its trigger
+- **THEN** its popup opens upward, scrolls or aligns to the right edge so that it stays fully inside the viewport, and on every screen width it is exactly as wide as its trigger
 
 ### Requirement: Date range and name filters on screen
-The Activities screen SHALL offer a date-range picker where the user picks a start and an end day on a month calendar and can clear the range, and a text field that filters by name as the user types. The date-range picker and the sport picker SHALL always stay together on one row, both with their text left-aligned. On narrow screens the search field SHALL take the whole first row and the two pickers SHALL share the second.
+The Activities screen SHALL offer a date-range picker where the user picks a start and an end day on a month calendar and can clear the range, and a text field that filters by name as the user types. The date-range picker and the sport picker SHALL always stay together on one row, both with their text left-aligned. Whenever the filter bar wraps to two rows, the search field SHALL be exactly as wide as the pickers row, whatever the viewport or the sidebar.
 
 #### Scenario: Pick a date range
 - **WHEN** the user picks 1 December 2026 and then 7 December 2026 in the date-range picker

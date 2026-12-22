@@ -12,7 +12,7 @@
 <button type="button" aria-pressed={on} style:--c={color} onclick={ontoggle}>
 	<span class="dot"></span>
 	{label}
-	{#if on && value}<span class="val">{value}</span>{/if}
+	{#if on}<span class="val">{value}</span>{/if}
 </button>
 
 <style>
@@ -46,6 +46,9 @@
 	.val {
 		font-family: var(--font-mono);
 		color: var(--c);
+		min-width: 5ch; /* reserved so hovering the chart never resizes the chip */
+		text-align: right;
+		font-variant-numeric: tabular-nums;
 	}
 	button:focus-visible {
 		outline: 2px solid var(--primary);

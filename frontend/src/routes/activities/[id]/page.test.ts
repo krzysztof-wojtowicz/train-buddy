@@ -192,7 +192,7 @@ test('header of a run', async () => {
 	await vi.waitFor(() => expect(text()).toContain('Morning run'));
 	expect(document.querySelector<HTMLElement>('.marker')!.style.background).toBe('var(--sport-run)');
 	expect(document.querySelector('header .icon svg')).not.toBeNull();
-	expect(document.querySelector('[data-device-icon="watch"]')).not.toBeNull();
+	expect(document.querySelector('[data-device-icon]')).toBeNull();
 	expect(text()).toContain('Forerunner 965');
 });
 
@@ -204,7 +204,15 @@ test('date and device on one line, dot between them', async () => {
 	const [date, device] = document.querySelectorAll('.meta > div > span');
 	expect(date.textContent).toContain('20 Dec 2026');
 	expect(device.querySelector('.dot')?.textContent).toBe('·');
-	expect(device.querySelector('[data-device-icon="watch"]')).not.toBeNull();
+	expect(device.querySelector('svg')).toBeNull();
+});
+
+test('no device name: no dot and no device text', async () => {
+	// spec: activity-log / Date and device line / Date and device on one line (no device)
+	routes['GET /api/activities/a1'] = () => detail({ device: { name: null, kind: null } });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('20 Dec 2026'));
+	expect(document.querySelector('.meta .dot')).toBeNull();
 });
 
 test('summary value with the label above', async () => {

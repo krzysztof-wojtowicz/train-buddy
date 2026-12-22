@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { type Component, flushSync, mount, unmount } from 'svelte';
 import ActivityTile from './ActivityTile.svelte';
 import DateRangePicker from './DateRangePicker.svelte';
-import DeviceIcon from './DeviceIcon.svelte';
+import MetricToggle from './MetricToggle.svelte';
 import FeelFace from './FeelFace.svelte';
 import SportPicker from './SportPicker.svelte';
 import type { ActivitySummary, Sport } from '../api';
@@ -299,7 +299,7 @@ test('range label across years and for one day', () => {
 	expect(trigger().textContent.trim()).toBe('5 Dec 2026');
 });
 
-// FeelFace and DeviceIcon
+// FeelFace
 test('Feel face colors', () => {
 	// spec: activity-feedback / Feedback form on the detail screen / Feel face colors
 	render(FeelFace, { value: 1 });
@@ -317,18 +317,6 @@ test('each feel value has its own mouth', () => {
 		return document.querySelector('.mouth')!.getAttribute('d');
 	});
 	expect(new Set(mouths).size).toBe(5);
-});
-
-test.each(['watch', 'bike_computer', 'zwift', 'other'])('DeviceIcon draws %s', (kind) => {
-	// spec: activity-log / Activity detail screen / Header of a run (device icon)
-	render(DeviceIcon, { kind });
-	expect(document.querySelector<SVGElement>('svg')!.dataset.deviceIcon).toBe(kind);
-});
-
-test('DeviceIcon falls back to other', () => {
-	// spec: activity-log / Activity detail screen / Header of a run (device icon fallback)
-	render(DeviceIcon, { kind: 'toaster' });
-	expect(document.querySelector<SVGElement>('svg')!.dataset.deviceIcon).toBe('other');
 });
 
 test('the sport list stays inside the viewport', async () => {
@@ -396,4 +384,23 @@ test.each([
 	);
 	expect(document.querySelector('.pop')?.classList.contains('above')).toBe(above);
 	expect(document.querySelector('.pop.end')).toBeNull();
+});
+
+test('the metric chip keeps a value slot while the cursor is away', () => {
+	// spec: activity-analysis / Metric toggles / Chip width stays stable
+	render(MetricToggle, { label: 'HR', color: 'red', on: true, value: '', ontoggle: () => {} });
+	expect(document.querySelector('.val')).not.toBeNull();
+});
+
+test('the metric chip shows the value in the same slot when the cursor is on the chart', () => {
+	// spec: activity-analysis / Metric toggles / Chip width stays stable
+	render(MetricToggle, {
+		label: 'HR',
+		color: 'red',
+		on: true,
+		value: '142 bpm',
+		ontoggle: () => {}
+	});
+	expect(document.querySelectorAll('.val')).toHaveLength(1);
+	expect(document.querySelector('.val')!.textContent).toBe('142 bpm');
 });

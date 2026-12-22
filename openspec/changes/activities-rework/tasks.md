@@ -66,9 +66,16 @@
 - [x] 9.3 Zones and laps: percentage right after the bar, laps as a bordered card with a whole-row hover highlight (design D15). `manual: activity-analysis / Laps table on the detail screen / Lap row highlight`, checked in 10.1. Verify with the frontend gates
 - [x] 9.4 "Saved" banner spacing and padding; per-metric charts 130 px high and 26rem minimum width (design D12, D15). Verify with the frontend gates
 
-## 10. Integration check
+## 10. Round-4 polish (spec: activity-log / Sport filter picker, Date range and name filters on screen, Date and device line; activity-analysis / Metric toggles, Zones on the detail screen)
 
-- [ ] 10.1 Run the app against a copy of real data (`/run`) and check on desktop and at 360 px: Activities filters and tiles, a run's detail (device, zones, laps, running dynamics after refresh), a Zwift ride (power toggle, no running dynamics), an indoor session without GPS, hide then reload, and the round-2 items: rename then reload, date · device on one and on two lines, icons centered with their text, Time | Distance without scroll jump, band colors, three-column cap, navigation above charts. Record the result in the task report, listing `manual:` scenarios (including the five round-2 ones named in 8.3, 8.4, 8.6, 8.7 and 8.8, and the round-3 ones: popup width and placement, feel slider, lap row highlight, Saved banner spacing, larger charts). Verify: all gates pass in both `backend` and `frontend`
+- [x] 10.1 Filter bar: container query at 40rem on `.filters` (search and pickers row both full width below it), popups `width: 100%` at all widths (design D10, D11). `manual: activity-log / Date range and name filters on screen / Filter bar on a phone` and popup width, checked in 11.1
+- [x] 10.2 Device name only: delete `DeviceIcon.svelte` and its tests (design D3). Test: Header of a run has no device icon
+- [x] 10.3 `MetricToggle` keeps a value slot while on (design D15). Test: the chip keeps a value slot
+- [x] 10.4 Zone blocks as cards, one title style and one gap for zones, laps and per-metric charts; rule below the combined chart (design D15). `manual`, checked in 11.1
+
+## 11. Integration check
+
+- [ ] 11.1 Run the app against a copy of real data (`/run`) and check on desktop and at 360 px: Activities filters and tiles, a run's detail (device, zones, laps, running dynamics after refresh), a Zwift ride (power toggle, no running dynamics), an indoor session without GPS, hide then reload, and the round-2 items: rename then reload, date · device on one and on two lines, icons centered with their text, Time | Distance without scroll jump, band colors, three-column cap, navigation above charts. Record the result in the task report, listing `manual:` scenarios (including the five round-2 ones named in 8.3, 8.4, 8.6, 8.7 and 8.8, and the round-3 ones: popup width and placement, feel slider, lap row highlight, Saved banner spacing, larger charts). Verify: all gates pass in both `backend` and `frontend`
 
 ## Workflow follow-up
 

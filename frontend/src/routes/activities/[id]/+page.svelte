@@ -25,7 +25,6 @@
 		formatSpeed
 	} from '#lib/locale.js';
 	import Button from '#lib/ui/Button.svelte';
-	import DeviceIcon from '#lib/ui/DeviceIcon.svelte';
 	import FeelFace from '#lib/ui/FeelFace.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
@@ -212,11 +211,12 @@
 			<div class="meta muted">
 				<div>
 					<span>{formatLocalStart(a.start_time, a.utc_offset_s)}</span>
-					<span class="device">
-						<span class="dot" aria-hidden="true">·</span>
-						<DeviceIcon kind={a.device.kind} />
-						{#if a.device.name}{a.device.name}{/if}
-					</span>
+					{#if a.device.name}
+						<span class="device">
+							<span class="dot" aria-hidden="true">·</span>
+							{a.device.name}
+						</span>
+					{/if}
 				</div>
 			</div>
 			<h1>{a.name || sportName(a.sport_key)}</h1>
@@ -439,9 +439,6 @@
 	}
 	.device {
 		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
 	}
 	.dot {
 		position: absolute;
@@ -480,8 +477,8 @@
 	}
 	.analysis {
 		display: grid;
-		gap: var(--space-5);
-		margin-top: var(--space-5);
+		gap: var(--space-4);
+		margin-top: var(--space-4);
 	}
 	.zones {
 		display: grid;
@@ -495,7 +492,7 @@
 			minmax(min(100%, max(26rem, (100% - 2 * var(--space-4)) / 3)), 1fr)
 		);
 		gap: var(--space-4);
-		margin-top: var(--space-5);
+		margin-top: var(--space-4);
 	}
 	@media (min-width: 768px) {
 		.analysis {

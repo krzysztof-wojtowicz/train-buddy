@@ -50,7 +50,7 @@ A hidden activity that is deleted at the source is removed with its annotation, 
 *Alternative:* a tombstone table plus a hard delete. Rejected: not reversible, and it needs sync to consult a second table.
 
 ### D3. Device
-`device_from_payload(payload) -> (name, kind)` in `domain/training.py`, called from `activity_from_payload`: kind `zwift` if `source == "ZWIFT"` or the name contains "zwift"; else `bike_computer` if the name contains "edge"; else `watch` if `source == "GARMIN_CONNECT"` or the name contains "garmin"; else `other`. All checks ignore case. The UI shows the name without a leading "Garmin ", after the date with a dot separator (D12). Icons (`DeviceIcon`): watch, bike computer, a generic indoor trainer/screen for Zwift (no brand logo), and a generic device.
+`device_from_payload(payload) -> (name, kind)` in `domain/training.py`, called from `activity_from_payload`: kind `zwift` if `source == "ZWIFT"` or the name contains "zwift"; else `bike_computer` if the name contains "edge"; else `watch` if `source == "GARMIN_CONNECT"` or the name contains "garmin"; else `other`. All checks ignore case. The UI shows the name without a leading "Garmin ", after the date with a dot separator (D12). The UI shows the name only, no icon (round 4); the kind stays stored.
 
 ### D4. Stream channels and GAP (spike first)
 Task 1.1 records one real streams response of a Garmin run, requesting the current types plus `grade_smooth`, `gap`, `stance_time`, `stance_time_balance`, `vertical_oscillation`, `vertical_ratio`, `step_length`. The response is anonymized as fixture `streams_run_dynamics.json`. The result decides:
@@ -98,18 +98,18 @@ Zones stay in the payload because they are only needed on the detail screen. Nor
 - **`DateRangePicker`**: trigger shows "1 Dec - 7 Dec 2026" or "Any date". Popover with one month grid from `calendar.ts`, month arrows, and Clear. The first click sets the start; the second sets the end, swapped when earlier. Days in between are tinted.
 - **`ActivityTile`**: the Last activity markup moved here (dot, icon, name, date, distance, time, load, polyline), with an optional `label` prop. `LastActivity` becomes `ActivityTile label="Last activity"`.
 - **`FeelFace`**: 24 x 24 face whose mouth curve goes from sad (1) to happy (5). Colors: 1 `--danger`, 2 `--warning`, 3 `--muted`, 4 `color-mix(--success 60%, --muted)`, 5 `--success`. Used for display and, as 5 toggle buttons, as the feel input in edit mode.
-- **`DeviceIcon`**: per D3.
 - **Tokens:** `--metric-hr: #ff6b6b`, `--metric-speed: var(--accent)`, `--metric-power: #c9a0f0`, `--metric-elevation: #7fcf9c`, plus an alpha variant of elevation for the area fill. `tokens.test.ts` gets the contrast checks it does for other chart tokens.
 - **Round-2 tokens:** `--metric-cadence: #f2994a` (orange), `--metric-stride: #68c4c4` (teal), and running-dynamics bands `--band-excellent: #c9a0f0` (purple), `--band-good: #7fa8e0` (blue), `--band-average: #7fcf9c` (green), `--band-fair: #f2994a` (orange), `--band-poor: #ff6b81` (red). `tokens.test.ts` checks them at 3:1 like the other chart tokens. GAP uses `--metric-speed`.
 - **Picker triggers:** `SportPicker` and `DateRangePicker` triggers share one style: content left-aligned (`justify-content: flex-start`), the chevron pushed right with `margin-left: auto`.
 - **Round-3 popups:** from 640 px the popup is as wide as its trigger (`width: 100%`); triggers are at least 12rem (14rem in the Activities filter bar, where the search field is capped at 20rem). On open, `show()` measures the popup: it opens above when below is too short and above has more room, gets `max-height` equal to the free space (scrolls), and is right-aligned (`.end`) when it would pass the right edge.
+- **Round-4 popups:** the popup is `width: 100%` of its trigger at every viewport width (the 640 px media queries are gone).
 - **Feel input:** `Segmented` takes an optional `content` snippet, used to render `FeelFace` steps (button `aria-label` is the feel label). The old round face buttons are removed.
 
 ### D11. Activities screen
 ```
 h1 Activities
->= 640 px: [ search............ ] [ Any date      v ] [ All sports    v ]
-<  640 px: [ search.......................................... ]
+>= 40rem container: [ search............ ] [ Any date      v ] [ All sports    v ]
+<  40rem container: [ search.......................................... ]
            [ Any date            v ] [ All sports           v ]
 +-----------------------------------------------------------+
 | (o)[icon] Morning Run                          /\_/\      |
@@ -155,6 +155,7 @@ header:    (o)[icon]  20 Dec 2026, 07:12 · [watch] Forerunner 965        [penci
 ### D15. Zones, laps, per-metric charts
 - `ZoneBars.svelte`: rows "Z2 135-150 bpm ===== 40 % 20:00" (percentage right after the bar). Bar color is a lightness ramp of the metric color (HR red, power purple, pace blue). One bar per zone the payload has: the count comes from the athlete's intervals.icu zone settings (7 HR zones there give 7 bars, which is intended). Each kind has an `h3` heading ("Heart rate zones", "Power zones", "Pace zones").
 - Zones and laps are two separate blocks with their own `h3` ("Laps") and `--space-5` between them (also when stacked below 768 px), so they do not read as one table.
+- Round 4: every widget (zone block, laps, per-metric chart) is the same card (`--surface`, border, `--radius`, `--space-3` padding) with the same title style (`--text-sm`, normal weight, `--text` color), and all sit `--space-4` apart. The combined chart is closed by a horizontal rule. The metric chip with `on` always renders its value slot (`min-width: 9ch`, tabular numbers).
 - `LapsTable.svelte`: a bordered card; the hovered row is highlighted whole (`tr:hover`); right-aligned `Num` cells. The power column only when any lap has power. Pace or speed per family. Run cadence is not in the table.
 - `MetricChart.svelte`: 130 px uPlot, title plus average (`Num`), or the value at the cursor while hovering. The average is the mean of non-null samples, except GAP, which uses the payload average (D4). The header is `white-space: nowrap` and the value has a fixed width in `ch`, so it never wraps.
 - Each `Series` from `metricSeries` carries `color` and `draw: 'line' | 'dots'`. GAP: line, `--metric-speed`. Cadence: dots, `--metric-cadence`. Stride length: dots, `--metric-stride`. Ground contact time, balance, vertical oscillation, vertical ratio: dots colored by band.

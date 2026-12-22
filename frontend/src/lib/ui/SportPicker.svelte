@@ -166,7 +166,8 @@
 		top: 100%;
 		left: 0;
 		z-index: 10;
-		min-width: 14rem;
+		width: 100%;
+		box-sizing: border-box;
 		max-height: 60vh;
 		overflow: auto;
 		margin: var(--space-1) 0 0;
@@ -184,12 +185,6 @@
 	ul.end {
 		left: auto;
 		right: 0;
-	}
-	@media (min-width: 640px) {
-		ul {
-			width: 100%;
-			min-width: 0;
-		}
 	}
 	li {
 		display: flex;

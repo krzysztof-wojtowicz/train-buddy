@@ -36,6 +36,10 @@ Each offered metric of the combined chart SHALL have a toggle in its color, on t
 - **WHEN** the user switches off the heart rate toggle
 - **THEN** heart rate is no longer drawn and the other shown metrics stay
 
+#### Scenario: Chip width stays stable
+- **WHEN** the user hovers the chart while a metric toggle is on
+- **THEN** the toggle has reserved room for the value under the cursor and its width does not change
+
 #### Scenario: Speed with one decimal
 - **WHEN** the user hovers a point of a ride where the speed is 27.346 km/h
 - **THEN** the speed toggle shows 27.3
@@ -89,7 +93,7 @@ The activity detail API SHALL return the activity's time in heart-rate zones, po
 - **THEN** the response holds no power zones
 
 ### Requirement: Zones on the detail screen
-The detail screen SHALL show each zone kind the activity has under its own heading as horizontal bars, one per zone the source reports, with the zone's bounds, its time and its share of the total.
+The detail screen SHALL show each zone kind the activity has as a card under its own heading, in the same card style and with the same heading style as the laps and the per-metric charts, as horizontal bars, one per zone the source reports, with the zone's bounds, its time and its share of the total.
 
 #### Scenario: Heart-rate zones shown
 - **WHEN** the detail of a run with 20 min in zone 2 out of 50 min total is shown

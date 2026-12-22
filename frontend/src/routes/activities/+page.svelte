@@ -163,7 +163,10 @@
 {#if hasMore}<div bind:this={sentinel} class="sentinel" aria-hidden="true"></div>{/if}
 
 <style>
+	/* Container query, not viewport: it also holds when the sidebar narrows the page. Below 40rem
+	   the search and the pickers row each take the full width, so they are always equal. */
 	.filters {
+		container-type: inline-size;
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
@@ -190,7 +193,7 @@
 		width: 100%;
 		min-width: 0;
 	}
-	@media (min-width: 640px) {
+	@container (min-width: 40rem) {
 		input {
 			flex: 1 1 10rem;
 			max-width: 20rem;

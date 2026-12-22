@@ -138,6 +138,7 @@
 	{/if}
 </div>
 <div bind:this={wrap} class="plot"></div>
+<hr />
 
 <style>
 	hr {

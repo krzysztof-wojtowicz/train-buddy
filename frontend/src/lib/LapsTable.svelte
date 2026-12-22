@@ -50,7 +50,8 @@
 	h3 {
 		margin: 0 0 var(--space-1);
 		font-size: var(--text-sm);
-		color: var(--muted);
+		font-weight: normal;
+		color: var(--text);
 	}
 	table {
 		width: 100%;
