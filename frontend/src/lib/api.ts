@@ -264,6 +264,9 @@ export type ActivityRef = {
 	sport_key: string;
 	moving_time_s: number;
 	load: number;
+	distance_m: number | null;
+	rpe: number | null;
+	feel: number | null;
 };
 
 export type WeekWorkout = Workout & {
@@ -309,11 +312,22 @@ const send = (method: string, url: string, body?: unknown) =>
 export const getPlanWeek = async (monday: string, today: string): Promise<PlanWeek> =>
 	json(await fetch(`/api/plan/weeks/${monday}?today=${today}`), 'plan week');
 
-export const createWorkout = async (body: WorkoutIn): Promise<Workout> =>
-	json(await send('POST', '/api/plan/workouts', body), 'create workout');
+// Backend errors carry a readable detail (forward-only 422, push 409) shown as is.
+async function jsonDetail<T>(r: Response, what: string): Promise<T> {
+	if (!r.ok) {
+		const d = ((await r.json().catch(() => ({}))) as { detail?: unknown }).detail;
+		throw new Error(typeof d === 'string' ? d : `${what} ${r.status}`);
+	}
+	return (await r.json()) as T;
+}
 
-export const updateWorkout = async (id: number, body: WorkoutIn): Promise<Workout> =>
-	json(await send('PUT', `/api/plan/workouts/${id}`, body), 'update workout');
+const saveWorkout = (r: Response, what: string) => jsonDetail<Workout>(r, what);
+
+export const createWorkout = async (body: WorkoutIn, today: string): Promise<Workout> =>
+	saveWorkout(await send('POST', `/api/plan/workouts?today=${today}`, body), 'create workout');
+
+export const updateWorkout = async (id: number, body: WorkoutIn, today: string): Promise<Workout> =>
+	saveWorkout(await send('PUT', `/api/plan/workouts/${id}?today=${today}`, body), 'update workout');
 
 export async function deleteWorkout(id: number): Promise<void> {
 	const r = await send('DELETE', `/api/plan/workouts/${id}`);
@@ -324,12 +338,7 @@ export const estimateWorkout = async (description: string): Promise<Estimate | n
 	json(await send('POST', '/api/plan/estimate', { description }), 'estimate');
 
 export async function pushWeek(monday: string): Promise<PushResult> {
-	const r = await send('POST', `/api/plan/weeks/${monday}/push`);
-	if (!r.ok) {
-		const d = ((await r.json().catch(() => ({}))) as { detail?: string }).detail;
-		throw new Error(d ?? `push ${r.status}`);
-	}
-	return (await r.json()) as PushResult;
+	return jsonDetail<PushResult>(await send('POST', `/api/plan/weeks/${monday}/push`), 'push');
 }
 
 export type Recovery = {

@@ -18,10 +18,19 @@ const SPORTS = [
 	{ key: 'ride', name: 'Ride', family: 'ride', has_gps: true, indoor: false },
 	{ key: 'run', name: 'Run', family: 'run', has_gps: true, indoor: false }
 ];
-const act = { id: 'i1', name: 'Morning run', sport_key: 'run', moving_time_s: 1800, load: 30.4 };
+const act = {
+	id: 'i1',
+	name: 'Morning run',
+	sport_key: 'run',
+	moving_time_s: 1800,
+	load: 30.4,
+	distance_m: null,
+	rpe: null,
+	feel: null
+};
 const wk = (o: Record<string, unknown> = {}) => ({
 	id: 1,
-	date: '2026-12-22',
+	date: '2026-12-24',
 	sport_key: 'run',
 	name: 'Easy run',
 	description: '',
@@ -178,7 +187,7 @@ test('add a workout reloads the week', async () => {
 	);
 	f.requestSubmit();
 	await settle();
-	expect(calls('POST')[0][0]).toBe('/api/plan/workouts');
+	expect(calls('POST')[0][0]).toBe('/api/plan/workouts?today=2026-12-23');
 	expect(document.querySelector('form')).toBeNull();
 	expect(text()).toContain('Threshold');
 	expect(text()).toContain('1 h 0 min, load 42');
@@ -193,6 +202,8 @@ test('delete a workout removes it from the day', async () => {
 	weeks['2026-12-21'] = week('2026-12-21');
 	btn('Delete').click();
 	await settle();
+	btn('Confirm delete').click();
+	await settle();
 	expect(calls('DELETE')[0][0]).toBe('/api/plan/workouts/1');
 	expect(text()).not.toContain('Easy run');
 });
@@ -203,11 +214,11 @@ test('drag to another day sends PUT with the new date and reloads', async () => 
 	await render();
 	document.querySelector('.open')!.dispatchEvent(new Event('dragstart', { bubbles: true }));
 	const before = fetchMock.mock.calls.length;
-	days()[3].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+	days()[4].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
 	await settle();
 	const [u, init] = calls('PUT')[0] as unknown as [string, RequestInit];
-	expect(u).toBe('/api/plan/workouts/1');
-	expect((JSON.parse(init.body as string) as { date: string }).date).toBe('2026-12-24');
+	expect(u).toBe('/api/plan/workouts/1?today=2026-12-23');
+	expect((JSON.parse(init.body as string) as { date: string }).date).toBe('2026-12-25');
 	expect(fetchMock.mock.calls.length).toBeGreaterThan(before + 1);
 });
 
@@ -217,9 +228,9 @@ test('change the date in the form', async () => {
 	await render();
 	document.querySelector<HTMLElement>('.open')!.click();
 	await settle();
-	const d = document.querySelector<HTMLInputElement>('input[type=date]')!;
-	d.value = '2026-12-29';
-	d.dispatchEvent(new Event('input', { bubbles: true }));
+	document.querySelector<HTMLElement>('.picker .trigger')!.click();
+	await settle();
+	document.querySelector<HTMLElement>('[data-date="2026-12-29"]')!.click();
 	weeks['2026-12-21'] = week('2026-12-21');
 	document.querySelector('form')!.requestSubmit();
 	await settle();

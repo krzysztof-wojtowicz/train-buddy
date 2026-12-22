@@ -17,9 +17,9 @@
 
 ## 3. Workout dialog (spec: planner / Workout dialog fields, Add and edit workouts, Past workouts read-only, Delete needs confirmation; app-shell / Shared dialog)
 
-- [ ] 3.1 `api.ts`: `createWorkout` and `updateWorkout` take `today` and send `?today=`; `ActivityRef` gains `distance_m`, `rpe` and `feel`. Update `plan-api.test.ts`. Verify with the frontend gates
-- [ ] 3.2 Rewrite `WorkoutForm.svelte` on `Dialog` with `DateRangePicker single min={today}`, `SportPicker` (sports only), name, description, estimate and warnings, duration and load, and the footer Delete, Cancel, Save (design D8). Write tests first: Dialog layout, Past dates not selectable, Sport picked by family, Estimate while typing, Ignored repeat warned, and a forward-only 422 shown as a dialog error. Verify with the frontend gates
-- [ ] 3.3 Read-only mode for workouts dated before `today`, and the two-step delete confirm in both modes (design D8). Write tests first: Open a skipped workout, Delete not confirmed, delete after confirming calls the API. Verify with the frontend gates
+- [x] 3.1 `api.ts`: `createWorkout` and `updateWorkout` take `today` and send `?today=`; `ActivityRef` gains `distance_m`, `rpe` and `feel`. Update `plan-api.test.ts`. Verify with the frontend gates
+- [x] 3.2 Rewrite `WorkoutForm.svelte` on `Dialog` with `DateRangePicker single min={today}`, `SportPicker` (sports only), name, description, estimate and warnings, duration and load, and the footer Delete, Cancel, Save (design D8). Write tests first: Dialog layout, Past dates not selectable, Sport picked by family, Estimate while typing, Ignored repeat warned, and a forward-only 422 shown as a dialog error. Verify with the frontend gates
+- [x] 3.3 Read-only mode for workouts dated before `today`, and the two-step delete confirm in both modes (design D8). Write tests first: Open a skipped workout, Delete not confirmed, delete after confirming calls the API. Verify with the frontend gates
 
 ## 4. Planner screen (spec: planner / Week grid, Day contents, Activity tiles in the week, Planned tiles, Add and edit workouts, Move workouts between days, Week summary and projected form, Push from the Planner, Empty week, Planner on a phone, Past workouts read-only)
 

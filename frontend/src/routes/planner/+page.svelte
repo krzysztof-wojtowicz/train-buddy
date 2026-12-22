@@ -87,14 +87,18 @@
 		dragId = null;
 		if (!w || w.date === date) return;
 		try {
-			await updateWorkout(w.id, {
-				date,
-				sport_key: w.sport_key,
-				name: w.name,
-				description: w.description,
-				manual_duration_s: w.manual_duration_s,
-				manual_load: w.manual_load
-			});
+			await updateWorkout(
+				w.id,
+				{
+					date,
+					sport_key: w.sport_key,
+					name: w.name,
+					description: w.description,
+					manual_duration_s: w.manual_duration_s,
+					manual_load: w.manual_load
+				},
+				today
+			);
 			await load();
 		} catch {
 			failed = 'Could not move the workout';
@@ -242,6 +246,7 @@
 		workout={form.workout}
 		date={form.date}
 		{sports}
+		{today}
 		onsaved={saved}
 		oncancel={() => (form = undefined)}
 	/>
