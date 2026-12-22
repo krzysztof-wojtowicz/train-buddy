@@ -75,7 +75,7 @@
 
 ## 11. Integration check
 
-- [ ] 11.1 Run the app against a copy of real data (`/run`) and check on desktop and at 360 px: Activities filters and tiles, a run's detail (device, zones, laps, running dynamics after refresh), a Zwift ride (power toggle, no running dynamics), an indoor session without GPS, hide then reload, and the round-2 items: rename then reload, date · device on one and on two lines, icons centered with their text, Time | Distance without scroll jump, band colors, three-column cap, navigation above charts. Record the result in the task report, listing `manual:` scenarios (including the five round-2 ones named in 8.3, 8.4, 8.6, 8.7 and 8.8, and the round-3 ones: popup width and placement, feel slider, lap row highlight, Saved banner spacing, larger charts). Verify: all gates pass in both `backend` and `frontend`
+- [x] 11.1 Run the app against a copy of real data (`/run`) and check on desktop and at 360 px: Activities filters and tiles, a run's detail (device, zones, laps, running dynamics after refresh), a Zwift ride (power toggle, no running dynamics), an indoor session without GPS, hide then reload, and the round-2 items: rename then reload, date · device on one and on two lines, icons centered with their text, Time | Distance without scroll jump, band colors, three-column cap, navigation above charts. Record the result in the task report, listing `manual:` scenarios (including the five round-2 ones named in 8.3, 8.4, 8.6, 8.7 and 8.8, and the round-3 ones: popup width and placement, feel slider, lap row highlight, Saved banner spacing, larger charts). Verify: all gates pass in both `backend` and `frontend`
 
 ## Workflow follow-up
 
