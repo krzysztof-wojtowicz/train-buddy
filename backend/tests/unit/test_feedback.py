@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.domain.feedback import Feedback, effective_feedback
+from app.domain.feedback import effective_feedback
 from app.domain.training import ActivityAnnotation
 
 SAVED = datetime(2026, 12, 20, tzinfo=UTC)
@@ -40,21 +40,3 @@ def test_feel_follows_the_same_rule() -> None:
     assert effective_feedback(None, None, 3).feel_origin == "source"
     f = effective_feedback(_saved(feel=5), None, 3)
     assert (f.feel, f.feel_origin) == (5, "user")
-
-
-def test_source_values_only_is_not_feedback() -> None:
-    """spec: activity-feedback / Feedback marks the activity as reviewed / Source values only"""
-    assert effective_feedback(None, 6, 3).has_feedback is False
-
-
-def test_override_only_is_not_feedback() -> None:
-    """spec: activity-feedback / Feedback marks the activity as reviewed (edge: override)"""
-    a = ActivityAnnotation(activity_id="a", sport_key="orienteering")
-    assert effective_feedback(a, None, None).has_feedback is False
-
-
-def test_empty_feedback_saved() -> None:
-    """spec: activity-feedback / Feedback marks the activity as reviewed / Empty feedback saved"""
-    assert effective_feedback(_saved(), None, None) == Feedback(
-        rpe=None, rpe_origin=None, feel=None, feel_origin=None, comment=None, has_feedback=True
-    )

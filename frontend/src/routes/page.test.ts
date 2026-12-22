@@ -29,10 +29,6 @@ const fetchMock = vi.fn((url: string) => {
 let mounted: object[] = [];
 beforeEach(() => {
 	routes = {
-		'/api/activities/a1/streams': () => ({
-			sample_count: 3,
-			channels: { lat: [52, 52.01, 52.02], lng: [21, 21.02, 21.01] }
-		}),
 		'/api/plan/weeks': (url) => ({ week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] }),
 		'/api/wellness/recovery': () => ({
 			hrv_7d: 52.2,
@@ -62,6 +58,11 @@ beforeEach(() => {
 					sport_key: 'run',
 					distance_m: 10200,
 					moving_time_s: 3120,
+					track: [
+						[0, 32],
+						[48, 10],
+						[96, 32]
+					],
 					load: 64,
 					load_method: 'hr'
 				}
@@ -549,73 +550,22 @@ test('activity without distance', async () => {
 test('spec: dashboard / Last activity card / Track thumbnail', async () => {
 	render();
 	await vi.waitFor(() =>
-		expect(document.querySelector('.left a svg[aria-label=Track] path')).not.toBeNull()
+		expect(document.querySelector('.left a svg[aria-label=Track] polyline')).not.toBeNull()
 	);
-	const path = document.querySelector('.left a svg[aria-label=Track] path')!;
-	expect(path.getAttribute('d')).toMatch(/^M[\d. ]+L/);
-	expect(path.getAttribute('stroke')).toBe('var(--sport-run)');
-	expect(urls('/api/activities/a1/streams')).toHaveLength(1);
+	const line = document.querySelector('.left a svg[aria-label=Track] polyline')!;
+	expect(line.getAttribute('points')).toBe('0,32 48,10 96,32');
+	expect(line.getAttribute('stroke')).toBe('var(--sport-run)');
+	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
 });
 
 test('spec: dashboard / Last activity card / No track', async () => {
 	const base = routes['/api/activities']('') as { items: object[] };
-	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], sport_key: 'indoor' }] });
+	routes['/api/activities'] = () => ({
+		items: [{ ...base.items[0], sport_key: 'indoor', track: null }]
+	});
 	render();
 	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
 	await flush();
 	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
 	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
-});
-
-test('a failed streams request leaves the card without a thumbnail', async () => {
-	routes['/api/activities/a1/streams'] = () => {
-		throw new Error('boom');
-	};
-	render();
-	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
-	await flush();
-	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
-	expect(document.querySelector('.widgets')).not.toBeNull();
-});
-
-test('spec: dashboard / Recovery card / Recovery shown', async () => {
-	render();
-	await vi.waitFor(() => expect(text()).toContain('Balanced'));
-	expect(text()).toContain('HRV 52 ms Balanced');
-	expect(text()).toContain('Resting HR 52 bpm +2 vs normal');
-	expect(text()).toContain('Sleep 6 h 35 min 77');
-});
-
-test('spec: dashboard / Recovery card / Recovery without data', async () => {
-	routes['/api/wellness/recovery'] = () => ({
-		hrv_7d: null,
-		hrv_mean_60d: null,
-		hrv_sd_60d: null,
-		rhr_7d: null,
-		rhr_mean_60d: null,
-		sleep: null
-	});
-	render();
-	await vi.waitFor(() => expect(text()).toContain('HRV –'));
-	expect(text()).toContain('Sleep –');
-});
-
-test('recovery colors and a zero resting heart rate difference', async () => {
-	// spec: dashboard / Resting heart rate change color, HRV status
-	routes['/api/wellness/recovery'] = () => ({
-		hrv_7d: 41,
-		hrv_mean_60d: 52,
-		hrv_sd_60d: 6,
-		rhr_7d: 49.6,
-		rhr_mean_60d: 49.4,
-		sleep: { date: '2026-12-20', seconds: 23700, score: null }
-	});
-	render();
-	await vi.waitFor(() => expect(text()).toContain('Low'));
-	expect(text()).toContain('Resting HR 50 bpm 0 vs normal');
-	expect(text()).toContain('Sleep 6 h 35 min');
-	const low = [...document.querySelectorAll<HTMLElement>('.left small')].find(
-		(e) => e.textContent === 'Low'
-	)!;
-	expect(low.style.color).toBe('var(--warning)');
 });

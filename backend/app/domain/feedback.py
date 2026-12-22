@@ -27,6 +27,12 @@ def set_sport_override(session: Session, activity: Activity, sport_key: str | No
     session.flush()
 
 
+def set_name(session: Session, activity: Activity, name: str | None) -> None:
+    """Set the name override; blank or None clears it (design D16)."""
+    annotation_for(session, activity).name = (name or "").strip() or None
+    session.flush()
+
+
 Origin = Literal["user", "source"] | None
 
 
@@ -37,7 +43,6 @@ class Feedback:
     feel: int | None
     feel_origin: Origin
     comment: str | None
-    has_feedback: bool
 
 
 def _pick(user: int | None, source: int | None) -> tuple[int | None, Origin]:
@@ -61,7 +66,6 @@ def effective_feedback(
         feel=feel,
         feel_origin=feel_origin,
         comment=a.comment if a else None,
-        has_feedback=a is not None and a.feedback_saved_at is not None,
     )
 
 

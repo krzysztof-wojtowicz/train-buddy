@@ -1,1 +1,3 @@
 `event.json` is a recorded intervals.icu response to creating a WORKOUT event (weekly-planner task 6.2, 2026-12-20), with athlete, creator, client, calendar and uid values nulled. The event was deleted right after recording.
+
+`streams_run_dynamics.json` is a recorded intervals.icu streams response of a Garmin run (activities-rework task 1.1, 2026-12-21), 300 samples, reviewed for personal data. It has time, watts, cadence, heartrate, distance, altitude, latlng, velocity_smooth, grade_smooth, stance_time (ms), stance_time_balance (% left), vertical_oscillation (mm), vertical_ratio (%) and step_length (mm). Requesting `gap` is rejected with 422 "Invalid stream type [gap]", so there is no GAP stream.

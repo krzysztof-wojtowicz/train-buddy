@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
 const url = vi.hoisted(() => ({ current: new URL('http://x/activities') }));
@@ -13,7 +13,12 @@ vi.mock('$app/state', () => ({
 import Layout from './+layout.svelte';
 
 let app: object | undefined;
+beforeEach(() => {
+	// Offline polls /api/health; tests never hit the network
+	vi.stubGlobal('fetch', () => Promise.resolve({ ok: true }));
+});
 afterEach(() => {
+	vi.unstubAllGlobals();
 	if (app) void unmount(app);
 	app = undefined;
 	document.body.innerHTML = '';

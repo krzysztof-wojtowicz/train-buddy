@@ -1,70 +1,117 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
 		listActivities,
 		listSports,
-		loadText,
+		type ActivityFilter,
 		type ActivitySummary,
 		type Sport
 	} from '#lib/api.js';
+	import { familyOf } from '#lib/form.js';
+	import ActivityTile from '#lib/ui/ActivityTile.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
-	import Num from '#lib/ui/Num.svelte';
-	import { formatDistance, formatDuration, formatLocalStart } from '#lib/locale.js';
+	import SportPicker from '#lib/ui/SportPicker.svelte';
 
 	const PAGE_SIZE = 50;
+	const params = page.url.searchParams;
 
 	let sports = $state<Sport[]>([]);
-	let sport = $state(page.url.searchParams.get('sport') ?? '');
+	let q = $state(params.get('q') ?? '');
+	let qInput = $state(untrack(() => q));
+	let from = $state(params.get('from') ?? '');
+	let to = $state(params.get('to') ?? '');
+	let choice = $state<{ kind: 'sport' | 'family'; key: string } | null>(
+		params.get('sport')
+			? { kind: 'sport', key: params.get('sport')! }
+			: params.get('family')
+				? { kind: 'family', key: params.get('family')! }
+				: null
+	);
 	let items = $state<ActivitySummary[]>([]);
 	let hasMore = $state(true);
 	let loaded = $state(false);
 	let failed = $state(false);
 	let sentinel = $state<HTMLElement>();
 	let loading = false;
+	let timer: ReturnType<typeof setTimeout>;
 
-	const sportName = (key: string) => sports.find((s) => s.key === key)?.name ?? key;
+	const filter = $derived<ActivityFilter>({
+		q: q.trim(),
+		from,
+		to,
+		...(choice ? { [choice.kind]: choice.key } : {})
+	});
+	const filtered = $derived(Object.values(filter).some(Boolean));
+	let active = 0; // generation of the current filter; bumped on every real change
+	let activeKey = '';
+	// shallow navigation leaves page.url stale, so remember what we wrote ourselves
+	let written = params.toString();
+
+	function onSearch() {
+		clearTimeout(timer);
+		timer = setTimeout(() => (q = qInput), 250);
+	}
+	function clearFilters() {
+		clearTimeout(timer);
+		qInput = q = from = to = '';
+		choice = null;
+	}
 
 	async function loadMore() {
 		if (loading || !hasMore) return;
 		loading = true;
-		const forSport = sport;
+		const key = active;
 		try {
-			const p = await listActivities(items.length, PAGE_SIZE, forSport || null);
-			if (forSport !== sport) return;
+			const p = await listActivities(items.length, PAGE_SIZE, filter);
+			if (key !== active) return; // a newer filter took over
 			const seen = new Set(items.map((i) => i.id));
 			items = [...items, ...p.items.filter((i) => !seen.has(i.id))];
 			hasMore = p.has_more;
 			failed = false;
 		} catch {
-			failed = true;
+			if (key === active) failed = true;
 		} finally {
-			loading = false;
-			loaded = true;
+			if (key === active) {
+				loading = false;
+				loaded = true;
+			}
 		}
 	}
 
-	function pickSport(key: string) {
-		sport = key;
-		items = [];
-		hasMore = true;
-		loaded = false;
-		loading = false;
-		const target = key
-			? resolve(`/activities?sport=${encodeURIComponent(key)}`)
-			: resolve('/activities');
-		void goto(target, { replace: true, shallow: true });
-		void loadMore();
-	}
+	// A filter change resets the list; the key guards responses of the previous filter.
+	$effect(() => {
+		const key = JSON.stringify(filter);
+		untrack(() => {
+			if (key === activeKey) return;
+			activeKey = key;
+			active++;
+			items = [];
+			hasMore = true;
+			loaded = false;
+			loading = false;
+			const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v));
+			if (qs.toString() !== written) {
+				written = qs.toString();
+				void goto(qs.size ? resolve(`/activities?${qs}`) : resolve('/activities'), {
+					replace: true,
+					shallow: true
+				});
+			}
+			void loadMore();
+		});
+	});
 
-	onMount(() => {
+	$effect(() => {
 		listSports().then(
 			(s) => (sports = s),
 			() => (failed = true)
 		);
-		void loadMore();
+		return () => clearTimeout(timer);
 	});
 
 	// Re-created after every page, so a sentinel that is still visible triggers the next load.
@@ -81,85 +128,93 @@
 </script>
 
 <h1>Activities</h1>
-<label>
-	Sport
-	<select value={sport} onchange={(e) => pickSport(e.currentTarget.value)}>
-		<option value="">All sports</option>
-		{#each sports as s (s.key)}<option value={s.key}>{s.name}</option>{/each}
-	</select>
-</label>
+<div class="filters">
+	<input
+		type="search"
+		placeholder="Search by name"
+		aria-label="Search by name"
+		bind:value={qInput}
+		oninput={onSearch}
+	/>
+	<div class="pickers">
+		<DateRangePicker bind:from bind:to />
+		<SportPicker {sports} bind:value={choice} families all />
+	</div>
+</div>
 
 {#if failed}<Message kind="error">Could not load activities</Message>{/if}
 
 {#if loaded && items.length === 0 && !failed}
-	<p>
-		No activities yet. Check the sync status in <a href={resolve('/settings')}>Settings</a>.
-	</p>
+	{#if filtered}
+		<p>No activity matches the filters.</p>
+		<Button variant="ghost" onclick={clearFilters}>Clear filters</Button>
+	{:else}
+		<p>
+			No activities yet. Check the sync status in <a href={resolve('/settings')}>Settings</a>.
+		</p>
+	{/if}
 {/if}
 
 <ul>
 	{#each items as a (a.id)}
-		<li>
-			<a href={resolve('/activities/[id]', { id: a.id })}>
-				<span class="when">{formatLocalStart(a.start_time, a.utc_offset_s)}</span>
-				<span class="name">{a.name || sportName(a.sport_key)}</span>
-				<span class="meta">
-					{sportName(a.sport_key)}
-					{#if a.distance_m}· <Num value={formatDistance(a.distance_m)} />{/if}
-					{#if a.moving_time_s}· <Num value={formatDuration(a.moving_time_s)} />{/if}
-					{#if a.load_method !== 'none'}· {loadText(a.load, a.load_method)}{/if}
-				</span>
-				{#if !a.has_feedback}<span class="badge">no feedback</span>{/if}
-			</a>
-		</li>
+		<li><ActivityTile activity={a} family={familyOf(a.sport_key, sports)} /></li>
 	{/each}
 </ul>
 {#if hasMore}<div bind:this={sentinel} class="sentinel" aria-hidden="true"></div>{/if}
 
 <style>
-	label {
-		display: inline-flex;
+	/* Container query, not viewport: it also holds when the sidebar narrows the page. Below 40rem
+	   the search and the pickers row each take the full width, so they are always equal. */
+	.filters {
+		container-type: inline-size;
+		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-2);
 		align-items: center;
-		color: var(--muted);
 	}
-	select {
-		padding: var(--space-1) var(--space-2);
+	input {
+		flex: 1 1 100%;
+		height: 32px;
+		padding: 0 var(--space-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--text);
 	}
+	.pickers {
+		display: flex;
+		gap: var(--space-2);
+		flex: 1 1 100%;
+	}
+	.pickers :global(.picker) {
+		flex: 1;
+	}
+	.pickers :global(.trigger) {
+		width: 100%;
+		min-width: 0;
+	}
+	@container (min-width: 40rem) {
+		input {
+			flex: 1 1 10rem;
+			max-width: 20rem;
+		}
+		.pickers {
+			flex: 0 0 auto;
+		}
+		.pickers :global(.picker) {
+			flex: none;
+		}
+		.pickers :global(.trigger) {
+			width: auto;
+			min-width: 14rem;
+		}
+	}
 	ul {
 		list-style: none;
+		display: grid;
+		gap: var(--space-2);
 		padding: 0;
 		margin: var(--space-3) 0 0;
-	}
-	li a {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 0 var(--space-2);
-		padding: var(--space-2) 0;
-		border-bottom: 1px solid var(--border);
-		color: var(--text);
-		text-decoration: none;
-	}
-	.when,
-	.meta {
-		grid-column: 1;
-		color: var(--muted);
-		font-size: var(--text-sm);
-	}
-	.name {
-		grid-column: 1;
-		font-weight: 600;
-	}
-	.badge {
-		grid-column: 2;
-		grid-row: 1 / span 3;
-		align-self: center;
-		color: var(--primary);
-		font-size: var(--text-sm);
 	}
 	.sentinel {
 		height: 1px;

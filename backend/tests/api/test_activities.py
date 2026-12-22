@@ -63,7 +63,7 @@ def three(client: TestClient) -> TestClient:
 
 
 def test_activity_found(three: TestClient) -> None:
-    """spec: activity-log / Activity detail API / Activity found"""
+    """spec: activity-log / Activity detail API / Activity found (device included)"""
     body = three.get("/api/activities/n1").json()
     assert body["id"] == "n1" and body["sport_key"] == "run"
     assert body["mapped_sport_key"] == "run" and body["sport_overridden"] is False
@@ -74,8 +74,8 @@ def test_activity_found(three: TestClient) -> None:
         "feel": 3,
         "feel_origin": "source",
         "comment": None,
-        "has_feedback": False,
     }
+    assert body["device"] == {"name": "device_name 0", "kind": "zwift"}
 
 
 def test_activity_not_found(client: TestClient) -> None:
@@ -96,7 +96,7 @@ def test_save_full_feedback(three: TestClient) -> None:
     _put_feedback(three, "n1", rpe=7, feel=4, comment="Legs heavy after yesterday")
     fb = three.get("/api/activities/n1").json()["feedback"]
     assert (fb["rpe"], fb["feel"], fb["comment"]) == (7, 4, "Legs heavy after yesterday")
-    assert (fb["rpe_origin"], fb["feel_origin"], fb["has_feedback"]) == ("user", "user", True)
+    assert (fb["rpe_origin"], fb["feel_origin"]) == ("user", "user")
 
 
 def test_save_again_replaces(three: TestClient) -> None:
@@ -126,9 +126,9 @@ def test_feedback_for_unknown_activity(client: TestClient) -> None:
 
 
 def test_empty_comment_stored_as_null(three: TestClient) -> None:
-    """spec: activity-feedback / Feedback marks the activity as reviewed / Empty feedback saved"""
+    """edge: an empty comment is stored as null"""
     body = _put_feedback(three, "r1", comment="").json()
-    assert body["feedback"]["comment"] is None and body["feedback"]["has_feedback"] is True
+    assert body["feedback"]["comment"] is None
 
 
 def test_activity_edited_at_the_source_keeps_feedback(three: TestClient) -> None:
@@ -235,7 +235,7 @@ def test_newest_first_in_pages(three: TestClient) -> None:
     r = three.get("/api/activities?limit=2")
     assert _ids(r) == ["r2", "n1"] and r.json()["has_more"] is True
     item = r.json()["items"][1]
-    assert item["sport_key"] == "run" and item["has_feedback"] is False
+    assert item["sport_key"] == "run" and "has_feedback" not in item
     assert {"name", "start_time", "utc_offset_s", "distance_m", "moving_time_s"} <= item.keys()
     assert {"elevation_gain_m", "avg_hr"} <= item.keys()
 
@@ -267,13 +267,6 @@ def test_filter_respects_overrides(three: TestClient) -> None:
 def test_unknown_sport_in_filter(client: TestClient) -> None:
     """spec: activity-log / Filter activities by sport / Unknown sport in filter"""
     assert client.get("/api/activities?sport=curling").status_code == 422
-
-
-def test_list_marks_feedback(three: TestClient) -> None:
-    """spec: activity-log / Activities screen / Missing feedback marked (API)"""
-    _put_feedback(three, "r1")
-    marks = {i["id"]: i["has_feedback"] for i in three.get("/api/activities").json()["items"]}
-    assert marks == {"r1": True, "n1": False, "r2": False}
 
 
 # --- streams --------------------------------------------------------------------------

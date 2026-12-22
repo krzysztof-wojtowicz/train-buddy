@@ -48,6 +48,7 @@
 		display: flex;
 		position: fixed;
 		inset: auto 0 0 0;
+		z-index: 20; /* above popovers (10) and positioned chart elements */
 		height: var(--bar-height);
 		background: var(--surface);
 		border-top: 1px solid var(--border);

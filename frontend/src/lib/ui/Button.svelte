@@ -13,6 +13,10 @@
 
 <style>
 	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-1);
 		height: 32px;
 		padding: 0 14px;
 		border: 0;

@@ -83,7 +83,7 @@ export const LOAD_LABELS: Record<Exclude<LoadMethod, 'none'>, string> = {
 };
 
 export const loadText = (load: number, method: Exclude<LoadMethod, 'none'>) =>
-	`Load ${load} ${LOAD_LABELS[method]}`;
+	`${load} ${LOAD_LABELS[method]}`;
 
 export type ActivitySummary = {
 	id: string;
@@ -95,7 +95,7 @@ export type ActivitySummary = {
 	moving_time_s: number | null;
 	elevation_gain_m: number | null;
 	avg_hr: number | null;
-	has_feedback: boolean;
+	track: [number, number][] | null;
 	load: number;
 	load_method: LoadMethod;
 };
@@ -110,7 +110,22 @@ export type Feedback = {
 	feel: number | null;
 	feel_origin: Origin;
 	comment: string | null;
-	has_feedback: boolean;
+};
+
+export type Device = { name: string | null; kind: string };
+export type Zone = { zone: number; low: number; high: number | null; secs: number };
+export type Lap = {
+	idx: number;
+	start_offset_s: number;
+	elapsed_s: number;
+	moving_s: number | null;
+	distance_m: number | null;
+	avg_speed: number | null;
+	avg_hr: number | null;
+	max_hr: number | null;
+	avg_power: number | null;
+	avg_cadence: number | null;
+	ascent_m: number | null;
 };
 
 export type ActivityDetail = {
@@ -129,8 +144,12 @@ export type ActivityDetail = {
 	avg_hr: number | null;
 	max_hr: number | null;
 	avg_power_w: number | null;
+	avg_gap_speed: number | null;
 	detail_status: string;
 	has_streams: boolean;
+	device: Device;
+	zones: Partial<Record<'hr' | 'power' | 'pace', Zone[]>>;
+	laps: Lap[];
 	feedback: Feedback;
 	load: number;
 	load_method: LoadMethod;
@@ -154,13 +173,21 @@ const put = (url: string, body: unknown) =>
 
 export const listSports = async (): Promise<Sport[]> => json(await fetch('/api/sports'), 'sports');
 
+export type ActivityFilter = {
+	q?: string;
+	from?: string;
+	to?: string;
+	sport?: string;
+	family?: string;
+};
+
 export async function listActivities(
 	offset: number,
 	limit: number,
-	sport: string | null
+	filter: ActivityFilter = {}
 ): Promise<ActivityPage> {
 	const q = new URLSearchParams({ offset: String(offset), limit: String(limit) });
-	if (sport) q.set('sport', sport);
+	for (const [k, v] of Object.entries(filter)) if (v) q.set(k, v);
 	return json(await fetch(`/api/activities?${q}`), 'activities');
 }
 
@@ -175,6 +202,12 @@ export const saveFeedback = async (id: string, body: FeedbackIn): Promise<Activi
 
 export const setSport = async (id: string, sport_key: string | null): Promise<ActivityDetail> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/sport`, { sport_key }), 'sport');
+
+export const setName = async (id: string, name: string | null): Promise<ActivityDetail> =>
+	json(await put(`/api/activities/${encodeURIComponent(id)}/name`, { name }), 'name');
+
+export const hideActivity = async (id: string, hidden: boolean): Promise<{ hidden: boolean }> =>
+	json(await put(`/api/activities/${encodeURIComponent(id)}/hidden`, { hidden }), 'hide');
 
 export type LoadDay = {
 	date: string;

@@ -29,6 +29,19 @@
 	--chart-form: #7fcf9c;
 	--chart-load: #a0958f;
 
+	--metric-hr: #ff6b6b;
+	--metric-speed: var(--accent);
+	--metric-power: #c9a0f0;
+	--metric-elevation: #7fcf9c;
+	--metric-cadence: #f2994a;
+	--metric-stride: #68c4c4;
+	--band-excellent: #c9a0f0;
+	--band-good: #7fa8e0;
+	--band-average: #7fcf9c;
+	--band-fair: #f2994a;
+	--band-poor: #ff6b81;
+	--metric-elevation-fill: rgb(127 207 156 / 0.18);
+
 	--sport-ride: #ff9479;
 	--sport-run: #7fa8e0;
 	--sport-swim: #68c4c4;

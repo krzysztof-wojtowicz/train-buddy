@@ -15,7 +15,10 @@ MIN_GAP_S = 1.0
 BACKOFF_START_S = 30.0
 BACKOFF_CAP_S = 15 * 60.0
 MAX_RETRIES = 5
-STREAM_TYPES = "time,watts,heartrate,cadence,velocity_smooth,altitude,distance,latlng,temp"
+STREAM_TYPES = (
+    "time,watts,heartrate,cadence,velocity_smooth,altitude,distance,latlng,temp,grade_smooth,"
+    "stance_time,stance_time_balance,vertical_oscillation,vertical_ratio,step_length"
+)
 
 log = logging.getLogger(__name__)
 

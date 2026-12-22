@@ -137,6 +137,15 @@ def test_week_with_plans_and_activities(client: TestClient) -> None:
     assert [a["id"] for a in body["days"][2]["unplanned"]] == ["n1"]
 
 
+def test_week_reports_the_renamed_activity(client: TestClient) -> None:
+    """spec: activity-log / Rename an activity / Rename through the API (every other place)"""
+    _seed(client, act("n1", "Run", -108, 1800, 20))
+    assert client.put("/api/activities/n1/name", json={"name": "Mine"}).status_code == 200
+    assert week(client)["days"][2]["unplanned"][0]["name"] == "Mine"
+    client.put("/api/activities/n1/name", json={"name": None})
+    assert week(client)["days"][2]["unplanned"][0]["name"] != "Mine"
+
+
 def test_not_a_monday(client: TestClient) -> None:
     """spec: training-plan / Week view API / Not a Monday"""
     r = client.get("/api/plan/weeks/2026-12-22", params={"today": "2026-12-23"})

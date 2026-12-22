@@ -8,6 +8,7 @@ import pytest
 from app.domain.training import (
     activity_from_payload,
     decode_channel,
+    device_from_payload,
     encode_channel,
     streams_from_payload,
     wellness_from_payload,
@@ -172,3 +173,62 @@ def test_source_load_recorded_fixtures() -> None:
     assert (a["source_load"], a["source_load_method"]) == (22, "power")
     a = activity_from_payload(_activity("Run"))
     assert (a["source_load"], a["source_load_method"]) == (42, "hr")
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (
+            {"device_name": "Garmin Forerunner 965", "source": "GARMIN_CONNECT"},
+            ("Garmin Forerunner 965", "watch"),
+        ),
+        ({"device_name": "Garmin Edge 840"}, ("Garmin Edge 840", "bike_computer")),
+        ({"source": "ZWIFT"}, (None, "zwift")),
+        ({"source": "STRAVA"}, (None, "other")),
+        ({"device_name": "", "source": "STRAVA"}, (None, "other")),
+        (
+            {"device_name": "garmin edge 540", "source": "garmin_connect"},
+            ("garmin edge 540", "bike_computer"),
+        ),
+        ({"device_name": "Zwift", "source": "GARMIN_CONNECT"}, ("Zwift", "zwift")),
+        ({"device_name": "Garmin Fenix 7", "source": "STRAVA"}, ("Garmin Fenix 7", "watch")),
+        ({"device_name": "Wahoo ELEMNT"}, ("Wahoo ELEMNT", "other")),
+    ],
+)
+def test_device_kind(payload: dict[str, str], expected: tuple[str | None, str]) -> None:
+    """spec: training-data / Recording device (Watch, Bike computer, Zwift, Unknown device)"""
+    assert device_from_payload(payload) == expected
+    a = activity_from_payload({**_activity("Run"), "device_name": None, "source": None, **payload})
+    assert (a["device_name"], a["device_kind"]) == expected
+
+
+def test_run_with_running_dynamics_streams() -> None:
+    """spec: training-data / Activity streams / Run with running dynamics"""
+    s = streams_from_payload(_load("streams_run_dynamics.json"))
+    assert {
+        "grade",
+        "stance_time",
+        "stance_balance",
+        "vertical_oscillation",
+        "vertical_ratio",
+        "step_length",
+    } <= s.keys()
+    assert {len(v) for v in s.values()} == {300}
+    ranges = {  # a swapped mapping lands outside its own range
+        "stance_time": (244, 765),
+        "stance_balance": (41, 51),
+        "vertical_oscillation": (25, 126),
+        "vertical_ratio": (3, 32),
+        "step_length": (390, 1623),
+        "grade": (-4, 2),
+    }
+    for ch, (lo, hi) in ranges.items():
+        vals = [v for v in s[ch] if v is not None]
+        assert lo <= min(vals) and max(vals) <= hi, ch
+        assert max(vals) - min(vals) > (hi - lo) / 2, ch
+
+
+def test_channels_the_source_lacks() -> None:
+    """spec: training-data / Activity streams / Channels the source lacks"""
+    s = streams_from_payload(_load("streams_indoor.json"))
+    assert set(s) == {"time", "heartrate"}

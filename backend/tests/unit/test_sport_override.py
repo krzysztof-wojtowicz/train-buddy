@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
-from app.domain.feedback import set_sport_override
+from app.domain.feedback import set_name, set_sport_override
 from app.domain.sports import set_mapping
 from app.domain.training import Activity
 from app.sync.store import rebuild_normalized, upsert_activity
@@ -98,3 +98,13 @@ def test_unknown_sport_override_raises(engine: Engine, run: dict[str, Any]) -> N
         a = upsert_activity(s, run, NOW)
         with pytest.raises(KeyError):
             set_sport_override(s, a, "curling")
+
+
+def test_rebuild_keeps_name_override(engine: Engine, run: dict[str, Any], tmp_path: Path) -> None:
+    """spec: training-data / Name override is user data / Rebuild keeps the name override"""
+    with Session(engine) as s, s.begin():
+        set_name(s, upsert_activity(s, run, NOW), "Mine")
+        rebuild_normalized(s, tmp_path)
+    with Session(engine) as s:
+        a = s.get_one(Activity, run["id"])
+        assert a.annotation is not None and a.annotation.name == "Mine"

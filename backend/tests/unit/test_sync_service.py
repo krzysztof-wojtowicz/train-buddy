@@ -13,9 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
-from app.domain.training import Activity, SyncState, WellnessDay
+from app.domain.training import Activity, ActivityAnnotation, ActivityStream, SyncState, WellnessDay
 from app.integrations.intervals import IntervalsClient
 from app.sync.service import SyncService, sync_status
+from app.sync.store import STREAM_CHANNELS_VERSION
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "intervals"
 NOW = datetime(2026, 12, 19, 12, tzinfo=UTC)
@@ -41,6 +42,7 @@ class FakeIntervals:
         self.missing: set[str] = set()
         self.unauthorized = False
         self.files: list[str] = []
+        self.streams_requests: list[str] = []
         self.fail_wellness = False
 
     def add(self, *items: dict[str, Any]) -> None:
@@ -73,6 +75,7 @@ class FakeIntervals:
         if path.endswith("/file"):
             self.files.append(activity_id)
             return httpx.Response(200, content=b"\x00\x00\x00\x00.FIT-blob")
+        self.streams_requests.append(activity_id)
         return httpx.Response(200, json=_load("streams_outdoor.json"))
 
 
@@ -405,3 +408,80 @@ def test_wellness_refresh_replaces_changed_day_as_a_whole(
         day = s.get(WellnessDay, date(2025, 6, 1))
         assert day is not None
         assert (day.hrv, day.sleep_s) == (70.0, None)
+
+
+def _old_streams(engine: Engine, ids: list[str]) -> None:
+    with Session(engine) as s, s.begin():
+        for a in s.scalars(select(Activity).where(Activity.id.in_(ids))):
+            a.streams_version = 0
+
+
+def test_streams_history_refreshed_once(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Streams refreshed when channels are added / History refreshed once"""
+    make_service().run()
+    ids = list(rows(engine))
+    _old_streams(engine, ids)
+    server.streams_requests.clear()
+    server.files.clear()
+    make_service().refresh_streams()
+    make_service().refresh_streams()
+    newest_first = sorted(ids, key=lambda i: rows(engine)[i].start_time, reverse=True)
+    assert server.streams_requests == newest_first
+    assert server.files == []
+    assert {a.streams_version for a in rows(engine).values()} == {STREAM_CHANNELS_VERSION}
+
+
+def test_streams_refresh_resumes_after_restart(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Streams refreshed when channels are added / Refresh resumes after restart"""  # noqa: E501
+    make_service().run()
+    ids = list(rows(engine))
+    _old_streams(engine, ids)
+    server.streams_requests.clear()
+    calls = iter([False, False, True])  # stop after two activities
+    make_service().refresh_streams(should_stop=lambda: next(calls))
+    first = list(server.streams_requests)
+    assert len(first) == 2
+    make_service().refresh_streams()  # a new service, as after a restart
+    assert len(server.streams_requests) == len(ids)
+    assert server.streams_requests[:2] == first and len(set(server.streams_requests)) == len(ids)
+
+
+def test_streams_refresh_keeps_user_data(
+    engine: Engine, make_service: Callable[[], SyncService]
+) -> None:
+    """spec: intervals-sync / Streams refreshed when channels are added / Refresh keeps user data"""
+    make_service().run()
+    target = next(iter(rows(engine)))
+    with Session(engine) as s, s.begin():
+        s.add(
+            ActivityAnnotation(
+                activity_id=target, rpe=7, feel=2, comment="ok", sport_key="ride", hidden=True
+            )
+        )
+    _old_streams(engine, [target])
+    make_service().refresh_streams()
+    with Session(engine) as s:
+        n = s.get_one(ActivityAnnotation, target)
+        assert (n.rpe, n.feel, n.comment, n.sport_key, n.hidden) == (7, 2, "ok", "ride", True)
+
+
+def test_streams_refresh_error_does_not_block_wellness_or_loop(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Streams refreshed when channels are added / History refreshed once (error)"""  # noqa: E501
+    make_service().run()
+    ids = list(rows(engine))
+    _old_streams(engine, ids)
+    server.wellness.append({"id": "2025-06-01", "hrv": 61.0, "sleepSecs": 27000})
+    with Session(engine) as s, s.begin():
+        s.get(SyncState, 1).wellness_refreshed_at = NOW - timedelta(hours=25)  # type: ignore[union-attr]
+    server.fail.add(ids[0])
+    make_service().run()  # does not raise, every activity is passed over once
+    assert {a.streams_version for a in rows(engine).values()} == {STREAM_CHANNELS_VERSION}
+    with Session(engine) as s:
+        assert s.get(WellnessDay, date(2025, 6, 1)) is not None
+        assert s.get(ActivityStream, ids[0]) is not None  # the old row survives the failure

@@ -62,7 +62,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
     q = (
         select(
             Activity.id,
-            Activity.name,
+            func.coalesce(ActivityAnnotation.name, Activity.name),
             Activity.start_time,
             Activity.utc_offset_s,
             Activity.source_load,
@@ -76,6 +76,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
         )
         .join(Activity.mapping)
         .outerjoin(Activity.annotation)
+        .where(ActivityAnnotation.hidden.is_not(True))
     )
     rows = []
     for (

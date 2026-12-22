@@ -21,6 +21,14 @@ export const line = (color: string, extra: uPlot.Series = {}): uPlot.Series => (
 	...extra
 });
 
+// Points only, no line: for noisy per-sample metrics (design D15).
+export const dots = (color: string, extra: uPlot.Series = {}): uPlot.Series => ({
+	stroke: color,
+	paths: () => null,
+	points: { show: true, size: 3, stroke: color, fill: color },
+	...extra
+});
+
 // Vertical line only (y off) plus a filled dot per line series; bar series (with a fill) get none.
 export const cursor = (extra: uPlot.Cursor = {}): uPlot.Cursor => ({
 	y: false,

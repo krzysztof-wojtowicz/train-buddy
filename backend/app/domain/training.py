@@ -1,5 +1,7 @@
 """Training record: ORM models, stream codec and pure payload normalizers (no I/O)."""
 
+import io
+import math
 import sys
 import zlib
 from array import array
@@ -7,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
+import fitdecode
 from sqlalchemy import Date, DateTime, ForeignKey, ForeignKeyConstraint, LargeBinary, TypeDecorator
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -24,6 +27,12 @@ CHANNELS = (
     "watts",
     "cadence",
     "velocity",
+    "grade",
+    "stance_time",
+    "stance_balance",
+    "vertical_oscillation",
+    "vertical_ratio",
+    "step_length",
 )
 # intervals.icu stream type -> our channel (latlng is split into lat and lng)
 _STREAM_TYPES = {
@@ -34,6 +43,12 @@ _STREAM_TYPES = {
     "watts": "watts",
     "cadence": "cadence",
     "velocity_smooth": "velocity",
+    "grade_smooth": "grade",
+    "stance_time": "stance_time",
+    "stance_time_balance": "stance_balance",
+    "vertical_oscillation": "vertical_oscillation",
+    "vertical_ratio": "vertical_ratio",
+    "step_length": "step_length",
 }
 
 
@@ -74,6 +89,10 @@ class Activity(Base):
     source_feel: Mapped[int | None]
     source_load: Mapped[float | None]
     source_load_method: Mapped[str | None]
+    device_name: Mapped[str | None]
+    device_kind: Mapped[str] = mapped_column(default="other", server_default="other")
+    streams_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    laps_status: Mapped[str | None]  # NULL = not parsed yet, 'done' or 'none'
     raw_json: Mapped[str]
     detail_status: Mapped[str] = mapped_column(default="pending")
     detail_attempts: Mapped[int] = mapped_column(default=0)
@@ -106,6 +125,8 @@ class ActivityAnnotation(Base):
     comment: Mapped[str | None]
     feedback_saved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     sport_key: Mapped[str | None] = mapped_column(ForeignKey("sport.key"))
+    hidden: Mapped[bool] = mapped_column(default=False, server_default="0")
+    name: Mapped[str | None]
 
 
 class ActivityStream(Base):
@@ -123,6 +144,40 @@ class ActivityStream(Base):
     watts: Mapped[bytes | None] = mapped_column(LargeBinary)
     cadence: Mapped[bytes | None] = mapped_column(LargeBinary)
     velocity: Mapped[bytes | None] = mapped_column(LargeBinary)
+    grade: Mapped[bytes | None] = mapped_column(LargeBinary)
+    stance_time: Mapped[bytes | None] = mapped_column(LargeBinary)
+    stance_balance: Mapped[bytes | None] = mapped_column(LargeBinary)
+    vertical_oscillation: Mapped[bytes | None] = mapped_column(LargeBinary)
+    vertical_ratio: Mapped[bytes | None] = mapped_column(LargeBinary)
+    step_length: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+
+class ActivityLap(Base):
+    __tablename__ = "activity_lap"
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    idx: Mapped[int] = mapped_column(primary_key=True)
+    start_offset_s: Mapped[float]
+    elapsed_s: Mapped[float]
+    moving_s: Mapped[float | None]
+    distance_m: Mapped[float | None]
+    avg_speed: Mapped[float | None]
+    avg_hr: Mapped[float | None]
+    max_hr: Mapped[float | None]
+    avg_power: Mapped[float | None]
+    avg_cadence: Mapped[float | None]
+    ascent_m: Mapped[float | None]
+
+
+class ActivityTrackThumb(Base):
+    """Derived from the streams (design D7)."""
+
+    __tablename__ = "activity_track_thumb"
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    points: Mapped[str]  # JSON [[x, y], ...]
 
 
 class WellnessDay(Base):
@@ -186,8 +241,67 @@ def _source_load(payload: Mapping[str, Any]) -> tuple[float | None, str | None]:
     return load, "source"
 
 
+def device_from_payload(payload: Mapping[str, Any]) -> tuple[str | None, str]:
+    """Recording device name and kind, from the payload only (design D3)."""
+    name = payload.get("device_name") or None
+    low = (name or "").lower()
+    source = str(payload.get("source") or "").lower()
+    if source == "zwift" or "zwift" in low:
+        return name, "zwift"
+    if "edge" in low:
+        return name, "bike_computer"
+    if source == "garmin_connect" or "garmin" in low:
+        return name, "watch"
+    return name, "other"
+
+
+def _zone_list(
+    uppers: Sequence[float] | None,
+    secs: Sequence[int | None] | None,
+    scale: float = 1,
+) -> list[dict[str, Any]]:
+    """Zones from upper bounds; the last zone is open. Empty when nothing was spent in them."""
+    if not uppers or not secs or not any(secs):
+        return []
+    low = 0.0
+    out = []
+    for i, up in enumerate(uppers):
+        high = round(up * scale, 2) if i < len(uppers) - 1 else None
+        out.append(
+            {
+                "zone": i + 1,
+                "low": low,
+                "high": high,
+                "secs": int(secs[i] or 0) if i < len(secs) else 0,
+            }
+        )
+        low = round(up * scale, 2)
+    return out
+
+
+def zones_from_payload(payload: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """Time in heart-rate, power and pace zones as the source reports them (design D9)."""
+    ftp, threshold = payload.get("icu_ftp"), payload.get("threshold_pace")
+    power_secs = {z["id"]: z["secs"] for z in payload.get("icu_zone_times") or []}
+    pace_pct = payload.get("pace_zones")
+    zones = {
+        "hr": _zone_list(payload.get("icu_hr_zones"), payload.get("icu_hr_zone_times")),
+        # Sweet Spot overlaps the other zones, so only Z1..Zn are read
+        "power": _zone_list(
+            payload.get("icu_power_zones") if ftp else None,
+            [power_secs.get(f"Z{i + 1}") for i in range(len(payload.get("icu_power_zones") or []))],
+            (ftp or 0) / 100,
+        ),
+        "pace": _zone_list(
+            pace_pct if threshold else None, payload.get("pace_zone_times"), (threshold or 0) / 100
+        ),
+    }
+    return {k: v for k, v in zones.items() if v}
+
+
 def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     source_load, source_load_method = _source_load(payload)
+    device_name, device_kind = device_from_payload(payload)
     start = datetime.fromisoformat(payload["start_date"]).astimezone(UTC)
     local = datetime.fromisoformat(payload["start_date_local"]).replace(tzinfo=UTC)
     return {
@@ -208,6 +322,8 @@ def activity_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "source_feel": _feel_from_icu(payload.get("feel")),
         "source_load": source_load,
         "source_load_method": source_load_method,
+        "device_name": device_name,
+        "device_kind": device_kind,
     }
 
 
@@ -237,6 +353,64 @@ def streams_from_payload(payload: Sequence[Mapping[str, Any]]) -> dict[str, list
         elif s["type"] in _STREAM_TYPES:
             out[_STREAM_TYPES[s["type"]]] = clean(s["data"])
     return out
+
+
+def laps_from_fit(content: bytes, start: datetime) -> list[dict[str, Any]]:
+    """`ActivityLap` values in recorded order, zero-duration laps dropped; raises on bad input."""
+    laps: list[dict[str, Any]] = []
+    with fitdecode.FitReader(io.BytesIO(content)) as reader:
+        for frame in reader:
+            if not (isinstance(frame, fitdecode.FitDataMessage) and frame.name == "lap"):
+                continue
+
+            def get(name: str, frame: fitdecode.FitDataMessage = frame) -> Any:
+                return frame.get_value(name, fallback=None)
+
+            elapsed, began = get("total_elapsed_time"), get("start_time")
+            if not elapsed or not isinstance(began, datetime):
+                continue
+            speed = get("enhanced_avg_speed")
+            laps.append(
+                {
+                    "idx": len(laps),
+                    "start_offset_s": (began - start).total_seconds(),
+                    "elapsed_s": elapsed,
+                    "moving_s": get("total_timer_time"),
+                    "distance_m": get("total_distance"),
+                    "avg_speed": speed if speed is not None else get("avg_speed"),
+                    "avg_hr": get("avg_heart_rate"),
+                    "max_hr": get("max_heart_rate"),
+                    "avg_power": get("avg_power"),
+                    "avg_cadence": get("avg_cadence"),
+                    "ascent_m": get("total_ascent"),
+                }
+            )
+    return laps
+
+
+THUMB_W, THUMB_H, THUMB_POINTS = 96, 64, 64
+
+
+def track_thumb(lat: Sequence[float], lng: Sequence[float]) -> list[list[float]] | None:
+    """At most 64 points fitted into 96 x 64, aspect ratio kept; NaN samples skipped."""
+    pts = [(b, a) for a, b in zip(lat, lng, strict=False) if not (math.isnan(a) or math.isnan(b))]
+    if len(pts) < 2:
+        return None
+    k = math.cos(math.radians(sum(a for _, a in pts) / len(pts)))
+    step = math.ceil(len(pts) / THUMB_POINTS)
+    sampled = pts[::step]
+    if sampled[-1] != pts[-1]:
+        sampled = [*sampled[: THUMB_POINTS - 1], pts[-1]]  # the last point always stays
+    xy = [(lo * k, -la) for lo, la in sampled]
+    x0, x1 = min(x for x, _ in xy), max(x for x, _ in xy)
+    y0, y1 = min(y for _, y in xy), max(y for _, y in xy)
+    if x1 == x0 and y1 == y0:
+        return None
+    scale = min(
+        THUMB_W / (x1 - x0) if x1 > x0 else math.inf, THUMB_H / (y1 - y0) if y1 > y0 else math.inf
+    )
+    ox, oy = (THUMB_W - (x1 - x0) * scale) / 2, (THUMB_H - (y1 - y0) * scale) / 2
+    return [[round(ox + (x - x0) * scale, 1), round(oy + (y - y0) * scale, 1)] for x, y in xy]
 
 
 def wellness_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:

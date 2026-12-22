@@ -14,8 +14,8 @@ vi.mock('$app/state', () => ({
 
 import Page from './+page.svelte';
 
-type Item = { id: string; has_feedback?: boolean; sport_key?: string };
-const item = ({ id, has_feedback = true, sport_key = 'ride' }: Item) => ({
+type Item = { id: string; sport_key?: string };
+const item = ({ id, sport_key = 'ride' }: Item) => ({
 	id,
 	name: `Act ${id}`,
 	start_time: '2026-12-20T12:09:27Z',
@@ -25,7 +25,7 @@ const item = ({ id, has_feedback = true, sport_key = 'ride' }: Item) => ({
 	moving_time_s: 5054,
 	elevation_gain_m: 77,
 	avg_hr: 145,
-	has_feedback,
+	track: null,
 	load: 42,
 	load_method: 'hr'
 });
@@ -79,11 +79,13 @@ test('browse the list', async () => {
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));
 	const text = entries()[0].textContent.replaceAll('\u00a0', ' ');
 	expect(text).toContain('20 Dec 2026');
-	expect(text).toContain('13:09');
 	expect(text).toContain('Act a');
-	expect(text).toContain('Ride');
-	expect(text).toContain('28.7 km');
-	expect(text).toContain('1 h 24 min');
+	expect([...entries()[0].querySelectorAll('.num')].map((n) => n.textContent)).toEqual([
+		'1',
+		'24',
+		'28.7',
+		'42'
+	]);
 });
 
 test('open detail: entries link to the detail route', async () => {
@@ -109,47 +111,162 @@ test('load more when the end of the list is reached', async () => {
 	expect(document.querySelector('.sentinel')).toBeNull();
 });
 
-test('filter on screen', async () => {
-	// spec: activity-log / Activities screen / Filter on screen
-	pages['/api/activities?offset=0&limit=50'] = {
+const BASE = '/api/activities?offset=0&limit=50';
+const tick = (el: Element) => {
+	(el as HTMLElement).click();
+	flushSync();
+};
+const trigger = (label: string) =>
+	[...document.querySelectorAll<HTMLElement>('button[aria-haspopup]')].find((b) =>
+		b.textContent.includes(label)
+	)!;
+const option = (name: string, kind = 'sport') =>
+	[...document.querySelectorAll<HTMLElement>(`[role=option].${kind}`)].find(
+		(o) => o.textContent.trim() === name
+	)!;
+const listed = (u: string, ids: string[], sport_key = 'run') => {
+	pages[u] = { items: ids.map((id) => item({ id, sport_key })), has_more: false };
+};
+const ready = async () => {
+	await vi.waitFor(() => expect(trigger('All sports')).toBeDefined());
+	await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/sports'));
+};
+const pick = async (name: string, from = 'All sports', kind = 'sport') => {
+	tick(trigger(from));
+	await vi.waitFor(() => expect(option(name, kind)).toBeDefined());
+	tick(option(name, kind));
+};
+
+test('pick a sport', async () => {
+	// spec: activity-log / Sport filter picker / Pick a sport; Activities screen / Filter on screen
+	pages[BASE] = {
 		items: [item({ id: 'a' }), item({ id: 'b', sport_key: 'run' })],
 		has_more: false
 	};
-	pages['/api/activities?offset=0&limit=50&sport=run'] = {
-		items: [item({ id: 'b', sport_key: 'run' })],
-		has_more: false
-	};
+	listed(`${BASE}&sport=run`, ['b']);
 	render();
-	await vi.waitFor(() => expect(document.querySelectorAll('option')).toHaveLength(3));
 	await vi.waitFor(() => expect(entries()).toHaveLength(2));
-	const select = document.querySelector('select')!;
-	select.value = 'run';
-	select.dispatchEvent(new Event('change', { bubbles: true }));
+	await ready();
+	await pick('Run');
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));
 	expect(entries()[0].textContent).toContain('Act b');
+	expect(trigger('Run').textContent).toContain('Run');
 	expect(nav.goto).toHaveBeenCalledWith('/activities?sport=run', { replace: true, shallow: true });
 });
 
-test('filter is restored from the URL', async () => {
-	// spec: activity-log / Activities screen / Filter on screen (back navigation)
-	url.current = new URL('http://x/activities?sport=run');
-	pages['/api/activities?offset=0&limit=50&sport=run'] = { items: [], has_more: false };
+test('pick a family, then back to all', async () => {
+	// spec: activity-log / Sport filter picker / Pick a family, Back to all
+	pages[BASE] = { items: [item({ id: 'a' })], has_more: false };
+	listed(`${BASE}&family=run`, ['b']);
 	render();
-	await vi.waitFor(() =>
-		expect(fetchMock).toHaveBeenCalledWith('/api/activities?offset=0&limit=50&sport=run')
-	);
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	await ready();
+	await pick('Run', 'All sports', 'family');
+	await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`${BASE}&family=run`));
+	await pick('All sports', 'Run', 'all');
+	await vi.waitFor(() => expect(fetchMock.mock.calls.at(-1)![0]).toBe(BASE));
+});
+
+test('pick a date range and clear it', async () => {
+	// spec: activity-log / Date range and name filters on screen / Pick a date range, Clear the range
+	pages[BASE] = { items: [item({ id: 'a' })], has_more: false };
+	listed(`${BASE}&from=2026-12-01&to=2026-12-07`, ['b']);
+	url.current = new URL('http://x/activities?from=2026-12-01&to=2026-12-07');
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(entries()[0].textContent).toContain('Act b');
+	tick(document.querySelector('.trigger')!);
+	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
+	tick([...document.querySelectorAll('.pop button')].find((b) => b.textContent === 'Clear')!);
+	await vi.waitFor(() => expect(entries()[0].textContent).toContain('Act a'));
+});
+
+test('date and sport pickers share one wrapper', async () => {
+	// spec: activity-log / Date range and name filters on screen / Filter bar on a phone (structure)
+	pages[BASE] = { items: [], has_more: false };
+	render();
+	await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+	expect(document.querySelectorAll('.pickers .trigger')).toHaveLength(2);
+	expect(document.querySelector('.pickers input')).toBeNull();
+});
+
+test('pick two days in the picker', async () => {
+	// spec: activity-log / Date range and name filters on screen / Pick a date range
+	pages[BASE] = { items: [], has_more: false };
+	listed(`${BASE}&from=2026-12-01&to=2026-12-07`, ['b']);
+	url.current = new URL('http://x/activities?from=2026-12-01&to=2026-12-01');
+	render();
+	await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+	tick(document.querySelector('.trigger')!);
+	await vi.waitFor(() => expect(document.querySelector('[data-date="2026-12-07"]')).not.toBeNull());
+	tick(document.querySelector('[data-date="2026-12-01"]')!);
+	tick(document.querySelector('[data-date="2026-12-07"]')!);
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+});
+
+test('search by name, debounced', async () => {
+	// spec: activity-log / Date range and name filters on screen / Search by name
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	try {
+		pages[BASE] = { items: [item({ id: 'a' })], has_more: false };
+		listed(`${BASE}&q=tempo`, ['b']);
+		render();
+		await vi.waitFor(() => expect(entries()).toHaveLength(1));
+		const input = document.querySelector<HTMLInputElement>('input[type=search]')!;
+		input.value = 'tempo';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		vi.advanceTimersByTime(200);
+		expect(fetchMock).not.toHaveBeenCalledWith(`${BASE}&q=tempo`);
+		vi.advanceTimersByTime(60);
+		flushSync();
+		await vi.waitFor(() => expect(entries()[0].textContent).toContain('Act b'));
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test('reload keeps filters', async () => {
+	// spec: activity-log / Filters kept in the URL / Reload keeps filters
+	url.current = new URL('http://x/activities?q=tempo&family=run');
+	listed(`${BASE}&q=tempo&family=run`, ['b']);
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(document.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('tempo');
+	expect(nav.goto).not.toHaveBeenCalled();
+});
+
+test('clearing a filter writes the bare URL again', async () => {
+	// spec: activity-log / Filters kept in the URL (Back to all, Clear filters)
+	pages[BASE] = { items: [item({ id: 'a' })], has_more: false };
+	listed(`${BASE}&sport=run`, ['b']);
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	await ready();
+	await pick('Run');
+	await vi.waitFor(() => expect(entries()[0].textContent).toContain('Act b'));
+	await pick('All sports', 'Run', 'all');
+	await vi.waitFor(() => expect(entries()[0].textContent).toContain('Act a'));
+	expect(nav.goto).toHaveBeenLastCalledWith('/activities', { replace: true, shallow: true });
+});
+
+test('no match offers to clear the filters', async () => {
+	// spec: activity-log / Activities screen / No match
+	url.current = new URL('http://x/activities?q=zzz');
+	pages[`${BASE}&q=zzz`] = { items: [], has_more: false };
+	pages[BASE] = { items: [item({ id: 'a' })], has_more: false };
+	render();
+	await vi.waitFor(() => expect(document.body.textContent).toContain('No activity matches'));
+	tick([...document.querySelectorAll('button')].find((b) => b.textContent === 'Clear filters')!);
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(document.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('');
 });
 
 test('missing feedback marked', async () => {
 	// spec: activity-log / Activities screen / Missing feedback marked
-	pages['/api/activities?offset=0&limit=50'] = {
-		items: [item({ id: 'a', has_feedback: false }), item({ id: 'b' })],
-		has_more: false
-	};
+	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
 	render();
-	await vi.waitFor(() => expect(entries()).toHaveLength(2));
-	expect(entries()[0].textContent).toContain('no feedback');
-	expect(entries()[1].textContent).not.toContain('no feedback');
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(entries()[0].textContent).not.toContain('no feedback');
 });
 
 test('no activities', async () => {
@@ -165,7 +282,7 @@ test('load shown in the list', async () => {
 	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
 	render();
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));
-	expect(entries()[0].textContent).toContain('Load 42 HR');
+	expect(entries()[0].textContent).toMatch(/42\s*HR/);
 });
 
 test('no load shown in the list', async () => {
@@ -176,7 +293,12 @@ test('no load shown in the list', async () => {
 	};
 	render();
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));
-	expect(entries()[0].textContent).not.toContain('Load');
+	expect([...entries()[0].querySelectorAll('.num')].map((n) => n.textContent)).toEqual([
+		'1',
+		'24',
+		'28.7'
+	]);
+	expect(entries()[0].textContent).not.toContain('HR');
 });
 
 test('numbers sit in .num with units outside', async () => {
@@ -185,5 +307,63 @@ test('numbers sit in .num with units outside', async () => {
 	render();
 	await vi.waitFor(() => expect(entries()).toHaveLength(1));
 	const nums = [...entries()[0].querySelectorAll('.num')].map((n) => n.textContent);
-	expect(nums).toEqual(['28.7', '1', '24']);
+	expect(nums).toEqual(['1', '24', '28.7', '42']);
+});
+
+test('stale response of a previous filter is ignored', async () => {
+	// spec: activity-log / Activities screen / Filter on screen (stale-response guard, design D11)
+	let release!: () => void;
+	let read = false;
+	const base = fetchMock.getMockImplementation()!;
+	fetchMock.mockImplementation((u: string) =>
+		u === BASE
+			? new Promise((r) => {
+					release = () =>
+						r({
+							ok: true,
+							json: () => {
+								read = true;
+								return Promise.resolve({ items: [item({ id: 'old' })], has_more: false });
+							}
+						});
+				})
+			: base(u)
+	);
+	listed(`${BASE}&sport=run`, ['fresh']);
+	render();
+	await ready();
+	await pick('Run');
+	await vi.waitFor(() => expect(entries()[0]?.textContent).toContain('Act fresh'));
+	release();
+	await vi.waitFor(() => expect(read).toBe(true));
+	for (let i = 0; i < 5; i++) await Promise.resolve(); // let the stale handler run
+	expect(entries().map((e) => e.textContent)).toHaveLength(1);
+	expect(entries()[0].textContent).toContain('Act fresh');
+	fetchMock.mockImplementation(base);
+});
+
+test('rapid typing sends one request and writes q to the URL', async () => {
+	// spec: activity-log / Date range and name filters on screen / Search by name (debounce)
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	try {
+		pages[BASE] = { items: [item({ id: 'a' })], has_more: false };
+		listed(`${BASE}&q=ab`, ['b']);
+		render();
+		await vi.waitFor(() => expect(entries()).toHaveLength(1));
+		const input = document.querySelector<HTMLInputElement>('input[type=search]')!;
+		for (const v of ['a', 'ab']) {
+			input.value = v;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			vi.advanceTimersByTime(200);
+		}
+		vi.advanceTimersByTime(60);
+		flushSync();
+		await vi.waitFor(() => expect(entries()[0].textContent).toContain('Act b'));
+		expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('q=')).map(([u]) => u)).toEqual([
+			`${BASE}&q=ab`
+		]);
+		expect(nav.goto).toHaveBeenCalledWith('/activities?q=ab', { replace: true, shallow: true });
+	} finally {
+		vi.useRealTimers();
+	}
 });
