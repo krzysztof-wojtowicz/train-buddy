@@ -254,7 +254,7 @@ test('enter edit mode', async () => {
 	await edit();
 	expect(document.querySelector('.trigger')).not.toBeNull();
 	expect(document.querySelector<HTMLInputElement>('.field input')!.value).toBe('Morning run');
-	expect(document.querySelectorAll('[aria-label="Feel"], .face')).toHaveLength(5);
+	expect(document.querySelectorAll('[aria-label="Feel"] button')).toHaveLength(5);
 	for (const t of ['Save', 'Cancel', 'Delete']) expect(byText('button', t)).toBeTruthy();
 });
 

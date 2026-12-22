@@ -48,7 +48,7 @@
 	import ZoneBars from '#lib/ZoneBars.svelte';
 
 	const FEEL = ['Very poor', 'Poor', 'Normal', 'Good', 'Very good'];
-	const FEELS = [1, 2, 3, 4, 5];
+	const FEEL_OPTIONS = FEEL.map((label, i) => ({ value: i + 1, label }));
 	const RPE_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
 		value: i + 1,
 		label: String(i + 1)
@@ -320,18 +320,9 @@
 					</fieldset>
 					<fieldset>
 						<legend>Feel</legend>
-						{#each FEELS as f (f)}
-							<button
-								type="button"
-								class="face"
-								title={FEEL[f - 1]}
-								aria-label={FEEL[f - 1]}
-								aria-pressed={feel === f}
-								onclick={() => (feel = feel === f ? null : f)}
-							>
-								<FeelFace value={f} />
-							</button>
-						{/each}
+						<Segmented label="Feel" options={FEEL_OPTIONS} bind:value={feel} clearable>
+							{#snippet content(o: { value: number })}<FeelFace value={o.value} />{/snippet}
+						</Segmented>
 					</fieldset>
 					<label class="comment">
 						Comment
@@ -477,6 +468,11 @@
 	.note {
 		margin: 0;
 	}
+	.left > :global(.msg) {
+		width: fit-content;
+		margin-top: var(--space-3);
+		padding: var(--space-1) var(--space-3);
+	}
 	.cols {
 		display: grid;
 		gap: var(--space-3);
@@ -491,12 +487,12 @@
 		display: grid;
 		gap: var(--space-4);
 	}
-	/* at least 21rem per chart, at most three columns */
+	/* at least 26rem per chart, at most three columns */
 	.metrics {
 		display: grid;
 		grid-template-columns: repeat(
 			auto-fill,
-			minmax(min(100%, max(21rem, (100% - 2 * var(--space-4)) / 3)), 1fr)
+			minmax(min(100%, max(26rem, (100% - 2 * var(--space-4)) / 3)), 1fr)
 		);
 		gap: var(--space-4);
 		margin-top: var(--space-5);
@@ -519,16 +515,6 @@
 			top: var(--space-3);
 			align-self: start;
 		}
-	}
-	.face {
-		border: 2px solid transparent;
-		border-radius: 50%;
-		background: none;
-		padding: 2px;
-		cursor: pointer;
-	}
-	.face[aria-pressed='true'] {
-		border-color: var(--primary);
 	}
 	.actions {
 		display: flex;

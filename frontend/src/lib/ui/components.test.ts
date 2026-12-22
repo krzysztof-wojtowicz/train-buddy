@@ -203,7 +203,7 @@ test('SportPicker opens above near the bottom edge', async () => {
 	// spec: activity-log / Sport filter picker (list stays on screen)
 	vi.stubGlobal('innerHeight', 700);
 	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-		return (this.matches('ul') ? { height: 300 } : { bottom: 600 }) as unknown as DOMRect;
+		return (this.matches('ul') ? { height: 300 } : { top: 568, bottom: 600 }) as unknown as DOMRect;
 	});
 	sportPicker(null);
 	click(trigger());
@@ -329,4 +329,71 @@ test('DeviceIcon falls back to other', () => {
 	// spec: activity-log / Activity detail screen / Header of a run (device icon fallback)
 	render(DeviceIcon, { kind: 'toaster' });
 	expect(document.querySelector<SVGElement>('svg')!.dataset.deviceIcon).toBe('other');
+});
+
+test('the sport list stays inside the viewport', async () => {
+	// spec: activity-log / Sport filter picker / Popup stays in the viewport
+	const rect = (o: Partial<DOMRect>) => () =>
+		({ top: 0, bottom: 0, left: 0, width: 0, height: 0, ...o }) as DOMRect;
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+		this: HTMLElement
+	) {
+		return this.tagName === 'UL'
+			? rect({ height: 900, width: 224 })()
+			: rect({ top: 500, bottom: 532, left: 40 })();
+	});
+	sportPicker(null);
+	click(trigger());
+	await vi.waitFor(() => expect(document.querySelector('ul.above')).not.toBeNull());
+	expect(document.querySelector<HTMLElement>('ul')!.style.maxHeight).toBe(`${500 - 8}px`);
+	vi.restoreAllMocks();
+});
+
+const stubRects = (ul: Partial<DOMRect>, trig: Partial<DOMRect>, h = 700, w = 1000) => {
+	vi.stubGlobal('innerHeight', h);
+	vi.stubGlobal('innerWidth', w);
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+		this: HTMLElement
+	) {
+		return (this.tagName === 'UL' || this.classList.contains('pop') ? ul : trig) as DOMRect;
+	});
+};
+
+test.each([
+	['room below', { top: 100, bottom: 132 }, false, 700 - 132 - 8],
+	['no room either side picks the larger one', { top: 300, bottom: 332 }, false, 700 - 332 - 8],
+	['tiny space has a floor', { top: 4, bottom: 690 }, true, 96]
+])('SportPicker placement: %s', async (_n, t, above, max) => {
+	// spec: activity-log / Sport filter picker / Popup stays in the viewport
+	stubRects({ height: 900, width: 224 }, { ...t, left: 10 });
+	sportPicker(null);
+	click(trigger());
+	await vi.waitFor(() => expect(document.querySelector('ul')!.style.maxHeight).toBe(`${max}px`));
+	expect(document.querySelector('ul')!.classList.contains('above')).toBe(above);
+});
+
+test.each([
+	['SportPicker', 'ul.end', sportPicker],
+	['DateRangePicker', '.pop.end', range]
+])('%s right-aligns when it would leave the viewport sideways', async (_n, sel, mountIt) => {
+	// spec: activity-log / Sport filter picker / Popup stays in the viewport
+	stubRects({ height: 100, width: 300 }, { top: 100, bottom: 132, left: 800 });
+	mountIt(null as never);
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() => expect(document.querySelector(sel)).not.toBeNull());
+});
+
+test.each([
+	['more room above', { top: 568, bottom: 600 }, true],
+	['more room below', { top: 100, bottom: 132 }, false]
+])('DateRangePicker opens %s', async (_n, t, above) => {
+	// spec: activity-log / Sport filter picker / Popup stays in the viewport
+	stubRects({ height: 300, width: 200 }, { ...t, left: 10 });
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.maxHeight).toBeTruthy()
+	);
+	expect(document.querySelector('.pop')?.classList.contains('above')).toBe(above);
+	expect(document.querySelector('.pop.end')).toBeNull();
 });

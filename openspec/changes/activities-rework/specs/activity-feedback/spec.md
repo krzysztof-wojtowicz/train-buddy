@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Feedback form on the detail screen
-The activity detail screen SHALL show, without a "Feedback" heading, the current RPE as "n/10", next to it the current feel as a face colored from the danger color (1, very poor) to the success color (5, very good) with its label, and below them the comment when there is one. Source values SHALL be shown like user values, with no source marking. In edit mode it SHALL offer RPE 1-10, feel 1-5 as faces and a comment, prefilled with the current values.
+The activity detail screen SHALL show, without a "Feedback" heading, the current RPE as "n/10", next to it the current feel as a face colored from the danger color (1, very poor) to the success color (5, very good) with its label, and below them the comment when there is one. Source values SHALL be shown like user values, with no source marking. In edit mode it SHALL offer RPE 1-10 and feel 1-5 as sliders (feel with face steps) and a comment, prefilled with the current values.
 
 #### Scenario: Prefilled from the source
 - **WHEN** the user opens an activity whose only RPE is 6 from intervals.icu

@@ -41,8 +41,8 @@
 			<span>Z{z.zone}</span>
 			<span class="muted"><Num value="{bounds(z)} {unit}" /></span>
 			<span class="bar"><span style:width="{share(z)}%" style:background={fill(i)}></span></span>
-			<span><Num value={formatClock(z.secs)} /></span>
 			<span class="pct"><Num value="{share(z)} %" /></span>
+			<span class="time"><Num value={formatClock(z.secs)} /></span>
 		</div>
 	{/each}
 </section>
@@ -55,7 +55,7 @@
 	}
 	.row {
 		display: grid;
-		grid-template-columns: 2rem 8rem 1fr 4.5rem 3.5rem;
+		grid-template-columns: 2rem 8rem 1fr 3rem 4rem;
 		gap: var(--space-1);
 		align-items: center;
 		font-size: var(--text-sm);
@@ -74,6 +74,10 @@
 		height: 100%;
 	}
 	.pct {
+		text-align: left;
+	}
+	.time {
 		text-align: right;
+		color: var(--muted);
 	}
 </style>

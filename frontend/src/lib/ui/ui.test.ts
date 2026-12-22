@@ -300,3 +300,33 @@ test('spec: dashboard / Sport icons (every catalog sport has its own icon)', asy
 	];
 	for (const k of keys) expect(SPORT_ICONS[k], k).toBeTruthy();
 });
+
+test('Segmented content snippet replaces the text, keeps the label and resets when clearable', () => {
+	// spec: activity-feedback / Feedback form on the detail screen / Save on screen (feel slider)
+	const opts = [1, 2, 3].map((v) => ({ value: v, label: `Feel ${v}` }));
+	let value: number | null = 2;
+	render(Segmented, {
+		options: opts,
+		label: 'Feel',
+		clearable: true,
+		content: createRawSnippet<[{ value: number }]>((o) => ({
+			render: () => `<svg data-face="${o().value}"></svg>`
+		})),
+		get value() {
+			return value;
+		},
+		set value(v: number | null) {
+			value = v;
+		}
+	});
+	const b = [...document.querySelectorAll('button')];
+	expect(b.map((x) => x.getAttribute('aria-label'))).toEqual(['Feel 1', 'Feel 2', 'Feel 3']);
+	expect(b.map((x) => x.textContent.trim())).toEqual(['', '', '']);
+	expect(b[1].querySelector('[data-face="2"]')).not.toBeNull();
+	b[2].click();
+	flushSync();
+	expect(value).toBe(3);
+	b[2].click(); // keyboard Enter/Space on a button fires click
+	flushSync();
+	expect(value).toBeNull();
+});

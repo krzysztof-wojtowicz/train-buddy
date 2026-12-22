@@ -6,7 +6,7 @@
 	import { BANDS, band, formatValue, isBanded, type Series } from './streams';
 	import Num from './ui/Num.svelte';
 
-	const HEIGHT = 80;
+	const HEIGHT = 130;
 
 	let {
 		x,
@@ -112,6 +112,6 @@
 		text-align: right;
 	}
 	.plot {
-		height: 80px; /* keeps the page length while the plot is rebuilt */
+		height: 130px; /* keeps the page length while the plot is rebuilt */
 	}
 </style>

@@ -35,6 +35,18 @@
 </section>
 
 <style>
+	section {
+		padding: var(--space-3);
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
+	thead {
+		border-bottom: 1px solid var(--border);
+	}
+	tbody tr:hover {
+		background: var(--surface-2);
+	}
 	h3 {
 		margin: 0 0 var(--space-1);
 		font-size: var(--text-sm);

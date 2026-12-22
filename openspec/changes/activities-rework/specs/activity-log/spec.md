@@ -239,6 +239,10 @@ The sport filter SHALL be a single-choice picker listing "All sports" and then t
 - **WHEN** the user picks "All sports"
 - **THEN** the sport filter is cleared
 
+#### Scenario: Popup stays in the viewport
+- **WHEN** the user opens a sport or date-range picker near the bottom or the right edge of the screen
+- **THEN** its popup opens upward, scrolls or aligns to the right edge so that it stays fully inside the viewport, and on screens 640 px or wider it is exactly as wide as its trigger
+
 ### Requirement: Date range and name filters on screen
 The Activities screen SHALL offer a date-range picker where the user picks a start and an end day on a month calendar and can clear the range, and a text field that filters by name as the user types. The date-range picker and the sport picker SHALL always stay together on one row, both with their text left-aligned. On narrow screens the search field SHALL take the whole first row and the two pickers SHALL share the second.
 
@@ -266,7 +270,7 @@ The active filters SHALL be kept in the Activities screen's URL, so reloading th
 - **THEN** the same filters are active and the same list is shown
 
 ### Requirement: Edit mode on the detail screen
-The detail screen SHALL show name, sport, RPE, feel and comment read-only. An edit button on the right of the header, showing a pencil icon and "Edit", SHALL switch to edit mode, which offers the name field, the sport picker, the feedback inputs, Save and Cancel, and Delete. Cancel SHALL leave edit mode and discard unsaved input; Save SHALL store it and leave edit mode.
+The detail screen SHALL show name, sport, RPE, feel and comment read-only. An edit button on the right of the header, showing a pencil icon and "Edit", SHALL switch to edit mode, which offers the name field, the sport picker (always fully visible), the feedback inputs, Save and Cancel, and Delete. Cancel SHALL leave edit mode and discard unsaved input; Save SHALL store it and leave edit mode.
 
 #### Scenario: Read-only by default
 - **WHEN** the user opens an activity's detail

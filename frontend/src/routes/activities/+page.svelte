@@ -192,7 +192,8 @@
 	}
 	@media (min-width: 640px) {
 		input {
-			flex: 1 1 12rem;
+			flex: 1 1 10rem;
+			max-width: 20rem;
 		}
 		.pickers {
 			flex: 0 0 auto;
@@ -202,7 +203,7 @@
 		}
 		.pickers :global(.trigger) {
 			width: auto;
-			min-width: 10rem;
+			min-width: 14rem;
 		}
 	}
 	ul {

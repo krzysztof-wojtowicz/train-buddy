@@ -1,13 +1,20 @@
 <script lang="ts" generics="T extends string | number">
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 
 	type Option = { value: T; label: string; title?: string };
 	let {
 		options,
 		value = $bindable(),
 		clearable = false,
-		label
-	}: { options: Option[]; value: T | null; clearable?: boolean; label: string } = $props();
+		label,
+		content
+	}: {
+		options: Option[];
+		value: T | null;
+		clearable?: boolean;
+		label: string;
+		content?: Snippet<[Option]>; // replaces the text label, e.g. with a face
+	} = $props();
 
 	let track: HTMLElement;
 	let l = $state(0);
@@ -59,9 +66,10 @@
 			class:on={o.value === value}
 			aria-pressed={o.value === value}
 			title={o.title}
+			aria-label={content ? o.label : undefined}
 			onclick={() => pick(o.value)}
 		>
-			{o.label}
+			{#if content}{@render content(o)}{:else}{o.label}{/if}
 		</button>
 	{/each}
 </div>
@@ -110,6 +118,8 @@
 		padding: 4px 10px;
 		border-radius: var(--radius-sm);
 		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
 	}
 	button.on {
 		color: var(--text);

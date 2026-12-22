@@ -9,6 +9,8 @@
 
 	let open = $state(false);
 	let above = $state(false);
+	let maxH = $state(0);
+	let end = $state(false); // right-aligned when it would leave the viewport
 	let picking = $state(false); // true between the first and the second click
 	let month = $state(monthStart(from || isoDate(new Date())));
 	let root: HTMLElement;
@@ -34,12 +36,17 @@
 	async function show() {
 		open = true;
 		if (from) month = monthStart(from);
+		maxH = 0;
 		await tick();
 		const el = root.querySelector<HTMLElement>('.pop');
 		el?.focus();
-		const pop = el?.getBoundingClientRect().height ?? 0;
+		const r = el?.getBoundingClientRect();
+		const t = trigger.getBoundingClientRect();
 		// 8 mirrors --space-2
-		above = innerHeight - trigger.getBoundingClientRect().bottom < pop + 8;
+		const below = innerHeight - t.bottom - 8;
+		above = below < (r?.height ?? 0) && t.top > below;
+		maxH = Math.max(above ? t.top - 8 : below, 96);
+		end = t.left + (r?.width ?? 0) > innerWidth;
 	}
 	function close(refocus: boolean) {
 		open = false;
@@ -83,6 +90,8 @@
 		<div
 			class="pop"
 			class:above
+			class:end
+			style:max-height={maxH ? `${maxH}px` : undefined}
 			role="dialog"
 			aria-label="Date range"
 			tabindex="-1"
@@ -139,7 +148,7 @@
 		font: inherit;
 		font-size: var(--text-sm);
 		height: 32px;
-		min-width: 10rem;
+		min-width: 12rem;
 		justify-content: flex-start;
 		text-align: left;
 		padding: 0 var(--space-2);
@@ -152,6 +161,7 @@
 		outline-offset: 2px;
 	}
 	.pop {
+		overflow: auto;
 		position: absolute;
 		top: 100%;
 		left: 0;
@@ -169,6 +179,16 @@
 		bottom: 100%;
 		margin: 0 0 var(--space-1);
 	}
+	.pop.end {
+		left: auto;
+		right: 0;
+	}
+	@media (min-width: 640px) {
+		.pop {
+			width: 100%;
+			box-sizing: border-box;
+		}
+	}
 	.nav {
 		display: flex;
 		align-items: center;
@@ -181,7 +201,7 @@
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(7, 2rem);
+		grid-template-columns: repeat(7, minmax(1.7rem, 1fr));
 		gap: 2px;
 		text-align: center;
 	}

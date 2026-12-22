@@ -102,6 +102,8 @@ Zones stay in the payload because they are only needed on the detail screen. Nor
 - **Tokens:** `--metric-hr: #ff6b6b`, `--metric-speed: var(--accent)`, `--metric-power: #c9a0f0`, `--metric-elevation: #7fcf9c`, plus an alpha variant of elevation for the area fill. `tokens.test.ts` gets the contrast checks it does for other chart tokens.
 - **Round-2 tokens:** `--metric-cadence: #f2994a` (orange), `--metric-stride: #68c4c4` (teal), and running-dynamics bands `--band-excellent: #c9a0f0` (purple), `--band-good: #7fa8e0` (blue), `--band-average: #7fcf9c` (green), `--band-fair: #f2994a` (orange), `--band-poor: #ff6b81` (red). `tokens.test.ts` checks them at 3:1 like the other chart tokens. GAP uses `--metric-speed`.
 - **Picker triggers:** `SportPicker` and `DateRangePicker` triggers share one style: content left-aligned (`justify-content: flex-start`), the chevron pushed right with `margin-left: auto`.
+- **Round-3 popups:** from 640 px the popup is as wide as its trigger (`width: 100%`); triggers are at least 12rem (14rem in the Activities filter bar, where the search field is capped at 20rem). On open, `show()` measures the popup: it opens above when below is too short and above has more room, gets `max-height` equal to the free space (scrolls), and is right-aligned (`.end`) when it would pass the right edge.
+- **Feel input:** `Segmented` takes an optional `content` snippet, used to render `FeelFace` steps (button `aria-label` is the feel label). The old round face buttons are removed.
 
 ### D11. Activities screen
 ```
@@ -134,6 +136,7 @@ header:    (o)[icon]  20 Dec 2026, 07:12 · [watch] Forerunner 965        [penci
 - The edit button is a ghost `Button` with a pencil `Icon` and "Edit", vertically centered (UI conventions below), at the header's right.
 - Date and device line: a `flex-wrap` row of two items. The dot is the device item's `::before`, placed in its left margin; the row has a matching negative left margin and `overflow: hidden`. When the device wraps below the date, its dot falls into the clipped margin, so two lines show no dot. No JS measuring.
 - Summary values: `<dl>` of `<div><dt/><dd/></div>` cells in `repeat(auto-fill, minmax(7rem, 1fr))`. `dt` is muted and small above `dd`. Load is the last cell ("Load", value `64 HR` via `loadText`); nothing under the title.
+- The "Saved" banner is a fit-content pill with `--space-3` above it.
 - Feedback block (read-only): no "Feedback" heading and no source marking (also not in edit mode). One row: `RPE` label, `n/10` where `n` has `color: color-mix(in oklab, var(--danger) p%, var(--success))` with `p = (n - 1) / 9 * 100`, then `FeelFace` and the feel label. Below, when a comment exists, a small muted "Comment" label above the text.
 
 ### D13. Map
@@ -150,10 +153,10 @@ header:    (o)[icon]  20 Dec 2026, 07:12 · [watch] Forerunner 965        [penci
 - Cursor sync: one `uPlot.sync('activity')` key for the combined and per-metric charts. `oncursor` drives the map marker as today.
 
 ### D15. Zones, laps, per-metric charts
-- `ZoneBars.svelte`: rows "Z2 135-150 bpm ===== 20:00 40 %". Bar color is a lightness ramp of the metric color (HR red, power purple, pace blue). One bar per zone the payload has: the count comes from the athlete's intervals.icu zone settings (7 HR zones there give 7 bars, which is intended). Each kind has an `h3` heading ("Heart rate zones", "Power zones", "Pace zones").
+- `ZoneBars.svelte`: rows "Z2 135-150 bpm ===== 40 % 20:00" (percentage right after the bar). Bar color is a lightness ramp of the metric color (HR red, power purple, pace blue). One bar per zone the payload has: the count comes from the athlete's intervals.icu zone settings (7 HR zones there give 7 bars, which is intended). Each kind has an `h3` heading ("Heart rate zones", "Power zones", "Pace zones").
 - Zones and laps are two separate blocks with their own `h3` ("Laps") and `--space-5` between them (also when stacked below 768 px), so they do not read as one table.
-- `LapsTable.svelte`: right-aligned `Num` cells. The power column only when any lap has power. Pace or speed per family. Run cadence is not in the table.
-- `MetricChart.svelte`: 80 px uPlot, title plus average (`Num`), or the value at the cursor while hovering. The average is the mean of non-null samples, except GAP, which uses the payload average (D4). The header is `white-space: nowrap` and the value has a fixed width in `ch`, so it never wraps.
+- `LapsTable.svelte`: a bordered card; the hovered row is highlighted whole (`tr:hover`); right-aligned `Num` cells. The power column only when any lap has power. Pace or speed per family. Run cadence is not in the table.
+- `MetricChart.svelte`: 130 px uPlot, title plus average (`Num`), or the value at the cursor while hovering. The average is the mean of non-null samples, except GAP, which uses the payload average (D4). The header is `white-space: nowrap` and the value has a fixed width in `ch`, so it never wraps.
 - Each `Series` from `metricSeries` carries `color` and `draw: 'line' | 'dots'`. GAP: line, `--metric-speed`. Cadence: dots, `--metric-cadence`. Stride length: dots, `--metric-stride`. Ground contact time, balance, vertical oscillation, vertical ratio: dots colored by band.
 - Dots: uPlot series with `paths: () => null` and `points: { show: true, size: 3 }`. A banded metric becomes one points-only series per band (samples outside the band are null), so uPlot draws the colors itself. The header value reads the unsplit samples.
 - Bands, `band(key, value)` in `streams.ts` (pure), Garmin Connect's five running-dynamics colors: purple "excellent", blue "good", green "average", orange "fair", red "poor":
@@ -167,7 +170,7 @@ header:    (o)[icon]  20 Dec 2026, 07:12 · [watch] Forerunner 965        [penci
 
   Half-open bounds leave no gaps between Garmin's integer or one-decimal limits.
 - Running dynamics (stance time, balance, vertical oscillation, vertical ratio, step length) are returned by `metricSeries` for the run family only. A ride never shows them, even when a channel has data. The UI label of `step_length` is "Stride length" (Garmin's name for the same per-step distance); the channel key stays `step_length`.
-- Grid: `repeat(auto-fill, minmax(min(100%, max(21rem, (100% - 2 * var(--space-4)) / 3)), 1fr))` with `gap: var(--space-4)` (was `--space-3`). Each chart is at least 21rem wide (or the full width when the screen is narrower), so narrow screens get one column, widths that fit 3 charts at the old 16rem get 2, and at most 3 columns. Each chart is a card (`--surface`, border, padding) so neighbors are clearly apart.
+- Grid: `repeat(auto-fill, minmax(min(100%, max(26rem, (100% - 2 * var(--space-4)) / 3)), 1fr))` with `gap: var(--space-4)` (was `--space-3`). Each chart is at least 26rem wide (or the full width when the screen is narrower), so narrow screens get one column, and at most 3 columns. Each chart is a card (`--surface`, border, padding) so neighbors are clearly apart.
 - `chartSeries` in `streams.ts` splits into `mainSeries(streams, family)` and `metricSeries(streams, family)` returning only channels with data.
 
 ### D16. Name override (round 2)

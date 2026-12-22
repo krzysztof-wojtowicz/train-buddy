@@ -33,16 +33,23 @@
 
 	let open = $state(false);
 	let above = $state(false);
+	let end = $state(false); // right-aligned when it would leave the viewport
+	let maxH = $state(0);
 	let root: HTMLElement;
 	let trigger: HTMLButtonElement;
 
 	const items = () => [...root.querySelectorAll<HTMLElement>('[role=option]')];
 	async function show() {
 		open = true;
+		maxH = 0;
 		await tick();
-		const list = root.querySelector('ul')?.getBoundingClientRect().height ?? 0;
-		// 8 mirrors --space-2
-		above = innerHeight - trigger.getBoundingClientRect().bottom < list + 8;
+		const r = root.querySelector('ul')?.getBoundingClientRect();
+		const t = trigger.getBoundingClientRect();
+		// 8 mirrors --space-2: keep the list inside the viewport, scrolling when neither side fits
+		const below = innerHeight - t.bottom - 8;
+		above = below < (r?.height ?? 0) && t.top > below;
+		maxH = Math.max(above ? t.top - 8 : below, 96);
+		end = t.left + (r?.width ?? 0) > innerWidth;
 		(items().find((o) => o.getAttribute('aria-selected') === 'true') ?? items()[0])?.focus();
 	}
 	function close(refocus: boolean) {
@@ -103,6 +110,8 @@
 			role="listbox"
 			aria-label="Sport"
 			class:above
+			class:end
+			style:max-height={maxH ? `${maxH}px` : undefined}
 			onfocusout={(e) => root.contains(e.relatedTarget as Node | null) || close(false)}
 		>
 			{#each rows as r (r.kind + r.key)}
@@ -140,7 +149,7 @@
 		font: inherit;
 		font-size: var(--text-sm);
 		height: 32px;
-		min-width: 10rem;
+		min-width: 12rem;
 		justify-content: flex-start;
 		text-align: left;
 		padding: 0 var(--space-2);
@@ -171,6 +180,16 @@
 		top: auto;
 		bottom: 100%;
 		margin: 0 0 var(--space-1);
+	}
+	ul.end {
+		left: auto;
+		right: 0;
+	}
+	@media (min-width: 640px) {
+		ul {
+			width: 100%;
+			min-width: 0;
+		}
 	}
 	li {
 		display: flex;

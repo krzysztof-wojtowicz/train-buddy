@@ -121,9 +121,13 @@ The detail screen SHALL show the laps of an activity with more than one lap as a
 - **WHEN** the detail of an activity with one lap is shown
 - **THEN** no laps table is shown
 
+#### Scenario: Lap row highlight
+- **WHEN** the user hovers a lap in the laps table
+- **THEN** the whole row of that lap is highlighted
+
 #### Scenario: Zones and laps apart
 - **WHEN** the detail of a run with heart-rate zones and five laps is shown
-- **THEN** the zone bars are under a "Heart rate zones" heading and the laps table under a separate "Laps" heading
+- **THEN** the zone bars (with each percentage right after its bar) are under a "Heart rate zones" heading and the laps table, in its own bordered block, under a separate "Laps" heading
 
 ### Requirement: Per-metric charts
 Below zones and laps, the detail screen SHALL show one small chart for each of cadence and grade-adjusted pace (run-family sports only), and for run-family sports also ground contact time, ground contact balance, vertical oscillation, vertical ratio and stride length, that the recording contains. Each chart SHALL be headed by its name and its average over the activity, or its value at the cursor while hovering.
