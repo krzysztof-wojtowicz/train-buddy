@@ -253,3 +253,21 @@ def test_device_intensity_falls_back_to_lap_averages():
     assert lap_intensity("ride", th, {}, [], 0, 60, {"watts": [250.0]}) == 1.0
     assert lap_intensity("ride", th, {}, [], 0, 60, {"heartrate": [153.0]}) == pytest.approx(0.9)
     assert lap_intensity("ride", Thresholds(), {}, [], 0, 60, {"watts": [250.0]}) is None
+
+
+def test_scores_per_pair():
+    """spec: activity-segments / Per-step plan scores / Scores per pair"""
+    m = match([seg(600), seg(600)], [seg(480), seg(600, 0.85)], [])
+    assert m is not None and (m.steps, m.score, m.source) == ((80, 90), 85, "device")
+
+
+def test_kept_indexes_skip_steps_without_duration():
+    """spec: activity-segments / Per-step plan scores (planned order, steps without duration)"""
+    m = match([Segment("rest", None, None), seg(600)], [seg(600)], [])
+    assert m is not None and (m.kept, m.steps) == ((1,), (100,))
+
+
+def test_no_step_scores_when_approximate():
+    """spec: activity-segments / Per-step plan scores / No step scores when approximate"""
+    m = match([seg(100)] * 8, [seg(300)], [seg(160)] * 5)
+    assert m is not None and m.steps is None and m.source is None

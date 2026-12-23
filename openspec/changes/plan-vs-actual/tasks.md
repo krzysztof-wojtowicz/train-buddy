@@ -2,9 +2,9 @@
 
 ## 1. Backend (spec: activity-segments / Per-step plan scores; activity-analysis / Plan comparison API)
 
-- [ ] 1.1 `domain/segments.match()` returns `steps` and `kept` (design D1). Write unit tests first: Scores per pair, No step scores when approximate. The Plan match formula tests stay green. Verify with the backend gates
-- [ ] 1.2 Public `target_text`, and the expanded steps aligned with `estimate().segments` (design D2). Write unit tests first: same length and types for a workout with a repeat, and target text for zone, watts, pace and none. The `workout_text` tests stay green. Verify with the backend gates
-- [ ] 1.3 `PlanCompareOut` in the detail API, built in `_detail` (design D3). Write API tests first: Paired comparison, Approximate comparison, No comparison without a match, plus a step without duration having no score. Verify with the backend gates
+- [x] 1.1 `domain/segments.match()` returns `steps` and `kept` (design D1). Write unit tests first: Scores per pair, No step scores when approximate. The Plan match formula tests stay green. Verify with the backend gates
+- [x] 1.2 Public `target_text`, and the expanded steps aligned with `estimate().segments` (design D2). Write unit tests first: same length and types for a workout with a repeat, and target text for zone, watts, pace and none. The `workout_text` tests stay green. Verify with the backend gates
+- [x] 1.3 `PlanCompareOut` in the detail API, built in `_detail` (design D3). Write API tests first: Paired comparison, Approximate comparison, No comparison without a match, plus a step without duration having no score. Verify with the backend gates
 
 ## 2. Frontend (spec: activity-analysis / Laps card on the detail screen, Plan view in the laps card, Plan step table, Approximate plan view)
 

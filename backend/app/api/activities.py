@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, contains_eager
 
 from app.api.deps import SessionDep
 from app.api.load import activity_rows
-from app.api.segments import PlanMatchOut, ProfileSegment, SegmentOut, Stored
+from app.api.segments import PlanCompareOut, PlanMatchOut, ProfileSegment, SegmentOut, Stored
 from app.db.thresholds import thresholds
 from app.domain.feedback import (
     annotation_for,
@@ -111,6 +111,7 @@ class ActivityDetail(BaseModel):
     zones: dict[str, list[ZoneOut]]
     segments: SegmentsOut
     plan_match: PlanMatchOut | None
+    plan: PlanCompareOut | None
     feedback: FeedbackOut
     load: int
     load_method: Method
@@ -298,6 +299,17 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
         detected=stored.segments(a.id, "detected"),
     )
     plan_match = stored.match(a.id, planned, fulfilled[0].name) if fulfilled and est else None
+    plan = (
+        stored.compare(
+            a.id,
+            est,
+            fulfilled[0].steps,
+            session.get_one(Sport, fulfilled[0].sport_key).family == "swim",
+            fulfilled[0].name,
+        )
+        if fulfilled and est
+        else None
+    )
     return ActivityDetail(
         id=a.id,
         name=_name(a),
@@ -324,6 +336,7 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
         },
         segments=segments,
         plan_match=plan_match,
+        plan=plan,
         feedback=FeedbackOut(**f.__dict__),
         **_load(a, f.rpe),
     )

@@ -197,7 +197,7 @@ def _intensity(t: Target | None, th: Thresholds, missing: list[str]) -> float | 
     return _mean(t) / base
 
 
-def _flat(steps: Iterable[Step | Repeat]) -> Iterable[Step]:
+def flat_steps(steps: Iterable[Step | Repeat]) -> Iterable[Step]:
     for e in steps:
         yield from (e.steps * e.count) if isinstance(e, Repeat) else (e,)
 
@@ -210,7 +210,7 @@ def estimate(steps: list[Step | Repeat], th: Thresholds) -> Estimate | None:
     segments: list[Segment] = []
     seconds = load = 0.0
     complete = True
-    for s in _flat(steps):
+    for s in flat_steps(steps):
         dur: float | None = float(s.length.value)
         if s.length.unit == "m":
             speed = _speed(s.target, th, missing)
@@ -254,7 +254,7 @@ def _pace(speed: float, swim: bool) -> str:
     return f"{secs // 60}:{secs % 60:02d}"
 
 
-def _target(t: Target, swim: bool) -> str:
+def target_text(t: Target, swim: bool) -> str:
     rng = _num(t.low) if t.high is None else f"{_num(t.low)}-{_num(t.high)}"
     if t.mode == "zone":
         return {"hr": f"Z{rng} HR", "pace": f"Z{rng} Pace", "power": f"Z{rng}"}[t.kind]
@@ -276,7 +276,7 @@ def _open_zone(t: Target, th: Thresholds) -> Target:
 def _line(s: Step, swim: bool, th: Thresholds) -> str:
     parts = [f"- {_CUE[s.type]} {_length(s.length)}"]
     if s.target:
-        parts.append(_target(_open_zone(s.target, th), swim))
+        parts.append(target_text(_open_zone(s.target, th), swim))
     # "steady" and "other" have no intervals.icu intensity, so they are sent untyped.
     if s.type not in ("steady", "other"):
         parts.append(f"intensity={s.type}")
