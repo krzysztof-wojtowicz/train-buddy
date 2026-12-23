@@ -12,7 +12,7 @@
 
 ## 3. Health screen (spec: health / Health screen range, Metric tiles, Metric chart, Health layout, Health loading and empty states)
 
-- [ ] 3.1 `routes/health/+page.svelte` header with presets and `DateRangePicker`, parallel loads of series and recovery, skeletons and the empty state (design D2). Write tests first: Default range, Pick 90 days, Loading, Empty range. Verify with the frontend gates
-- [ ] 3.2 Metric tiles from the metric list with the Recovery color rules and the sleep quality labels (design D2, D3). Write tests first: Tiles shown, Sleep quality labels, Metric without data. Verify with the frontend gates
-- [ ] 3.3 Tile selection and the large chart (design D3, D4). Write tests first: Select sleep, HRV band, Hover a day, and arrow keys moving the choice. Verify with the frontend gates
-- [ ] 3.4 Manual check on real data at 390 px, 768 px and 1280 px: Phone layout and the one-row tiles on desktop (manual: health / Health layout / Phone layout), and that the chart reads well for 30 days and 1 year. Then run the full gates from CLAUDE.md and `grep -rn "spec: health\|spec: app-shell / Top-level navigation\|spec: dashboard / Recovery card opens" backend/tests frontend/src`, covering every scenario in this change's specs
+- [x] 3.1 `routes/health/+page.svelte` header with presets and `DateRangePicker`, parallel loads of series and recovery, skeletons and the empty state (design D2). Write tests first: Default range, Pick 90 days, Loading, Empty range. Verify with the frontend gates
+- [x] 3.2 Metric tiles from the metric list with the Recovery color rules and the sleep quality labels (design D2, D3). Write tests first: Tiles shown, Sleep quality labels, Metric without data. Verify with the frontend gates
+- [x] 3.3 Tile selection and the large chart (design D3, D4). Write tests first: Select sleep, HRV band, Hover a day, and arrow keys moving the choice. Verify with the frontend gates
+- [x] 3.4 Manual check on real data at 390 px, 768 px and 1280 px: Phone layout and the one-row tiles on desktop (manual: health / Health layout / Phone layout), and that the chart reads well for 30 days and 1 year. Then run the full gates from CLAUDE.md and `grep -rn "spec: health\|spec: app-shell / Top-level navigation\|spec: dashboard / Recovery card opens" backend/tests frontend/src`, covering every scenario in this change's specs
