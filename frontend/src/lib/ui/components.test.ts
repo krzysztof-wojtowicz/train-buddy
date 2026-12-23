@@ -43,6 +43,10 @@ const run: ActivitySummary = {
 		[48, 10],
 		[96, 32]
 	],
+	profile: [
+		{ type: 'steady', duration_s: 1800, intensity: 0.8 },
+		{ type: 'rest', duration_s: 300, intensity: null }
+	],
 	load: 64,
 	load_method: 'hr'
 };
@@ -67,10 +71,22 @@ test('Tile shows no load when the method is none', () => {
 	expect(document.querySelector('a')!.textContent).not.toMatch(/HR|load|\b0\b/i);
 });
 
+test('Tile shows the profile left of the track', () => {
+	// spec: activity-log / Activity tiles / Tile of a run
+	render(ActivityTile, { activity: run, family: 'run' });
+	const p = document.querySelector('svg[aria-label="Workout profile"]')!;
+	expect(p.querySelectorAll('rect')).toHaveLength(2);
+	expect(
+		p.compareDocumentPosition(document.querySelector('svg[aria-label=Track]')!) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+});
+
 test('Tile without track', () => {
 	// spec: activity-log / Activity tiles / Tile without track
 	render(ActivityTile, { activity: { ...run, track: null, sport_key: 'indoor' }, family: 'ride' });
 	expect(document.querySelector('svg[aria-label=Track]')).toBeNull();
+	expect(document.querySelector('svg[aria-label="Workout profile"]')).not.toBeNull();
 });
 
 test('Tile omits missing values and shows the label only when given', () => {

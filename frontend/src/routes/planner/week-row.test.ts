@@ -32,6 +32,8 @@ const act = (o: object = {}) => ({
 	distance_m: null,
 	rpe: null,
 	feel: null,
+	profile: [],
+	plan_match: null,
 	...o
 });
 const show = (week: PlanWeek, active: boolean, today = '2026-12-23') => {

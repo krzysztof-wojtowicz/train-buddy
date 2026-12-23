@@ -14,7 +14,9 @@ const act = (id: string, sport_key = 'Run') => ({
 	load: 1,
 	distance_m: null,
 	rpe: null,
-	feel: null
+	feel: null,
+	profile: [],
+	plan_match: null
 });
 const wo = (status: string, sport_key = 'Run', activity: unknown = null) =>
 	({ name: `w-${status}`, sport_key, status, activity }) as never;

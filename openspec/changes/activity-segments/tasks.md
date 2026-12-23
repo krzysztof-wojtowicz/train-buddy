@@ -31,8 +31,8 @@
 
 ## 6. Profiles on tiles (spec: planner / Activity tiles in the week, Plan match on the week tile; activity-log / Activity tiles; dashboard / Last activity card)
 
-- [ ] 6.1 `ActivityTile`: small `WorkoutProfile` on the right, left of the track thumbnail, used by the Activities list and Last activity (design D10). Write tests first: Tile of a run and Tile without track (activity-log), Track thumbnail and No track (dashboard). Verify with the frontend gates
-- [ ] 6.2 `WeekActivityTile`: small profile and the match after the check icon, `~` when approximate. Write tests first: Week tile profile, Paired score, Approximate score, No score. Verify with the frontend gates
+- [x] 6.1 `ActivityTile`: small `WorkoutProfile` on the right, left of the track thumbnail, used by the Activities list and Last activity (design D10). Write tests first: Tile of a run and Tile without track (activity-log), Track thumbnail and No track (dashboard). Verify with the frontend gates
+- [x] 6.2 `WeekActivityTile`: small profile and the match after the check icon, `~` when approximate. Write tests first: Week tile profile, Paired score, Approximate score, No score. Verify with the frontend gates
 
 ## 7. Dashboard (spec: dashboard / Calendar day dots, Calendar day links, Week totals by sport)
 

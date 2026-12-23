@@ -63,6 +63,7 @@ beforeEach(() => {
 						[48, 10],
 						[96, 32]
 					],
+					profile: [{ type: 'steady', duration_s: 60, intensity: 0.8 }],
 					load: 64,
 					load_method: 'hr'
 				}
@@ -555,6 +556,11 @@ test('spec: dashboard / Last activity card / Track thumbnail', async () => {
 	const line = document.querySelector('.left a svg[aria-label=Track] polyline')!;
 	expect(line.getAttribute('points')).toBe('0,32 48,10 96,32');
 	expect(line.getAttribute('stroke')).toBe('var(--sport-run)');
+	const prof = document.querySelector('.left a svg[aria-label="Workout profile"]')!;
+	expect(
+		prof.compareDocumentPosition(document.querySelector('.left a svg[aria-label=Track]')!) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
 	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
 });
 
@@ -567,5 +573,6 @@ test('spec: dashboard / Last activity card / No track', async () => {
 	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
 	await flush();
 	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
+	expect(document.querySelector('.left a svg[aria-label="Workout profile"]')).not.toBeNull();
 	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
 });

@@ -60,7 +60,7 @@ Added to `StepType` (backend `Literal`, frontend types, `steps.ts` LABEL, StepBu
 ### D10. Frontend
 - `LapsTable.svelte` becomes the laps card: `Segmented` Device/Detected, `WorkoutProfile` of the shown source, a type chip per row opening `OptionPicker` (six types + Auto), plan match in the heading. It owns the chosen source and passes segment starts to `ActivityChart`.
 - `ActivityChart` gets `marks: number[]` (start offsets in s) and draws vertical lines; on the distance axis each mark maps through the distance stream at that time.
-- `ActivityTile` (Activities list, Last activity) and `WeekActivityTile` render a small `WorkoutProfile` (height 16) from `profile`; `WeekActivityTile` shows the match after the check icon.
+- `ActivityTile` (Activities list, Last activity) and `WeekActivityTile` render a small `WorkoutProfile` from `profile` (height 32 on `ActivityTile`, next to its 64 px track thumbnail; 16 on `WeekActivityTile`); `WeekActivityTile` shows the match after the check icon.
 - Dashboard: `MonthCalendar` drops the icon and links every non-empty day to `/planner?week=<monday>` (the planner already reads `week`); the week card reuses the totals markup of `WeekHeader` through a small shared `ui/Totals.svelte`.
 
 ## Risks / Trade-offs

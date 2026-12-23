@@ -28,6 +28,8 @@ const act = (o: object = {}) => ({
 	distance_m: 12100,
 	rpe: 7,
 	feel: 4,
+	profile: [],
+	plan_match: null,
 	...o
 });
 
@@ -58,4 +60,37 @@ test('tile shows the planned line', () => {
 	const t = a.querySelector('[title]')!;
 	expect(t.textContent).toContain('Easy run');
 	expect(t.getAttribute('title')).toBe('Planned 30 min');
+});
+
+const seg = { type: 'steady', duration_s: 60, intensity: 0.8 };
+
+test('Week tile profile', () => {
+	// spec: planner / Activity tiles in the week / Week tile profile
+	const a = render({ activity: act({ profile: Array(10).fill(seg) }) });
+	expect(a.querySelectorAll('svg[aria-label="Workout profile"] rect')).toHaveLength(10);
+});
+
+const planned = { name: '4x8 threshold', duration_s: 3600 };
+const linked = (match: unknown) =>
+	render({ activity: act({ plan_match: match }), planned })
+		.querySelector('.linked')!
+		.textContent.replace(/\s+/g, ' ');
+
+test('Paired score', () => {
+	// spec: planner / Plan match on the week tile / Paired score
+	expect(linked({ score: 92, approximate: false, workout_name: 'x' })).toContain(
+		'92% 4x8 threshold'
+	);
+});
+
+test('Approximate score', () => {
+	// spec: planner / Plan match on the week tile / Approximate score
+	expect(linked({ score: 87, approximate: true, workout_name: 'x' })).toContain('~87%');
+});
+
+test('No score', () => {
+	// spec: planner / Plan match on the week tile / No score
+	expect(linked(null)).not.toContain('%');
+	expect(document.querySelector('.linked .chip svg')).not.toBeNull();
+	expect(document.querySelector('.linked')!.textContent).toContain('4x8 threshold');
 });

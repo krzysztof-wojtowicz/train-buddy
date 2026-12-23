@@ -96,6 +96,7 @@ export type ActivitySummary = {
 	elevation_gain_m: number | null;
 	avg_hr: number | null;
 	track: [number, number][] | null;
+	profile: Segment[];
 	load: number;
 	load_method: LoadMethod;
 };
@@ -319,6 +320,8 @@ export type ActivityRef = {
 	distance_m: number | null;
 	rpe: number | null;
 	feel: number | null;
+	profile: Segment[];
+	plan_match: PlanMatch | null;
 };
 
 export type WeekWorkout = Workout & {
