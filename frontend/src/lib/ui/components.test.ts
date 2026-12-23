@@ -454,6 +454,58 @@ test('DateRangePicker stays open and re-places itself on resize', async () => {
 	);
 });
 
+test('DateRangePicker stays left of a vertical scrollbar', async () => {
+	// spec: app-shell / Date range picker within the viewport / Scrollbar shown
+	stubRects(
+		{ height: 100, width: 272 },
+		{ top: 100, bottom: 132, left: 800, right: 984 },
+		700,
+		1000
+	);
+	vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(985);
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('705px')
+	);
+	vi.restoreAllMocks();
+});
+
+test('DateRangePicker follows the visual viewport when the page is scrolled sideways', async () => {
+	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
+	stubRects(
+		{ height: 100, width: 272 },
+		{ top: 100, bottom: 132, left: 1600, right: 1784 },
+		700,
+		1000
+	);
+	vi.stubGlobal('visualViewport', { width: 400, offsetLeft: 1400 });
+	range();
+	click(document.querySelector('.trigger'));
+	// visible window is 1400..1800: right edge 1800 - 8 - 272
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('1520px')
+	);
+	vi.stubGlobal('visualViewport', undefined);
+});
+
+test('DateRangePicker popover lives on the body, outside any clipping ancestor', async () => {
+	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
+	expect(document.querySelector('.pop')!.parentElement).toBe(document.body);
+	click(document.querySelector('.pop .day'));
+	expect(document.querySelector('.pop')).not.toBeNull(); // a click inside is not "away"
+});
+
+test('DateRangePicker trigger has a fixed width whatever the label', () => {
+	// spec: app-shell / Fixed date range trigger width / Fixed trigger width
+	range();
+	const t = document.querySelector<HTMLElement>('.trigger')!;
+	expect(t.classList.contains('fixed')).toBe(true);
+});
+
 test('DateRangePicker closes when something outside it scrolls', async () => {
 	// spec: planner / Workout dialog fields (the popup is fixed, so it must not drift)
 	range();

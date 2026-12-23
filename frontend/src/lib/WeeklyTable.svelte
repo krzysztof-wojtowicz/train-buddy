@@ -155,6 +155,9 @@
 	h2 {
 		margin: 0;
 	}
+	.table {
+		overflow-x: auto; /* a narrow desktop scrolls the table, not the page */
+	}
 	.row {
 		display: grid;
 		grid-template-columns: var(--cols);

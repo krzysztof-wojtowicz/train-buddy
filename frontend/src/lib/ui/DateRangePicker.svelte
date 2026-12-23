@@ -20,6 +20,7 @@
 	let picking = $state(false); // true between the first and the second click
 	let month = $state(monthStart(from || isoDate(new Date())));
 	let root: HTMLElement;
+	let pop = $state<HTMLElement>();
 	let trigger: HTMLButtonElement;
 
 	const fmt = (iso: string, year: boolean) =>
@@ -41,18 +42,29 @@
 		monthMondays(month).map((m) => Array.from({ length: 7 }, (_, i) => addDays(m, i)))
 	);
 
+	// Mounted on the body (or on the enclosing modal dialog, which makes the rest inert), so no
+	// ancestor can become its containing block or clip it.
+	function portal(node: HTMLElement) {
+		(trigger.closest('dialog') ?? document.body).appendChild(node);
+		return { destroy: () => node.remove() };
+	}
+
 	// measured from the rendered popover, so the clamp uses its real width
 	function place() {
-		const r = root.querySelector<HTMLElement>('.pop')?.getBoundingClientRect();
+		const r = pop?.getBoundingClientRect();
 		const t = trigger.getBoundingClientRect();
 		// 8 mirrors --space-2
 		const below = innerHeight - t.bottom - 8;
 		above = below < (r?.height ?? 0) && t.top > below;
 		maxH = Math.max(above ? t.top - 8 : below, 96);
 		const w = r?.width ?? 0;
+		// the visible window: excludes a scrollbar and follows a zoomed or sideways-scrolled page
+		const vv = window.visualViewport;
+		const x0 = vv?.offsetLeft ?? 0;
+		const vw = vv?.width || document.documentElement.clientWidth || innerWidth;
 		// aligned with the trigger's left edge, shifted left only as far as needed to stay inside
 		pos = {
-			left: Math.max(8, Math.min(t.left, innerWidth - w - 8)),
+			left: Math.max(x0 + 8, Math.min(t.left, x0 + vw - w - 8)),
 			top: t.bottom + 4,
 			bottom: innerHeight - t.top + 4
 		};
@@ -62,7 +74,7 @@
 		if (from) month = monthStart(from);
 		maxH = 0;
 		await tick();
-		root.querySelector<HTMLElement>('.pop')?.focus();
+		pop?.focus();
 		place();
 	}
 	function close(refocus: boolean) {
@@ -88,9 +100,12 @@
 	}
 	$effect(() => {
 		if (!open) return;
-		const away = (e: PointerEvent) => root.contains(e.target as Node) || close(false);
+		const inside = (e: Event) => root.contains(e.target as Node) || pop?.contains(e.target as Node);
+		const away = (e: PointerEvent) => inside(e) || close(false);
 		// the popup is fixed at the trigger's spot, so any scroll outside it would leave it adrift
-		const drift = (e: Event) => root.contains(e.target as Node) || close(false);
+		const drift = (e: Event) => inside(e) || close(false);
+		const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : undefined;
+		if (pop) ro?.observe(pop);
 		document.addEventListener('pointerdown', away);
 		document.addEventListener('scroll', drift, true);
 		addEventListener('resize', place);
@@ -98,6 +113,7 @@
 			document.removeEventListener('pointerdown', away);
 			document.removeEventListener('scroll', drift, true);
 			removeEventListener('resize', place);
+			ro?.disconnect();
 		};
 	});
 </script>
@@ -105,7 +121,7 @@
 <div class="picker" bind:this={root}>
 	<button
 		type="button"
-		class="trigger"
+		class="trigger fixed"
 		bind:this={trigger}
 		aria-haspopup="dialog"
 		aria-expanded={open}
@@ -116,6 +132,8 @@
 	</button>
 	{#if open}
 		<div
+			use:portal
+			bind:this={pop}
 			class="pop"
 			class:above
 			style:max-height={maxH ? `${maxH}px` : undefined}
@@ -182,12 +200,18 @@
 		font: inherit;
 		font-size: var(--text-sm);
 		height: 32px;
-		min-width: 12rem;
 		justify-content: flex-start;
 		text-align: left;
 		padding: 0 var(--space-2);
 		border-radius: var(--radius);
 		cursor: pointer;
+	}
+	.fixed {
+		width: 14rem; /* fits "28 Dec 2025 – 24 Dec 2026" so the trigger never resizes */
+		font-variant-numeric: tabular-nums;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.trigger:focus-visible,
 	.day:focus-visible {

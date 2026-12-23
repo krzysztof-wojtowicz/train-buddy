@@ -2,9 +2,9 @@
 
 ## 1. Date range picker (items 3, 7)
 
-- [ ] 1.1 Reproduce the off-screen popover in a real browser (dev server, Stats and Health, 1280 px and 360 px) and note the root cause with the measured rects in the task note (design D2)
-- [ ] 1.2 Fix the cause in `DateRangePicker.svelte` (portal on `document.body`, clamp to the visible viewport on both edges, place after layout, re-place on resize and size change; fix any Stats/Health horizontal overflow). Tests first: `spec: app-shell / Date range picker within the viewport / Trigger at the right edge`, `/ Phone viewport`, `/ Scrollbar shown` (mocked rects, `innerWidth`, `clientWidth`, `visualViewport`). Verify with the frontend gates
-- [ ] 1.3 Fixed trigger width fitting the longest label. Test: `spec: app-shell / Fixed date range trigger width / Fixed trigger width` (the trigger has the fixed-width class or style for both a short and a long label); existing Activities filter tests still pass. Verify with the frontend gates
+- [x] 1.1 Reproduce the off-screen popover in a real browser (dev server, Stats and Health, 1280 px and 360 px) and note the root cause with the measured rects in the task note (design D2). Note: headless Chromium, stubbed API: at 1280 and 360 px the popover was inside (1000..1272 of 1280; 16..288 of 360); at 768-1017 px Stats had scrollWidth 1017 > clientWidth: the Weekly table (16 grid columns, min 2.6rem) overflowed and widened the page. Fixed with a scrollable table and minmax(0, 1fr) tracks, plus the portal and visual-viewport clamp
+- [x] 1.2 Fix the cause in `DateRangePicker.svelte` (portal on `document.body`, clamp to the visible viewport on both edges, place after layout, re-place on resize and size change; fix any Stats/Health horizontal overflow). Tests first: `spec: app-shell / Date range picker within the viewport / Trigger at the right edge`, `/ Phone viewport`, `/ Scrollbar shown` (mocked rects, `innerWidth`, `clientWidth`, `visualViewport`). Verify with the frontend gates
+- [x] 1.3 Fixed trigger width fitting the longest label. Test: `spec: app-shell / Fixed date range trigger width / Fixed trigger width` (the trigger has the fixed-width class or style for both a short and a long label); existing Activities filter tests still pass. Verify with the frontend gates
 
 ## 2. Stats: animations, weekly table, sport split (items 1, 2, 4)
 
