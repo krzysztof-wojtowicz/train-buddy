@@ -76,6 +76,7 @@
 	let lapHover = $state<[number, number | null] | null>(null);
 	let retypeFailed = $state(false);
 	// Loaded on demand so maplibre-gl and uplot stay out of the list bundle (design D6).
+	let mapFailed = $state(false);
 	let MapView =
 		$state<
 			Component<{ coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null; family: string }>
@@ -155,7 +156,10 @@
 					(s) => (streams = s),
 					() => (failed = true)
 				);
-				void import('#lib/ActivityMap.svelte').then((m) => (MapView = m.default));
+				void import('#lib/ActivityMap.svelte').then(
+					(m) => (MapView = m.default),
+					() => (mapFailed = true)
+				);
 				void import('#lib/ActivityChart.svelte').then((m) => (Charts = m.default));
 				void import('#lib/MetricChart.svelte').then((m) => (MetricChart = m.default));
 			},
@@ -414,7 +418,7 @@
 
 		{#if track && MapView}
 			<div class="right"><MapView coords={drawn} bounds={track.bounds} {marker} {family} /></div>
-		{:else if mapPending || track}
+		{:else if (mapPending || track) && !mapFailed}
 			<div class="right" aria-busy="true"><Skeleton h="var(--map-h)" /></div>
 		{/if}
 	</div>

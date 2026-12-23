@@ -364,6 +364,16 @@ test('gear opens Settings from the header', () => {
 	expect(a.getAttribute('aria-label')).toBe('Settings');
 });
 
+test('gear is a square bordered button centered with the title', () => {
+	// spec: dashboard / Settings button on the Dashboard / Gear looks like a button
+	render();
+	const a = document.querySelector('header a[aria-label="Settings"]')!;
+	expect(a.classList.contains('btn')).toBe(true);
+	expect(a.classList.contains('icon')).toBe(true);
+	expect(a.getAttribute('href')).toBe('/settings');
+	expect(a.previousElementSibling!.tagName).toBe('H1');
+});
+
 test('gear stays in the empty state', async () => {
 	// spec: dashboard / Settings button on the Dashboard / Gear in the empty state
 	routes['/api/sync/status'] = () => ({ activity_count: 0 });

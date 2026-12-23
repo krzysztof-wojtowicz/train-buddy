@@ -160,7 +160,7 @@
 	{#each items as a (a.id)}
 		<li><ActivityTile activity={a} family={familyOf(a.sport_key, sports)} /></li>
 	{/each}
-	{#if loading && !failed && !(reloading && items.length)}
+	{#if loading && !failed && !(reloading && (items.length || loaded))}
 		{#each { length: items.length ? 3 : 6 }, i (i)}<li><TileSkeleton /></li>{/each}
 	{/if}
 </ul>
