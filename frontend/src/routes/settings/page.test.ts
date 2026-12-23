@@ -74,3 +74,22 @@ test('a failed trigger shows its own error that survives the refresh', async () 
 	expect(document.body.textContent).toContain('Could not start sync');
 	expect(document.body.textContent).not.toContain('Backend unreachable');
 });
+
+test('shows placeholder lines until the first status arrives', async () => {
+	// spec: app-shell / Skeleton placeholders / Settings loading
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(() => new Promise(() => {}))
+	);
+	mounted.push(mount(Page, { target: document.body }));
+	await tick();
+	expect(document.querySelectorAll('[aria-busy=true] .skeleton').length).toBeGreaterThan(0);
+	expect(document.querySelector('button')).toBeNull();
+});
+
+test('Sync now is disabled while running, with no placeholder or spinner', async () => {
+	// spec: app-shell / Actions keep a busy button / Sync now running
+	await render(ok({ configured: true, running: true }));
+	expect(document.querySelector('button')!.disabled).toBe(true);
+	expect(document.querySelector('.skeleton, [role=progressbar]')).toBeNull();
+});

@@ -21,6 +21,8 @@
 	import FitnessChart from '#lib/FitnessChart.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import TileSkeleton from '#lib/ui/TileSkeleton.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import Totals from '#lib/ui/Totals.svelte';
 	import WeekPicker from '#lib/ui/WeekPicker.svelte';
@@ -64,6 +66,7 @@
 	let last = $state<ActivitySummary>();
 	let recovery = $state<Recovery>();
 	let ready = $state(false);
+	let recoveryPending = $state(true);
 
 	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
 	const today = $derived(days.at(-1));
@@ -133,6 +136,10 @@
 				empty = true;
 				return;
 			}
+			getRecovery(isoDate(new Date()))
+				.then((r) => (recovery = r))
+				.catch(() => {}) // no card on failure
+				.finally(() => (recoveryPending = false));
 			[
 				,
 				,
@@ -146,9 +153,6 @@
 				listSports(),
 				listActivities(0, 1)
 			]);
-			getRecovery(isoDate(new Date()))
-				.then((r) => (recovery = r))
-				.catch(() => {}); // no card on failure
 		} catch {
 			failed = true;
 		} finally {
@@ -176,12 +180,12 @@
 	</p>
 {:else if failed}
 	<Message kind="error">Could not load the dashboard.</Message>
-{:else if ready}
+{:else}
 	{#if rangeFailed}<Message kind="error">Could not load this range.</Message>{/if}
 
 	<div class="overview">
-		{#if today}
-			<dl class="tiles">
+		<dl class="tiles">
+			{#if today}
 				{#each tiles as t (t.label)}
 					<Card tag="div" compact>
 						<dt>{t.label}</dt>
@@ -196,15 +200,35 @@
 						{#if t.zone}<div class="zone" style:color="var({t.zone.color})">{t.zone.name}</div>{/if}
 					</Card>
 				{/each}
-			</dl>
-		{/if}
-		<Card compact><FitnessChart {days} /></Card>
+			{:else if !ready}
+				{#each [0, 1, 2] as i (i)}
+					<Card tag="div" compact aria-busy="true">
+						<dt><Skeleton w="4rem" h="0.9rem" /></dt>
+						<dd><Skeleton w="5rem" h="2.25rem" /></dd>
+					</Card>
+				{/each}
+			{/if}
+		</dl>
+		<Card compact aria-busy={!ready}>
+			{#if ready}<FitnessChart {days} />{:else}<Skeleton h="260px" />{/if}
+		</Card>
 	</div>
 
 	<div class="widgets">
 		<div class="left">
-			{#if recovery}<RecoveryCard {recovery} />{/if}
-			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} />{/if}
+			{#if recovery}
+				<RecoveryCard {recovery} />
+			{:else if recoveryPending}
+				<Card class="recovery-skeleton" aria-busy="true">
+					<Skeleton w="5rem" h="0.9rem" />
+					<Skeleton h="2.5rem" />
+				</Card>
+			{/if}
+			{#if last}
+				<LastActivity activity={last} family={familyOf(last.sport_key)} />
+			{:else if !ready}
+				<TileSkeleton />
+			{/if}
 			<Card class="dash-week">
 				<div class="row head">
 					<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>
@@ -213,7 +237,11 @@
 					</span>
 				</div>
 				{#if weekFailed}<Message kind="error">Could not load this week</Message>{/if}
-				{#if week}
+				{#if !week && !weekFailed}
+					<div class="skeletons" aria-busy="true">
+						{#each [0, 1, 2] as i (i)}<Skeleton h="1.25rem" />{/each}
+					</div>
+				{:else if week}
 					<div class="row totals">
 						<span>Total</span>
 						<Totals
@@ -350,6 +378,14 @@
 	.sport {
 		color: var(--muted);
 		font-size: var(--text-sm);
+	}
+	.skeletons {
+		display: grid;
+		gap: var(--space-2);
+	}
+	:global(.recovery-skeleton) {
+		display: grid;
+		gap: var(--space-2);
 	}
 	.none {
 		margin: 0;

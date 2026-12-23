@@ -112,3 +112,11 @@ test('no CSS file under src references a remote URL', () => {
 	for (const f of files)
 		expect(readFileSync(new URL(f, root), 'utf8'), f).not.toMatch(/https?:\/\//);
 });
+
+test('placeholders shimmer, and are static with reduced motion', () => {
+	// spec: app-shell / Placeholder animation / Reduced motion
+	expect(css).toMatch(/\.skeleton\s*{[^}]*animation:\s*skeleton-shimmer/);
+	expect(css).toMatch(
+		/prefers-reduced-motion:\s*reduce\)\s*{\s*\.skeleton\s*{[^}]*animation:\s*none/
+	);
+});

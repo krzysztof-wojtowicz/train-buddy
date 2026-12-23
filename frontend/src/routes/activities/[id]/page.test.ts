@@ -907,3 +907,40 @@ test('pace zones are shown as pace, not speed', async () => {
 	expect(text()).toContain('4:10-6:40 min/km');
 	expect(text()).toContain('< 4:10 min/km');
 });
+
+const held = <T>() => {
+	let release!: (v: T) => void;
+	const promise = new Promise<T>((r) => (release = r));
+	return { promise, release };
+};
+
+test('header, summary, chart, zones and laps show placeholders until the detail arrives', async () => {
+	// spec: app-shell / Skeleton placeholders / Activity detail loading
+	const d = held<unknown>();
+	routes['GET /api/activities/a1'] = () => d.promise;
+	render();
+	await vi.waitFor(() => expect(document.querySelector('[aria-busy=true]')).not.toBeNull());
+	const busy = document.querySelector('[aria-busy=true]')!;
+	expect(busy.querySelectorAll('header .skeleton').length).toBeGreaterThan(0);
+	expect(busy.querySelectorAll('dl .skeleton').length).toBeGreaterThan(0);
+	expect(busy.querySelectorAll('.analysis .skeleton')).toHaveLength(2); // zones and laps
+	expect(busy.querySelectorAll('.skeleton').length).toBeGreaterThan(6); // chart area too
+	d.release(detail());
+	await vi.waitFor(() => expect(text()).toContain('Distance'));
+	expect(document.querySelector('.skeleton')).toBeNull();
+});
+
+test('streams placeholders stay while the header and summary already show values', async () => {
+	// spec: app-shell / Skeleton placeholders / Charts load after the detail
+	const s = held<unknown>();
+	routes['GET /api/activities/a1'] = () => detail({ has_streams: true });
+	routes['GET /api/activities/a1/streams'] = () => s.promise;
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Distance'));
+	expect(text()).toContain('Morning run');
+	expect(document.querySelector('.right .skeleton')).not.toBeNull(); // map
+	expect(document.querySelectorAll('.skeleton').length).toBeGreaterThanOrEqual(2); // map and chart
+	s.release(STREAMS);
+	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
+	expect(document.querySelector('.skeleton')).toBeNull();
+});

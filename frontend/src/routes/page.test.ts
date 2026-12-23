@@ -155,7 +155,7 @@ test('last week by default', async () => {
 		})
 	];
 	render();
-	await vi.waitFor(() => expect(weekCard().textContent).toContain('Last week'));
+	await vi.waitFor(() => expect(weekCard().textContent).toContain('Total'));
 	expect(urls('/api/load/weeks')).toEqual(['/api/load/weeks?until=2026-12-20&count=1']);
 	expect(text()).toContain('Total 1 h 0 min 10.0 km 80');
 	expect(text()).toContain('All run 1 h 0 min 10.0 km 80');
@@ -203,7 +203,7 @@ test('week without training', async () => {
 	// spec: dashboard / Week totals by sport / Week without training
 	routes['/api/load/weeks'] = () => [week('2026-12-14')];
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Last week'));
+	await vi.waitFor(() => expect(text()).toContain('Total'));
 	expect(text()).toContain('No training');
 	expect(text()).toContain('Total 0 s – 0');
 });
@@ -595,4 +595,49 @@ test('totals and group rows share the planner header set', async () => {
 		expect(r.querySelectorAll('.set.aligned .g').length).toBe(3);
 		expect(r.querySelector('.g.ld')!.textContent).toMatch(/^\d+$/);
 	}
+});
+
+const skeletons = (el: Element) => el.querySelectorAll('.skeleton').length;
+const deferred = <T>() => {
+	let resolve!: (v: T) => void;
+	const promise = new Promise<T>((r) => (resolve = r));
+	return { promise, resolve };
+};
+
+test('dashboard loading shows a placeholder per region and no spinner', async () => {
+	// spec: app-shell / Skeleton placeholders / Dashboard loading
+	const gate = deferred<unknown>();
+	routes['/api/load/daily'] = () => gate.promise;
+	routes['/api/load/weeks'] = () => gate.promise;
+	routes['/api/wellness/recovery'] = () => gate.promise;
+	routes['/api/plan/weeks'] = () => gate.promise;
+	render();
+	await vi.waitFor(() => expect(urls('/api/load/daily')).toHaveLength(1));
+	expect(document.querySelectorAll('.tiles .skeleton').length).toBeGreaterThanOrEqual(3);
+	for (const region of ['.recovery-skeleton', '.tile-skeleton', '.dash-week', '.month-cal'])
+		expect(skeletons(document.querySelector(region)!), region).toBeGreaterThan(0);
+	expect(skeletons(document.querySelector('.overview')!)).toBeGreaterThan(3); // chart area too
+	expect(document.querySelector('[role=progressbar], .spinner')).toBeNull();
+});
+
+test('recovery arrives in place of its placeholder, the others keep theirs', async () => {
+	// spec: app-shell / Content replaces its placeholder / Content arrives in place
+	const gate = deferred<unknown>();
+	routes['/api/load/daily'] = () => gate.promise;
+	routes['/api/load/weeks'] = () => gate.promise;
+	render();
+	await vi.waitFor(() => expect(text()).toContain('HRV'));
+	expect(document.querySelector('.recovery-skeleton')).toBeNull();
+	expect(skeletons(document.querySelector('.tiles')!)).toBeGreaterThan(0);
+	expect(skeletons(document.querySelector('.dash-week')!)).toBeGreaterThan(0);
+});
+
+test('a failed first week shows the error and no placeholder lines', async () => {
+	// spec: app-shell / Content replaces its placeholder / Load fails (week card)
+	routes['/api/load/weeks'] = () => {
+		throw new Error('boom');
+	};
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Could not load this week'));
+	expect(document.querySelector('.dash-week .skeleton')).toBeNull();
 });

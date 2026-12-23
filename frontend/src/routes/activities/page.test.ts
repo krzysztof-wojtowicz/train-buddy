@@ -368,3 +368,50 @@ test('rapid typing sends one request and writes q to the URL', async () => {
 		vi.useRealTimers();
 	}
 });
+
+const placeholders = () => document.querySelectorAll('li .skeleton').length;
+const tiles = (n: number) =>
+	vi.waitFor(() => expect(document.querySelectorAll('li > .tile-skeleton')).toHaveLength(n));
+// a page that arrives when release() is called; the fetch stub adopts the promise as the body
+const held = (body: unknown) => {
+	let release!: () => void;
+	const page = new Promise((r) => (release = () => r(body)));
+	return { page: page as unknown as (typeof pages)[string], release };
+};
+
+test('six placeholder tiles before the first page', async () => {
+	// spec: app-shell / Skeleton placeholders / Activities first page loading
+	const first = held({ items: [item({ id: 'a' })], has_more: false });
+	pages[BASE] = first.page;
+	render();
+	await tiles(6);
+	first.release();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(placeholders()).toBe(0);
+});
+
+test('three placeholder tiles below the list while loading more', async () => {
+	// spec: app-shell / Skeleton placeholders / Loading more activities
+	pages[BASE] = { items: [item({ id: 'a' })], has_more: true };
+	const next = held({ items: [item({ id: 'b' })], has_more: false });
+	pages['/api/activities?offset=1&limit=50'] = next.page;
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	flushSync();
+	scrollToEnd();
+	await tiles(3);
+	expect(entries()).toHaveLength(1); // the list stays on screen
+	next.release();
+	await vi.waitFor(() => expect(entries()).toHaveLength(2));
+	expect(placeholders()).toBe(0);
+});
+
+test('placeholders give way to the error when the list fails', async () => {
+	// spec: app-shell / Content replaces its placeholder / Load fails
+	const down = Promise.reject(new Error('down'));
+	down.catch(() => {});
+	pages[BASE] = down as unknown as (typeof pages)[string];
+	render();
+	await vi.waitFor(() => expect(document.body.textContent).toContain('Could not load activities'));
+	expect(placeholders()).toBe(0);
+});
