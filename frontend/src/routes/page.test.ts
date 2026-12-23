@@ -342,9 +342,25 @@ test('no activities', async () => {
 	// spec: dashboard / Dashboard empty state / No activities
 	routes['/api/sync/status'] = () => ({ activity_count: 0 });
 	render();
-	await vi.waitFor(() => expect(document.querySelector('a[href$="/settings"]')).not.toBeNull());
+	await vi.waitFor(() => expect(text()).toContain('No activities yet'));
 	expect(charts()).toHaveLength(0);
 	expect(urls('/api/load')).toHaveLength(0);
+});
+
+test('gear opens Settings from the header', () => {
+	// spec: dashboard / Settings button on the Dashboard / Open Settings
+	render();
+	const a = document.querySelector('header a')!;
+	expect(a.getAttribute('href')).toBe('/settings');
+	expect(a.getAttribute('aria-label')).toBe('Settings');
+});
+
+test('gear stays in the empty state', async () => {
+	// spec: dashboard / Settings button on the Dashboard / Gear in the empty state
+	routes['/api/sync/status'] = () => ({ activity_count: 0 });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('No activities yet'));
+	expect(document.querySelector('header a[aria-label="Settings"]')).not.toBeNull();
 });
 
 test('API failure shows no charts and does not throw', async () => {

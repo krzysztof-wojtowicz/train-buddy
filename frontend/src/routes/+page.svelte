@@ -16,6 +16,7 @@
 	} from '#lib/api.js';
 	import RecoveryCard from '#lib/Recovery.svelte';
 	import Card from '#lib/ui/Card.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import LastActivity from '#lib/LastActivity.svelte';
 	import MonthCalendar from '#lib/MonthCalendar.svelte';
 	import FitnessChart from '#lib/FitnessChart.svelte';
@@ -162,7 +163,12 @@
 </script>
 
 <header>
-	<h1>Dashboard</h1>
+	<div class="title">
+		<h1>Dashboard</h1>
+		<a href={resolve('/settings')} aria-label="Settings" class="icon-link">
+			<Icon name="settings" />
+		</a>
+	</div>
 	{#if ready && !empty && !failed}
 		<Segmented
 			label="Range"
@@ -286,6 +292,24 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
+	}
+	.title {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.icon-link {
+		display: inline-flex;
+		align-items: center;
+		color: var(--muted);
+		border-radius: var(--radius);
+	}
+	.icon-link:hover {
+		color: var(--text);
+	}
+	.icon-link:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
 	}
 	.overview {
 		display: grid;

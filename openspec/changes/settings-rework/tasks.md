@@ -2,8 +2,8 @@
 
 ## 1. Navigation and Dashboard entry (spec: app-shell / Top-level navigation; dashboard / Settings button on the Dashboard)
 
-- [ ] 1.1 `+layout.svelte` links Dashboard, Planner, Activities, with no match on `/settings` (design D1). Update the layout tests and retag the old gear-icon assertion. Write tests first: Destination order, Settings outside the bar, Destinations have icons and labels. Navigate between sections and Reload keep passing. Verify with the frontend gates
-- [ ] 1.2 Gear link in the Dashboard header (design D2). Write tests first: Open Settings (href `/settings`, accessible name "Settings"), Gear in the empty state. Verify with the frontend gates
+- [x] 1.1 `+layout.svelte` links Dashboard, Planner, Activities, with no match on `/settings` (design D1). Update the layout tests and retag the old gear-icon assertion. Write tests first: Destination order, Settings outside the bar, Destinations have icons and labels. Navigate between sections and Reload keep passing. Verify with the frontend gates
+- [x] 1.2 Gear link in the Dashboard header (design D2). Write tests first: Open Settings (href `/settings`, accessible name "Settings"), Gear in the empty state. Verify with the frontend gates
 
 ## 2. Settings screen (spec: intervals-sync / Settings screen shows sync; settings / Settings layout, Thresholds card)
 
