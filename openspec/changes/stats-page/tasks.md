@@ -24,6 +24,6 @@
 
 ## 5. Weekly table (spec: stats / Weekly table, Zone heat cells)
 
-- [ ] 5.1 Table with the group toggle, compliance colors and row links (design D5). Write tests first: Pick a group, Open the week in the Planner, Compliance colors. Verify with the frontend gates
-- [ ] 5.2 Zone heat cells and the phone layout with the zone share bar (design D5). Write tests first: Strongest cell (tint percent of the column max), Phone rows (zone bar rendered, zone columns hidden by the media rule). Verify with the frontend gates
-- [ ] 5.3 Manual check on real data at 390 px and 1280 px for 12 weeks and 1 year: the table and bars fit without horizontal scrolling, the tints are readable, and the numbers agree with the Dashboard week card for one week (manual: stats / Zone heat cells / Phone rows). Then run the full gates from CLAUDE.md and `grep -rn "spec: stats\|spec: app-shell / Top-level navigation" backend/tests frontend/src`, covering every scenario in this change's specs
+- [x] 5.1 Table with the group toggle, compliance colors and row links (design D5). Write tests first: Pick a group, Open the week in the Planner, Compliance colors. Verify with the frontend gates
+- [x] 5.2 Zone heat cells and the phone layout with the zone share bar (design D5). Write tests first: Strongest cell (tint percent of the column max), Phone rows (zone bar rendered, zone columns hidden by the media rule). Verify with the frontend gates
+- [x] 5.3 Manual check on real data at 390 px and 1280 px for 12 weeks and 1 year: the table and bars fit without horizontal scrolling, the tints are readable, and the numbers agree with the Dashboard week card for one week (manual: stats / Zone heat cells / Phone rows). Then run the full gates from CLAUDE.md and `grep -rn "spec: stats\|spec: app-shell / Top-level navigation" backend/tests frontend/src`, covering every scenario in this change's specs

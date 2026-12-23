@@ -7,6 +7,7 @@
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import SportSplit from '#lib/SportSplit.svelte';
 	import ThresholdCards from '#lib/ThresholdCards.svelte';
+	import WeeklyTable from '#lib/WeeklyTable.svelte';
 	import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 	const today = isoDate(new Date());
@@ -64,6 +65,7 @@
 			<SportSplit {weeks} />
 			<WeeklyVolume {weeks} />
 		</div>
+		<WeeklyTable {weeks} />
 	</div>
 {/if}
 
