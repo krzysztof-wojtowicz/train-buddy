@@ -8,6 +8,7 @@
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
+	import TweenNum from '#lib/ui/TweenNum.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import SleepChart from '#lib/SleepChart.svelte';
 	import WellnessChart from '#lib/WellnessChart.svelte';
@@ -18,6 +19,7 @@
 		{ value: 365, label: '1 year' }
 	];
 	const QUALITY: Record<number, string> = { 1: 'Great', 2: 'Good', 3: 'Average', 4: 'Poor' };
+	const int = (n: number) => String(Math.round(n));
 	const today = isoDate(new Date());
 	const presetRange = (days: number) => ({ from: addDays(today, 1 - days), to: today });
 
@@ -110,14 +112,14 @@
 					{:else if m.key === 'hrv'}
 						{#if hrv}
 							<div>
-								<Num value={String(Math.round(recovery!.hrv_7d!))} /> <small>ms</small>
+								<TweenNum value={recovery!.hrv_7d} fmt={int} /> <small>ms</small>
 								<small style:color="var({hrv.color})">{hrv.name}</small>
 							</div>
 						{:else}<div class="muted">–</div>{/if}
 					{:else if m.key === 'resting_hr'}
 						{#if recovery!.rhr_7d !== null}
 							<div>
-								<Num value={String(Math.round(recovery!.rhr_7d))} /> <small>bpm</small>
+								<TweenNum value={recovery!.rhr_7d} fmt={int} /> <small>bpm</small>
 								{#if diff !== null}
 									<small style:color="var({rhrTone(diff)})">
 										<Num value={diff > 0 ? `+${diff}` : String(diff)} /> vs normal
@@ -128,7 +130,7 @@
 					{:else if m.key === 'sleep'}
 						{#if recovery!.sleep}
 							<div>
-								<Num value={formatDuration(recovery!.sleep.seconds)} />
+								<TweenNum value={recovery!.sleep.seconds} fmt={formatDuration} />
 								{#if recovery!.sleep.score !== null}
 									<small style:color="var({sleepTone(recovery!.sleep.score)})">
 										<Num value={String(Math.round(recovery!.sleep.score))} />
@@ -141,7 +143,8 @@
 						{@const r = m.key === 'steps' ? steps : floors}
 						{#if r}
 							<div>
-								<Num value={num(r.latest)} /> <small>avg <Num value={num(r.avg)} /></small>
+								<TweenNum value={r.latest} fmt={num} />
+								<small>avg <TweenNum value={r.avg} fmt={num} /></small>
 							</div>
 						{:else}<div class="muted">–</div>{/if}
 					{/if}

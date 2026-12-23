@@ -15,7 +15,7 @@
 
 ## 3. Health animations (item 1)
 
-- [ ] 3.1 In the browser, list which Health charts and headlines still jump on a range change, then make each animate through `zoomTo` (both axes) without a rebuild-induced jump; tween the headline values (design D5). Tests: `spec: health / Smooth range change on Health / Bar charts animate` (sleep, steps and floors charts zoomed in place, y scale tweened); existing `/ No flash on range change`, `/ Charts zoom out`, `/ Reduced motion on Health` still pass. Verify with the frontend gates
+- [x] 3.1 In the browser, list which Health charts and headlines still jump on a range change, then make each animate through `zoomTo` (both axes) without a rebuild-induced jump; tween the headline values (design D5). Tests: `spec: health / Smooth range change on Health / Bar charts animate` (sleep, steps and floors charts zoomed in place, y scale tweened); existing `/ No flash on range change`, `/ Charts zoom out`, `/ Reduced motion on Health` still pass. Verify with the frontend gates
 
 ## 4. Activity detail appears with its map (item 6)
 
