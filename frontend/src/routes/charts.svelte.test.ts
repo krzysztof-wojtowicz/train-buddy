@@ -74,3 +74,36 @@ test('wellness chart refits when its box gets narrower', async () => {
 	fire();
 	expect(plot.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300 }));
 });
+
+test('wellness chart draws the band and the average when given', async () => {
+	// spec: health / Metric chart / HRV band
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			disconnect() {}
+		}
+	);
+	m = mount(WellnessChart, {
+		target: document.body,
+		props: {
+			dates: ['2026-01-01'],
+			values: [1],
+			label: 'HRV',
+			height: 240,
+			average: [1],
+			band: { low: 46, high: 58 }
+		}
+	});
+	flushSync();
+	const U = (await import('uplot')).default as unknown as ReturnType<typeof vi.fn>;
+	const [opts, data] = U.mock.calls.at(-1)! as [
+		{ height: number; series: unknown[]; hooks: { drawClear: unknown[] } },
+		unknown[]
+	];
+	expect(opts.height).toBe(240);
+	expect(opts.series).toHaveLength(3);
+	expect(data).toHaveLength(3);
+	expect(opts.hooks.drawClear).toHaveLength(1);
+});

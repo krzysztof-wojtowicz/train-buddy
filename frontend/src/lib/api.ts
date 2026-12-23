@@ -572,3 +572,17 @@ export const getStatsWeeks = async (
 
 export const getThresholds = async (from: string, to: string): Promise<Thresholds> =>
 	json(await fetch(`/api/stats/thresholds?from=${from}&to=${to}`), 'thresholds');
+
+export type WellnessDay = {
+	date: string;
+	hrv: number | null;
+	resting_hr: number | null;
+	sleep_s: number | null;
+	sleep_score: number | null;
+	sleep_quality: number | null;
+	steps: number | null;
+	floors: number | null;
+};
+
+export const getWellnessSeries = async (from: string, to: string): Promise<WellnessDay[]> =>
+	json(await fetch(`/api/wellness/series?from=${from}&to=${to}`), 'wellness series');
