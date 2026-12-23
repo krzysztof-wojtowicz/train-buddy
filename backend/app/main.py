@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from app.api import activities, health, load, plan, sports, sync, wellness
+from app.api import activities, health, load, plan, season, sports, sync, wellness
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
@@ -65,6 +65,7 @@ def create_app(settings: Settings | None = None, client: IntervalsClient | None 
     api.include_router(activities.router)
     api.include_router(load.router)
     api.include_router(plan.router)
+    api.include_router(season.router)
     api.include_router(wellness.router)
 
     # Must stay the last route registered on this router, or it shadows the real ones.

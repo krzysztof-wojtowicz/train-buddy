@@ -11,3 +11,7 @@ Rules for new code:
 - Never write user-entered data into derived tables.
 - Schema changes go through Alembic migrations in `backend/migrations/versions/`; each runs in its own transaction at startup and a failure aborts startup.
 - The engine (`app.db.engine.make_engine`) enables WAL and foreign keys on every connection.
+
+## User data tables
+
+Entered by the user, never written by sync or rebuild: `activity_annotation`, `planned_workout`, `workout_template`, `plan_week_push`, `season_event` (races, trips and other events) and `week_plan` (focus, target and note per week).
