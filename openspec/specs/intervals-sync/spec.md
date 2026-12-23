@@ -103,15 +103,31 @@ The API SHALL expose the sync status: configured, running, initial sync and back
 - **THEN** it reports initial sync complete, backfill in progress with the oldest date imported, and the counts
 
 ### Requirement: Settings screen shows sync
-Settings SHALL show the sync status in plain language with one "Sync now" action, and when not configured explain which settings to provide without asking for the key in the UI.
+Settings SHALL show the sync status in a "Sync" card: a state with a colored dot, the last successful sync time, the backfill progress while it runs, the last error when newer than the last success, the stored counts, and one "Sync now" action. When not configured it SHALL explain which settings to provide without asking for the key in the UI. The status SHALL refresh while the screen is open.
 
 #### Scenario: Not configured
 - **WHEN** the user opens Settings without credentials configured
-- **THEN** it says sync is not configured and names the settings to set
+- **THEN** the card shows "Not configured", names the settings to set, and "Sync now" is disabled
 
 #### Scenario: Sync now from Settings
 - **WHEN** the user presses "Sync now"
 - **THEN** a sync is triggered and the status updates without a page reload
+
+#### Scenario: Up to date
+- **WHEN** the last sync succeeded at 12:04, no sync is running and the backfill is complete
+- **THEN** the card shows "Up to date" with a success dot, "Last sync" 12:04 and the activity and wellness-day counts
+
+#### Scenario: Sync running
+- **WHEN** a sync is running
+- **THEN** the card shows "Syncing" with an accent dot (states: "Up to date" success, "Syncing" accent, "Error" danger, "Not configured" muted) and "Sync now" is disabled
+
+#### Scenario: Error after the last success
+- **WHEN** the last error is newer than the last success
+- **THEN** the card shows "Error" with a danger dot and the error text
+
+#### Scenario: Backfill in progress
+- **WHEN** the backfill is not complete
+- **THEN** the card shows the oldest imported date and the number of pending activities
 
 ### Requirement: Daily wellness history refresh
 Once backfill is complete, the service SHALL re-read the wellness of the whole imported history (today back to the oldest imported activity or wellness day) at most once a day, replacing changed days as a whole. An interrupted refresh SHALL be retried on a later sync.

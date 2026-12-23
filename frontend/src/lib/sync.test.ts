@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
-import { syncLines, type SyncStatus } from './api';
+import { syncSummary, type SyncStatus } from './api';
 
 const base: SyncStatus = {
 	configured: true,
 	running: false,
 	initial_complete: true,
 	initial_completed_at: '2026-01-01T00:00:00Z',
-	backfill_complete: false,
+	backfill_complete: true,
 	oldest_imported: '2025-03-04T00:00:00Z',
 	pending_count: 12,
 	last_success_at: '2026-01-02T00:00:00Z',
@@ -17,21 +17,41 @@ const base: SyncStatus = {
 	wellness_count: 6
 };
 
-test('Not configured names the settings', () => {
-	// spec: intervals-sync / Settings screen shows sync / Not configured
-	const text = syncLines({ ...base, configured: false }).join('\n');
-	expect(text).toContain('TB_INTERVALS_ATHLETE_ID');
-	expect(text).toContain('TB_INTERVALS_API_KEY');
+test('Up to date', () => {
+	// spec: intervals-sync / Settings screen shows sync / Up to date
+	expect(syncSummary(base)).toMatchObject({
+		state: 'ok',
+		lastSync: '2026-01-02T00:00:00Z',
+		backfill: null,
+		error: null,
+		activities: 5,
+		wellness: 6
+	});
 });
 
-test('backfill line shows the oldest date and pending count', () => {
-	// spec: intervals-sync / Sync status / Status during backfill
-	expect(syncLines(base)).toContain('Backfill in progress: oldest imported 2025-03-04, 12 pending');
+test('Sync running', () => {
+	// spec: intervals-sync / Settings screen shows sync / Sync running
+	expect(syncSummary({ ...base, running: true }).state).toBe('running');
+});
+
+test('Not configured', () => {
+	// spec: intervals-sync / Settings screen shows sync / Not configured
+	expect(syncSummary({ ...base, configured: false }).state).toBe('unconfigured');
+});
+
+test('Backfill in progress shows the oldest date and pending count', () => {
+	// spec: intervals-sync / Settings screen shows sync / Backfill in progress
+	expect(syncSummary({ ...base, backfill_complete: false }).backfill).toEqual({
+		oldest: '2025-03-04',
+		pending: 12
+	});
 });
 
 test('helper output never includes key material', () => {
 	// spec: intervals-sync / API key is never exposed / Status does not reveal the key
-	expect(JSON.stringify(syncLines({ ...base, auth_failed: true }))).not.toMatch(/api_key=|secret/i);
+	expect(JSON.stringify(syncSummary({ ...base, auth_failed: true }))).not.toMatch(
+		/api_key=|secret/i
+	);
 });
 
 test.each([
@@ -39,16 +59,21 @@ test.each([
 	['newer than the last success', '2026-01-03T00:00:00Z', '2026-01-02T00:00:00Z', true],
 	['with no success', '2026-01-03T00:00:00Z', null, true]
 ])('last error %s', (_n, errAt, okAt, shown) => {
-	const lines = syncLines({
+	// spec: intervals-sync / Settings screen shows sync / Error after the last success
+	const r = syncSummary({
 		...base,
 		last_error: 'boom',
 		last_error_at: errAt,
 		last_success_at: okAt
 	});
-	expect(lines.some((l) => l.includes('boom'))).toBe(shown);
+	expect(r.error?.text).toBe(shown ? 'boom' : undefined);
+	expect(r.state).toBe(shown ? 'error' : 'ok');
 });
 
-test('last success is shown through the formatter, not as raw ISO', () => {
-	const lines = syncLines(base, (iso) => `fmt(${iso})`);
-	expect(lines).toContain('Last successful sync: fmt(2026-01-02T00:00:00Z)');
+test('auth failure counts as an error', () => {
+	// spec: intervals-sync / Settings screen shows sync / Error after the last success
+	expect(syncSummary({ ...base, auth_failed: true })).toMatchObject({
+		state: 'error',
+		authFailed: true
+	});
 });

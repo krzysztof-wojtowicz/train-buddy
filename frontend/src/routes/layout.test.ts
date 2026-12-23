@@ -36,14 +36,8 @@ test('destinations have icons and labels', () => {
 	// spec: app-shell / Top-level navigation / Destinations have icons and labels
 	render();
 	const links = [...document.querySelectorAll('nav a')];
-	expect(links.map((a) => a.textContent?.trim())).toEqual([
-		'Dashboard',
-		'Activities',
-		'Planner',
-		'Settings'
-	]);
+	expect(links.map((a) => a.textContent?.trim())).toEqual(['Dashboard', 'Planner', 'Activities']);
 	for (const a of links) expect(a.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-	expect(links[3].querySelector('svg')!.dataset.icon).toBe('settings');
 });
 
 test('navigation marks the current section', () => {
@@ -68,8 +62,25 @@ test('wordmark precedes destinations and links point to their routes', () => {
 	expect(first.classList.contains('wordmark')).toBe(true);
 	expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
 		'/',
-		'/activities',
 		'/planner',
-		'/settings'
+		'/activities'
 	]);
+});
+
+test('destination order has no Settings entry', () => {
+	// spec: app-shell / Top-level navigation / Destination order
+	render();
+	expect([...document.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
+		'Dashboard',
+		'Planner',
+		'Activities'
+	]);
+});
+
+test('Settings URL marks no destination active', () => {
+	// spec: app-shell / Top-level navigation / Settings outside the bar
+	url.current = new URL('http://x/settings');
+	render();
+	expect(document.querySelectorAll('nav a[aria-current]')).toHaveLength(0);
+	url.current = new URL('http://x/activities');
 });

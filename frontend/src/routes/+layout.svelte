@@ -13,9 +13,8 @@
 
 	const links = [
 		{ href: '/', label: 'Dashboard', icon: 'dashboard' },
-		{ href: '/activities', label: 'Activities', icon: 'activities' },
 		{ href: '/planner', label: 'Planner', icon: 'planner' },
-		{ href: '/settings', label: 'Settings', icon: 'settings' }
+		{ href: '/activities', label: 'Activities', icon: 'activities' }
 	] as const;
 	const active = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
