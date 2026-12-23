@@ -36,7 +36,7 @@
 
 ## 6. Motion and layout (spec: planner / Switching animation, Week list, Week list on a phone, Ribbon layout; season-plan / Season summary)
 
-- [ ] 6.1 Implement the `.more` grid-rows transition, the header-anchoring scroll correction (stopped by `wheel` or `touchmove`), the smooth scroll into view after expanding, the `prefers-reduced-motion` override, and the desktop and phone grids (design D6, D10). Write tests first for the testable parts: the header's `aria-expanded` and the `active` class move together, and the correction runs once when `matchMedia('(prefers-reduced-motion: reduce)')` matches.
+- [x] 6.1 Implement the `.more` grid-rows transition, the header-anchoring scroll correction (stopped by `wheel` or `touchmove`), the smooth scroll into view after expanding, the `prefers-reduced-motion` override, and the desktop and phone grids (design D6, D10). Write tests first for the testable parts: the header's `aria-expanded` and the `active` class move together, and the correction runs once when `matchMedia('(prefers-reduced-motion: reduce)')` matches.
 
   The following are `manual`: Header stays in place, Reduced motion, Same columns in every week, Phone viewport, Desktop columns, Desktop ribbon, Phone ribbon, Summary on a phone. Verify them in the dev stack at 1280 px and 390 px (and 360 px for the summary): switching between weeks feels smooth with no jump of the pressed header, columns line up across rows, nothing scrolls horizontally, the ribbons sit as specified, and with reduced motion on (macOS Accessibility) the switch is instant
 
@@ -94,7 +94,7 @@
 
 ## 7. Integration check
 
-- [ ] 7.1 Full gates from CLAUDE.md, plus `grep -rn "spec: planner\|spec: season-plan\|spec: training-plan" backend/tests frontend/src` covering every scenario of this change's specs except the `manual` ones in 6.1. Then a manual run in the dev stack: open the Planner, scroll down past several weeks, load earlier weeks twice, switch the active week by mouse and keyboard, drag a workout in the active week, add a camp across two weeks by dragging along a lane, edit and delete it, edit the week focus, and push. Update the README feature line for the Planner
+- [x] 7.1 Full gates from CLAUDE.md, plus `grep -rn "spec: planner\|spec: season-plan\|spec: training-plan" backend/tests frontend/src` covering every scenario of this change's specs except the `manual` ones in 6.1. Then a manual run in the dev stack: open the Planner, scroll down past several weeks, load earlier weeks twice, switch the active week by mouse and keyboard, drag a workout in the active week, add a camp across two weeks by dragging along a lane, edit and delete it, edit the week focus, and push. Update the README feature line for the Planner
 
 ## Workflow follow-up
 

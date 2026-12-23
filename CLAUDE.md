@@ -2,7 +2,7 @@
 
 Single-user training companion: FastAPI + SQLite (`backend/`, Python 3.12, uv, SQLAlchemy 2 + Alembic) and a SvelteKit static SPA (`frontend/`) served by the backend. Data comes from intervals.icu; runs on a home Ubuntu server behind Tailscale. Dev and deploy commands: `README.md`.
 
-Specs live in `openspec/specs/`; work is planned as changes in `openspec/changes/<change>/` (proposal, design, specs, tasks: the source of truth for what to build). Active change: `season-calendar`; past ones are in `openspec/changes/archive/`.
+Specs live in `openspec/specs/`; work is planned as changes in `openspec/changes/<change>/` (proposal, design, specs, tasks: the source of truth for what to build). Active changes: `openspec list`; past ones are in `openspec/changes/archive/`.
 
 ## Language
 - Chat with the user in Polish. Everything in the repo (code, comments, docs, specs, UI copy, commit messages) is in English.
