@@ -54,6 +54,10 @@ class SegmentOut(ProfileSegment):
     corrected: bool
 
 
+def match_out(m: Match | None, name: str) -> PlanMatchOut | None:
+    return PlanMatchOut(score=m.score, approximate=m.approximate, workout_name=name) if m else None
+
+
 class Stored:
     """Segments and corrections of some activities, read in two queries."""
 
@@ -126,7 +130,7 @@ class Stored:
             for r, t, corrected in self.typed(aid, source, planned)
         ]
 
-    def _match(self, aid: str, planned: Sequence[Segment]) -> Match | None:
+    def scored(self, aid: str, planned: Sequence[Segment]) -> Match | None:
         def done(source: str) -> list[Segment]:
             return [
                 Segment(cast(StepType, r.type), r.duration_s, r.intensity)
@@ -136,17 +140,12 @@ class Stored:
         return match(planned, done("device"), done("detected"))
 
     def match(self, aid: str, planned: Sequence[Segment], name: str) -> PlanMatchOut | None:
-        m = self._match(aid, planned)
-        return (
-            PlanMatchOut(score=m.score, approximate=m.approximate, workout_name=name) if m else None
-        )
+        m = self.scored(aid, planned)
+        return match_out(m, name)
 
     def compare(
-        self, aid: str, est: Estimate, steps: Sequence[Step], swim: bool, name: str
-    ) -> PlanCompareOut | None:
-        m = self._match(aid, est.segments)
-        if not m:
-            return None
+        self, m: Match, est: Estimate, steps: Sequence[Step], swim: bool, name: str
+    ) -> PlanCompareOut:
         scores: list[int | None] | None = None
         if m.steps is not None:
             by_index = dict(zip(m.kept, m.steps, strict=True))
@@ -165,6 +164,6 @@ class Stored:
                 )
                 for st, g in zip(flat_steps(steps), est.segments, strict=True)
             ],
-            source=m.source,  # type: ignore[arg-type]
+            source=m.source,
             step_scores=scores,
         )

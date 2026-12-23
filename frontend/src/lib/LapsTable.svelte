@@ -106,7 +106,7 @@
 			</div>
 			<p class="totals">
 				<span>Planned <Num value="{hm(plan.planned_duration_s)} · {plan.planned_load}" /></span>
-				<span>Done <Num value="{hm(moving ?? 0)} · {load}" /></span>
+				<span>Done <Num value="{moving ? hm(moving) : '-'} · {load}" /></span>
 			</p>
 			{#if plan.source}
 				<table>

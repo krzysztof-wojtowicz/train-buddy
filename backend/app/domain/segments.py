@@ -5,6 +5,7 @@ import math
 import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from app.domain.workout_steps import ZONE_IF, Segment, StepType, Thresholds
 
@@ -204,7 +205,7 @@ def plan_types(planned: Sequence[Segment], n: int) -> list[StepType] | None:
 class Match:
     score: int
     approximate: bool
-    source: str | None = None  # "device" or "detected" when paired
+    source: Literal["device", "detected"] | None = None  # when paired
     steps: tuple[int, ...] | None = None  # per-pair score, in `kept` order, when paired
     kept: tuple[int, ...] = ()  # indexes into the planned list of the steps with a duration
 
@@ -233,12 +234,12 @@ def match(
     if not plan:
         return None
     done = done_device if done_device else done_detected
+    options: list[tuple[Literal["device", "detected"], Sequence[Segment] | None]] = [
+        ("device", done_device),
+        ("detected", done_detected),
+    ]
     source, pairs = next(
-        (
-            (n, d)
-            for n, d in (("device", done_device), ("detected", done_detected))
-            if d and len(d) == len(plan)
-        ),
+        ((n, d) for n, d in options if d and len(d) == len(plan)),
         (None, None),
     )
     approximate = pairs is None
