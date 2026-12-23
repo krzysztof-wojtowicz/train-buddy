@@ -136,3 +136,13 @@ def test_series_range_too_long(client: TestClient, start: str, end: str) -> None
     """spec: health / Wellness series API / Range too long"""
     r = series(client, start, end)
     assert r.status_code == 422 and r.json()["detail"]
+
+
+def test_series_range_boundaries(client: TestClient) -> None:
+    """spec: health / Wellness series API / Range too long (edges)"""
+    seed(client, {0: {"steps": 1}})
+    assert series(client, "2026-12-20", "2026-12-20").json()[0]["steps"] == 1
+    assert series(client, "2025-12-20", "2026-12-20").status_code == 200  # 366 days
+    assert series(client, "2025-12-19", "2026-12-20").status_code == 422  # 367 days
+    assert series(client, "2026-12-20", "2026-12-20").json() != []
+    assert series(client, "2026-01-01", "2026-01-31").json() == []
