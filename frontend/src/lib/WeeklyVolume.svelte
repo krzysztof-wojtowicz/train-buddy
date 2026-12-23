@@ -116,7 +116,7 @@
 		flex-wrap: wrap;
 		gap: var(--space-1) var(--space-2);
 		align-items: center;
-		height: 2.5rem;
+		min-height: 2.5rem;
 		font-size: var(--text-sm);
 		color: var(--muted);
 	}

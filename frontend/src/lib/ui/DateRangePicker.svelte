@@ -50,9 +50,9 @@
 		above = below < (r?.height ?? 0) && t.top > below;
 		maxH = Math.max(above ? t.top - 8 : below, 96);
 		const w = r?.width ?? 0;
-		// right-aligned to the trigger when it fits: both range pickers sit at the right of the header
+		// aligned with the trigger's left edge, shifted left only as far as needed to stay inside
 		pos = {
-			left: Math.max(8, Math.min(t.right - w, innerWidth - w - 8)),
+			left: Math.max(8, Math.min(t.left, innerWidth - w - 8)),
 			top: t.bottom + 4,
 			bottom: innerHeight - t.top + 4
 		};

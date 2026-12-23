@@ -162,6 +162,15 @@ test.each([
 	expect(q.size).toBe(0);
 });
 
+test('spec: stats / Smooth range change on Stats / Reduced motion on Stats', () => {
+	// Stats charts zoom through zoomTo, so reduced motion shows the new range at once
+	const { u, q, setData, setScale } = setup(true, 1000, 1300, 31);
+	zoomTo(u, days(11));
+	expect(setData).toHaveBeenCalledOnce();
+	expect(setScale).not.toHaveBeenCalled();
+	expect(q.size).toBe(0);
+});
+
 test('cursor glide and legend css rules', () => {
 	const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 	expect(css).toMatch(

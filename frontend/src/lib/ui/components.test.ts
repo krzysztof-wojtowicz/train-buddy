@@ -387,7 +387,7 @@ test.each([['SportPicker', 'ul.end', sportPicker]])(
 	}
 );
 
-test('DateRangePicker right-aligns to a trigger at the right edge', async () => {
+test('DateRangePicker shifts left only as far as needed at the right edge', async () => {
 	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
 	stubRects(
 		{ height: 100, width: 272 },
@@ -398,10 +398,25 @@ test('DateRangePicker right-aligns to a trigger at the right edge', async () => 
 	range();
 	click(document.querySelector('.trigger'));
 	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('712px')
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('720px')
 	);
 	const left = parseFloat(document.querySelector<HTMLElement>('.pop')!.style.left);
 	expect(left + 272).toBeLessThanOrEqual(1000 - 8);
+});
+
+test('DateRangePicker aligns with the left edge of its trigger by default', async () => {
+	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
+	stubRects(
+		{ height: 100, width: 272 },
+		{ top: 100, bottom: 132, left: 40, right: 232 },
+		700,
+		1000
+	);
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('40px')
+	);
 });
 
 test('DateRangePicker fits a phone viewport', async () => {
@@ -430,7 +445,7 @@ test('DateRangePicker stays open and re-places itself on resize', async () => {
 	range();
 	click(document.querySelector('.trigger'));
 	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('712px')
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('720px')
 	);
 	vi.stubGlobal('innerWidth', 900);
 	dispatchEvent(new Event('resize'));
