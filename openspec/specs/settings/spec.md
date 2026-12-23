@@ -18,7 +18,7 @@ Settings SHALL show its sections as shared cards under the "Settings" title: Syn
 - **THEN** the cards are stacked, Sync first, without horizontal scrolling
 
 ### Requirement: Thresholds card
-A "Thresholds" card SHALL show, for Ride, Run and Swim, the values the app uses: FTP in W (Ride), LTHR in bpm, and threshold pace (min/km for Run, min/100 m for Swim), each with its zone bounds. A family with no values SHALL be left out; a missing single value SHALL show a dash. The card SHALL say the values come from intervals.icu and offer no editing.
+A "Thresholds" card SHALL show, for Ride, Run and Swim, the values the app uses: FTP in W (Ride), LTHR in bpm, and threshold pace (min/km for Run, min/100 m for Swim), each with its zone bounds. Each zone bound chip SHALL be tinted in its zone's color. A family with no values SHALL be left out; a missing single value SHALL show a dash. The card SHALL say the values come from intervals.icu and offer no editing.
 
 #### Scenario: Ride thresholds
 - **WHEN** the ride thresholds are FTP 265 W and LTHR 172 bpm with seven power zones
@@ -39,3 +39,7 @@ A "Thresholds" card SHALL show, for Ride, Run and Swim, the values the app uses:
 #### Scenario: Thresholds unavailable
 - **WHEN** the thresholds request fails
 - **THEN** the card shows "Could not load thresholds" and the Sync card still works
+
+#### Scenario: Zone chips in zone colors
+- **WHEN** the Ride row shows seven power zone bounds
+- **THEN** the first chip uses the zone 1 color and the seventh the zone 7 color

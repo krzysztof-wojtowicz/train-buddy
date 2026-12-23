@@ -107,11 +107,11 @@ The normalized activity SHALL hold the intervals.icu training load and which of 
 - **THEN** each holds the source load from its stored raw payload, without contacting the source
 
 ### Requirement: Recovery summary API
-The service SHALL return, for the client's current date, a recovery summary from wellness: HRV 7-day average and 60-day baseline (mean, standard deviation), resting HR 7-day average and 60-day mean, and the newest sleep (duration, score) of the current date or the day before. Windows SHALL end on the current date. An average SHALL be null with fewer than 3 values in 7 days, a baseline with fewer than 14 in 60 days.
+The service SHALL return, for the client's current date, a recovery summary from wellness: HRV 7-day average and 60-day baseline (mean, standard deviation), resting HR 7-day average and 60-day baseline (mean, standard deviation), and the newest sleep (duration, score) of the current date or the day before. Windows SHALL end on the current date. An average SHALL be null with fewer than 3 values in 7 days, a baseline with fewer than 14 in 60 days.
 
 #### Scenario: Full summary
 - **WHEN** every day of the last 60 has HRV, resting HR and sleep
-- **THEN** the summary holds both averages, both baselines and today's sleep duration and score
+- **THEN** the summary holds both averages, both baselines with their standard deviations and today's sleep duration and score
 
 #### Scenario: Too little data
 - **WHEN** only 2 of the last 7 days have HRV
