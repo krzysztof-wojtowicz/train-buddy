@@ -372,8 +372,20 @@ const saveWorkout = (r: Response, what: string) => jsonDetail<Workout>(r, what);
 export const createWorkout = async (body: WorkoutIn, today: string): Promise<Workout> =>
 	saveWorkout(await send('POST', `/api/plan/workouts?today=${today}`, body), 'create workout');
 
-export const updateWorkout = async (id: number, body: WorkoutIn, today: string): Promise<Workout> =>
-	saveWorkout(await send('PUT', `/api/plan/workouts/${id}?today=${today}`, body), 'update workout');
+export const updateWorkout = async (
+	id: number,
+	body: WorkoutIn,
+	today: string,
+	position?: number
+): Promise<Workout> =>
+	saveWorkout(
+		await send(
+			'PUT',
+			`/api/plan/workouts/${id}?today=${today}${position === undefined ? '' : `&position=${position}`}`,
+			body
+		),
+		'update workout'
+	);
 
 export async function deleteWorkout(id: number): Promise<void> {
 	const r = await send('DELETE', `/api/plan/workouts/${id}`);

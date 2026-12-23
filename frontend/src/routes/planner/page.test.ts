@@ -74,7 +74,13 @@ let weeks: Record<string, ReturnType<typeof week>>;
 let sync = { configured: true };
 let pushBody: object = { push_state: 'pushed', pushed_at: '2026-12-23T10:00:00Z', failed: [] };
 let mounted: object[] = [];
+let hold: { fail: boolean } | undefined;
+let release: () => void = () => {};
 const fetchMock = vi.fn((u: string, init?: RequestInit) => {
+	if (hold && init?.method === 'PUT')
+		return new Promise((res) => {
+			release = () => res({ ok: !hold!.fail, status: hold!.fail ? 500 : 200, json: () => ({}) });
+		});
 	let body: unknown = {};
 	if (u === '/api/sports') body = SPORTS;
 	else if (u === '/api/sync/status') body = sync;
@@ -85,6 +91,7 @@ const fetchMock = vi.fn((u: string, init?: RequestInit) => {
 });
 
 beforeEach(() => {
+	hold = undefined;
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(2026, 11, 23, 12));
 	url.current = new URL('http://x/planner');
@@ -120,6 +127,9 @@ const calls = (m: string) => fetchMock.mock.calls.filter((c) => c[1]?.method ===
 const days = () => [...document.querySelectorAll('section.day')];
 // happy-dom has no layout: the seven days are 100 px wide columns, tiles stack 50 px high inside.
 function layout() {
+	// happy-dom rejects a cancelled animation, which a browser does not.
+	Element.prototype.animate = () =>
+		({ cancel() {}, finish() {}, finished: Promise.resolve() }) as never;
 	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
 		const day = this.closest('section.day');
 		const i = day ? days().indexOf(day) : 0;
@@ -250,9 +260,104 @@ test('drag to another day sends PUT with the new date and reloads', async () => 
 	ptr(window, 'pointerup', 510, 100);
 	await settle();
 	const [u, init] = calls('PUT')[0] as unknown as [string, RequestInit];
-	expect(u).toBe('/api/plan/workouts/1?today=2026-12-23');
+	expect(u).toBe('/api/plan/workouts/1?today=2026-12-23&position=0');
 	expect((JSON.parse(init.body as string) as { date: string }).date).toBe('2026-12-26');
 	expect(fetchMock.mock.calls.length).toBeGreaterThan(before + 1);
+});
+
+const putBody = () => ({
+	url: calls('PUT')[0][0],
+	body: JSON.parse((calls('PUT')[0][1] as RequestInit).body as string) as { date: string }
+});
+
+test('drop above another workout sends the slot as position', async () => {
+	// spec: planner / Order within a day / Drop above another workout
+	layout();
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{
+			3: { workouts: [wk()] },
+			5: { workouts: [wk({ id: 2, name: 'Easy run' }), wk({ id: 3, name: 'Strength' })] }
+		}
+	);
+	await render();
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 55);
+	ptr(window, 'pointerup', 510, 55);
+	await settle();
+	expect(putBody().url).toContain('position=0');
+	expect(putBody().body.date).toBe('2026-12-26');
+});
+
+test('reorder within a day sends the slot as position', async () => {
+	// spec: planner / Order within a day / Reorder within a day
+	layout();
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{ 3: { workouts: [wk({ id: 2, name: 'Easy run' }), wk({ id: 3, name: 'Strength' })] } }
+	);
+	await render();
+	ptr(document.querySelectorAll('.open')[1], 'pointerdown', 310, 110);
+	ptr(window, 'pointermove', 330, 55);
+	ptr(window, 'pointerup', 330, 55);
+	await settle();
+	expect(putBody().url).toContain('position=0');
+	expect(putBody().body.date).toBe('2026-12-24');
+});
+
+const dateOf = (d: string) => document.querySelector(`[data-date="${d}"]`)!;
+
+test('a drop is placed in the target day before the request resolves', async () => {
+	// spec: planner / Move workouts between days / on release the tile settles there
+	layout();
+	hold = { fail: false };
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 100);
+	ptr(window, 'pointerup', 510, 100);
+	await settle();
+	expect(dateOf('2026-12-26').querySelector('.open')).not.toBeNull();
+	expect(dateOf('2026-12-24').querySelector('.open')).toBeNull();
+	release();
+});
+
+test('a failed move restores the tile and shows the error', async () => {
+	// spec: planner / Move workouts between days / on release the tile settles there
+	layout();
+	hold = { fail: true };
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 100);
+	ptr(window, 'pointerup', 510, 100);
+	await settle();
+	release();
+	await settle();
+	expect(dateOf('2026-12-24').querySelector('.open')).not.toBeNull();
+	expect(dateOf('2026-12-26').querySelector('.open')).toBeNull();
+	expect(text()).toContain('Could not move the workout');
+});
+
+test('a failed move does not restore after the week changed', async () => {
+	// spec: planner / Move workouts between days / on release the tile settles there
+	layout();
+	hold = { fail: true };
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 100);
+	ptr(window, 'pointerup', 510, 100);
+	await settle();
+	url.current = new URL('http://x/planner?week=2026-12-28');
+	btn('Next week').click();
+	await settle();
+	release();
+	await settle();
+	expect(document.querySelector('.open')).toBeNull();
+	expect(text()).toContain('Could not move the workout');
 });
 
 test('a click without movement opens the dialog', async () => {
@@ -348,7 +453,7 @@ test('projected end of week', async () => {
 });
 
 test('day header marks projected form', async () => {
-	// spec: planner / Week summary and projected form / Day form
+	// spec: planner / Day contents / Day form
 	weeks['2026-12-21'] = week(
 		'2026-12-21',
 		{},
@@ -358,8 +463,21 @@ test('day header marks projected form', async () => {
 		}
 	);
 	await render();
-	expect(days()[3].textContent).toContain('Form -9 (projected)');
-	expect(days()[1].textContent).not.toContain('(projected)');
+	expect(days()[3].textContent).toContain('Form -9');
+	expect(days()[3].textContent).not.toContain('projected');
+	expect(days()[3].querySelector('.tsb')!.classList.contains('projected')).toBe(true);
+});
+
+test('past day form is regular type', async () => {
+	// spec: planner / Day contents / Past day form
+	weeks['2026-12-21'] = week(
+		'2026-12-21',
+		{},
+		{ 1: { ctl: 50, atl: 55, tsb: -5, projected: false } }
+	);
+	await render();
+	expect(days()[1].textContent).toContain('Form -5');
+	expect(days()[1].querySelector('.tsb')!.classList.contains('projected')).toBe(false);
 });
 
 test('planner numbers use the mono font', async () => {

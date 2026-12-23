@@ -40,6 +40,7 @@ class PlannedWorkout(Base):
     __tablename__ = "planned_workout"
     id: Mapped[int] = mapped_column(primary_key=True)
     date: Mapped[dt.date] = mapped_column(index=True)
+    position: Mapped[int] = mapped_column(server_default="0")
     sport_key: Mapped[str] = mapped_column(ForeignKey("sport.key"))
     name: Mapped[str]
     note: Mapped[str] = mapped_column(server_default="")

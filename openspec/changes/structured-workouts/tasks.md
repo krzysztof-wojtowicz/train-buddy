@@ -75,6 +75,13 @@
 
 ## 12. Integration (round 3)
 
-- [ ] 12.1 Manual check by the user: push a run with a warm-up until lap planned at 10 min and a ride with a power zone 7 interval. Check in intervals.icu that the warm-up has 10 min planned and Z7 reads as the lower-bound watts, on the watch that the warm-up ends on lap press, and in Zwift that the interval aims at that wattage and the warm-up is not free ride. Write the outcome into design.md, then delete the test workouts and push again
+- [x] 12.1 Manual check by the user: push a run with a warm-up until lap planned at 10 min and a ride with a power zone 7 interval. Check in intervals.icu that the warm-up has 10 min planned and Z7 reads as the lower-bound watts, on the watch that the warm-up ends on lap press, and in Zwift that the interval aims at that wattage and the warm-up is not free ride. Write the outcome into design.md, then delete the test workouts and push again
 - [x] 12.2 Full gates from CLAUDE.md, plus the spec-tag grep covering every scenario in this change's specs, and no test tagged with "Thresholds from activities"
 
+
+## 13. Round 4 fixes (spec: planner / Order within a day, Compact date picker, Day contents)
+
+- [x] 13.1 Backend: migration `0016_workout_position` with the model column, optional `position` on the move request renumbering the target day, days ordered by `position` then `id`, new workouts last (design D10, Order within a day). Bump the head revision in the migration tests. Write tests first: Drop above another workout, Reorder within a day (API level). Verify with the backend gates
+- [x] 13.2 Frontend: the planner drop sends the placeholder's slot as `position`, also for a drop within the same day, and the tile stays where dropped. Write tests first: Drop above another workout, Reorder within a day. Verify with the frontend gates
+- [x] 13.3 Frontend: the dialog date picker trigger text vertically centred like the sport picker; the day header form in italics when projected and regular otherwise, with no "Projected" label (retag the Day form test, add Past day form). Verify with the frontend gates
+- [x] 13.4 Frontend: a planner drop settles without flicker: the moved tile is placed in the target day and slot at once (optimistic update) and is not shown back in its old place while the move request and the week reload run; a failed request restores the old place and shows the error (spec: planner / Move workouts between days, "on release the tile SHALL settle there"). Write tests first: after release, before the request resolves, the tile is already in the target slot and absent from the source; failure restores it. Verify with the frontend gates

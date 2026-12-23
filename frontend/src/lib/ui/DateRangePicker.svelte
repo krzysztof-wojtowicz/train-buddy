@@ -157,6 +157,8 @@
 		display: inline-block;
 	}
 	.trigger {
+		display: inline-flex;
+		align-items: center;
 		border: 0;
 		background: var(--surface-2);
 		color: var(--text);

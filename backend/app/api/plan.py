@@ -3,10 +3,10 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -229,6 +229,24 @@ def _check_sport(session: SessionDep, key: str) -> None:
         raise HTTPException(status_code=422, detail=f"Unknown sport: {key}")
 
 
+def _place(session: Session, w: PlannedWorkout, position: int | None) -> None:
+    """Renumber w's day 0..n-1 with w at `position` (last when None), design D10."""
+    others = list(
+        session.scalars(
+            select(PlannedWorkout)
+            .where(
+                PlannedWorkout.date == w.date,
+                PlannedWorkout.deleted.is_(False),
+                PlannedWorkout.id != w.id,
+            )
+            .order_by(PlannedWorkout.position, PlannedWorkout.id)
+        )
+    )
+    others.insert(len(others) if position is None else position, w)
+    for i, x in enumerate(others):
+        x.position = i
+
+
 @router.post("/plan/workouts", response_model=WorkoutOut, status_code=201)
 def create_workout(body: WorkoutIn, today: date, session: SessionDep) -> WorkoutOut:
     _check_forward(None, body.date, today)
@@ -237,20 +255,31 @@ def create_workout(body: WorkoutIn, today: date, session: SessionDep) -> Workout
     w = PlannedWorkout(**dict(body), revision=1, created_at=now, updated_at=now)
     session.add(w)
     session.flush()
+    _place(session, w, None)
     return _out(session, w, today)
 
 
 @router.put("/plan/workouts/{workout_id}", response_model=WorkoutOut)
 def update_workout(
-    workout_id: int, body: WorkoutIn, today: date, session: SessionDep
+    workout_id: int,
+    body: WorkoutIn,
+    today: date,
+    session: SessionDep,
+    position: Annotated[int | None, Query(ge=0)] = None,
 ) -> WorkoutOut:
     w = _live(session, workout_id)
     _check_forward(w.date, body.date, today)
     _check_sport(session, body.sport_key)
+    moved = body.date != w.date
+    changed = any(getattr(w, k) != v for k, v in dict(body).items())
     for k, v in dict(body).items():
         setattr(w, k, v)
-    w.revision += 1
-    w.updated_at = datetime.now(UTC)
+    session.flush()
+    if moved or position is not None:
+        _place(session, w, position)
+    if changed:  # a pure reorder is not pushed content (design D10)
+        w.revision += 1
+        w.updated_at = datetime.now(UTC)
     return _out(session, w, today)
 
 
@@ -353,7 +382,7 @@ def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
             PlannedWorkout.date >= min(monday, today),
             PlannedWorkout.date <= sunday,
         )
-        .order_by(PlannedWorkout.id)
+        .order_by(PlannedWorkout.position, PlannedWorkout.id)
     ).all()
     th = {f: thresholds(session, f, today) for f in {sports[w.sport_key].family for w in rows}}
     acts_by_day: defaultdict[date, list[ActivityRow]] = defaultdict(list)

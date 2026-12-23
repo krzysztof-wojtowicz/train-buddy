@@ -106,9 +106,25 @@
 			month: 'short'
 		});
 
-	async function drop(id: number, date: string) {
+	let dropSeq = 0;
+	async function drop(id: number, date: string, position: number) {
 		const w = data?.days.flatMap((d) => d.workouts).find((x) => x.id === id);
-		if (!w || w.date === date || date < today || w.date < today) return;
+		if (!w || date < today || w.date < today) return;
+		if (w.date === date && data?.days.find((d) => d.date === date)?.workouts[position]?.id === id)
+			return;
+		const before = data;
+		const mine = ++dropSeq;
+		const wk0 = week;
+		// Optimistic: place the tile at once so it never shows in its old spot while saving.
+		if (before)
+			data = {
+				...before,
+				days: before.days.map((d) => {
+					const rest = d.workouts.filter((x) => x.id !== id);
+					if (d.date === date) rest.splice(position, 0, { ...w, date });
+					return { ...d, workouts: rest };
+				})
+			};
 		try {
 			await updateWorkout(
 				w.id,
@@ -119,10 +135,13 @@
 					note: w.note,
 					steps: w.steps
 				},
-				today
+				today,
+				position
 			);
-			await load();
+			if (mine === dropSeq) await load();
 		} catch {
+			// A newer drop or another week owns the view now; restoring would clobber it.
+			if (mine === dropSeq && wk0 === week) data = before;
 			failed = 'Could not move the workout';
 		}
 	}
@@ -182,7 +201,7 @@
 				if (!d?.live) return;
 				swallow = true;
 				setTimeout(() => (swallow = false));
-				if (commit && d.over && d.over.date !== d.from) void drop(d.id, d.over.date);
+				if (commit && d.over) void drop(d.id, d.over.date, d.over.index);
 			}
 		);
 	});
@@ -310,7 +329,7 @@
 				<h2>
 					{dayLabel(d.date)}
 					<span class="tsb" class:projected={d.projected}>
-						Form <Num value={String(Math.round(d.tsb))} />{d.projected ? ' (projected)' : ''}
+						Form <Num value={String(Math.round(d.tsb))} />
 					</span>
 				</h2>
 				{#each items(d) as it (it.w?.id ?? 'ph')}

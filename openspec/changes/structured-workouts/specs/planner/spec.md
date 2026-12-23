@@ -68,6 +68,29 @@ The user SHALL be able to move a workout dated today or later by dragging it ont
 - **WHEN** the user drags a workout from Thursday over Saturday without releasing
 - **THEN** Saturday shows a greyed placeholder, Thursday no longer shows the tile in place, and nothing is saved until release
 
+### Requirement: Day contents
+Each day SHALL show a header with its weekday and date, and its form (TSB) as a small muted value, in regular type when computed from the past and in italics when projected, with no "Projected" label. It SHALL be followed by its tiles: one tile per activity and one per planned workout without an activity. A workout fulfilled by an activity SHALL be one tile: the activity tile marked as planned with the workout's name.
+
+#### Scenario: Done workout
+- **WHEN** a planned run "Easy run" is done by an activity
+- **THEN** the day shows one activity tile marked "Planned: Easy run", linking to the activity
+
+#### Scenario: Skipped workout
+- **WHEN** a workout's status is `skipped`
+- **THEN** its planned tile is shown muted and marked skipped
+
+#### Scenario: Unplanned activity
+- **WHEN** a day has an activity that fulfils no workout
+- **THEN** it is shown as an activity tile without a planned mark
+
+#### Scenario: Day form
+- **WHEN** Thursday is projected with TSB -9.4
+- **THEN** its header shows form -9 in italics, with no "Projected" label
+
+#### Scenario: Past day form
+- **WHEN** Monday is in the past with TSB 3.2
+- **THEN** its header shows form 3 in regular type
+
 ## REMOVED Requirements
 
 ### Requirement: Add and edit workouts
@@ -160,11 +183,22 @@ A zone SHALL be picked in the app's own popover picker, in the style of the spor
 - **THEN** it reads "Z7 · 301+ W"
 
 ### Requirement: Compact date picker
-The dialog's date picker SHALL be a compact calendar: month and arrows, weekday initials and a grid of day numbers, with today and the chosen day marked.
+The dialog's date picker SHALL be a compact calendar: month and arrows, weekday initials and a grid of day numbers, with today and the chosen day marked. The chosen date in its trigger field SHALL be vertically centred, like the sport picker next to it.
 
 #### Scenario: Today and chosen day marked
 - **WHEN** the user opens the date picker on 2026-12-23 for a workout on 2026-12-25
 - **THEN** 2026-12-23 is marked as today and 2026-12-25 as chosen
+
+### Requirement: Order within a day
+A dropped workout SHALL keep the position among the day's planned tiles where it was dropped, also when dropped within its own day, and that order SHALL persist.
+
+#### Scenario: Drop above another workout
+- **WHEN** Saturday has the planned workouts "Easy run" then "Strength", and the user drops "Intervals" from Thursday above "Easy run"
+- **THEN** Saturday shows "Intervals", "Easy run", "Strength" in that order, also after a reload
+
+#### Scenario: Reorder within a day
+- **WHEN** Saturday has "Easy run" then "Strength", and the user drags "Strength" above "Easy run"
+- **THEN** Saturday shows "Strength" then "Easy run", also after a reload
 
 ### Requirement: Adding steps and repeats
 "+ Step" SHALL append a step copying the previous step, or when the list is empty a 15-minute warm-up at zone 1 of power for ride sports and of heart rate otherwise. "+ Repeat" SHALL append a 5x repeat with an interval and a rest step. A repeat SHALL offer its count and its own "+ Step".

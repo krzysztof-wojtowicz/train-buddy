@@ -836,3 +836,96 @@ def test_save_template_with_default_warmup_as_the_dialog_sends_it(client: TestCl
         json={"sport_key": "run", "name": "New", "note": "", "steps": [warmup]},
     )
     assert r.status_code == 201, r.text
+
+
+def names(c: TestClient, d: str) -> list[str]:
+    return [w["name"] for w in day(c, d)["workouts"]]
+
+
+def test_drop_above_another_workout(client: TestClient) -> None:
+    """spec: planner / Order within a day / Drop above another workout"""
+    add(client, date="2026-12-26", name="Easy run")
+    add(client, date="2026-12-26", name="Strength")
+    w = add(client, date="2026-12-24", name="Intervals")
+    r = client.put(
+        f"/api/plan/workouts/{w['id']}",
+        params={**TODAY, "position": 0},
+        json={**BODY, "date": "2026-12-26", "name": "Intervals"},
+    )
+    assert r.status_code == 200
+    assert names(client, "2026-12-26") == ["Intervals", "Easy run", "Strength"]
+
+
+def test_reorder_within_a_day(client: TestClient) -> None:
+    """spec: planner / Order within a day / Reorder within a day"""
+    add(client, date="2026-12-26", name="Easy run")
+    w = add(client, date="2026-12-26", name="Strength")
+    client.put(
+        f"/api/plan/workouts/{w['id']}",
+        params={**TODAY, "position": 0},
+        json={**BODY, "date": "2026-12-26", "name": "Strength"},
+    )
+    assert names(client, "2026-12-26") == ["Strength", "Easy run"]
+
+
+def put_at(c: TestClient, w: dict, **kw: object) -> object:
+    params = {**TODAY, **{k: v for k, v in kw.items() if k == "position"}}
+    body = {
+        **BODY,
+        "date": w["date"],
+        "name": w["name"],
+        **{k: v for k, v in kw.items() if k != "position"},
+    }
+    return c.put(f"/api/plan/workouts/{w['id']}", params=params, json=body)
+
+
+def test_new_workout_goes_last(client: TestClient) -> None:
+    """spec: planner / Order within a day (new workout last)"""
+    for n in ("A", "B", "C"):
+        add(client, date="2026-12-26", name=n)
+    assert names(client, "2026-12-26") == ["A", "B", "C"]
+
+
+def test_position_negative_is_rejected(client: TestClient) -> None:
+    """spec: planner / Order within a day (negative position)"""
+    w = add(client, date="2026-12-26", name="A")
+    assert put_at(client, w, position=-1).status_code == 422  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(("pos", "expected"), [(99, ["B", "C", "A"]), (1, ["B", "A", "C"])])
+def test_position_out_of_range_clamps_to_end(
+    client: TestClient, pos: int, expected: list[str]
+) -> None:
+    """spec: planner / Order within a day (position beyond the day)"""
+    w = add(client, date="2026-12-26", name="A")
+    add(client, date="2026-12-26", name="B")
+    add(client, date="2026-12-26", name="C")
+    assert put_at(client, w, position=pos).status_code == 200  # type: ignore[attr-defined]
+    assert names(client, "2026-12-26") == expected
+
+
+def test_move_to_other_day_without_position_goes_last(client: TestClient) -> None:
+    """spec: planner / Order within a day (move without position)"""
+    add(client, date="2026-12-26", name="A")
+    w = add(client, date="2026-12-24", name="X")
+    put_at(client, w, date="2026-12-26")
+    assert names(client, "2026-12-26") == ["A", "X"]
+    assert names(client, "2026-12-24") == []
+
+
+def test_deleted_workouts_do_not_count_for_position(client: TestClient) -> None:
+    """spec: planner / Order within a day (deleted not counted)"""
+    a = add(client, date="2026-12-26", name="A")
+    add(client, date="2026-12-26", name="B")
+    client.delete(f"/api/plan/workouts/{a['id']}")
+    w = add(client, date="2026-12-24", name="X")
+    put_at(client, w, date="2026-12-26", position=0)
+    assert names(client, "2026-12-26") == ["X", "B"]
+
+
+def test_pure_reorder_does_not_bump_revision(client: TestClient) -> None:
+    """spec: planner / Order within a day (revision on pure reorder)"""
+    add(client, date="2026-12-26", name="A")
+    w = add(client, date="2026-12-26", name="B")
+    r = put_at(client, w, position=0).json()  # type: ignore[attr-defined]
+    assert r["revision"] == w["revision"]
