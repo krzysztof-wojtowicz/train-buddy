@@ -1,0 +1,152 @@
+# Spec Delta
+
+## Purpose
+
+Training statistics over weeks and months: volume per sport, time in heart-rate zones, plan compliance and threshold trends, to support analysis beyond the current week.
+
+## ADDED Requirements
+
+### Requirement: Weekly stats API
+`GET /stats/weeks?from&to` SHALL return every Monday week overlapping the range, newest first. Each week SHALL have moving time, sessions, distance, ascent, load and average feel and RPE (none without feedback). It SHALL also have one entry per sport group with time, sessions, distance, ascent, load and seconds per heart-rate zone. Hidden activities SHALL be left out.
+
+#### Scenario: Week with two groups
+- **WHEN** a week has a 60 min run with 10 km and 120 m ascent and a 90 min ride with 40 km
+- **THEN** it shows 2:30, 2 sessions and 50 km, and has an "all_run" entry of 60 min and an "all_ride" entry of 90 min
+
+#### Scenario: Empty week inside the range
+- **WHEN** a week in the range has no activities
+- **THEN** it is returned with zero totals and no groups
+
+#### Scenario: Hidden activity
+- **WHEN** a hidden run lies in the range
+- **THEN** it counts in no total
+
+#### Scenario: Range too long
+- **WHEN** the range spans more than 104 weeks or ends before it starts
+- **THEN** the response is 422 with a detail message
+
+### Requirement: Zone times per week
+A group's zone seconds SHALL be the sum, per zone number, of the heart-rate zone times the source reports for its activities. Activities without zone times SHALL add nothing. The list SHALL be as long as the most zones any of them reports.
+
+#### Scenario: Zones summed
+- **WHEN** two runs of a week report zone 2 times of 1200 s and 900 s
+- **THEN** the "all_run" entry has 2100 s in zone 2
+
+#### Scenario: Activity without zones
+- **WHEN** a strength session has no zone times
+- **THEN** its group's zone list is empty and its time still counts
+
+### Requirement: Plan compliance per week
+Each week SHALL report its planned workouts up to and including today, how many of them were done (done or modified), and planned against done time of those workouts. A week without planned workouts SHALL report no compliance.
+
+#### Scenario: Week mostly done
+- **WHEN** a past week had 6 planned workouts, 5 done, planned 6:00 and done 5:30
+- **THEN** it reports 5 of 6 and 92% of planned time
+
+#### Scenario: Future workouts not counted
+- **WHEN** the current week has 2 workouts before today, both done, and 3 after today
+- **THEN** it reports 2 of 2
+
+### Requirement: Threshold history API
+`GET /stats/thresholds?from&to` SHALL return dated series for the range: FTP (ride family) and LTHR and threshold pace (run family) as recorded on each activity, and eFTP from the daily wellness sport info for rides. A day with several activities SHALL take the last one; days without a value SHALL be absent.
+
+#### Scenario: FTP raised
+- **WHEN** rides on 2026-11-02 and 2026-12-01 carry FTP 255 and 265
+- **THEN** the FTP series holds both dates with 255 and 265
+
+#### Scenario: eFTP from wellness
+- **WHEN** the wellness of 2026-12-17 has a Ride sport info with eFTP 156.6
+- **THEN** the eFTP series holds 2026-12-17 with 156.6
+
+#### Scenario: No values
+- **WHEN** no activity in the range carries an LTHR
+- **THEN** the LTHR series is empty
+
+### Requirement: Stats screen range
+The Stats screen SHALL load for a page-wide range chosen in the header: 12 weeks (default), 6 months, 1 year, or a custom range from a date range picker. Changing the range SHALL reload every section.
+
+#### Scenario: Default range
+- **WHEN** Stats is opened on 2026-12-23
+- **THEN** the sections cover the 12 weeks from Monday 2026-10-05 to Sunday 2026-12-27
+
+#### Scenario: Pick one year
+- **WHEN** the user picks 1 year
+- **THEN** all sections reload for the 52 weeks up to the current week
+
+#### Scenario: Custom range
+- **WHEN** the user picks 2026-06-01 to 2026-08-31 in the range picker
+- **THEN** all sections cover the weeks overlapping that range
+
+### Requirement: Threshold cards
+A Thresholds section SHALL show one card for each series with values: FTP and eFTP in W, LTHR in bpm, and threshold pace in min/km. Each card SHALL show the latest value, the change since the first value in the range, and a trend line over the range.
+
+#### Scenario: FTP card
+- **WHEN** FTP went from 255 to 265 W in the range
+- **THEN** the FTP card shows "265 W", "+10 W" and a trend line
+
+#### Scenario: Faster threshold pace
+- **WHEN** threshold pace went from 4:12 to 4:05 /km
+- **THEN** the card shows "4:05 /km" and "-0:07" in the success color
+
+#### Scenario: Series without values
+- **WHEN** the range has no LTHR values
+- **THEN** no LTHR card is shown
+
+### Requirement: Sport split
+A Sport split card SHALL list the sport groups with time in the range, highest first, each with its color marker, share of total time in percent, time, distance (when any) and session count, and a horizontal bar of the shares in the group colors.
+
+#### Scenario: Two groups
+- **WHEN** the range has 30 h of riding and 15 h of running
+- **THEN** "All ride" shows 67% and 30 h, "All run" 33% and 15 h, and the bar has segments of 67% and 33%
+
+#### Scenario: Group without distance
+- **WHEN** a group has only strength sessions
+- **THEN** its row shows time and sessions and no distance
+
+### Requirement: Weekly volume chart
+A Weekly volume card SHALL show one stacked bar per week in the range, oldest left, with one segment per sport group in the group colors. A toggle SHALL switch the value between Time (default), Distance and Load. Hovering or tapping a bar SHALL show that week's date and per-group values.
+
+#### Scenario: Toggle distance
+- **WHEN** the user picks Distance
+- **THEN** the bars show kilometres per group and groups without distance have no segment
+
+#### Scenario: Week details on hover
+- **WHEN** the user hovers the bar of the week of 2026-12-14
+- **THEN** a tooltip shows "14 Dec" and each group's value for that week
+
+### Requirement: Weekly table
+A Weekly table SHALL list the weeks newest first with week number and start date, time, sessions, average feel, and plan compliance. A group toggle (All, then the groups with time in the range) SHALL choose the group whose time, share of the week, distance, ascent and zone times are shown. Pressing a row SHALL open the Planner at that week.
+
+#### Scenario: Pick a group
+- **WHEN** the user picks "All run"
+- **THEN** the group columns show each week's running time, share, distance, ascent and zone times
+
+#### Scenario: Open the week in the Planner
+- **WHEN** the user presses the row of the week of 2026-12-14
+- **THEN** the Planner opens at `/planner?week=2026-12-14`
+
+#### Scenario: Compliance colors
+- **WHEN** weeks have 95%, 80% and 50% of planned time done
+- **THEN** their compliance is in the success, warning and danger color respectively, and a week without plan shows a dash
+
+### Requirement: Zone heat cells
+On viewports at least 768 px wide, each zone column SHALL show the time as h:mm with a background in that zone's color whose strength grows with the value relative to the column's maximum in the range. Below 768 px the zone columns SHALL be replaced by one stacked bar per row of the zone shares in the zone colors.
+
+#### Scenario: Strongest cell
+- **WHEN** the week of 2026-12-14 has the most zone 2 time in the range
+- **THEN** its zone 2 cell has the strongest zone 2 tint of the column
+
+#### Scenario: Phone rows
+- **WHEN** the table is shown on a 390 px viewport
+- **THEN** each row shows week, time and a zone share bar, without horizontal scrolling
+
+### Requirement: Stats loading and empty states
+The Stats sections SHALL show skeleton placeholders until their data arrives. A range without activities SHALL show "No training in this range" instead of the sections, with the range control still shown.
+
+#### Scenario: Loading
+- **WHEN** Stats is opened and the requests have not resolved
+- **THEN** each section shows placeholders in its shape
+
+#### Scenario: Empty range
+- **WHEN** the chosen range holds no activities
+- **THEN** "No training in this range" is shown and the range can be changed

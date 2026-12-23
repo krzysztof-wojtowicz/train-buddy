@@ -1,0 +1,41 @@
+# Spec Delta
+
+## Purpose
+
+The Settings screen: where the user checks the connection to intervals.icu and the training thresholds the app computes with.
+
+## ADDED Requirements
+
+### Requirement: Settings layout
+Settings SHALL show its sections as shared cards under the "Settings" title: Sync first, then Thresholds. On a viewport at least 768 px wide the cards SHALL sit in two columns, below that in one.
+
+#### Scenario: Desktop columns
+- **WHEN** Settings is opened on a 1280 px viewport
+- **THEN** the Sync and Thresholds cards are side by side
+
+#### Scenario: Phone column
+- **WHEN** Settings is opened on a 390 px viewport
+- **THEN** the cards are stacked, Sync first, without horizontal scrolling
+
+### Requirement: Thresholds card
+A "Thresholds" card SHALL show, for Ride, Run and Swim, the values the app uses: FTP in W (Ride), LTHR in bpm, and threshold pace (min/km for Run, min/100 m for Swim), each with its zone bounds. A family with no values SHALL be left out; a missing single value SHALL show a dash. The card SHALL say the values come from intervals.icu and offer no editing.
+
+#### Scenario: Ride thresholds
+- **WHEN** the ride thresholds are FTP 265 W and LTHR 172 bpm with seven power zones
+- **THEN** the Ride row shows "265 W" and "172 bpm" and the seven zone bounds in watts
+
+#### Scenario: Run pace
+- **WHEN** the run threshold pace is 4.08 m/s
+- **THEN** the Run row shows "4:05 /km"
+
+#### Scenario: Family without values
+- **WHEN** swim has no FTP, LTHR, threshold pace or zones
+- **THEN** no Swim row is shown
+
+#### Scenario: Read-only
+- **WHEN** the Thresholds card is shown
+- **THEN** it says the values come from intervals.icu and has no input or edit action
+
+#### Scenario: Thresholds unavailable
+- **WHEN** the thresholds request fails
+- **THEN** the card shows "Could not load thresholds" and the Sync card still works
