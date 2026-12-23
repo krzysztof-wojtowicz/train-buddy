@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { getPlanWeek, type Sport } from '#lib/api.js';
-	import { calendarDays, monthMondays, type Cell } from '#lib/calendar.js';
+	import { getPlanWeek, type PlanWeek, type Sport } from '#lib/api.js';
+	import { calendarDays, monthMondays } from '#lib/calendar.js';
 	import { addMonths, isoDate, monthLabel, monthStart } from '#lib/locale.js';
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -14,7 +14,9 @@
 
 	const today = isoDate(new Date());
 	let month = $state(monthStart(today));
-	let cells = $state<Cell[]>([]);
+	let weeks = $state<PlanWeek[]>([]);
+	// derived, so the dots recolor when `sports` arrives after the weeks
+	const cells = $derived(calendarDays(weeks, month, today, sports));
 	let failed = $state(false);
 	let loading = $state(true);
 	let latest = 0;
@@ -22,12 +24,12 @@
 	async function show(m: string) {
 		month = m;
 		loading = true;
-		cells = calendarDays([], m, today, sports);
+		weeks = [];
 		const mine = ++latest;
 		try {
-			const weeks = await Promise.all(monthMondays(m).map((mo) => getPlanWeek(mo, today)));
+			const got = await Promise.all(monthMondays(m).map((mo) => getPlanWeek(mo, today)));
 			if (mine !== latest) return; // drop stale responses
-			cells = calendarDays(weeks, m, today, sports);
+			weeks = got;
 			failed = false;
 			loading = false;
 		} catch {

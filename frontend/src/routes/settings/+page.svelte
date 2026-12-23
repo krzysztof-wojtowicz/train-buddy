@@ -95,7 +95,7 @@
 
 <h1>Settings</h1>
 <div class="cards">
-	<Card aria-busy={!status && !failed}>
+	<Card class="sc" aria-busy={!status && !failed}>
 		<h2>Sync</h2>
 		{#if failed}<Message kind="error">Backend unreachable</Message>{/if}
 		{#if triggerFailed}<Message kind="error">Could not start sync</Message>{/if}
@@ -143,7 +143,7 @@
 		{/if}
 	</Card>
 
-	<Card aria-busy={!zones && !zonesFailed}>
+	<Card class="sc" aria-busy={!zones && !zonesFailed}>
 		<h2>Thresholds</h2>
 		{#if zonesFailed}
 			<Message kind="error">Could not load thresholds</Message>
@@ -158,7 +158,9 @@
 						{/each}
 					</dl>
 					<ul>
-						{#each r.chips as c (c)}<li><Num value={c} /></li>{/each}
+						{#each r.chips as c, i (c)}<li style:--z="var(--zone-{i + 1})">
+								<Num value={c} />
+							</li>{/each}
 					</ul>
 				</div>
 			{/each}
@@ -207,20 +209,27 @@
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
+	/* each card is a size container: it stacks its rows by its own width, not the viewport's */
+	:global(.sc) {
+		container-type: inline-size;
+	}
 	dl {
 		display: grid;
-		grid-template-columns: auto 1fr;
+		grid-template-columns: auto minmax(0, 1fr);
 		gap: var(--space-1) var(--space-3);
 		margin: 0 0 var(--space-3);
 	}
 	dd {
 		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.family {
 		margin-bottom: var(--space-3);
 	}
 	.family strong {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
 		margin-bottom: var(--space-1);
@@ -236,7 +245,18 @@
 	}
 	li {
 		padding: 0 var(--space-2);
-		background: var(--surface-2);
+		border-left: 3px solid var(--z);
+		background: color-mix(in srgb, var(--z) 18%, var(--surface-2));
 		border-radius: var(--radius-sm);
+		overflow-wrap: anywhere;
+	}
+	@container (max-width: 22rem) {
+		dl {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+		}
+		dd {
+			margin-bottom: var(--space-1);
+		}
 	}
 </style>

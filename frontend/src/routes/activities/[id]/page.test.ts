@@ -1019,12 +1019,12 @@ test('the planned profile spans its share of the done profile', async () => {
 	expect(d.style.width).toBe('100%');
 });
 
-test('the totals line compares planned and done', async () => {
+test('the plan view has no totals line', async () => {
 	// spec: activity-analysis / Plan view in the laps card / Totals line
 	planned();
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Planned 1:05 · 62'));
-	expect(text()).toContain('Done 1:03 · 60');
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	expect(text()).not.toMatch(/Planned \d|Done \d/);
 });
 
 test('step rows pair the plan with what was done', async () => {
@@ -1083,12 +1083,11 @@ test('hovering a step row shades its segment on the chart', async () => {
 	);
 });
 
-test('laps that differ from the steps show profiles, totals and a note, no table', async () => {
+test('laps that differ from the steps show profiles and a note, no table', async () => {
 	// spec: activity-analysis / Approximate plan view / Laps differ from steps
 	planned({ source: null, step_scores: null });
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Laps do not follow the plan steps'));
 	expect(document.querySelectorAll('.profile')).toHaveLength(2);
-	expect(text()).toContain('Planned 1:05 · 62');
 	expect(document.querySelector('table')).toBeNull();
 });

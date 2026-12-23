@@ -822,13 +822,22 @@ test('scroll down adds the next four weeks once', async () => {
 	expect(asked[0][0]).toContain('count=4');
 });
 
-test('load earlier weeks inserts four weeks and keeps the scroll position', async () => {
+// The first week row sits at `top` before the insert and at `after` once the weeks are above it.
+function rowTop(before: number, after: number) {
+	let n = 0;
+	return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+		this: Element
+	) {
+		const first = this.getAttribute('data-week') === '2026-12-14';
+		return { top: first ? (n++ ? after : before) : 0 } as DOMRect;
+	});
+}
+
+test('load earlier weeks inserts four weeks and keeps the first row in place', async () => {
 	// spec: planner / Loading weeks / Load earlier weeks
 	await render();
 	const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-	vi.spyOn(document.documentElement, 'scrollHeight', 'get')
-		.mockReturnValueOnce(1000)
-		.mockReturnValue(1400);
+	rowTop(100, 500);
 	btn('Load earlier weeks').click();
 	await settle();
 	expect(fetchMock).toHaveBeenCalledWith(
@@ -841,6 +850,7 @@ test('load earlier weeks inserts four weeks and keeps the scroll position', asyn
 		'2026-12-07',
 		'2026-12-14'
 	]);
+	expect(scroll).toHaveBeenCalledTimes(1);
 	expect(scroll).toHaveBeenCalledWith(0, 400);
 });
 
@@ -915,13 +925,11 @@ test('planner loading shows day tiles for the active week and compact rows', asy
 	expect(rows()).toHaveLength(6);
 });
 
-test('earlier weeks keep the loaded weeks and add placeholders above them', async () => {
-	// spec: app-shell / Skeleton placeholders / Planner loading (Load earlier weeks keeps the weeks)
+test('earlier weeks load without placeholders above and a busy button', async () => {
+	// spec: planner / Loading weeks / Load earlier weeks (no placeholder rows, busy button)
 	await render();
-	const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-	vi.spyOn(document.documentElement, 'scrollHeight', 'get')
-		.mockReturnValueOnce(1000) // read before the placeholders are inserted
-		.mockReturnValue(1400);
+	vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+	rowTop(100, 500);
 	let release!: () => void;
 	fetchMock.mockImplementationOnce(
 		(u: string) =>
@@ -929,11 +937,11 @@ test('earlier weeks keep the loaded weeks and add placeholders above them', asyn
 	);
 	btn('Load earlier weeks').click();
 	flushSync();
-	expect(document.querySelectorAll('.skeleton')).toHaveLength(4);
+	expect(document.querySelector('.skeleton')).toBeNull();
+	expect(btn('Load earlier weeks').disabled).toBe(true);
 	expect(rows()).toHaveLength(6);
 	release();
 	await settle();
-	expect(document.querySelector('.skeleton')).toBeNull();
 	expect(rows()).toHaveLength(10);
-	expect(scroll).toHaveBeenCalledWith(0, 400); // measured before the placeholders
+	expect(btn('Load earlier weeks').disabled).toBe(false);
 });

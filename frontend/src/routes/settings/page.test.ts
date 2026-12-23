@@ -220,3 +220,12 @@ test('Sync and Thresholds cards come in that order', async () => {
 		'Thresholds'
 	]);
 });
+
+test('zone chips take their zone color', async () => {
+	// spec: settings / Thresholds card / Zone chips in zone colors
+	await thresholds();
+	const chips = [...document.querySelectorAll<HTMLElement>('.family:first-of-type li')];
+	expect(chips).toHaveLength(7);
+	expect(chips[0].style.getPropertyValue('--z')).toBe('var(--zone-1)');
+	expect(chips[6].style.getPropertyValue('--z')).toBe('var(--zone-7)');
+});

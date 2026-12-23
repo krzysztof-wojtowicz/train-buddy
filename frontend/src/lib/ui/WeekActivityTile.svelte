@@ -19,7 +19,7 @@
 	<strong>
 		<span class="icon" style:color="var(--sport-{family})">
 			<SportIcon key={a.sport_key} size={16} />
-		</span><span class="name">{a.name}</span>
+		</span><span class="name" title={a.name}>{a.name}</span>
 	</strong>
 	{#if planned}
 		<small
@@ -31,7 +31,7 @@
 			{#if a.plan_match}<span class="score">
 					{a.plan_match.approximate ? '~' : ''}{a.plan_match.score}%
 				</span>{/if}
-			<span class="name">{planned.name}</span>
+			<span class="name" title={planned.name}>{planned.name}</span>
 		</small>
 	{/if}
 	{#if a.profile.length}<WorkoutProfile segments={a.profile} height={16} />{/if}

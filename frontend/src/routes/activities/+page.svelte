@@ -39,6 +39,7 @@
 	let failed = $state(false);
 	let sentinel = $state<HTMLElement>();
 	let loading = $state(false);
+	let reloading = $state(false); // a new filter's first page is on its way
 	let timer: ReturnType<typeof setTimeout>;
 
 	const filter = $derived<ActivityFilter>({
@@ -63,22 +64,24 @@
 		choice = null;
 	}
 
-	async function loadMore() {
-		if (loading || !hasMore) return;
+	// `fresh` loads page one of a new filter and swaps it in at once, leaving the old list on screen until then.
+	async function loadMore(fresh = false) {
+		if (!fresh && (loading || !hasMore)) return;
 		loading = true;
+		reloading = fresh;
 		const key = active;
 		try {
-			const p = await listActivities(items.length, PAGE_SIZE, filter);
+			const p = await listActivities(fresh ? 0 : items.length, PAGE_SIZE, filter);
 			if (key !== active) return; // a newer filter took over
-			const seen = new Set(items.map((i) => i.id));
-			items = [...items, ...p.items.filter((i) => !seen.has(i.id))];
+			const seen = new Set(fresh ? [] : items.map((i) => i.id));
+			items = [...(fresh ? [] : items), ...p.items.filter((i) => !seen.has(i.id))];
 			hasMore = p.has_more;
 			failed = false;
 		} catch {
 			if (key === active) failed = true;
 		} finally {
 			if (key === active) {
-				loading = false;
+				loading = reloading = false;
 				loaded = true;
 			}
 		}
@@ -91,10 +94,7 @@
 			if (key === activeKey) return;
 			activeKey = key;
 			active++;
-			items = [];
 			hasMore = true;
-			loaded = false;
-			loading = false;
 			const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v));
 			if (qs.toString() !== written) {
 				written = qs.toString();
@@ -103,7 +103,7 @@
 					shallow: true
 				});
 			}
-			void loadMore();
+			void loadMore(true);
 		});
 	});
 
@@ -117,7 +117,7 @@
 
 	// Re-created after every page, so a sentinel that is still visible triggers the next load.
 	$effect(() => {
-		void items.length;
+		void items;
 		const el = sentinel;
 		if (!el) return;
 		const io = new IntersectionObserver((entries) => {
@@ -156,11 +156,11 @@
 	{/if}
 {/if}
 
-<ul>
+<ul aria-busy={reloading}>
 	{#each items as a (a.id)}
 		<li><ActivityTile activity={a} family={familyOf(a.sport_key, sports)} /></li>
 	{/each}
-	{#if loading && !failed}
+	{#if loading && !failed && !(reloading && items.length)}
 		{#each { length: items.length ? 3 : 6 }, i (i)}<li><TileSkeleton /></li>{/each}
 	{/if}
 </ul>

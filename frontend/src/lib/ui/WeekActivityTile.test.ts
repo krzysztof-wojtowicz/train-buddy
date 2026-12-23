@@ -57,7 +57,7 @@ test('tile without feedback', () => {
 test('tile shows the planned line', () => {
 	// spec: planner / Day contents / Done workout
 	const a = render({ activity: act(), planned: { name: 'Easy run', duration_s: 1800 } });
-	const t = a.querySelector('[title]')!;
+	const t = a.querySelector('.linked')!;
 	expect(t.textContent).toContain('Easy run');
 	expect(t.getAttribute('title')).toBe('Planned 30 min');
 });
