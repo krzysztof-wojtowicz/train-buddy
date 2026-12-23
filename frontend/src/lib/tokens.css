@@ -8,6 +8,8 @@
 	--bg: #0c0a0a;
 	--surface: #161313;
 	--surface-2: #201b1b;
+	--skeleton: var(--surface-2);
+	--skeleton-shine: #2a2424;
 	--border: #2e2727;
 	--text: #efe9e7;
 	--muted: #a0958f;
@@ -206,4 +208,29 @@ textarea {
 }
 .u-legend .u-series:first-child .u-value {
 	min-width: 15ch;
+}
+
+/* Placeholder shimmer (lib/ui/Skeleton.svelte); static with reduced motion. */
+@keyframes skeleton-shimmer {
+	from {
+		background-position: 200% 0;
+	}
+	to {
+		background-position: -200% 0;
+	}
+}
+.skeleton {
+	background: linear-gradient(
+			90deg,
+			var(--skeleton) 30%,
+			var(--skeleton-shine) 50%,
+			var(--skeleton) 70%
+		)
+		0 0 / 200% 100%;
+	animation: skeleton-shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+	.skeleton {
+		animation: none;
+	}
 }

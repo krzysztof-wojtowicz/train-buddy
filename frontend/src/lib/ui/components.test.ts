@@ -497,3 +497,12 @@ test('today and the chosen day are marked', () => {
 	expect(day('2026-12-24')!.classList.contains('today')).toBe(false);
 	expect(document.querySelector('.pop small')!.textContent).toBe('Mo');
 });
+
+test('Skeleton is a hidden block with the shared shimmer class', async () => {
+	// spec: app-shell / Placeholder animation / Shimmer
+	const Skeleton = (await import('./Skeleton.svelte')).default;
+	render(Skeleton, { w: '4rem', h: '2rem' });
+	const el = document.querySelector('.skeleton') as HTMLElement;
+	expect(el.getAttribute('aria-hidden')).toBe('true');
+	expect(el.style.width).toBe('4rem');
+});

@@ -2,7 +2,7 @@
 
 ## 1. Skeleton primitive (spec: app-shell / Skeleton placeholders, Placeholder animation)
 
-- [ ] 1.1 `--skeleton`, `--skeleton-shine` and `@keyframes skeleton-shimmer` in `tokens.css` with the reduced-motion rule (design D2), and `lib/ui/Skeleton.svelte` with `w`, `h` and `radius` (design D1). Write tests first: Shimmer (the component has the `skeleton` class and is `aria-hidden`), Reduced motion (the tokens.css rule exists, in `tokens.test.ts`). Verify with the frontend gates
+- [x] 1.1 `--skeleton`, `--skeleton-shine` and `@keyframes skeleton-shimmer` in `tokens.css` with the reduced-motion rule (design D2), and `lib/ui/Skeleton.svelte` with `w`, `h` and `radius` (design D1). Write tests first: Shimmer (the component has the `skeleton` class and is `aria-hidden`), Reduced motion (the tokens.css rule exists, in `tokens.test.ts`). Verify with the frontend gates
 
 ## 2. Dashboard and Settings (spec: app-shell / Skeleton placeholders, Content replaces its placeholder, Actions keep a busy button)
 
