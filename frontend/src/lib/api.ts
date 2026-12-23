@@ -114,10 +114,12 @@ export type Feedback = {
 
 export type Device = { name: string | null; kind: string };
 export type Zone = { zone: number; low: number; high: number | null; secs: number };
-export type Lap = {
+export type SegmentType = 'warmup' | 'interval' | 'steady' | 'rest' | 'cooldown' | 'other';
+export type SegmentRow = {
 	idx: number;
+	type: SegmentType;
 	start_offset_s: number;
-	elapsed_s: number;
+	duration_s: number;
 	moving_s: number | null;
 	distance_m: number | null;
 	avg_speed: number | null;
@@ -126,7 +128,12 @@ export type Lap = {
 	avg_power: number | null;
 	avg_cadence: number | null;
 	ascent_m: number | null;
+	intensity: number | null;
+	zone: number | null;
+	corrected: boolean;
 };
+export type SegmentSource = 'device' | 'detected';
+export type PlanMatch = { score: number; approximate: boolean; workout_name: string };
 
 export type ActivityDetail = {
 	id: string;
@@ -149,7 +156,8 @@ export type ActivityDetail = {
 	has_streams: boolean;
 	device: Device;
 	zones: Partial<Record<'hr' | 'power' | 'pace', Zone[]>>;
-	laps: Lap[];
+	segments: { device: SegmentRow[] | null; detected: SegmentRow[] };
+	plan_match: PlanMatch | null;
 	feedback: Feedback;
 	load: number;
 	load_method: LoadMethod;
@@ -205,6 +213,17 @@ export const setSport = async (id: string, sport_key: string | null): Promise<Ac
 
 export const setName = async (id: string, name: string | null): Promise<ActivityDetail> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/name`, { name }), 'name');
+
+export const setSegmentType = async (
+	id: string,
+	source: SegmentSource,
+	idx: number,
+	type: SegmentType | null
+): Promise<ActivityDetail> =>
+	json(
+		await put(`/api/activities/${encodeURIComponent(id)}/segments/${source}/${idx}`, { type }),
+		'segment'
+	);
 
 export const hideActivity = async (id: string, hidden: boolean): Promise<{ hidden: boolean }> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/hidden`, { hidden }), 'hide');

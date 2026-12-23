@@ -1,12 +1,19 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	type Option = { value: string; label: string };
 	let {
 		label,
 		options,
 		value,
-		onpick
-	}: { label: string; options: Option[]; value: string; onpick: (v: string) => void } = $props();
+		onpick,
+		trigger: face
+	}: {
+		label: string;
+		options: Option[];
+		value: string;
+		onpick: (v: string) => void;
+		trigger?: Snippet; // replaces the current label inside the trigger button
+	} = $props();
 
 	let open = $state(false);
 	// The list is fixed so the header's overflow never clips it.
@@ -83,7 +90,7 @@
 			void show();
 		}}
 	>
-		{current?.label}
+		{#if face}{@render face()}{:else}{current?.label}{/if}
 	</button>
 	{#if open}
 		<ul

@@ -20,11 +20,13 @@
 		streams,
 		family,
 		mode = $bindable('time'),
+		marks = [],
 		oncursor
 	}: {
 		streams: Streams;
 		family: string;
 		mode?: string | null;
+		marks?: number[]; // segment start offsets in s, drawn as vertical lines
 		oncursor: (index: number | null) => void;
 	} = $props();
 
@@ -46,6 +48,7 @@
 	$effect(() => {
 		const key = uPlot.sync('activity').key; // one shared cursor across all charts (design D14)
 		const xKm = mode === 'distance' && !!km;
+		const starts = marks; // read here, not in the draw hook, so a change rebuilds the plot
 		// elevation first, so it sits behind the lines; the axes follow the fixed order of `visible`
 		const drawn = [...visible].sort((a, b) => +(b.key === 'altitude') - +(a.key === 'altitude'));
 		const plot = new uPlot(
@@ -93,6 +96,25 @@
 					)
 				],
 				hooks: {
+					draw: [
+						(u) => {
+							// a start offset maps to the first sample at or after it, on whichever axis is shown
+							const raw = streams.channels.time;
+							u.ctx.save();
+							u.ctx.strokeStyle = token('--border');
+							u.ctx.lineWidth = 1;
+							u.ctx.beginPath();
+							for (const m of starts) {
+								const i = raw ? raw.findIndex((t) => t !== null && t >= m) : m;
+								if (i < 0 || x[i] === undefined) continue;
+								const px = Math.round(u.valToPos(x[i], 'x', true)) + 0.5;
+								u.ctx.moveTo(px, u.bbox.top);
+								u.ctx.lineTo(px, u.bbox.top + u.bbox.height);
+							}
+							u.ctx.stroke();
+							u.ctx.restore();
+						}
+					],
 					setCursor: [
 						(u) => {
 							idx = u.cursor.idx ?? null;

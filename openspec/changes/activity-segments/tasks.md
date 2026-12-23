@@ -25,9 +25,9 @@
 
 ## 5. Detail screen (spec: activity-analysis / Laps card on the detail screen, Segment type chips, Plan match on the detail screen, Lap boundaries on the combined chart)
 
-- [ ] 5.1 `api.ts`: segment and plan match types, `setSegmentType()`; the laps card from `LapsTable.svelte`: always shown, `Segmented` Device/Detected only with both sources, `WorkoutProfile` of the shown source, type and zone columns, plan match in the heading (design D10). Write tests first: Laps shown, Single lap still shown, No laps shows detected, Switch to detected, Lap row highlight, Zones and laps apart, Match shown, No match. Verify with the frontend gates
-- [ ] 5.2 Type chips opening `OptionPicker` with the six types and Auto, saving through `setSegmentType()` and redrawing the profile; corrected chips marked (design D10). Write tests first: Chips of an interval run, Correct a type, Back to auto. Verify with the frontend gates
-- [ ] 5.3 `ActivityChart` `marks` prop: vertical lines at segment starts on the time and distance axes, fed by the laps card's chosen source (design D10). Write tests first: Lines at laps, Lines follow the toggle, One segment, no line. Verify with the frontend gates
+- [x] 5.1 `api.ts`: segment and plan match types, `setSegmentType()`; the laps card from `LapsTable.svelte`: always shown, `Segmented` Device/Detected only with both sources, `WorkoutProfile` of the shown source, type and zone columns, plan match in the heading (design D10). Write tests first: Laps shown, Single lap still shown, No laps shows detected, Switch to detected, Lap row highlight, Zones and laps apart, Match shown, No match. Verify with the frontend gates
+- [x] 5.2 Type chips opening `OptionPicker` with the six types and Auto, saving through `setSegmentType()` and redrawing the profile; corrected chips marked (design D10). Write tests first: Chips of an interval run, Correct a type, Back to auto. Verify with the frontend gates
+- [x] 5.3 `ActivityChart` `marks` prop: vertical lines at segment starts on the time and distance axes, fed by the laps card's chosen source (design D10). Write tests first: Lines at laps, Lines follow the toggle, One segment, no line. Verify with the frontend gates
 
 ## 6. Profiles on tiles (spec: planner / Activity tiles in the week, Plan match on the week tile; activity-log / Activity tiles; dashboard / Last activity card)
 
