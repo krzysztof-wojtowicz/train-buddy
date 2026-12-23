@@ -48,10 +48,11 @@
 		getRecovery(t).then((r) => g === gen && (recovery = r), fail);
 	});
 
-	// Latest value and mean over the last 7 calendar days that have one.
+	// Latest value and mean over the 7 calendar days up to the newest stored day.
 	const recent = (pick: (d: WellnessDay) => number | null) => {
+		const last = series?.at(-1)?.date;
 		const v = (series ?? [])
-			.slice(-7)
+			.filter((d) => last !== undefined && d.date >= addDays(last, -6))
 			.map(pick)
 			.filter((x) => x !== null);
 		return v.length ? { latest: v.at(-1)!, avg: v.reduce((a, b) => a + b, 0) / v.length } : null;
