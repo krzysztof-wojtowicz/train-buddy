@@ -473,7 +473,7 @@ test('single mode picks one date with one click', () => {
 });
 
 test('days before min are disabled and cannot be picked', () => {
-	// spec: planner / Workout dialog fields / Past dates not selectable
+	// spec: workout-editor / Workout dialog fields / Past dates not selectable
 	const p = { from: '2026-12-10', to: '2026-12-10' };
 	render(DateRangePicker, { single: true, min: '2026-12-10', ...p });
 	click(trigger());
@@ -484,7 +484,7 @@ test('days before min are disabled and cannot be picked', () => {
 });
 
 test('today and the chosen day are marked', () => {
-	// spec: planner / Compact date picker / Today and chosen day marked
+	// spec: workout-editor / Compact date picker / Today and chosen day marked
 	render(DateRangePicker, {
 		single: true,
 		min: '2026-12-23',

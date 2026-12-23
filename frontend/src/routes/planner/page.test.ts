@@ -270,7 +270,7 @@ test('unplanned activity is listed', async () => {
 });
 
 test('add a workout reloads the week', async () => {
-	// spec: planner / Add and edit workouts with steps / Add a workout
+	// spec: workout-editor / Add and edit workouts with steps / Add a workout
 	await render();
 	btn('Add workout').click();
 	await settle();
@@ -296,7 +296,7 @@ test('add a workout reloads the week', async () => {
 	expect(text()).toMatch(/60 min 42/);
 });
 
-test('spec: planner / Add and edit workouts with steps / Estimate block reserved', async () => {
+test('spec: workout-editor / Add and edit workouts with steps / Estimate block reserved', async () => {
 	await render();
 	btn('Add workout').click();
 	await settle();
@@ -305,7 +305,7 @@ test('spec: planner / Add and edit workouts with steps / Estimate block reserved
 });
 
 test('delete a workout removes it from the day', async () => {
-	// spec: planner / Add and edit workouts with steps / Delete a workout
+	// spec: workout-editor / Add and edit workouts with steps / Delete a workout
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 1: { workouts: [wk()] } });
 	await render();
 	document.querySelector<HTMLElement>('.open')!.click();
@@ -681,7 +681,7 @@ test('free text without estimate', async () => {
 });
 
 test('no add in the past', async () => {
-	// spec: planner / Add and edit workouts with steps / No add in the past
+	// spec: workout-editor / Add and edit workouts with steps / No add in the past
 	await render();
 	const adds = days().map((d) => d.querySelector('[aria-label="Add workout"]') !== null);
 	expect(adds).toEqual([false, false, true, true, true, true, true]);
@@ -712,7 +712,7 @@ test('drop on a past day is refused', async () => {
 });
 
 test('past workout is not draggable', async () => {
-	// spec: planner / Past workouts read-only / Past workout not draggable
+	// spec: workout-editor / Past workouts read-only / Past workout not draggable
 	layout();
 	weeks['2026-12-21'] = week(
 		'2026-12-21',
@@ -726,7 +726,7 @@ test('past workout is not draggable', async () => {
 });
 
 test('delete a past workout', async () => {
-	// spec: planner / Past workouts read-only / Delete a past workout
+	// spec: workout-editor / Past workouts read-only / Delete a past workout
 	weeks['2026-12-21'] = week(
 		'2026-12-21',
 		{},
@@ -768,7 +768,7 @@ test('drop on another week refused', async () => {
 });
 
 test('no add in compact weeks', async () => {
-	// spec: planner / Add and edit workouts with steps / No add in compact weeks
+	// spec: workout-editor / Add and edit workouts with steps / No add in compact weeks
 	await render();
 	const next = document.querySelector('[data-week="2026-12-28"]')!;
 	expect(next.classList.contains('active')).toBe(false);

@@ -54,7 +54,7 @@ const change = (el: HTMLInputElement, v: string) => {
 };
 
 test('Collapsed summary', () => {
-	// spec: planner / Step rows / Collapsed summary
+	// spec: workout-editor / Step rows / Collapsed summary
 	const km = st('interval', 1000, { kind: 'pace', mode: 'absolute', low: 1000 / 210, high: null });
 	km.length = { unit: 'm', value: 1000 };
 	render([rep(10, km)]);
@@ -63,7 +63,7 @@ test('Collapsed summary', () => {
 });
 
 test('Expand one row', () => {
-	// spec: planner / Step rows / Expand one row
+	// spec: workout-editor / Step rows / Expand one row
 	render([st('warmup'), st('interval')]);
 	click(document.querySelectorAll<HTMLElement>('.summary')[0]);
 	expect(document.querySelectorAll('.editor')).toHaveLength(1);
@@ -74,7 +74,7 @@ test('Expand one row', () => {
 });
 
 test('Remove a step', () => {
-	// spec: planner / Step rows / Remove a step
+	// spec: workout-editor / Step rows / Remove a step
 	render([rep(5, st('interval', 180), st('rest', 120))]);
 	// the buttons sit on every row, no editor needed
 	click(document.querySelectorAll<HTMLElement>('[data-block] [data-variant=danger]')[2]);
@@ -82,7 +82,7 @@ test('Remove a step', () => {
 });
 
 test('Pace entry', () => {
-	// spec: planner / Step targets in the builder / Pace entry
+	// spec: workout-editor / Step targets in the builder / Pace entry
 	const s = st('interval', 1000);
 	s.length = { unit: 'm', value: 1000 };
 	render([s]);
@@ -94,7 +94,7 @@ test('Pace entry', () => {
 });
 
 test('Swim pace unit', () => {
-	// spec: planner / Step targets in the builder / Swim pace unit
+	// spec: workout-editor / Step targets in the builder / Swim pace unit
 	render([st('interval')], 'swim');
 	click(document.querySelector('.summary')!);
 	click(btn('Pace'));
@@ -104,7 +104,7 @@ test('Swim pace unit', () => {
 });
 
 test('Default target kind', () => {
-	// spec: planner / Step targets in the builder / Default target kind
+	// spec: workout-editor / Step targets in the builder / Default target kind
 	render([], 'ride');
 	click(btn('+ Repeat'));
 	click(document.querySelector('.summary')!);
@@ -113,7 +113,7 @@ test('Default target kind', () => {
 });
 
 test('Default warm-up targets power for a ride', () => {
-	// spec: planner / Add and edit workouts with steps / Default warm-up for a ride
+	// spec: workout-editor / Add and edit workouts with steps / Default warm-up for a ride
 	render([], 'ride');
 	click(btn('+ Step'));
 	expect(box.steps).toEqual([
@@ -122,14 +122,14 @@ test('Default warm-up targets power for a ride', () => {
 });
 
 test('First step', () => {
-	// spec: planner / Adding steps and repeats / First step
+	// spec: workout-editor / Adding steps and repeats / First step
 	render([]);
 	click(btn('+ Step'));
 	expect(box.steps).toEqual([st('warmup', 900, { kind: 'hr', mode: 'zone', low: 1, high: null })]);
 });
 
 test('Copy the previous step', () => {
-	// spec: planner / Adding steps and repeats / Copy the previous step
+	// spec: workout-editor / Adding steps and repeats / Copy the previous step
 	const z1 = st('warmup', 900, { kind: 'hr', mode: 'zone', low: 1, high: null });
 	render([z1]);
 	click(btn('+ Step'));
@@ -138,7 +138,7 @@ test('Copy the previous step', () => {
 });
 
 test('Add a repeat', () => {
-	// spec: planner / Adding steps and repeats / Add a repeat
+	// spec: workout-editor / Adding steps and repeats / Add a repeat
 	render([]);
 	click(btn('+ Repeat'));
 	const count = document.querySelector<HTMLInputElement>('[aria-label="Repeat count"]')!;
@@ -154,7 +154,7 @@ test('Add a repeat', () => {
 });
 
 test('Move up by button', () => {
-	// spec: planner / Reordering steps / Move up by button
+	// spec: workout-editor / Reordering steps / Move up by button
 	render([rep(5, st('interval', 180), st('rest', 120)), st('cooldown')]);
 	click(document.querySelectorAll<HTMLElement>('[data-block] [aria-label="Move up"]')[3]);
 	expect((box.steps[0] as Repeat).steps.map((s) => s.type)).toEqual([
@@ -171,7 +171,7 @@ const type = (el: HTMLInputElement, v: string) => {
 };
 
 test('Retype a duration', () => {
-	// spec: planner / Step length in the builder / Retype a duration
+	// spec: workout-editor / Step length in the builder / Retype a duration
 	render([st('interval', 600)]);
 	click(document.querySelector('.summary')!);
 	const min = document.querySelector<HTMLInputElement>('[aria-label="Minutes"]')!;
@@ -187,7 +187,7 @@ test('Retype a duration', () => {
 });
 
 test('Lap length', () => {
-	// spec: planner / Step length in the builder / Lap length
+	// spec: workout-editor / Step length in the builder / Lap length
 	render([st('warmup')]);
 	click(document.querySelector('.summary')!);
 	click(btn('Lap'));
@@ -218,7 +218,7 @@ const options = () =>
 	[...document.querySelectorAll('[role=option]')].map((o) => o.textContent.trim());
 
 test('Pick a heart-rate zone', () => {
-	// spec: planner / Zone picker / Pick a heart-rate zone
+	// spec: workout-editor / Zone picker / Pick a heart-rate zone
 	openZones('Heart rate');
 	expect(options()).toContain('Z2 · 158-167 bpm');
 	expect(document.querySelector('select')).toBeNull();
@@ -228,7 +228,7 @@ test('Pick a heart-rate zone', () => {
 });
 
 test('Pick a power zone', () => {
-	// spec: planner / Zone picker / Pick a power zone
+	// spec: workout-editor / Zone picker / Pick a power zone
 	openZones('Power', ZONES, 'ride');
 	expect(options()).toContain('Z2 · 111-150 W');
 	expect(document.querySelector('select')).toBeNull();
@@ -242,7 +242,7 @@ test('Zone outside the known zones shows its number', () => {
 });
 
 test('Open top zone', () => {
-	// spec: planner / Zone picker / Open top zone
+	// spec: workout-editor / Zone picker / Open top zone
 	openZones('Power', ZONES, 'ride');
 	expect(options()).toContain('Z7 · 301+ W');
 });
@@ -306,7 +306,7 @@ const dragTo = (y: number, x = 10) => {
 afterEach(() => vi.restoreAllMocks());
 
 test('Drag a repeat', () => {
-	// spec: planner / Reordering steps / Drag a repeat
+	// spec: workout-editor / Reordering steps / Drag a repeat
 	layout();
 	render([st('warmup'), rep(5, st('interval', 180), st('rest', 120))]);
 	grab(1, 150);
@@ -320,7 +320,7 @@ test('Drag a repeat', () => {
 });
 
 test('Placeholder while dragging', () => {
-	// spec: planner / Reordering steps / Placeholder while dragging
+	// spec: workout-editor / Reordering steps / Placeholder while dragging
 	layout();
 	render([st('warmup'), st('interval'), st('cooldown')]);
 	grab(2, 250);
@@ -390,7 +390,7 @@ test("Drag a repeat's last step out of it", () => {
 });
 
 test('Steady step type', () => {
-	// spec: planner / Step rows / Steady step type
+	// spec: workout-editor / Step rows / Steady step type
 	render([st('warmup')]);
 	click(document.querySelector('.summary')!);
 	click(btn('Steady'));
@@ -399,7 +399,7 @@ test('Steady step type', () => {
 });
 
 test('Other step type', () => {
-	// spec: planner / Step rows / Other step type
+	// spec: workout-editor / Step rows / Other step type
 	render([st('warmup')]);
 	click(document.querySelector('.summary')!);
 	click(btn('Other'));
@@ -408,14 +408,14 @@ test('Other step type', () => {
 });
 
 test('Muted step detail', () => {
-	// spec: planner / Step rows / Type and detail
+	// spec: workout-editor / Step rows / Type and detail
 	render([st('interval', 180)]);
 	expect(document.querySelector('.summary .type')!.textContent).toBe('Interval');
 	expect(document.querySelector('.summary .detail')!.textContent).toContain('3 min');
 });
 
 test('One add row', () => {
-	// spec: planner / Adding steps and repeats / One add row
+	// spec: workout-editor / Adding steps and repeats / One add row
 	render([rep(5, st('interval'), st('rest'))]);
 	expect(
 		[...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === '+ Step')
@@ -426,7 +426,7 @@ test('One add row', () => {
 });
 
 test('Drag a step into a repeat', () => {
-	// spec: planner / Reordering steps / Drag into a repeat
+	// spec: workout-editor / Reordering steps / Drag into a repeat
 	layout();
 	render([st('warmup'), rep(2, st('interval'), st('rest'))]);
 	grab(0, 50);
@@ -437,14 +437,14 @@ test('Drag a step into a repeat', () => {
 	expect((box.steps[0] as Repeat).steps.map((x) => x.type)).toEqual(['interval', 'warmup', 'rest']);
 });
 
-test('spec: planner / Step rows / Row controls stay on the right', () => {
+test('spec: workout-editor / Step rows / Row controls stay on the right', () => {
 	render([st('interval', 600)]);
 	expect(document.querySelectorAll('.row [aria-label="Move down"]')).toHaveLength(1);
 	click(document.querySelector('.summary')!);
 	expect(document.querySelectorAll('.editor [aria-label="Move up"]')).toHaveLength(0);
 });
 
-test('spec: planner / Step rows / Absolute fields on one row', () => {
+test('spec: workout-editor / Step rows / Absolute fields on one row', () => {
 	render([st('interval', 600)]);
 	click(document.querySelector('.summary')!);
 	click(btn('Heart rate'));
@@ -456,7 +456,7 @@ test('spec: planner / Step rows / Absolute fields on one row', () => {
 	expect(document.body.textContent).not.toContain('optional');
 });
 
-test('spec: planner / Step rows / Absolute heart rate summary', () => {
+test('spec: workout-editor / Step rows / Absolute heart rate summary', () => {
 	render([st('interval', 600)]);
 	click(document.querySelector('.summary')!);
 	click(btn('Heart rate'));
@@ -465,7 +465,7 @@ test('spec: planner / Step rows / Absolute heart rate summary', () => {
 	expect(rows()).toEqual(['Interval · 10 min · 140 bpm']);
 });
 
-test('spec: planner / Step targets in the builder / Absolute values are bounded', () => {
+test('spec: workout-editor / Step targets in the builder / Absolute values are bounded', () => {
 	render([st('interval', 600)]);
 	click(document.querySelector('.summary')!);
 	click(btn('Heart rate'));
@@ -477,7 +477,7 @@ test('spec: planner / Step targets in the builder / Absolute values are bounded'
 	expect(rows()).toEqual(['Interval · 10 min · 140 bpm']);
 });
 
-test('spec: planner / Step rows / Repeat header is separate from its steps', () => {
+test('spec: workout-editor / Step rows / Repeat header is separate from its steps', () => {
 	render([rep(5, st('interval', 180))]);
 	const rem = document.querySelectorAll('[data-block] [aria-label="Remove"]');
 	expect(rem[0].textContent).toBe('×');
