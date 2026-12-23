@@ -20,7 +20,7 @@
 	);
 </script>
 
-<Card>
+<Card href="/health">
 	<small>Recovery</small>
 	<div class="metrics">
 		<div>

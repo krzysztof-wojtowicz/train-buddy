@@ -40,7 +40,8 @@ test('destinations have icons and labels', () => {
 		'Dashboard',
 		'Planner',
 		'Activities',
-		'Stats'
+		'Stats',
+		'Health'
 	]);
 	for (const a of links) expect(a.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 });
@@ -61,6 +62,14 @@ test('Stats is a destination and is marked active on its route', () => {
 	url.current = new URL('http://x/activities');
 });
 
+test('Health is a destination and is marked active on its route', () => {
+	// spec: app-shell / Top-level navigation / Navigate between sections
+	url.current = new URL('http://x/health');
+	render();
+	expect(document.querySelector('nav a[aria-current="page"]')!.textContent).toContain('Health');
+	url.current = new URL('http://x/activities');
+});
+
 test('wordmark is rendered inside the navigation', () => {
 	// spec: app-shell / Top-level navigation / Wordmark on desktop
 	render();
@@ -77,7 +86,8 @@ test('wordmark precedes destinations and links point to their routes', () => {
 		'/',
 		'/planner',
 		'/activities',
-		'/stats'
+		'/stats',
+		'/health'
 	]);
 });
 
@@ -88,7 +98,8 @@ test('destination order has no Settings entry', () => {
 		'Dashboard',
 		'Planner',
 		'Activities',
-		'Stats'
+		'Stats',
+		'Health'
 	]);
 });
 

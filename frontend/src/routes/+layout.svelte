@@ -15,7 +15,8 @@
 		{ href: '/', label: 'Dashboard', icon: 'dashboard' },
 		{ href: '/planner', label: 'Planner', icon: 'planner' },
 		{ href: '/activities', label: 'Activities', icon: 'activities' },
-		{ href: '/stats', label: 'Stats', icon: 'stats' }
+		{ href: '/stats', label: 'Stats', icon: 'stats' },
+		{ href: '/health', label: 'Health', icon: 'health' }
 	] as const;
 	const active = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);

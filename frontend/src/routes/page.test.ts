@@ -237,6 +237,15 @@ test('sport without distance', async () => {
 	await vi.waitFor(() => expect(text()).toContain('Other 10 min – 5'));
 });
 
+test('recovery card opens Health', async () => {
+	// spec: dashboard / Recovery card opens Health / Open Health from the Dashboard
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Balanced'));
+	const card = document.querySelector('.widgets .left')!.children[0];
+	expect(card.tagName).toBe('A');
+	expect(card.getAttribute('href')).toBe('/health');
+});
+
 test('widgets keep phone order Recovery, Last activity, week card, calendar', async () => {
 	// manual: dashboard / Dashboard widget layout (DOM order only, columns checked in 5.2)
 	render();
@@ -524,8 +533,10 @@ test('first week load fails and the picker retries', async () => {
 test('newest activity shown', async () => {
 	// spec: dashboard / Last activity card / Newest activity shown
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
-	const a = document.querySelector<HTMLElement>('.left a')!;
+	await vi.waitFor(() =>
+		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+	);
+	const a = document.querySelector<HTMLElement>('.left a[href^="/activities"]')!;
 	expect(a.textContent.replaceAll('\u00a0', ' ')).toMatch(
 		/Morning Run Sun, 20 Dec 2026 52 min.*10\.2 km.*64/
 	);
@@ -537,7 +548,9 @@ test('spec: dashboard / Sport icon on Last activity / Gravel icon on Last activi
 	const base = routes['/api/activities']('') as { items: object[] };
 	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], sport_key: 'gravel_ride' }] });
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	await vi.waitFor(() =>
+		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+	);
 	const icon = document.querySelector<HTMLElement>('.left a [data-sport-icon]')!;
 	expect(icon.dataset.sportIcon).toBe('gravel_ride');
 	expect(icon.parentElement!.style.color).toBe('var(--sport-ride)');
@@ -549,8 +562,12 @@ test('spec: dashboard / Sport icon on Last activity / Gravel icon on Last activi
 test('card opens the activity', async () => {
 	// spec: dashboard / Last activity card / Card opens the activity
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
-	expect(document.querySelector('.left a')!.getAttribute('href')).toBe('/activities/a1');
+	await vi.waitFor(() =>
+		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+	);
+	expect(document.querySelector('.left a[href^="/activities"]')!.getAttribute('href')).toBe(
+		'/activities/a1'
+	);
 });
 
 test('activity without distance', async () => {
@@ -558,8 +575,13 @@ test('activity without distance', async () => {
 	const base = routes['/api/activities']('') as { items: object[] };
 	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], distance_m: null }] });
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
-	const t = (document.querySelector('.left a')!.textContent ?? '').replaceAll('\u00a0', ' ');
+	await vi.waitFor(() =>
+		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+	);
+	const t = (document.querySelector('.left a[href^="/activities"]')!.textContent ?? '').replaceAll(
+		'\u00a0',
+		' '
+	);
 	expect(t).toContain('52 min');
 	expect(t).not.toMatch(/km/);
 });
@@ -586,7 +608,9 @@ test('spec: dashboard / Last activity card / No track', async () => {
 		items: [{ ...base.items[0], sport_key: 'indoor', track: null }]
 	});
 	render();
-	await vi.waitFor(() => expect(document.querySelector('.left a')).not.toBeNull());
+	await vi.waitFor(() =>
+		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+	);
 	await flush();
 	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
 	expect(document.querySelector('.left a svg[aria-label="Workout profile"]')).not.toBeNull();
