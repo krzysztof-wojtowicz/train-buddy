@@ -52,7 +52,8 @@
 </Card>
 
 <style>
-	:global(.activity-tile) {
+	/* a.card.* outranks Card's scoped .card rule (display: block) */
+	:global(a.card.activity-tile) {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

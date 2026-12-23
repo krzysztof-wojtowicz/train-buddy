@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import WorkoutForm from '#lib/WorkoutForm.svelte';
 
 const SPORTS = [{ key: 'ride', name: 'Ride', family: 'ride', has_gps: true, indoor: false }];
+const RUN = { key: 'run', name: 'Run', family: 'run', has_gps: true, indoor: false };
 let ignored: string[] = [];
 const fetchMock = vi.fn((_u: string, init?: RequestInit) =>
 	Promise.resolve({
@@ -35,13 +36,13 @@ afterEach(() => {
 });
 
 const oncancel = vi.fn();
-const render = (workout: object | null = null, today = '2026-12-23') => {
+const render = (workout: object | null = null, today = '2026-12-23', sports = SPORTS) => {
 	m = mount(WorkoutForm, {
 		target: document.body,
 		props: {
 			workout: workout as never,
 			date: '2026-12-24',
-			sports: SPORTS,
+			sports,
 			today,
 			onsaved,
 			oncancel
@@ -259,4 +260,14 @@ test('delete a past workout after confirming calls the API', async () => {
 	await vi.advanceTimersByTimeAsync(0);
 	expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].method).toBe('DELETE');
 	expect(onsaved).toHaveBeenCalled();
+});
+
+test('new workout defaults to Run when the catalog has it', async () => {
+	render(null, '2026-12-23', [SPORTS[0], RUN]);
+	type(document.querySelector('input:not([type])')!, 'Easy');
+	type(document.querySelector('input[type=number]')!, '30');
+	document.querySelector('form')!.requestSubmit();
+	await vi.advanceTimersByTimeAsync(0);
+	const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+	expect((JSON.parse(init.body as string) as { sport_key: string }).sport_key).toBe('run');
 });

@@ -36,7 +36,7 @@
 	/* svelte-ignore state_referenced_locally */
 	let f = $state({
 		date: workout?.date ?? date,
-		sport_key: workout?.sport_key ?? sports[0]?.key ?? '',
+		sport_key: workout?.sport_key ?? (sports.find((s) => s.key === 'run') ?? sports[0])?.key ?? '',
 		name: workout?.name ?? '',
 		description: workout?.description ?? '',
 		minutes: workout?.manual_duration_s ? String(workout.manual_duration_s / 60) : '',
