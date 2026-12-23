@@ -118,3 +118,15 @@ def test_no_values(client: TestClient) -> None:
     _seed(client, _payload("r1", "Ride", 10, icu_ftp=265, lthr=None))
     t = thresholds(client)
     assert t["lthr"] == [] and t["eftp"] == [] and len(t["ftp"]) == 1
+
+
+def test_week_without_plan_has_no_compliance(client: TestClient) -> None:
+    """spec: stats / Plan compliance per week (no plan, no compliance)"""
+    _seed(client, _payload("n1", "Run", 84, **RUN))
+    assert weeks(client)[0]["plan"] is None
+
+
+def test_activities_outside_the_range_are_ignored(client: TestClient) -> None:
+    """spec: stats / Weekly stats API / Week with two groups (range bounds)"""
+    _seed(client, _payload("n1", "Run", 84, **RUN))  # Tuesday 12-15
+    assert weeks(client, **{"from": "2026-12-16"})[0]["sessions"] == 0

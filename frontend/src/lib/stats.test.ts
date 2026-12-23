@@ -77,3 +77,16 @@ test('split shares by time, longest first', () => {
 test('hm formats h:mm', () => {
 	expect([hm(5400), hm(0)]).toEqual(['1:30', '–']);
 });
+
+test('compliance tone thresholds are inclusive and a plan of zero seconds has no percentage', () => {
+	// spec: stats / Weekly table / Compliance colors
+	expect([90, 89, 70, 69].map(complianceTone)).toEqual([
+		'--success',
+		'--warning',
+		'--warning',
+		'--danger'
+	]);
+	expect(
+		compliancePct({ plan: { planned: 1, done: 0, planned_s: 0, done_s: 0 } } as StatsWeek)
+	).toBeNull();
+});

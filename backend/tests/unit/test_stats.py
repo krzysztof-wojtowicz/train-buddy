@@ -113,3 +113,27 @@ def test_eftp_from_wellness_ride_entry() -> None:
     well = [(d, {"sportInfo": [{"type": "Run"}, {"type": "Ride", "eftp": 156.6}]}), (MON, {})]
     s = threshold_series([], well, MON, d)
     assert s["eftp"] == [(d, 156.6)]
+
+
+def test_sunday_and_monday_fall_in_adjacent_weeks() -> None:
+    """spec: stats / Weekly stats API / Week with two groups (Monday-based week boundary)"""
+    rows = [act(date(2026, 12, 20), "all_run"), act(date(2026, 12, 21), "all_run")]
+    nxt, cur = weekly_stats(rows, MON, date(2026, 12, 21))
+    assert (cur.week_start, cur.sessions) == (MON, 1) and (nxt.week_start, nxt.sessions) == (
+        date(2026, 12, 21),
+        1,
+    )
+
+
+def test_range_starting_mid_week_returns_that_whole_week() -> None:
+    """spec: stats / Weekly stats API / Empty week inside the range"""
+    ws = weekly_stats([], date(2026, 12, 17), date(2026, 12, 17))
+    assert [w.week_start for w in ws] == [MON]
+
+
+def test_zone_lists_of_different_length_pad_to_longest() -> None:
+    """spec: stats / Zone times per week / Zones summed"""
+    (w,) = weekly_stats(
+        [act(MON, "other", zones=[1]), act(MON, "other", zones=[1, 2, 3])], MON, MON
+    )
+    assert w.groups[0].hr_zones_s == [2, 2, 3]
