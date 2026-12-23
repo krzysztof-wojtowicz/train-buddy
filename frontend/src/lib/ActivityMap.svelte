@@ -14,8 +14,15 @@
 		coords,
 		bounds,
 		marker,
-		family
-	}: { coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null; family: string } = $props();
+		family,
+		onready
+	}: {
+		coords: Coord[];
+		bounds: [Coord, Coord];
+		marker: Coord | null;
+		family: string;
+		onready?: () => void;
+	} = $props();
 
 	let el: HTMLDivElement;
 	let map: Map | undefined;
@@ -69,7 +76,10 @@
 				}
 			});
 			ready = true;
+			onready?.();
 		});
+		// a map that cannot load must never hold the page back
+		m.on('error', () => onready?.());
 		map = m;
 		return () => {
 			ready = false;

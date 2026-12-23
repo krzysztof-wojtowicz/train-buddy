@@ -77,10 +77,17 @@
 	let retypeFailed = $state(false);
 	// Loaded on demand so maplibre-gl and uplot stay out of the list bundle (design D6).
 	let mapFailed = $state(false);
-	let MapView =
-		$state<
-			Component<{ coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null; family: string }>
-		>();
+	let mapReady = $state(false);
+	let mapLate = $state(false); // the 5 s safety timeout passed
+	let MapView = $state<
+		Component<{
+			coords: Coord[];
+			bounds: [Coord, Coord];
+			marker: Coord | null;
+			family: string;
+			onready: () => void;
+		}>
+	>();
 	let mode = $state<string | null>('time'); // x axis of every chart (design D14)
 	let Charts = $state<
 		Component<
@@ -123,6 +130,16 @@
 	);
 	// Streams still to come for a recording that may have a map; the right column is reserved for it.
 	const mapPending = $derived(!!a?.has_streams && !streams && !failed && sport?.has_gps !== false);
+	// A recording that may have a map keeps the page in its skeleton until the map is ready (design D6).
+	const waiting = $derived(
+		!!a?.has_streams &&
+			sport?.has_gps !== false &&
+			!failed &&
+			!mapFailed &&
+			!mapReady &&
+			!mapLate &&
+			!(streams && !track)
+	);
 	const marker = $derived(streams && cursor !== null ? positionAt(streams, cursor) : null);
 
 	function show(d: ActivityDetail) {
@@ -138,11 +155,13 @@
 		const current = id;
 		a = null;
 		streams = null;
+		mapReady = mapLate = false;
 		mode = 'time';
 		retypeFailed = false;
 		saveState = 'idle';
 		editing = false;
 		confirming = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		listSports().then(
 			(s) => (sports = s),
 			() => (failed = true)
@@ -152,6 +171,7 @@
 				if (current !== id) return;
 				show(d);
 				if (!d.has_streams) return;
+				timer = setTimeout(() => (mapLate = true), 5000);
 				void getStreams(current).then(
 					(s) => (streams = s),
 					() => (failed = true)
@@ -165,6 +185,7 @@
 			},
 			() => (failed = true)
 		);
+		return () => clearTimeout(timer);
 	});
 
 	function edit(on: boolean) {
@@ -225,7 +246,7 @@
 
 {#if failed}<Message kind="error">Could not load the activity</Message>{/if}
 
-{#if !a && !failed}
+{#snippet skeleton()}
 	<div aria-busy="true">
 		<header>
 			<Skeleton w="2rem" h="2rem" />
@@ -250,230 +271,257 @@
 			<Skeleton h="12rem" />
 		</div>
 	</div>
-{:else if a}
-	<header>
-		<span class="marker" style:background="var(--sport-{family})"></span>
-		<span class="icon" style:color="var(--sport-{family})">
-			<SportIcon key={a.sport_key} size={28} />
-		</span>
-		<div class="title">
-			<div class="meta muted">
-				<div>
-					<span>{formatLocalStart(a.start_time, a.utc_offset_s)}</span>
-					{#if a.device.name}
-						<span class="device">
-							<span class="dot" aria-hidden="true">·</span>
-							{a.device.name}
-						</span>
-					{/if}
+{/snippet}
+
+<div class="stage">
+	{#if (!a && !failed) || waiting}{@render skeleton()}{/if}
+
+	{#if a}
+		<div class:hold={waiting}>
+			<header>
+				<span class="marker" style:background="var(--sport-{family})"></span>
+				<span class="icon" style:color="var(--sport-{family})">
+					<SportIcon key={a.sport_key} size={28} />
+				</span>
+				<div class="title">
+					<div class="meta muted">
+						<div>
+							<span>{formatLocalStart(a.start_time, a.utc_offset_s)}</span>
+							{#if a.device.name}
+								<span class="device">
+									<span class="dot" aria-hidden="true">·</span>
+									{a.device.name}
+								</span>
+							{/if}
+						</div>
+					</div>
+					<h1>{a.name || sportName(a.sport_key)}</h1>
 				</div>
-			</div>
-			<h1>{a.name || sportName(a.sport_key)}</h1>
-		</div>
-		{#if !editing}
-			<Button variant="ghost" onclick={() => edit(true)}><Icon name="edit" /> Edit</Button>
-		{/if}
-	</header>
+				{#if !editing}
+					<Button variant="ghost" onclick={() => edit(true)}><Icon name="edit" /> Edit</Button>
+				{/if}
+			</header>
 
-	<div class="cols" class:nomap={!track && !mapPending}>
-		<div class="left">
-			<dl>
-				{#if a.distance_m}
-					<div>
-						<dt>Distance</dt>
-						<dd><Num value={formatDistance(a.distance_m)} /></dd>
-					</div>
-				{/if}
-				{#if a.moving_time_s}
-					<div>
-						<dt>Moving time</dt>
-						<dd><Num value={formatDuration(a.moving_time_s)} /></dd>
-					</div>
-				{/if}
-				{#if a.elapsed_time_s}
-					<div>
-						<dt>Elapsed time</dt>
-						<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>
-					</div>
-				{/if}
-				{#if a.distance_m && a.moving_time_s}
-					{@const mps = a.distance_m / a.moving_time_s}
-					{#if family === 'run'}
-						<div>
-							<dt>Pace</dt>
-							<dd><Num value={formatPace(mps)} /></dd>
-						</div>
-					{:else}
-						<div>
-							<dt>Speed</dt>
-							<dd><Num value={formatSpeed(mps)} /></dd>
-						</div>
-					{/if}
-				{/if}
-				{#if a.elevation_gain_m}
-					<div>
-						<dt>Elevation gain</dt>
-						<dd><Num value={formatElevation(a.elevation_gain_m)} /></dd>
-					</div>
-				{/if}
-				{#if a.avg_hr}
-					<div>
-						<dt>Avg heart rate</dt>
-						<dd><Num value={`${Math.round(a.avg_hr)} bpm`} /></dd>
-					</div>
-				{/if}
-				{#if a.max_hr}
-					<div>
-						<dt>Max heart rate</dt>
-						<dd><Num value={`${Math.round(a.max_hr)} bpm`} /></dd>
-					</div>
-				{/if}
-				{#if a.avg_power_w}
-					<div>
-						<dt>Avg power</dt>
-						<dd><Num value={`${Math.round(a.avg_power_w)} W`} /></dd>
-					</div>
-				{/if}
-				{#if a.load_method !== 'none'}
-					<div>
-						<dt>Load</dt>
-						<dd><Num value={loadText(a.load, a.load_method)} /></dd>
-					</div>
-				{/if}
-			</dl>
-
-			{#if overridden}
-				<p class="muted">
-					Set manually ({a.external_type} maps to {sportName(a.mapped_sport_key)})
-					{#if editing}
-						<Button
-							variant="ghost"
-							onclick={() => (pick = { kind: 'sport', key: a!.mapped_sport_key })}
-						>
-							Reset to {sportName(a.mapped_sport_key)}
-						</Button>
-					{/if}
-				</p>
-			{/if}
-
-			{#if editing}
-				<form onsubmit={(e) => (e.preventDefault(), void save())}>
-					<label class="field">
-						Name
-						<input bind:value={name} maxlength="200" />
-					</label>
-					<SportPicker {sports} bind:value={pick} />
-					<fieldset>
-						<legend>RPE</legend>
-						<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
-					</fieldset>
-					<fieldset>
-						<legend>Feel</legend>
-						<Segmented label="Feel" options={FEEL_OPTIONS} bind:value={feel} clearable>
-							{#snippet content(o: { value: number })}<FeelFace value={o.value} />{/snippet}
-						</Segmented>
-					</fieldset>
-					<label class="comment">
-						Comment
-						<textarea bind:value={comment} maxlength="2000" rows="3"></textarea>
-					</label>
-					<div class="actions">
-						<Button type="submit" variant="primary" disabled={saveState === 'saving'}>Save</Button>
-						<Button onclick={() => edit(false)}>Cancel</Button>
-						{#if confirming}
-							<span>Delete activity?</span>
-							<Button variant="danger" onclick={() => void remove()}>Confirm</Button>
-							<Button onclick={() => (confirming = false)}>Keep</Button>
-						{:else}
-							<Button variant="danger" onclick={() => (confirming = true)}>Delete</Button>
+			<div class="cols" class:nomap={!track && !mapPending}>
+				<div class="left">
+					<dl>
+						{#if a.distance_m}
+							<div>
+								<dt>Distance</dt>
+								<dd><Num value={formatDistance(a.distance_m)} /></dd>
+							</div>
 						{/if}
-					</div>
-				</form>
-			{:else}
-				<div class="feedback">
-					<span class="muted">RPE</span>
-					{#if a.feedback.rpe}
-						<span class="num">
-							<span class="effort" style:--effort={effort(a.feedback.rpe)}>
-								{a.feedback.rpe}
-							</span>/10
-						</span>
-					{:else}-{/if}
-					<span class="feel">
-						{#if a.feedback.feel}
-							<FeelFace value={a.feedback.feel} size={24} />
-							{FEEL[a.feedback.feel - 1]}
-						{:else}<span class="muted">No feel</span>{/if}
-					</span>
+						{#if a.moving_time_s}
+							<div>
+								<dt>Moving time</dt>
+								<dd><Num value={formatDuration(a.moving_time_s)} /></dd>
+							</div>
+						{/if}
+						{#if a.elapsed_time_s}
+							<div>
+								<dt>Elapsed time</dt>
+								<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>
+							</div>
+						{/if}
+						{#if a.distance_m && a.moving_time_s}
+							{@const mps = a.distance_m / a.moving_time_s}
+							{#if family === 'run'}
+								<div>
+									<dt>Pace</dt>
+									<dd><Num value={formatPace(mps)} /></dd>
+								</div>
+							{:else}
+								<div>
+									<dt>Speed</dt>
+									<dd><Num value={formatSpeed(mps)} /></dd>
+								</div>
+							{/if}
+						{/if}
+						{#if a.elevation_gain_m}
+							<div>
+								<dt>Elevation gain</dt>
+								<dd><Num value={formatElevation(a.elevation_gain_m)} /></dd>
+							</div>
+						{/if}
+						{#if a.avg_hr}
+							<div>
+								<dt>Avg heart rate</dt>
+								<dd><Num value={`${Math.round(a.avg_hr)} bpm`} /></dd>
+							</div>
+						{/if}
+						{#if a.max_hr}
+							<div>
+								<dt>Max heart rate</dt>
+								<dd><Num value={`${Math.round(a.max_hr)} bpm`} /></dd>
+							</div>
+						{/if}
+						{#if a.avg_power_w}
+							<div>
+								<dt>Avg power</dt>
+								<dd><Num value={`${Math.round(a.avg_power_w)} W`} /></dd>
+							</div>
+						{/if}
+						{#if a.load_method !== 'none'}
+							<div>
+								<dt>Load</dt>
+								<dd><Num value={loadText(a.load, a.load_method)} /></dd>
+							</div>
+						{/if}
+					</dl>
+
+					{#if overridden}
+						<p class="muted">
+							Set manually ({a.external_type} maps to {sportName(a.mapped_sport_key)})
+							{#if editing}
+								<Button
+									variant="ghost"
+									onclick={() => (pick = { kind: 'sport', key: a!.mapped_sport_key })}
+								>
+									Reset to {sportName(a.mapped_sport_key)}
+								</Button>
+							{/if}
+						</p>
+					{/if}
+
+					{#if editing}
+						<form onsubmit={(e) => (e.preventDefault(), void save())}>
+							<label class="field">
+								Name
+								<input bind:value={name} maxlength="200" />
+							</label>
+							<SportPicker {sports} bind:value={pick} />
+							<fieldset>
+								<legend>RPE</legend>
+								<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
+							</fieldset>
+							<fieldset>
+								<legend>Feel</legend>
+								<Segmented label="Feel" options={FEEL_OPTIONS} bind:value={feel} clearable>
+									{#snippet content(o: { value: number })}<FeelFace value={o.value} />{/snippet}
+								</Segmented>
+							</fieldset>
+							<label class="comment">
+								Comment
+								<textarea bind:value={comment} maxlength="2000" rows="3"></textarea>
+							</label>
+							<div class="actions">
+								<Button type="submit" variant="primary" disabled={saveState === 'saving'}>
+									Save
+								</Button>
+								<Button onclick={() => edit(false)}>Cancel</Button>
+								{#if confirming}
+									<span>Delete activity?</span>
+									<Button variant="danger" onclick={() => void remove()}>Confirm</Button>
+									<Button onclick={() => (confirming = false)}>Keep</Button>
+								{:else}
+									<Button variant="danger" onclick={() => (confirming = true)}>Delete</Button>
+								{/if}
+							</div>
+						</form>
+					{:else}
+						<div class="feedback">
+							<span class="muted">RPE</span>
+							{#if a.feedback.rpe}
+								<span class="num">
+									<span class="effort" style:--effort={effort(a.feedback.rpe)}>
+										{a.feedback.rpe}
+									</span>/10
+								</span>
+							{:else}-{/if}
+							<span class="feel">
+								{#if a.feedback.feel}
+									<FeelFace value={a.feedback.feel} size={24} />
+									{FEEL[a.feedback.feel - 1]}
+								{:else}<span class="muted">No feel</span>{/if}
+							</span>
+						</div>
+						{#if a.feedback.comment}
+							<p class="label muted">Comment</p>
+							<p class="note">{a.feedback.comment}</p>
+						{/if}
+					{/if}
+					{#if saveState === 'saved'}<Message kind="success">Saved</Message>{/if}
+					{#if deleteFailed}<Message kind="error">Could not delete</Message>{/if}
+					{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
 				</div>
-				{#if a.feedback.comment}
-					<p class="label muted">Comment</p>
-					<p class="note">{a.feedback.comment}</p>
+
+				{#if track && MapView}
+					<div class="right">
+						<MapView
+							coords={drawn}
+							bounds={track.bounds}
+							{marker}
+							{family}
+							onready={() => (mapReady = true)}
+						/>
+					</div>
+				{:else if (mapPending || track) && !mapFailed}
+					<div class="right" aria-busy="true"><Skeleton h="var(--map-h)" /></div>
 				{/if}
-			{/if}
-			{#if saveState === 'saved'}<Message kind="success">Saved</Message>{/if}
-			{#if deleteFailed}<Message kind="error">Could not delete</Message>{/if}
-			{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
-		</div>
+			</div>
 
-		{#if track && MapView}
-			<div class="right"><MapView coords={drawn} bounds={track.bounds} {marker} {family} /></div>
-		{:else if (mapPending || track) && !mapFailed}
-			<div class="right" aria-busy="true"><Skeleton h="var(--map-h)" /></div>
-		{/if}
-	</div>
-
-	{#if !a.has_streams}
-		<p class="muted">
-			{a.detail_status === 'none'
-				? 'No recording for this activity.'
-				: 'The recording is not downloaded yet.'}
-		</p>
-	{:else if streams && Charts}
-		<Charts
-			{streams}
-			{family}
-			marks={lapStarts}
-			hover={lapHover}
-			bind:mode
-			oncursor={(i) => (cursor = i)}
-		/>
-	{:else if !failed}
-		<div aria-busy="true"><Skeleton h="220px" /></div>
-	{/if}
-
-	<div class="analysis">
-		<div class="zones">
-			{#each zoneKinds as k (k)}<ZoneBars kind={k} zones={a.zones[k] ?? []} />{/each}
-		</div>
-		<LapsTable
-			segments={a.segments}
-			match={a.plan_match}
-			plan={a.plan}
-			{family}
-			bind:starts={lapStarts}
-			bind:hover={lapHover}
-			onretype={(s: SegmentSource, i: number, t: SegmentType | null) => void retype(s, i, t)}
-		/>
-		{#if retypeFailed}<Message kind="error">Could not save the segment type</Message>{/if}
-	</div>
-
-	{#if MetricChart && metrics.length}
-		<div class="metrics">
-			{#each metrics as s (s.key)}
-				<MetricChart
-					x={metricX}
-					series={s}
-					average={averageOf(s, a.avg_gap_speed)}
-					index={cursor}
+			{#if !a.has_streams}
+				<p class="muted">
+					{a.detail_status === 'none'
+						? 'No recording for this activity.'
+						: 'The recording is not downloaded yet.'}
+				</p>
+			{:else if streams && Charts}
+				<Charts
+					{streams}
+					{family}
+					marks={lapStarts}
+					hover={lapHover}
+					bind:mode
 					oncursor={(i) => (cursor = i)}
 				/>
-			{/each}
+			{:else if !failed}
+				<div aria-busy="true"><Skeleton h="220px" /></div>
+			{/if}
+
+			<div class="analysis">
+				<div class="zones">
+					{#each zoneKinds as k (k)}<ZoneBars kind={k} zones={a.zones[k] ?? []} />{/each}
+				</div>
+				<LapsTable
+					segments={a.segments}
+					match={a.plan_match}
+					plan={a.plan}
+					{family}
+					bind:starts={lapStarts}
+					bind:hover={lapHover}
+					onretype={(s: SegmentSource, i: number, t: SegmentType | null) => void retype(s, i, t)}
+				/>
+				{#if retypeFailed}<Message kind="error">Could not save the segment type</Message>{/if}
+			</div>
+
+			{#if MetricChart && metrics.length}
+				<div class="metrics">
+					{#each metrics as s (s.key)}
+						<MetricChart
+							x={metricX}
+							series={s}
+							average={averageOf(s, a.avg_gap_speed)}
+							index={cursor}
+							oncursor={(i) => (cursor = i)}
+						/>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	{/if}
-{/if}
+</div>
 
 <style>
+	/* under the skeleton until the map is ready: laid out at full size, but not seen */
+	.stage {
+		position: relative;
+	}
+	.hold {
+		position: absolute;
+		inset: 0 0 auto;
+		visibility: hidden;
+	}
 	header {
 		display: flex;
 		gap: var(--space-2);
