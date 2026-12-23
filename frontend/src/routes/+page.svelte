@@ -202,7 +202,7 @@
 				{/each}
 			{:else if !ready}
 				{#each [0, 1, 2] as i (i)}
-					<Card tag="div" compact aria-busy={!ready}>
+					<Card tag="div" compact aria-busy="true">
 						<dt><Skeleton w="4rem" h="0.9rem" /></dt>
 						<dd><Skeleton w="5rem" h="2.25rem" /></dd>
 					</Card>
@@ -237,11 +237,11 @@
 					</span>
 				</div>
 				{#if weekFailed}<Message kind="error">Could not load this week</Message>{/if}
-				{#if !week}
-					<div class="skeletons" aria-busy={!weekFailed}>
+				{#if !week && !weekFailed}
+					<div class="skeletons" aria-busy="true">
 						{#each [0, 1, 2] as i (i)}<Skeleton h="1.25rem" />{/each}
 					</div>
-				{:else}
+				{:else if week}
 					<div class="row totals">
 						<span>Total</span>
 						<Totals

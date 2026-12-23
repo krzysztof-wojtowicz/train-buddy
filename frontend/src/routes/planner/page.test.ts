@@ -918,6 +918,10 @@ test('planner loading shows day tiles for the active week and compact rows', asy
 test('earlier weeks keep the loaded weeks and add placeholders above them', async () => {
 	// spec: app-shell / Skeleton placeholders / Planner loading (Load earlier weeks keeps the weeks)
 	await render();
+	const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+	vi.spyOn(document.documentElement, 'scrollHeight', 'get')
+		.mockReturnValueOnce(1000) // read before the placeholders are inserted
+		.mockReturnValue(1400);
 	let release!: () => void;
 	fetchMock.mockImplementationOnce(
 		(u: string) =>
@@ -931,4 +935,5 @@ test('earlier weeks keep the loaded weeks and add placeholders above them', asyn
 	await settle();
 	expect(document.querySelector('.skeleton')).toBeNull();
 	expect(rows()).toHaveLength(10);
+	expect(scroll).toHaveBeenCalledWith(0, 400); // measured before the placeholders
 });

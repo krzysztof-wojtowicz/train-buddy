@@ -142,13 +142,13 @@
 	async function more(earlier: boolean) {
 		if (loading || !weeks.length) return;
 		loading = true;
+		const h = document.documentElement.scrollHeight; // before the placeholders push the list down
 		pendingMore = earlier ? 'earlier' : 'later';
 		try {
 			const from = earlier
 				? addDays(weeks[0].week_start, -7 * MORE)
 				: addDays(weeks.at(-1)!.week_start, 7);
 			const got = await listPlanWeeks(from, MORE, today);
-			const h = document.documentElement.scrollHeight;
 			pendingMore = null; // swapped for the rows in the same update, so the scroll fix below holds
 			weeks = earlier ? [...got, ...weeks] : [...weeks, ...got];
 			if (earlier) {

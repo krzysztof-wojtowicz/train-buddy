@@ -631,3 +631,13 @@ test('recovery arrives in place of its placeholder, the others keep theirs', asy
 	expect(skeletons(document.querySelector('.tiles')!)).toBeGreaterThan(0);
 	expect(skeletons(document.querySelector('.dash-week')!)).toBeGreaterThan(0);
 });
+
+test('a failed first week shows the error and no placeholder lines', async () => {
+	// spec: app-shell / Content replaces its placeholder / Load fails (week card)
+	routes['/api/load/weeks'] = () => {
+		throw new Error('boom');
+	};
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Could not load this week'));
+	expect(document.querySelector('.dash-week .skeleton')).toBeNull();
+});
