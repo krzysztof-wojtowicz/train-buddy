@@ -74,7 +74,7 @@ An activity with a plan match score SHALL show "Plan match n%" ("~n%" when appro
 - **THEN** no plan match is shown
 
 ### Requirement: Lap boundaries on the combined chart
-The combined stream chart SHALL draw a thin vertical line at the start of each segment of the source chosen in the laps card except the first, on the time and on the distance axis alike.
+The combined stream chart SHALL draw a thin vertical line at the start of each segment of the source chosen in the laps card except the first, on the time and on the distance axis alike. Hovering a row of the laps card SHALL also shade that segment's span on the chart, on either axis, until the pointer leaves the row.
 
 #### Scenario: Lines at laps
 - **WHEN** a run with five laps is shown with Device chosen
@@ -87,6 +87,10 @@ The combined stream chart SHALL draw a thin vertical line at the start of each s
 #### Scenario: One segment, no line
 - **WHEN** an easy run has one detected segment and no laps
 - **THEN** the chart shows no lap lines
+
+#### Scenario: Hovered lap shaded on the chart
+- **WHEN** the user hovers the third lap of a run with five laps
+- **THEN** the combined chart shades the span from the third lap's start to the fourth lap's start, and the shade goes away when the pointer leaves the row
 
 ## REMOVED Requirements
 

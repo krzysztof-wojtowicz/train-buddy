@@ -28,6 +28,7 @@
 - [x] 5.1 `api.ts`: segment and plan match types, `setSegmentType()`; the laps card from `LapsTable.svelte`: always shown, `Segmented` Device/Detected only with both sources, `WorkoutProfile` of the shown source, type and zone columns, plan match in the heading (design D10). Write tests first: Laps shown, Single lap still shown, No laps shows detected, Switch to detected, Lap row highlight, Zones and laps apart, Match shown, No match. Verify with the frontend gates
 - [x] 5.2 Type chips opening `OptionPicker` with the six types and Auto, saving through `setSegmentType()` and redrawing the profile; corrected chips marked (design D10). Write tests first: Chips of an interval run, Correct a type, Back to auto. Verify with the frontend gates
 - [x] 5.3 `ActivityChart` `marks` prop: vertical lines at segment starts on the time and distance axes, fed by the laps card's chosen source (design D10). Write tests first: Lines at laps, Lines follow the toggle, One segment, no line. Verify with the frontend gates
+- [x] 5.4 Hovering a laps card row shades that segment's span on `ActivityChart` (time and distance axis), cleared on leave; the card passes the hovered span next to `starts`. Write tests first: Hovered lap shaded on the chart. Verify with the frontend gates
 
 ## 6. Profiles on tiles (spec: planner / Activity tiles in the week, Plan match on the week tile; activity-log / Activity tiles; dashboard / Last activity card)
 
@@ -41,4 +42,4 @@
 
 ## 8. Integration check
 
-- [ ] 8.1 Run the app on a copy of the real database: the upgrade fills segments in the background; check an easy run (one steady segment), an interval session with laps (types right, Device/Detected toggle, lap lines), today's Zwift workout (plan match next to the tick), a strength session (one other segment) and the Dashboard calendar link. Record what the detection got wrong as `DETECT_VERSION` tuning notes in design.md. `manual`: reported in the task's verify step. Verify by running all quality gates once more
+- [x] 8.1 Run the app on a copy of the real database: the upgrade fills segments in the background; check an easy run (one steady segment), an interval session with laps (types right, Device/Detected toggle, lap lines), today's Zwift workout (plan match next to the tick), a strength session (one other segment) and the Dashboard calendar link. Record what the detection got wrong as `DETECT_VERSION` tuning notes in design.md. `manual`: reported in the task's verify step. Verify by running all quality gates once more

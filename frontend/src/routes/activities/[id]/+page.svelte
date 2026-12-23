@@ -72,6 +72,7 @@
 	let pick = $state<{ kind: 'sport' | 'family'; key: string } | null>(null);
 	let cursor = $state<number | null>(null);
 	let lapStarts = $state<number[]>([]);
+	let lapHover = $state<[number, number | null] | null>(null);
 	let retypeFailed = $state(false);
 	// Loaded on demand so maplibre-gl and uplot stay out of the list bundle (design D6).
 	let MapView =
@@ -86,6 +87,7 @@
 				family: string;
 				mode?: string | null;
 				marks: number[];
+				hover?: [number, number | null] | null;
 				oncursor: (i: number | null) => void;
 			},
 			Record<string, never>,
@@ -394,7 +396,14 @@
 				: 'The recording is not downloaded yet.'}
 		</p>
 	{:else if streams && Charts}
-		<Charts {streams} {family} marks={lapStarts} bind:mode oncursor={(i) => (cursor = i)} />
+		<Charts
+			{streams}
+			{family}
+			marks={lapStarts}
+			hover={lapHover}
+			bind:mode
+			oncursor={(i) => (cursor = i)}
+		/>
 	{/if}
 
 	<div class="analysis">
@@ -406,6 +415,7 @@
 			match={a.plan_match}
 			{family}
 			bind:starts={lapStarts}
+			bind:hover={lapHover}
 			onretype={(s: SegmentSource, i: number, t: SegmentType | null) => void retype(s, i, t)}
 		/>
 		{#if retypeFailed}<Message kind="error">Could not save the segment type</Message>{/if}

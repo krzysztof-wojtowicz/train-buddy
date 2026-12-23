@@ -660,6 +660,22 @@ test('lap rows highlight on hover through the row style', () => {
 	expect(css).toMatch(/tbody tr:hover\s*{\s*background: var\(--surface-2\)/);
 });
 
+test('hovering a lap row shades that lap on the chart', async () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	withStreams(
+		{ time: [0, 1], heartrate: [140, 141] },
+		{ segments: { device: segs(5), detected: [] } }
+	);
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(5));
+	const charts = () => document.querySelector<HTMLElement>('[data-testid="charts"]')!;
+	const row = document.querySelectorAll('tbody tr')[2];
+	row.dispatchEvent(new MouseEvent('mouseenter'));
+	await vi.waitFor(() => expect(charts().dataset.hover).toBe('600,900'));
+	row.dispatchEvent(new MouseEvent('mouseleave'));
+	await vi.waitFor(() => expect(charts().dataset.hover).toBe(''));
+});
+
 test('match shown in the laps heading, absent without a match', async () => {
 	// spec: activity-analysis / Plan match on the detail screen / Match shown, No match
 	routes['GET /api/activities/a1'] = () =>

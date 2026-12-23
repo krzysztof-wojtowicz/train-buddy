@@ -12,12 +12,14 @@
 		match,
 		family,
 		starts = $bindable([]),
+		hover = $bindable(null),
 		onretype
 	}: {
 		segments: ActivityDetail['segments'];
 		match: ActivityDetail['plan_match'];
 		family: string;
 		starts?: number[]; // start offsets (s) of the shown source except the first, for the chart
+		hover?: [number, number | null] | null; // span (s) of the hovered row, for the chart
 		onretype: (source: SegmentSource, idx: number, type: SegmentType | null) => void;
 	} = $props();
 
@@ -82,8 +84,11 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each laps as l (l.idx)}
-					<tr>
+				{#each laps as l, i (l.idx)}
+					<tr
+						onmouseenter={() => (hover = [l.start_offset_s, laps[i + 1]?.start_offset_s ?? null])}
+						onmouseleave={() => (hover = null)}
+					>
 						<td><Num value={String(l.idx + 1)} /></td>
 						<td class="type">
 							<OptionPicker

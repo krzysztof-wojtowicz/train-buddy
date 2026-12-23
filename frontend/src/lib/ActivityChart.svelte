@@ -21,18 +21,23 @@
 		family,
 		mode = $bindable('time'),
 		marks = [],
+		hover = null,
 		oncursor
 	}: {
 		streams: Streams;
 		family: string;
 		mode?: string | null;
 		marks?: number[]; // segment start offsets in s, drawn as vertical lines
+		hover?: [number, number | null] | null; // hovered lap span in s (end null: to the last sample), shaded
 		oncursor: (index: number | null) => void;
 	} = $props();
 
 	let wrap: HTMLDivElement;
 	let shown = $state(['heartrate', 'velocity']);
 	let idx = $state<number | null>(null);
+	// plain variables: the draw hook must not subscribe, hover only redraws (no rebuild)
+	let plot: uPlot | undefined;
+	let shade: typeof hover = null;
 
 	const all = $derived(mainSeries(streams, family));
 	const km = $derived(distanceAxis(streams));
@@ -51,7 +56,7 @@
 		const starts = marks; // read here, not in the draw hook, so a change rebuilds the plot
 		// elevation first, so it sits behind the lines; the axes follow the fixed order of `visible`
 		const drawn = [...visible].sort((a, b) => +(b.key === 'altitude') - +(a.key === 'altitude'));
-		const plot = new uPlot(
+		const p = (plot = new uPlot(
 			{
 				width: wrap.clientWidth,
 				height: HEIGHT,
@@ -100,12 +105,31 @@
 						(u) => {
 							// a start offset maps to the first sample at or after it, on whichever axis is shown
 							const raw = streams.channels.time;
+							const at = (m: number) => (raw ? raw.findIndex((t) => t !== null && t >= m) : m);
+							if (shade) {
+								const a = at(shade[0]);
+								const e = shade[1] === null ? -1 : at(shade[1]);
+								const b = e < 0 ? x.length - 1 : e; // past the last sample: to the end
+								if (a >= 0 && x[a] !== undefined && x[b] !== undefined) {
+									const left = u.valToPos(x[a], 'x', true);
+									u.ctx.save();
+									u.ctx.globalAlpha = 0.2;
+									u.ctx.fillStyle = token('--accent');
+									u.ctx.fillRect(
+										left,
+										u.bbox.top,
+										u.valToPos(x[b], 'x', true) - left,
+										u.bbox.height
+									);
+									u.ctx.restore();
+								}
+							}
 							u.ctx.save();
 							u.ctx.strokeStyle = token('--border');
 							u.ctx.lineWidth = 1;
 							u.ctx.beginPath();
 							for (const m of starts) {
-								const i = raw ? raw.findIndex((t) => t !== null && t >= m) : m;
+								const i = at(m);
 								if (i < 0 || x[i] === undefined) continue;
 								const px = Math.round(u.valToPos(x[i], 'x', true)) + 0.5;
 								u.ctx.moveTo(px, u.bbox.top);
@@ -125,13 +149,17 @@
 			},
 			[x, ...drawn.map((s) => s.values)],
 			wrap
-		);
-		const ro = new ResizeObserver(() => plot.setSize({ width: wrap.clientWidth, height: HEIGHT }));
+		));
+		const ro = new ResizeObserver(() => p.setSize({ width: wrap.clientWidth, height: HEIGHT }));
 		ro.observe(wrap);
 		return () => {
 			ro.disconnect();
-			plot.destroy();
+			p.destroy();
 		};
+	});
+	$effect(() => {
+		shade = hover;
+		plot?.redraw(false);
 	});
 </script>
 

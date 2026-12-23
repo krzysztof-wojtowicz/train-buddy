@@ -18,6 +18,7 @@ type Plot = {
 	data: (number | null)[][];
 };
 const plots = vi.hoisted(() => [] as Plot[]);
+const redraw = vi.hoisted(() => vi.fn());
 vi.mock('uplot', () => ({
 	default: class {
 		static sync = () => ({ key: 'activity' });
@@ -26,6 +27,7 @@ vi.mock('uplot', () => ({
 			plots.push({ opts, data });
 		}
 		setSize() {}
+		redraw = redraw;
 		destroy() {}
 	}
 }));
@@ -71,10 +73,14 @@ const render = (
 	streams: Streams = ride,
 	family = 'ride',
 	oncursor = vi.fn(),
-	marks: number[] = []
+	marks: number[] = [],
+	hover: [number, number | null] | null = null
 ) => {
 	mounted.push(
-		mount(ActivityChart, { target: document.body, props: { streams, family, oncursor, marks } })
+		mount(ActivityChart, {
+			target: document.body,
+			props: { streams, family, oncursor, marks, hover }
+		})
 	);
 	flushSync();
 };
@@ -377,4 +383,62 @@ test('changing the marks redraws the lines', () => {
 	flushSync();
 	expect(plots.length).toBeGreaterThan(before);
 	expect(lines()).toEqual([10.5, 30.5]);
+});
+
+// Runs the draw hook; returns the [left, width] of each shaded rect (valToPos = value * 10).
+const shades = () => {
+	const rects: number[][] = [];
+	const ctx = {
+		save() {},
+		restore() {},
+		beginPath() {},
+		stroke() {},
+		moveTo() {},
+		lineTo() {},
+		fillRect: (l: number, _t: number, w: number) => rects.push([l, w])
+	};
+	const u = { ctx, bbox: { top: 0, height: 100 }, valToPos: (v: number) => v * 10 };
+	plots.at(-1)!.opts.hooks.draw[0](u);
+	return rects;
+};
+
+test('hovered lap shaded from its start to the next lap start', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long, 'ride', vi.fn(), [], [100, 300]);
+	expect(shades()).toEqual([[10, 20]]);
+});
+
+test('hovered lap shaded on the distance axis, last lap to the end', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long, 'ride', vi.fn(), [], [300, null]);
+	click(chip('Distance'));
+	expect(shades()).toEqual([[30, 10]]);
+});
+
+test('no hover, no shade', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long);
+	expect(shades()).toEqual([]);
+});
+
+test('hover span ending past the last sample shades to the end', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long, 'ride', vi.fn(), [], [300, 9999]);
+	expect(shades()).toEqual([[30, 10]]);
+});
+
+test('changing hover redraws the same plot without rebuilding', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	const host: { setHover: (h: [number, number | null] | null) => void } = mount(MarksHost, {
+		target: document.body,
+		props: { streams: long }
+	});
+	mounted.push(host);
+	flushSync();
+	const before = plots.length;
+	redraw.mockClear();
+	host.setHover([100, 300]);
+	flushSync();
+	expect(plots.length).toBe(before);
+	expect(redraw).toHaveBeenCalledTimes(1);
 });
