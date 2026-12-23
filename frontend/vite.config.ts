@@ -36,6 +36,7 @@ export default defineConfig({
 				test: {
 					name: 'client',
 					environment: 'happy-dom',
+					setupFiles: ['src/test-setup.ts'],
 					include: [
 						'src/routes/**/*.test.ts',
 						'src/lib/ui/**/*.test.ts',

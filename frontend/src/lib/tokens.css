@@ -51,6 +51,14 @@
 	--sport-orienteering: #f09ac4;
 	--sport-other: #a0958f;
 
+	--event-race-a: #ff6b6b;
+	--event-race-b: #ff9a9a;
+	--event-race-c: #ffc9c9;
+	--event-trip: #7fcf9c;
+	--event-camp: #f2994a;
+	--event-illness: #9db0c8;
+	--event-other: #8a807b;
+
 	--step-warmup: #5b9bff;
 	--step-cooldown: #7fcf9c;
 	--step-rest: #8a807b;
@@ -73,6 +81,7 @@
 	--font-sans: 'Space Grotesk Variable', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 	--text-sm: 0.875rem;
+	--text-xs: 0.75rem;
 	--text-md: 1rem;
 	--text-lg: 1.25rem;
 	--text-xl: 1.75rem;

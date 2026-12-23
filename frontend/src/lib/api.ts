@@ -427,3 +427,60 @@ export type Recovery = {
 
 export const getRecovery = async (today: string): Promise<Recovery> =>
 	json(await fetch(`/api/wellness/recovery?today=${today}`), 'recovery');
+
+export type EventType = 'race' | 'trip' | 'camp' | 'illness' | 'other';
+export type EventIn = {
+	type: EventType;
+	name: string;
+	start_date: string;
+	end_date: string;
+	priority: 'A' | 'B' | 'C' | null;
+	note: string;
+};
+export type SeasonEvent = EventIn & { id: number };
+export type WeekPlanIn = { focus: string; target_time_s: number | null; note: string };
+export type SeasonWeek = {
+	week_start: string;
+	number: number;
+	plan: WeekPlanIn | null;
+	planned_load: number;
+	done: { moving_time_s: number; distance_m: number | null; load: number } | null;
+	ctl: number | null;
+};
+export type Season = { year: number; weeks: SeasonWeek[]; events: SeasonEvent[] };
+export type SeasonSummary = {
+	next_race: SeasonEvent | null;
+	next_a_race: SeasonEvent | null;
+	fitness: { ctl: number; tsb: number; ctl_change: number; tsb_change: number };
+	week: { planned_load: number; done_load: number };
+	completion_pct: number | null;
+	upcoming: SeasonEvent[];
+};
+
+export const getSeason = async (year: number, today: string): Promise<Season> =>
+	json(await fetch(`/api/season/${year}?today=${today}`), 'season');
+
+export const getSeasonSummary = async (today: string): Promise<SeasonSummary> =>
+	json(await fetch(`/api/season/summary?today=${today}`), 'season summary');
+
+export const listSeasonEvents = async (from: string, to: string): Promise<SeasonEvent[]> =>
+	json(await fetch(`/api/season/events?from=${from}&to=${to}`), 'events');
+
+export const createEvent = async (body: EventIn): Promise<SeasonEvent> =>
+	jsonDetail(await send('POST', '/api/season/events', body), 'create event');
+
+export const updateEvent = async (id: number, body: EventIn): Promise<SeasonEvent> =>
+	jsonDetail(await send('PUT', `/api/season/events/${id}`, body), 'update event');
+
+export async function deleteEvent(id: number): Promise<void> {
+	const r = await send('DELETE', `/api/season/events/${id}`);
+	if (!r.ok) throw new Error(`delete event ${r.status}`);
+}
+
+export async function saveWeekPlan(monday: string, body: WeekPlanIn): Promise<void> {
+	const r = await send('PUT', `/api/season/weeks/${monday}`, body);
+	if (!r.ok) {
+		const d = ((await r.json().catch(() => ({}))) as { detail?: unknown }).detail;
+		throw new Error(errorText(d) ?? `save week ${r.status}`);
+	}
+}
