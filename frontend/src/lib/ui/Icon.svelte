@@ -2,6 +2,7 @@
 	const paths = {
 		dashboard: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
 		activities: 'M3 12h4l3-8 4 16 3-8h4',
+		stats: 'M4 20h16M7 20v-6M12 20V6M17 20v-9',
 		planner: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
 		check: 'M5 12.5l4.5 4.5L19 7',
 		edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',

@@ -13,8 +13,8 @@
 
 ## 3. Screen frame and navigation (spec: app-shell / Top-level navigation; stats / Stats screen range, Stats loading and empty states)
 
-- [ ] 3.1 `lib/api.ts` clients and types, a `stats` icon, and the nav link after Activities. Write tests first: Destination order (with Stats), Navigate to Stats. Verify with the frontend gates
-- [ ] 3.2 `routes/stats/+page.svelte` header with presets and `DateRangePicker`, parallel loads, card frames with skeletons and the empty state (design D4, D6). Write tests first: Default range (request dates on 2026-12-23), Pick one year, Custom range, Loading, Empty range. Verify with the frontend gates
+- [x] 3.1 `lib/api.ts` clients and types, a `stats` icon, and the nav link after Activities. Write tests first: Destination order (with Stats), Navigate to Stats. Verify with the frontend gates
+- [x] 3.2 `routes/stats/+page.svelte` header with presets and `DateRangePicker`, parallel loads, card frames with skeletons and the empty state (design D4, D6). Write tests first: Default range (request dates on 2026-12-23), Pick one year, Custom range, Loading, Empty range. Verify with the frontend gates
 
 ## 4. Sections (spec: stats / Threshold cards, Sport split, Weekly volume chart)
 
