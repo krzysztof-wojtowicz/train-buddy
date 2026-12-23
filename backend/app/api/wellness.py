@@ -1,6 +1,8 @@
+import json
 from datetime import date, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
 
@@ -11,6 +13,7 @@ from app.domain.training import WellnessDay
 router = APIRouter()
 
 WINDOW_DAYS = 60
+MAX_DAYS = 366
 
 
 class SleepOut(BaseModel):
@@ -50,3 +53,42 @@ def recovery(session: SessionDep, today: date) -> RecoveryOut:
         rhr_mean_60d=rhr_mean,
         sleep=SleepOut(date=s[0], seconds=s[1], score=s[2]) if s else None,
     )
+
+
+class WellnessPoint(BaseModel):
+    date: date
+    hrv: float | None
+    resting_hr: float | None
+    sleep_s: int | None
+    sleep_score: float | None
+    sleep_quality: int | None
+    steps: int | None
+    floors: int | None
+
+
+@router.get("/wellness/series", response_model=list[WellnessPoint])
+def series(
+    session: SessionDep,
+    start: Annotated[date, Query(alias="from")],
+    end: Annotated[date, Query(alias="to")],
+) -> list[WellnessPoint]:
+    if end < start or (end - start).days >= MAX_DAYS:
+        raise HTTPException(status_code=422, detail=f"Range must be 1 to {MAX_DAYS} days")
+    out = []
+    for w in session.scalars(
+        select(WellnessDay).where(WellnessDay.date.between(start, end)).order_by(WellnessDay.date)
+    ):
+        raw = json.loads(w.raw_json)
+        out.append(
+            WellnessPoint(
+                date=w.date,
+                hrv=w.hrv,
+                resting_hr=w.resting_hr,
+                sleep_s=w.sleep_s,
+                sleep_score=w.sleep_score,
+                sleep_quality=raw.get("sleepQuality"),
+                steps=raw.get("steps"),
+                floors=raw.get("floorsClimbed"),
+            )
+        )
+    return out

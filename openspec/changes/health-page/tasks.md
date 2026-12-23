@@ -2,7 +2,7 @@
 
 ## 1. Backend (spec: health / Wellness series API)
 
-- [ ] 1.1 `GET /wellness/series` in `api/wellness.py` with the raw fields (design D1). Write API tests first: Day with all values, Value not reported, Range too long (and `to` before `from`). Verify with the backend gates
+- [x] 1.1 `GET /wellness/series` in `api/wellness.py` with the raw fields (design D1). Write API tests first: Day with all values, Value not reported, Range too long (and `to` before `from`). Verify with the backend gates
 
 ## 2. Shared pieces (spec: app-shell / Top-level navigation; dashboard / Recovery card opens Health; health / Metric chart)
 

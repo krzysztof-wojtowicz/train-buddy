@@ -83,3 +83,56 @@ def test_window_and_sleep_edges(client: TestClient) -> None:
     )
     assert get(client)["sleep"]["seconds"] == 100
     assert window_stats([40.0, 60.0] * 7)[1:] == (50, 10)
+
+
+def series(client: TestClient, start: str, end: str) -> Any:
+    return client.get("/api/wellness/series", params={"from": start, "to": end})
+
+
+def test_series_day_with_all_values(client: TestClient) -> None:
+    """spec: health / Wellness series API / Day with all values"""
+    seed(
+        client,
+        {
+            0: {
+                "hrv": 54,
+                "restingHR": 48,
+                "sleepSecs": 25800,
+                "sleepScore": 82,
+                "sleepQuality": 2,
+                "steps": 9812,
+                "floorsClimbed": 12,
+            }
+        },
+    )
+    r = series(client, "2026-12-01", "2026-12-20")
+    assert r.status_code == 200
+    assert r.json() == [
+        {
+            "date": "2026-12-20",
+            "hrv": 54,
+            "resting_hr": 48,
+            "sleep_s": 25800,
+            "sleep_score": 82,
+            "sleep_quality": 2,
+            "steps": 9812,
+            "floors": 12,
+        }
+    ]
+
+
+def test_series_value_not_reported(client: TestClient) -> None:
+    """spec: health / Wellness series API / Value not reported"""
+    seed(client, {1: {"steps": 100}, 0: {"hrv": 50, "steps": 200}})
+    rows = series(client, "2026-12-01", "2026-12-20").json()
+    assert [r["date"] for r in rows] == ["2026-12-19", "2026-12-20"]
+    assert rows[0]["floors"] is None and rows[0]["sleep_quality"] is None
+
+
+@pytest.mark.parametrize(
+    ("start", "end"), [("2025-11-01", "2026-12-20"), ("2026-12-20", "2026-12-01")]
+)
+def test_series_range_too_long(client: TestClient, start: str, end: str) -> None:
+    """spec: health / Wellness series API / Range too long"""
+    r = series(client, start, end)
+    assert r.status_code == 422 and r.json()["detail"]
