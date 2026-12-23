@@ -41,7 +41,7 @@ The UI SHALL use a dark theme by default from one shared set of design tokens (c
 - **THEN** its contrast is at least 3:1
 
 ### Requirement: Top-level navigation
-The shell SHALL provide persistent navigation to Dashboard, Activities, Planner and Settings, each with its own URL and an icon next to its label. Unimplemented destinations SHALL show a placeholder. On desktop the "train_buddy" wordmark SHALL be shown above the destinations.
+The shell SHALL provide persistent navigation to Dashboard, Planner and Activities, in this order, each with its own URL and an icon next to its label. Settings SHALL keep its own URL but SHALL NOT be a navigation destination; on Settings no destination is marked active. On desktop the "train_buddy" wordmark SHALL be shown above the destinations.
 
 #### Scenario: Navigate between sections
 - **WHEN** the user selects Activities
@@ -53,11 +53,19 @@ The shell SHALL provide persistent navigation to Dashboard, Activities, Planner 
 
 #### Scenario: Destinations have icons and labels
 - **WHEN** the navigation is rendered
-- **THEN** each destination shows an icon and a label, Settings uses a gear icon, and icons are hidden from assistive technology
+- **THEN** each destination shows an icon and a label, and icons are hidden from assistive technology
 
 #### Scenario: Wordmark on desktop
 - **WHEN** the app is opened on a viewport at least 768 px wide
 - **THEN** the sidebar shows the "train_buddy" wordmark above the destinations
+
+#### Scenario: Destination order
+- **WHEN** the navigation is rendered
+- **THEN** it lists Dashboard, Planner and Activities in this order and no Settings entry
+
+#### Scenario: Settings outside the bar
+- **WHEN** the user opens the Settings URL
+- **THEN** Settings is shown and no destination is marked active
 
 ### Requirement: Responsive layout
 The shell SHALL be usable from 360 px width to desktop, with a bottom bar on mobile and a sidebar on desktop. The navigation SHALL always stay above page content, charts included.
