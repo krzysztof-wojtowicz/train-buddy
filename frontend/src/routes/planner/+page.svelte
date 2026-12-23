@@ -4,16 +4,27 @@
 	import { page } from '$app/state';
 	import {
 		getPlanWeek,
+		getSeason,
+		getSeasonSummary,
 		getSyncStatus,
+		listSeasonEvents,
 		listSports,
 		pushWeek,
 		updateWorkout,
 		type PlanWeek,
 		type PushResult,
+		type EventType,
+		type Season,
+		type SeasonEvent,
+		type SeasonSummary as Summary,
 		type Sport,
 		type WeekWorkout
 	} from '#lib/api.js';
-	import { formatDuration, isoDate, weekStart } from '#lib/locale.js';
+	import { addDays, formatDuration, isoDate, weekStart } from '#lib/locale.js';
+	import { eventsOn, isoYear } from '#lib/season.js';
+	import EventDialog from '#lib/EventDialog.svelte';
+	import SeasonCalendar from '#lib/SeasonCalendar.svelte';
+	import SeasonSummary from '#lib/SeasonSummary.svelte';
 	import { trackPointer } from '#lib/pointer-drag.js';
 	import { flip } from 'svelte/animate';
 	import Button from '#lib/ui/Button.svelte';
@@ -30,6 +41,16 @@
 	const thisWeek = isoDate(weekStart(new Date()));
 
 	let week = $state(thisWeek);
+	let year = $state(isoYear(today));
+	let season = $state<Season>();
+	let summary = $state<Summary>();
+	let weekEvents = $state<SeasonEvent[]>([]);
+	let eventForm = $state<{
+		event: SeasonEvent | null;
+		range: { from: string; to: string };
+		type?: EventType;
+	}>();
+	let weekview = $state<HTMLElement>();
 	let data = $state<PlanWeek>();
 	let sports = $state<Sport[]>([]);
 	let configured = $state(true);
@@ -62,7 +83,65 @@
 	$effect(() => {
 		const w = page.url.searchParams.get('week');
 		week = w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : thisWeek;
+		const y = page.url.searchParams.get('year');
+		year = y && /^\d{4}$/.test(y) ? Number(y) : isoYear(today);
 	});
+
+	async function loadSeason() {
+		const y = year;
+		try {
+			const s = await getSeason(y, today);
+			if (y === year) season = s;
+		} catch {
+			failed = 'Could not load the season';
+		}
+	}
+	async function loadSummary() {
+		try {
+			summary = await getSeasonSummary(today);
+		} catch {
+			failed = 'Could not load the season summary';
+		}
+	}
+	async function loadEvents() {
+		const w = week;
+		try {
+			const e = await listSeasonEvents(w, addDays(w, 6));
+			if (w === week) weekEvents = e;
+		} catch {
+			failed = 'Could not load events';
+		}
+	}
+	$effect(() => {
+		void year;
+		void loadSeason();
+	});
+	$effect(() => {
+		void loadSummary();
+	});
+	$effect(() => {
+		void week;
+		void loadEvents();
+	});
+	const reloadSeason = () => void Promise.all([loadSeason(), loadSummary(), loadEvents()]);
+	function eventSaved() {
+		eventForm = undefined;
+		reloadSeason();
+	}
+	function setYear(y: number) {
+		year = y;
+		void goto(resolve(`/planner?week=${week}&year=${y}`));
+	}
+	function openEvent(what: { from: string; to: string } | SeasonEvent) {
+		eventForm =
+			'id' in what
+				? { event: what, range: { from: what.start_date, to: what.end_date } }
+				: { event: null, range: what };
+	}
+	function pickWeek(monday: string) {
+		go(monday);
+		weekview?.scrollIntoView({ behavior: 'smooth' });
+	}
 
 	async function load() {
 		const w = week;
@@ -94,7 +173,9 @@
 
 	function go(to: string) {
 		week = to;
-		void goto(resolve(`/planner?week=${to}`));
+		void goto(
+			resolve(`/planner?week=${to}${page.url.searchParams.has('year') ? `&year=${year}` : ''}`)
+		);
 	}
 
 	const family = (key: string) => sports.find((s) => s.key === key)?.family ?? 'other';
@@ -138,7 +219,10 @@
 				today,
 				position
 			);
-			if (mine === dropSeq) await load();
+			if (mine === dropSeq) {
+				await load();
+				reloadSeason();
+			}
 		} catch {
 			// A newer drop or another week owns the view now; restoring would clobber it.
 			if (mine === dropSeq && wk0 === week) data = before;
@@ -212,6 +296,7 @@
 		try {
 			pushFailed = (await pushWeek(week)).failed;
 			await load();
+			reloadSeason();
 		} catch (e) {
 			pushError = e instanceof Error ? e.message : 'Push failed';
 		} finally {
@@ -222,6 +307,7 @@
 	function saved() {
 		form = undefined;
 		void load();
+		reloadSeason();
 	}
 
 	const pushText = $derived(
@@ -246,44 +332,6 @@
 	const empty = $derived(data?.days.every((d) => !d.workouts.length && !d.unplanned.length));
 	const sunday = $derived(data?.days[6]);
 </script>
-
-<header class="bar">
-	<h1>Planner</h1>
-	<WeekPicker bind:value={() => week, go} current={thisWeek} count={5} after={8} limit={false} />
-	<span class="push">
-		{#if data}<span class="chip">{pushText}</span>{/if}
-		<Button variant="primary" disabled={!configured || pushing} onclick={push}>Push</Button>
-	</span>
-	{#if data}
-		<div class="summary" aria-label="Week summary">
-			<span>
-				Planned <Num value={formatDuration(data.planned.moving_time_s)} />, load
-				<Num value={String(Math.round(data.planned.load))} />
-			</span>
-			<span>
-				Done <Num value={formatDuration(data.done.moving_time_s)} />, load
-				<Num value={String(Math.round(data.done.load))} />
-			</span>
-			{#if sunday}
-				<span>
-					End of week{sunday.projected ? ' (projected)' : ''}: Fitness
-					<Num value={String(Math.round(sunday.ctl))} />, Fatigue
-					<Num value={String(Math.round(sunday.atl))} />, Form
-					<Num value={String(Math.round(sunday.tsb))} />
-				</span>
-			{/if}
-		</div>
-	{/if}
-</header>
-
-{#if failed}<Message kind="error">{failed}</Message>{/if}
-{#if !configured}
-	<p>Sync is not configured. See <a href={resolve('/settings')}>Settings</a>.</p>
-{/if}
-{#if pushError}<Message kind="error">{pushError}</Message>{/if}
-{#if pushFailed.length}
-	<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
-{/if}
 
 {#snippet tile(w: WeekWorkout, i: number)}
 	<Card tag="article" compact dashed muted={w.status === 'skipped'}>
@@ -312,56 +360,149 @@
 	</Card>
 {/snippet}
 
-{#if data}
-	{#if empty && data.days.some((d) => d.date >= today)}
-		<p>Nothing planned this week. Add a workout to a day.</p>
+<div class="weekview" bind:this={weekview}>
+	<header class="bar">
+		<h1>Planner</h1>
+		<WeekPicker bind:value={() => week, go} current={thisWeek} count={5} after={8} limit={false} />
+		<span class="push">
+			{#if data}<span class="chip">{pushText}</span>{/if}
+			<Button variant="primary" disabled={!configured || pushing} onclick={push}>Push</Button>
+		</span>
+		{#if data}
+			<div class="summary" aria-label="Week summary">
+				<span>
+					Planned <Num value={formatDuration(data.planned.moving_time_s)} />, load
+					<Num value={String(Math.round(data.planned.load))} />
+				</span>
+				<span>
+					Done <Num value={formatDuration(data.done.moving_time_s)} />, load
+					<Num value={String(Math.round(data.done.load))} />
+				</span>
+				{#if sunday}
+					<span>
+						End of week{sunday.projected ? ' (projected)' : ''}: Fitness
+						<Num value={String(Math.round(sunday.ctl))} />, Fatigue
+						<Num value={String(Math.round(sunday.atl))} />, Form
+						<Num value={String(Math.round(sunday.tsb))} />
+					</span>
+				{/if}
+			</div>
+		{/if}
+	</header>
+
+	{#if failed}<Message kind="error">{failed}</Message>{/if}
+	{#if !configured}
+		<p>Sync is not configured. See <a href={resolve('/settings')}>Settings</a>.</p>
+	{/if}
+	{#if pushError}<Message kind="error">{pushError}</Message>{/if}
+	{#if pushFailed.length}
+		<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
 	{/if}
 
-	<div class="grid" bind:this={grid}>
-		{#each data.days as d (d.date)}
-			<section
-				class="day"
-				class:today={d.date === today}
-				aria-label={dayLabel(d.date)}
-				aria-current={d.date === today ? 'date' : undefined}
-				data-date={d.date}
-			>
-				<h2>
-					{dayLabel(d.date)}
-					<span class="tsb" class:projected={d.projected}>
-						Form <Num value={String(Math.round(d.tsb))} />
-					</span>
-				</h2>
-				{#each items(d) as it (it.w?.id ?? 'ph')}
-					<div class="item" data-tile={it.w ? '' : undefined} animate:flip={{ duration: 150 }}>
-						{#if !it.w}
-							<div class="ph" style:height="{drag?.h}px"></div>
-						{:else if it.w.activity}
-							<WeekActivityTile
-								activity={it.w.activity}
-								family={family(it.w.activity.sport_key)}
-								planned={it.w.name}
-							/>
-						{:else}
-							{@render tile(it.w, it.i)}
-						{/if}
-					</div>
-				{/each}
-				{#each d.unplanned as a (a.id)}
-					<WeekActivityTile activity={a} family={family(a.sport_key)} />
-				{/each}
-				{#if d.date >= today}
-					<Button
-						variant="ghost"
-						aria-label="Add workout"
-						onclick={() => (form = { workout: null, date: d.date })}
-					>
-						+ Add
-					</Button>
-				{/if}
-			</section>
-		{/each}
+	{#if data}
+		{#if empty && data.days.some((d) => d.date >= today)}
+			<p>Nothing planned this week. Add a workout to a day.</p>
+		{/if}
+
+		<div class="grid" bind:this={grid}>
+			{#each data.days as d (d.date)}
+				<section
+					class="day"
+					class:today={d.date === today}
+					aria-label={dayLabel(d.date)}
+					aria-current={d.date === today ? 'date' : undefined}
+					data-date={d.date}
+				>
+					<h2>
+						{dayLabel(d.date)}
+						<span class="tsb" class:projected={d.projected}>
+							Form <Num value={String(Math.round(d.tsb))} />
+						</span>
+						{#each eventsOn(weekEvents, d.date) as e (e.id)}
+							<button
+								class="evchip"
+								style:background="var(--event-{e.type === 'race'
+									? `race-${e.priority!.toLowerCase()}`
+									: e.type})"
+								onclick={() => openEvent(e)}
+							>
+								{e.type === 'race' ? `${e.priority} · ` : ''}{e.name}
+							</button>
+						{/each}
+					</h2>
+					{#each items(d) as it (it.w?.id ?? 'ph')}
+						<div class="item" data-tile={it.w ? '' : undefined} animate:flip={{ duration: 150 }}>
+							{#if !it.w}
+								<div class="ph" style:height="{drag?.h}px"></div>
+							{:else if it.w.activity}
+								<WeekActivityTile
+									activity={it.w.activity}
+									family={family(it.w.activity.sport_key)}
+									planned={it.w.name}
+								/>
+							{:else}
+								{@render tile(it.w, it.i)}
+							{/if}
+						</div>
+					{/each}
+					{#each d.unplanned as a (a.id)}
+						<WeekActivityTile activity={a} family={family(a.sport_key)} />
+					{/each}
+					{#if d.date >= today}
+						<Button
+							variant="ghost"
+							aria-label="Add workout"
+							onclick={() => (form = { workout: null, date: d.date })}
+						>
+							+ Add
+						</Button>
+					{/if}
+				</section>
+			{/each}
+		</div>
+	{/if}
+</div>
+
+<section class="season" aria-label="Season">
+	<div class="years">
+		<Button variant="ghost" aria-label="Previous year" onclick={() => setYear(year - 1)}>‹</Button>
+		<h2><Num value={String(year)} /></h2>
+		<Button variant="ghost" aria-label="Next year" onclick={() => setYear(year + 1)}>›</Button>
 	</div>
+	<div class="season-body">
+		{#if summary}
+			<div class="summary-col">
+				<SeasonSummary
+					{summary}
+					{today}
+					onadd={() =>
+						(eventForm = { event: null, range: { from: today, to: today }, type: 'race' })}
+				/>
+			</div>
+		{/if}
+		{#if season}
+			<div class="calendar-col">
+				<SeasonCalendar
+					{year}
+					{today}
+					{season}
+					onpickweek={pickWeek}
+					onchanged={reloadSeason}
+					onevent={openEvent}
+				/>
+			</div>
+		{/if}
+	</div>
+</section>
+
+{#if eventForm}
+	<EventDialog
+		event={eventForm.event}
+		range={eventForm.range}
+		type={eventForm.type}
+		onsaved={eventSaved}
+		oncancel={() => (eventForm = undefined)}
+	/>
 {/if}
 
 {#if drag?.live}
@@ -417,6 +558,36 @@
 		flex-basis: 100%;
 		font-size: var(--text-sm);
 		color: var(--muted);
+	}
+	.season {
+		margin-top: var(--space-4);
+	}
+	.years {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.years h2 {
+		margin: 0;
+	}
+	.season-body {
+		display: grid;
+		gap: var(--space-3);
+		min-width: 0;
+	}
+	.calendar-col {
+		min-width: 0;
+	}
+	.evchip {
+		display: block;
+		margin-top: var(--space-1);
+		padding: 0 var(--space-1);
+		border: 0;
+		border-radius: var(--radius);
+		color: var(--bg);
+		font: inherit;
+		font-size: var(--text-sm);
+		cursor: pointer;
 	}
 	.grid {
 		display: grid;
@@ -499,6 +670,17 @@
 		}
 		.grid {
 			grid-template-columns: repeat(7, minmax(0, 1fr));
+		}
+		.season-body {
+			grid-template-columns: minmax(0, 1fr) 16rem;
+		}
+		.summary-col {
+			grid-column: 2;
+			grid-row: 1;
+		}
+		.summary-col :global(.summary) {
+			position: sticky;
+			top: var(--space-2);
 		}
 	}
 </style>

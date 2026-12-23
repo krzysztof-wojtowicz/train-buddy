@@ -1,6 +1,6 @@
 # train-buddy
 
-Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit). Data comes from intervals.icu: dashboard (training load, wellness, recovery), activity log and analysis (charts, zones, laps, running dynamics, feedback), weekly planner that pushes workouts back to intervals.icu.
+Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit). Data comes from intervals.icu: dashboard (training load, wellness, recovery), activity log and analysis (charts, zones, laps, running dynamics, feedback), weekly planner with a structured step builder and workout templates that pushes workouts back to intervals.icu, and a season calendar (races, trips, camps, week focus and targets) with a next-race summary.
 
 ## Development (macOS, no containers)
 

@@ -81,6 +81,14 @@ test.each(pairs(chartNames))('contrast: %s on %s is >= 3:1', (name, bg) => {
 	expect(contrast(token(name), token(bg))).toBeGreaterThanOrEqual(3);
 });
 
+test.each(['race-a', 'race-b', 'race-c', 'trip', 'camp', 'illness', 'other'])(
+	'contrast: day number on --event-%s is >= 4.5:1',
+	(name) => {
+		// spec: season-plan / Event colors in the calendar (design D3)
+		expect(contrast(token('bg'), token(`event-${name}`))).toBeGreaterThanOrEqual(4.5);
+	}
+);
+
 test('fonts are bundled, not fetched from a third party', () => {
 	// spec: app-shell / Typography / Fonts work offline
 	const layout = readFileSync(new URL('../routes/+layout.svelte', import.meta.url), 'utf8');

@@ -18,6 +18,14 @@ const SPORTS = [
 	{ key: 'ride', name: 'Ride', family: 'ride', has_gps: true, indoor: false },
 	{ key: 'run', name: 'Run', family: 'run', has_gps: true, indoor: false }
 ];
+const SUMMARY = {
+	next_race: null,
+	next_a_race: null,
+	fitness: { ctl: 50, tsb: -5, ctl_change: 0, tsb_change: 0 },
+	week: { planned_load: 0, done_load: 0 },
+	completion_pct: null,
+	upcoming: []
+};
 const act = {
 	id: 'i1',
 	name: 'Morning run',
@@ -84,6 +92,9 @@ const fetchMock = vi.fn((u: string, init?: RequestInit) => {
 	let body: unknown = {};
 	if (u === '/api/sports') body = SPORTS;
 	else if (u === '/api/sync/status') body = sync;
+	else if (u.startsWith('/api/season/events')) body = [];
+	else if (u.startsWith('/api/season/summary')) body = SUMMARY;
+	else if (u.startsWith('/api/season/')) body = { year: 2026, weeks: [], events: [] };
 	else if (u.startsWith('/api/plan/weeks/') && u.includes('/push')) body = pushBody;
 	else if (u.startsWith('/api/plan/weeks/')) body = weeks[u.split('/').pop()!.split('?')[0]];
 	if (body === undefined) throw new Error(`unexpected ${u}`);
@@ -217,6 +228,7 @@ test('add a workout reloads the week', async () => {
 	await render();
 	btn('Add workout').click();
 	await settle();
+	const before = fetchMock.mock.calls.filter((c) => c[0].startsWith('/api/season/summary')).length;
 	const f = document.querySelector('form')!;
 	const name = f.querySelector<HTMLInputElement>('input:not([type])')!;
 	name.value = 'Threshold';
@@ -229,6 +241,10 @@ test('add a workout reloads the week', async () => {
 	f.requestSubmit();
 	await settle();
 	expect(calls('POST')[0][0]).toBe('/api/plan/workouts?today=2026-12-23');
+	// spec: season-plan / Season summary (design D4: reload after a workout save)
+	expect(
+		fetchMock.mock.calls.filter((c) => c[0].startsWith('/api/season/summary')).length
+	).toBeGreaterThan(before);
 	expect(document.querySelector('form')).toBeNull();
 	expect(text()).toContain('Threshold');
 	expect(text()).toMatch(/1 h 0 min 42/);
@@ -322,6 +338,7 @@ test('a drop is placed in the target day before the request resolves', async () 
 	expect(dateOf('2026-12-26').querySelector('.open')).not.toBeNull();
 	expect(dateOf('2026-12-24').querySelector('.open')).toBeNull();
 	release();
+	await settle();
 });
 
 test('a failed move restores the tile and shows the error', async () => {
