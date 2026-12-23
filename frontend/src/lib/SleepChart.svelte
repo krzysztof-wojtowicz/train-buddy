@@ -66,7 +66,8 @@
 					{
 						label: 'Score',
 						scale: 'score',
-						stroke: token('--muted'),
+						stroke: 'transparent',
+						width: 0,
 						paths: uPlot.paths.bars!({
 							size: [0.4, 100],
 							align: 1,

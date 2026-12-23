@@ -141,3 +141,26 @@ test.each([
 	expect(opts.series[1].width).toBe(width);
 	document.documentElement.removeAttribute('style');
 });
+
+test('a band arriving after the first build rebuilds the plot, a new band value does not', async () => {
+	// spec: health / Heart chart cards / HRV band
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			disconnect() {}
+		}
+	);
+	const p = $state<Record<string, unknown>>({ dates: ['2026-01-01'], values: [1], label: 'HRV' });
+	m = mount(WellnessChart, { target: document.body, props: p as never });
+	flushSync();
+	const U = (await import('uplot')).default as unknown as ReturnType<typeof vi.fn>;
+	const before = U.mock.calls.length;
+	p.band = { low: 1, high: 2 };
+	flushSync();
+	expect(U.mock.calls.length).toBe(before + 1);
+	p.band = { low: 2, high: 3 };
+	flushSync();
+	expect(U.mock.calls.length).toBe(before + 1);
+});

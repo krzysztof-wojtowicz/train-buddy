@@ -32,6 +32,9 @@
 	const token = (name: string) =>
 		getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+	// Presence only: a new array or band object zooms, but a band appearing or vanishing rebuilds.
+	const withAverage = $derived(average !== undefined);
+	const withBand = $derived(band !== undefined);
 	let plot: uPlot | undefined;
 	let primed = false;
 	const build = (): uPlot.AlignedData => [
@@ -42,8 +45,6 @@
 
 	// One plot for the chart's lifetime; a range change zooms instead of rebuilding (design D9).
 	$effect(() => {
-		// Only presence matters here: a new array or band object must zoom, not rebuild the plot.
-		const [withAverage, withBand] = untrack(() => [average !== undefined, band !== undefined]);
 		const p = new uPlot(
 			{
 				width: wrap.clientWidth,
