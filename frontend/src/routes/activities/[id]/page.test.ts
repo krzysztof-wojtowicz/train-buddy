@@ -47,6 +47,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
 	zones: {},
 	segments: { device: null, detected: [] },
 	plan_match: null,
+	plan: null,
 	feedback: {
 		rpe: null,
 		rpe_origin: null,
@@ -943,4 +944,151 @@ test('streams placeholders stay while the header and summary already show values
 	s.release(STREAMS);
 	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
 	expect(document.querySelector('.skeleton')).toBeNull();
+});
+
+const pstep = (over: Record<string, unknown> = {}) => ({
+	type: 'interval',
+	duration_s: 300,
+	intensity: 1,
+	target: '250-265w',
+	lap: false,
+	...over
+});
+const PLAN = {
+	workout_name: 'Sweet spot',
+	planned_duration_s: 3900,
+	planned_load: 62,
+	steps: [
+		pstep({ type: 'warmup', target: null }),
+		pstep(),
+		pstep({ type: 'cooldown', target: null })
+	],
+	source: 'device',
+	step_scores: [100, 98, 64]
+};
+const planned = (plan: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => {
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			sport_key: 'indoor_ride',
+			moving_time_s: 3780,
+			load: 60,
+			load_method: 'power',
+			segments: {
+				device: [
+					lap(0, { type: 'warmup', duration_s: 600, avg_power: 150 }),
+					lap(1, { type: 'interval', duration_s: 300, avg_power: 261, avg_hr: 170 }),
+					lap(2, { type: 'cooldown', duration_s: 300, avg_power: 120 })
+				],
+				detected: segs(7)
+			},
+			plan_match: { score: 90, approximate: false, workout_name: 'Sweet spot' },
+			plan: { ...PLAN, ...plan },
+			...over
+		});
+};
+const toggle = () =>
+	[...document.querySelectorAll('.toggle button')].map((b) => b.textContent.trim());
+const rows = () => [...document.querySelectorAll('tbody tr')];
+
+test('Plan is chosen on opening and offered with Device and Detected', async () => {
+	// spec: activity-analysis / Laps card on the detail screen / Plan chosen on opening
+	planned();
+	render();
+	await vi.waitFor(() => expect(toggle()).toEqual(['Plan', 'Device', 'Detected']));
+	expect(byText('.toggle button', 'Plan').getAttribute('aria-pressed')).toBe('true');
+});
+
+test('no Plan option without a comparison', async () => {
+	// spec: activity-analysis / Laps card on the detail screen / No plan option without a comparison
+	routes['GET /api/activities/a1'] = () =>
+		detail({ segments: { device: segs(5), detected: segs(7) } });
+	render();
+	await vi.waitFor(() => expect(toggle()).toEqual(['Device', 'Detected']));
+});
+
+test('the planned profile spans its share of the done profile', async () => {
+	// spec: activity-analysis / Plan view in the laps card / Two profiles on one axis
+	planned(
+		{ steps: [pstep({ duration_s: 3600 })], step_scores: [100] },
+		{ segments: { device: [lap(0, { duration_s: 3960 })], detected: [] } }
+	);
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('.profile')).toHaveLength(2));
+	const [p, d] = [...document.querySelectorAll<HTMLElement>('.profile')];
+	expect(p.style.width).toBe(`${(3600 / 3960) * 100}%`);
+	expect(d.style.width).toBe('100%');
+});
+
+test('the totals line compares planned and done', async () => {
+	// spec: activity-analysis / Plan view in the laps card / Totals line
+	planned();
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Planned 1:05 · 62'));
+	expect(text()).toContain('Done 1:03 · 60');
+});
+
+test('step rows pair the plan with what was done', async () => {
+	// spec: activity-analysis / Plan step table / Step rows
+	planned();
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	const cells = [...rows()[1].querySelectorAll('td')].map((c) =>
+		c.textContent.trim().replaceAll('\u00a0', ' ')
+	);
+	expect(cells).toEqual([
+		'Interval',
+		'5:00',
+		'250-265w',
+		'5:00',
+		'170 bpm',
+		'261 W',
+		'12.6 km/h',
+		'98'
+	]);
+	expect(rows()[1].querySelector('.score')!.className).toContain('good');
+});
+
+test('a step without a target shows a dash', async () => {
+	// spec: activity-analysis / Plan step table / Step without target
+	planned();
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	expect(rows()[2].querySelector('.target')!.textContent.trim()).toBe('-');
+});
+
+test('a weak step is scored in the danger color', async () => {
+	// spec: activity-analysis / Plan step table / Weak step
+	planned();
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	expect(rows()[2].querySelector('.score')!.className).toContain('bad');
+	const css = readFileSync('src/lib/LapsTable.svelte', 'utf8');
+	expect(css).toMatch(/\.bad\s*{\s*color: var\(--danger\)/);
+});
+
+test('hovering a step row shades its segment on the chart', async () => {
+	// spec: activity-analysis / Plan step table / Row highlight with the chart
+	planned({}, { has_streams: true });
+	routes['GET /api/activities/a1/streams'] = () => ({
+		sample_count: 2,
+		channels: { time: [0, 1], heartrate: [140, 141] }
+	});
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	rows()[1].dispatchEvent(new MouseEvent('mouseenter'));
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('[data-testid="charts"]')!.dataset.hover).toBe(
+			'300,600'
+		)
+	);
+});
+
+test('laps that differ from the steps show profiles, totals and a note, no table', async () => {
+	// spec: activity-analysis / Approximate plan view / Laps differ from steps
+	planned({ source: null, step_scores: null });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Laps do not follow the plan steps'));
+	expect(document.querySelectorAll('.profile')).toHaveLength(2);
+	expect(text()).toContain('Planned 1:05 · 62');
+	expect(document.querySelector('table')).toBeNull();
 });

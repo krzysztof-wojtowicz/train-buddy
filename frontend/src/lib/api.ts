@@ -140,6 +140,20 @@ export type SegmentRow = {
 };
 export type SegmentSource = 'device' | 'detected';
 export type PlanMatch = { score: number; approximate: boolean; workout_name: string };
+export type PlanCompare = {
+	workout_name: string;
+	planned_duration_s: number;
+	planned_load: number;
+	steps: {
+		type: SegmentType;
+		duration_s: number;
+		intensity: number | null;
+		target: string | null;
+		lap: boolean;
+	}[];
+	source: SegmentSource | null;
+	step_scores: (number | null)[] | null;
+};
 
 export type ActivityDetail = {
 	id: string;
@@ -164,6 +178,7 @@ export type ActivityDetail = {
 	zones: Partial<Record<'hr' | 'power' | 'pace', Zone[]>>;
 	segments: { device: SegmentRow[] | null; detected: SegmentRow[] };
 	plan_match: PlanMatch | null;
+	plan: PlanCompare | null;
 	feedback: Feedback;
 	load: number;
 	load_method: LoadMethod;
