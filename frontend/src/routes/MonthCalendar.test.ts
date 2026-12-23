@@ -144,7 +144,7 @@ test('spec: dashboard / Month calendar / Back to today', async () => {
 	expect(document.querySelector('.cell.today')!.textContent).toContain('21');
 });
 
-test('spec: dashboard / Calendar day entries / Single entry shows its icon', async () => {
+test('spec: dashboard / Calendar day dots / Single entry shows only its dot', async () => {
 	const act = (id: string, sport_key: string) => ({ id, name: `a${id}`, sport_key });
 	vi.stubGlobal(
 		'fetch',
@@ -152,21 +152,21 @@ test('spec: dashboard / Calendar day entries / Single entry shows its icon', asy
 			const monday = url.match(/weeks\/([\d-]+)/)![1];
 			const days =
 				monday === '2026-12-14'
-					? [
-							{ date: '2026-12-20', workouts: [], unplanned: [act('1', 'gravel_ride')] },
-							{ date: '2026-12-16', workouts: [], unplanned: [act('2', 'Run'), act('3', 'Run')] }
-						]
+					? [{ date: '2026-12-20', workouts: [], unplanned: [act('1', 'gravel_ride')] }]
 					: [];
 			return Promise.resolve({ ok: true, json: () => Promise.resolve(week(monday, days)) });
 		})
 	);
 	mounted.push(mount(MonthCalendar as never, { target: document.body, props: { sports } }));
 	await tick();
-	const cells = [...document.querySelectorAll('.cell')];
-	const icons = (day: string) => cells.find((c) => c.textContent.trim().startsWith(day))!;
-	expect(icons('20').querySelector('[data-sport-icon]')!.getAttribute('data-sport-icon')).toBe(
-		'gravel_ride'
-	);
-	expect(icons('16').querySelector('[data-sport-icon]')).toBeNull();
-	expect(document.querySelectorAll('[data-sport-icon]').length).toBe(1);
+	const cell = [...document.querySelectorAll('.cell')].find((c) =>
+		c.textContent.trim().startsWith('20')
+	)!;
+	expect(cell.querySelectorAll('i').length).toBe(1);
+	expect(document.querySelector('[data-sport-icon]')).toBeNull();
+	expect(cell.getAttribute('href')).toBe('/planner?week=2026-12-14');
+	const empty = [...document.querySelectorAll('.cell')].find((c) =>
+		c.textContent.trim().startsWith('10')
+	)!;
+	expect(empty.getAttribute('href')).toBeNull();
 });

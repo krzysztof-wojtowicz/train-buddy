@@ -36,8 +36,8 @@
 
 ## 7. Dashboard (spec: dashboard / Calendar day dots, Calendar day links, Week totals by sport)
 
-- [ ] 7.1 `MonthCalendar`: no sport icon, every non-empty day links to `/planner?week=<monday>` (design D10). Update the existing calendar tests. Write tests first: Done and planned days, Fulfilled plan shows once, Single entry shows only its dot, Skipped workout, Single activity day, Day with plans, Empty day. Verify with the frontend gates
-- [ ] 7.2 Extract `ui/Totals.svelte` from the `WeekHeader` totals line and use it in the Dashboard week card's totals and group rows with aligned columns (design D10). Write tests first: Set like the Planner header; existing Week totals by sport tests keep passing, as do the week-header tests. Verify with the frontend gates
+- [x] 7.1 `MonthCalendar`: no sport icon, every non-empty day links to `/planner?week=<monday>` (design D10). Update the existing calendar tests. Write tests first: Done and planned days, Fulfilled plan shows once, Single entry shows only its dot, Skipped workout, Single activity day, Day with plans, Empty day. Verify with the frontend gates
+- [x] 7.2 Extract `ui/Totals.svelte` from the `WeekHeader` totals line and use it in the Dashboard week card's totals and group rows with aligned columns (design D10). Write tests first: Set like the Planner header; existing Week totals by sport tests keep passing, as do the week-header tests. Verify with the frontend gates
 
 ## 8. Integration check
 

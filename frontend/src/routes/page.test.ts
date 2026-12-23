@@ -576,3 +576,23 @@ test('spec: dashboard / Last activity card / No track', async () => {
 	expect(document.querySelector('.left a svg[aria-label="Workout profile"]')).not.toBeNull();
 	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
 });
+
+test('totals and group rows share the planner header set', async () => {
+	// spec: dashboard / Week totals by sport / Set like the Planner header
+	routes['/api/load/weeks'] = () => [
+		week('2026-12-14', {
+			moving_time_s: 18600,
+			distance_m: 98000,
+			load: 320,
+			sports: [{ sport_key: 'ride', moving_time_s: 18600, distance_m: 98000, load: 320 }]
+		})
+	];
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Total 5 h 10 min 98.0 km 320'));
+	const rows = [...weekCard().querySelectorAll('.row.totals, .row.sport')];
+	expect(rows.length).toBe(2);
+	for (const r of rows) {
+		expect(r.querySelectorAll('.set.aligned .g').length).toBe(3);
+		expect(r.querySelector('.g.ld')!.textContent).toMatch(/^\d+$/);
+	}
+});

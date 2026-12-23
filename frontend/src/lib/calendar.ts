@@ -4,7 +4,6 @@ import { addDays, mondayOf } from './locale';
 
 export type Dot = {
 	family: string;
-	sport: string;
 	kind: 'done' | 'planned' | 'skipped';
 	name: string;
 };
@@ -34,41 +33,34 @@ export function calendarDays(
 			const date = addDays(monday, i);
 			const day = byDate.get(date);
 			const dots: Dot[] = [];
-			const ids: string[] = []; // ids of the activities behind the filled dots
 			for (const w of day?.workouts ?? []) {
 				if (w.status === 'skipped' || w.status === 'planned')
 					dots.push({
 						family: familyOf(w.sport_key, sports),
-						sport: w.sport_key,
 						kind: w.status,
 						name: w.name
 					});
 				else if (w.activity) {
-					ids.push(w.activity.id);
 					dots.push({
 						family: familyOf(w.activity.sport_key, sports),
-						sport: w.activity.sport_key,
 						kind: 'done',
 						name: w.activity.name
 					});
 				}
 			}
 			for (const a of day?.unplanned ?? []) {
-				ids.push(a.id);
 				dots.push({
 					family: familyOf(a.sport_key, sports),
-					sport: a.sport_key,
 					kind: 'done',
 					name: a.name
 				});
 			}
-			const single = dots.length === 1 ? ids[0] : undefined;
 			return {
 				date,
 				inMonth: date.slice(0, 7) === month.slice(0, 7),
 				today: date === today,
 				dots,
-				href: single ? `/activities/${single}` : dots.length ? `/planner?week=${monday}` : null
+				href: dots.length ? `/planner?week=${monday}` : null
 			};
 		})
 	);

@@ -38,46 +38,44 @@ test('spec: dashboard / Month calendar / Fixed number of weeks', () => {
 		expect(calendarDays([], m, '2026-12-21', sports).length).toBe(42);
 });
 
-test('spec: Done and planned days', () => {
+test('spec: dashboard / Calendar day dots / Done and planned days', () => {
 	const days = [
 		day('2026-12-20', { unplanned: [act('1')] }),
 		day('2026-12-23', { workouts: [wo('planned', 'Ride')] })
 	];
-	expect(cell(days, '2026-12-20').dots).toEqual([
-		{ family: 'run', sport: 'Run', kind: 'done', name: 'a1' }
-	]);
+	expect(cell(days, '2026-12-20').dots).toEqual([{ family: 'run', kind: 'done', name: 'a1' }]);
 	expect(cell(days, '2026-12-23').dots).toMatchObject([{ family: 'ride', kind: 'planned' }]);
 });
 
-test('spec: Fulfilled plan shows once', () => {
+test('spec: dashboard / Calendar day dots / Fulfilled plan shows once', () => {
 	const c = cell([day('2026-12-18', { workouts: [wo('done', 'Run', act('2'))] })], '2026-12-18');
-	expect(c.dots).toEqual([{ family: 'run', sport: 'Run', kind: 'done', name: 'a2' }]);
+	expect(c.dots).toEqual([{ family: 'run', kind: 'done', name: 'a2' }]);
 });
 
-test('spec: Skipped workout', () => {
+test('spec: dashboard / Calendar day dots / Skipped workout', () => {
 	expect(cell([day('2026-12-15', { workouts: [wo('skipped')] })], '2026-12-15').dots[0].kind).toBe(
 		'skipped'
 	);
 });
 
-test('spec: Single activity day', () => {
+test('spec: dashboard / Calendar day links / Single activity day', () => {
 	expect(cell([day('2026-12-20', { unplanned: [act('7')] })], '2026-12-20').href).toBe(
-		'/activities/7'
+		'/planner?week=2026-12-14'
 	);
 });
 
-test('a fulfilled plan alone links to its activity', () => {
+test('a fulfilled plan alone links to its planner week', () => {
 	const c = cell([day('2026-12-18', { workouts: [wo('done', 'Run', act('2'))] })], '2026-12-18');
-	expect(c.href).toBe('/activities/2');
+	expect(c.href).toBe('/planner?week=2026-12-14');
 });
 
-test('spec: Day with plans', () => {
+test('spec: dashboard / Calendar day links / Day with plans', () => {
 	expect(cell([day('2026-12-23', { workouts: [wo('planned')] })], '2026-12-23').href).toBe(
 		'/planner?week=2026-12-21'
 	);
 });
 
-test('spec: Empty day', () => {
+test('spec: dashboard / Calendar day links / Empty day', () => {
 	expect(cell([], '2026-12-10').href).toBeNull();
 });
 
@@ -90,7 +88,7 @@ test('two activities link to the planner and keep all dots', () => {
 	expect(c.href).toBe('/planner?week=2026-12-14');
 });
 
-test('spec: dashboard / Calendar day entries / Single entry shows its icon', () => {
+test('spec: dashboard / Calendar day dots / Single entry shows only its dot', () => {
 	const c = cell([day('2026-12-20', { unplanned: [act('7', 'Ride')] })], '2026-12-20');
-	expect(c.dots).toMatchObject([{ sport: 'Ride' }]);
+	expect(c.dots).toMatchObject([{ family: 'ride', kind: 'done' }]);
 });
