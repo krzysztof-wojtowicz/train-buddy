@@ -1,13 +1,73 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import Num from '#lib/ui/Num.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import SportIcon from '#lib/ui/SportIcon.svelte';
 	import Message from '#lib/ui/Message.svelte';
-	import { getSyncStatus, syncLines, triggerSync, type SyncStatus } from '#lib/api.js';
+	import {
+		getSyncStatus,
+		getZones,
+		syncSummary,
+		triggerSync,
+		type SyncStatus,
+		type Zones
+	} from '#lib/api.js';
+	import { speedToPace, zoneLabel } from '#lib/steps.js';
+	import { FAMILY_NAMES } from '#lib/form.js';
+
+	const STATES = {
+		ok: ['Up to date', '--success'],
+		running: ['Syncing', '--accent'],
+		error: ['Error', '--danger'],
+		unconfigured: ['Not configured', '--muted']
+	} as const;
+	// The zone kind each family trains by (design D4).
+	const FAMILIES = [
+		{ key: 'ride', kind: 'power', fields: ['ftp', 'lthr'] },
+		{ key: 'run', kind: 'hr', fields: ['lthr', 'pace'] },
+		{ key: 'swim', kind: 'pace', fields: ['pace', 'lthr'] }
+	] as const;
 
 	let status = $state<SyncStatus | null>(null);
 	let failed = $state(false);
 	let triggerFailed = $state(false);
+	let zones = $state<Zones[] | null>(null);
+	let zonesFailed = $state(false);
+
+	const summary = $derived(status && syncSummary(status));
+	const fmt = (iso: string) =>
+		new Date(iso).toLocaleString([], {
+			day: 'numeric',
+			month: 'short',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+	const rows = $derived(
+		FAMILIES.flatMap((f, i) => {
+			const z = zones?.[i];
+			const swim = f.key === 'swim';
+			const values = {
+				ftp: z?.ftp != null ? `${z.ftp} W` : '–',
+				lthr: z?.lthr != null ? `${z.lthr} bpm` : '–',
+				pace: z?.threshold_pace
+					? `${speedToPace(z.threshold_pace, swim)} /${swim ? '100m' : 'km'}`
+					: '–'
+			};
+			const bands = z?.[f.kind] ?? [];
+			return z && (z.ftp != null || z.lthr != null || z.threshold_pace || bands.length)
+				? [
+						{
+							...f,
+							name: FAMILY_NAMES[f.key],
+							values: f.fields.map((k) => [k.toUpperCase(), values[k]] as const),
+							chips: bands.map((b) => zoneLabel(b, f.kind, f.key))
+						}
+					]
+				: [];
+		})
+	);
 
 	const refresh = () =>
 		getSyncStatus().then(
@@ -24,32 +84,159 @@
 
 	onMount(() => {
 		void refresh();
+		Promise.all(FAMILIES.map((f) => getZones(f.key))).then(
+			(z) => (zones = z),
+			() => (zonesFailed = true)
+		);
 		const id = setInterval(() => void refresh(), 5000);
 		return () => clearInterval(id);
 	});
 </script>
 
 <h1>Settings</h1>
-<h2>Sync</h2>
-{#if failed}<Message kind="error">Backend unreachable</Message>{/if}
-{#if triggerFailed}<Message kind="error">Could not start sync</Message>{/if}
-{#if status}
-	<ul>
-		{#each syncLines(status) as line (line)}<li>{line}</li>{/each}
-	</ul>
-	<Button onclick={syncNow} disabled={!status.configured || status.running}>Sync now</Button>
-{:else if !failed}
-	<div class="skeletons" aria-busy="true">
-		<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="6rem" h="2rem" />
-	</div>
-{/if}
+<div class="cards">
+	<Card aria-busy={!status && !failed}>
+		<h2>Sync</h2>
+		{#if failed}<Message kind="error">Backend unreachable</Message>{/if}
+		{#if triggerFailed}<Message kind="error">Could not start sync</Message>{/if}
+		{#if status && summary}
+			{@const [label, color] = STATES[summary.state]}
+			<p class="state"><i style:background="var({color})"></i>{label}</p>
+			{#if summary.state === 'unconfigured'}
+				<p class="muted">
+					Set TB_INTERVALS_ATHLETE_ID and TB_INTERVALS_API_KEY in backend/.env and restart the
+					backend.
+				</p>
+			{:else}
+				<dl>
+					<dt>Last sync</dt>
+					<dd>
+						{#if summary.lastSync}<Num value={fmt(summary.lastSync)} />{:else}–{/if}
+					</dd>
+					{#if summary.backfill}
+						<dt>Backfill</dt>
+						<dd>
+							<Num
+								value={`oldest ${summary.backfill.oldest ?? 'none yet'}, ${summary.backfill.pending} pending`}
+							/>
+						</dd>
+					{/if}
+					<dt>Stored</dt>
+					<dd>
+						<Num value={`${summary.activities} activities, ${summary.wellness} wellness days`} />
+					</dd>
+				</dl>
+				{#if summary.error}
+					<Message kind="error">
+						{summary.error.text}{summary.error.at ? ` (${fmt(summary.error.at)})` : ''}
+					</Message>
+				{/if}
+				{#if summary.authFailed}<Message kind="error">
+						Authentication failed: check the API key
+					</Message>{/if}
+			{/if}
+			<Button onclick={syncNow} disabled={!status.configured || status.running}>Sync now</Button>
+		{:else if !failed}
+			<div class="skeletons">
+				<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="6rem" h="2rem" />
+			</div>
+		{/if}
+	</Card>
+
+	<Card aria-busy={!zones && !zonesFailed}>
+		<h2>Thresholds</h2>
+		{#if zonesFailed}
+			<Message kind="error">Could not load thresholds</Message>
+		{:else if zones}
+			{#each rows as r (r.key)}
+				<div class="family">
+					<strong style:color="var(--sport-{r.key})"><SportIcon key={r.key} />{r.name}</strong>
+					<dl>
+						{#each r.values as [k, v] (k)}
+							<dt>{k}</dt>
+							<dd><Num value={v} /></dd>
+						{/each}
+					</dl>
+					<ul>
+						{#each r.chips as c (c)}<li><Num value={c} /></li>{/each}
+					</ul>
+				</div>
+			{/each}
+			<p class="muted">From intervals.icu. Edit thresholds there.</p>
+		{:else}
+			<div class="skeletons">
+				<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="12rem" />
+			</div>
+		{/if}
+	</Card>
+</div>
 
 <style>
+	.cards {
+		display: grid;
+		gap: var(--space-4);
+		align-items: start;
+	}
+	@media (min-width: 768px) {
+		.cards {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	h2 {
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-md);
+	}
 	.skeletons {
 		display: grid;
 		gap: var(--space-2);
 	}
+	.state {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-lg);
+	}
+	i {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+	}
+	.muted,
+	dt {
+		color: var(--muted);
+		font-size: var(--text-sm);
+	}
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: var(--space-1) var(--space-3);
+		margin: 0 0 var(--space-3);
+	}
+	dd {
+		margin: 0;
+	}
+	.family {
+		margin-bottom: var(--space-3);
+	}
+	.family strong {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin-bottom: var(--space-1);
+	}
 	ul {
-		padding-left: var(--space-4);
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: var(--text-sm);
+	}
+	li {
+		padding: 0 var(--space-2);
+		background: var(--surface-2);
+		border-radius: var(--radius-sm);
 	}
 </style>

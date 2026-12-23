@@ -35,33 +35,38 @@ export async function triggerSync(): Promise<void> {
 
 const day = (iso: string) => iso.slice(0, 10);
 
+export type SyncSummary = {
+	state: 'ok' | 'running' | 'error' | 'unconfigured';
+	lastSync: string | null;
+	backfill: { oldest: string | null; pending: number } | null;
+	error: { text: string; at: string | null } | null;
+	activities: number;
+	wellness: number;
+	authFailed: boolean;
+};
+
 // The backend keeps last_error after a later success, so it is current only when newer than the last success.
-export function syncLines(
-	s: SyncStatus,
-	fmt: (iso: string) => string = (iso) => new Date(iso).toLocaleString()
-): string[] {
-	if (!s.configured)
-		return [
-			'Not configured. Set TB_INTERVALS_ATHLETE_ID and TB_INTERVALS_API_KEY in backend/.env and restart the backend.'
-		];
-	const lines = [s.running ? 'Sync running' : 'Sync idle'];
-	lines.push(s.initial_complete ? 'Initial sync complete' : 'Initial sync in progress');
-	lines.push(
-		s.backfill_complete
-			? 'Backfill complete'
-			: `Backfill in progress: oldest imported ${s.oldest_imported ? day(s.oldest_imported) : 'none yet'}, ${s.pending_count} pending`
-	);
-	lines.push(
-		s.last_success_at ? `Last successful sync: ${fmt(s.last_success_at)}` : 'No successful sync yet'
-	);
-	if (
-		s.last_error &&
-		(!s.last_success_at || Date.parse(s.last_error_at ?? '') > Date.parse(s.last_success_at))
-	)
-		lines.push(`Last error${s.last_error_at ? ` (${fmt(s.last_error_at)})` : ''}: ${s.last_error}`);
-	if (s.auth_failed) lines.push('Authentication failed: check the API key');
-	lines.push(`${s.activity_count} activities, ${s.wellness_count} wellness days`);
-	return lines;
+export function syncSummary(s: SyncStatus): SyncSummary {
+	const stale =
+		!!s.last_success_at && !(Date.parse(s.last_error_at ?? '') > Date.parse(s.last_success_at));
+	const error = s.last_error && !stale ? { text: s.last_error, at: s.last_error_at } : null;
+	return {
+		state: !s.configured
+			? 'unconfigured'
+			: s.running
+				? 'running'
+				: error || s.auth_failed
+					? 'error'
+					: 'ok',
+		lastSync: s.last_success_at,
+		backfill: s.backfill_complete
+			? null
+			: { oldest: s.oldest_imported ? day(s.oldest_imported) : null, pending: s.pending_count },
+		error,
+		activities: s.activity_count,
+		wellness: s.wellness_count,
+		authFailed: s.auth_failed
+	};
 }
 
 export type Sport = {
