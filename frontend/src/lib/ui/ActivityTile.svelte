@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { LOAD_LABELS, type ActivitySummary } from '#lib/api.js';
-	import { formatDistance, formatDuration, formatLocalDate } from '#lib/locale.js';
+	import { formatLocalDate } from '#lib/locale.js';
 	import SportIcon from './SportIcon.svelte';
-	import Num from './Num.svelte';
+	import ActivityMeta from './ActivityMeta.svelte';
 	import Card from './Card.svelte';
 
 	let { activity, family, label }: { activity: ActivitySummary; family: string; label?: string } =
@@ -22,20 +22,12 @@
 			</span><span>{activity.name}</span>
 		</strong>
 		<small>{formatLocalDate(activity.start_time, activity.utc_offset_s)}</small>
-		<span class="meta">
-			{#if activity.moving_time_s !== null}
-				<span><Num value={formatDuration(activity.moving_time_s)} /></span>
-			{/if}
-			{#if activity.distance_m !== null}
-				<span><Num value={formatDistance(activity.distance_m)} /></span>
-			{/if}
-			{#if activity.load_method !== 'none'}
-				<span>
-					<Num value={String(Math.round(activity.load))} />
-					<small>{LOAD_LABELS[activity.load_method]}</small>
-				</span>
-			{/if}
-		</span>
+		<ActivityMeta
+			time={activity.moving_time_s}
+			distance={activity.distance_m}
+			load={activity.load_method !== 'none' ? activity.load : null}
+			loadLabel={activity.load_method !== 'none' ? LOAD_LABELS[activity.load_method] : ''}
+		/>
 	</div>
 	{#if activity.track}
 		<svg viewBox="0 0 96 64" width="96" height="64" aria-label="Track" role="img">
@@ -83,10 +75,6 @@
 	small {
 		color: var(--muted);
 		font-size: var(--text-sm);
-	}
-	.meta {
-		display: flex;
-		gap: var(--space-3);
 	}
 	.icon {
 		display: flex;

@@ -11,7 +11,8 @@
 	const FILL = {
 		warmup: 'var(--step-warmup)',
 		cooldown: 'var(--step-cooldown)',
-		rest: 'var(--step-rest)'
+		rest: 'var(--step-rest)',
+		other: 'var(--step-other)'
 	};
 	// A missing duration takes 2% of the total (at least 1 unit), a missing intensity 10% height.
 	const bars = $derived.by(() => {

@@ -76,8 +76,8 @@ test('Expand one row', () => {
 test('Remove a step', () => {
 	// spec: planner / Step rows / Remove a step
 	render([rep(5, st('interval', 180), st('rest', 120))]);
-	click(document.querySelectorAll<HTMLElement>('.summary')[1]);
-	click(document.querySelector('.editor [data-variant=danger]')!);
+	// the buttons sit on every row, no editor needed
+	click(document.querySelectorAll<HTMLElement>('[data-block] [data-variant=danger]')[2]);
 	expect(rows()).toEqual(['Interval · 3 min']);
 });
 
@@ -156,8 +156,7 @@ test('Add a repeat', () => {
 test('Move up by button', () => {
 	// spec: planner / Reordering steps / Move up by button
 	render([rep(5, st('interval', 180), st('rest', 120)), st('cooldown')]);
-	click(document.querySelectorAll<HTMLElement>('.summary')[2]);
-	click(document.querySelector('.editor [aria-label="Move up"]')!);
+	click(document.querySelectorAll<HTMLElement>('[data-block] [aria-label="Move up"]')[3]);
 	expect((box.steps[0] as Repeat).steps.map((s) => s.type)).toEqual([
 		'interval',
 		'rest',
@@ -388,4 +387,92 @@ test("Drag a repeat's last step out of it", () => {
 	expect(box.steps.map((e) => e.kind)).toEqual(['repeat', 'step', 'step']);
 	expect((box.steps[0] as Repeat).steps).toHaveLength(1);
 	expect((box.steps[1] as Step).type).toBe('rest');
+});
+
+test('Other step type', () => {
+	// spec: planner / Step rows / Other step type
+	render([st('warmup')]);
+	click(document.querySelector('.summary')!);
+	click(btn('Other'));
+	expect((box.steps[0] as Step).type).toBe('other');
+	expect(document.querySelector('.summary.other .type')!.textContent).toBe('Other');
+});
+
+test('Muted step detail', () => {
+	// spec: planner / Step rows / Type and detail
+	render([st('interval', 180)]);
+	expect(document.querySelector('.summary .type')!.textContent).toBe('Interval');
+	expect(document.querySelector('.summary .detail')!.textContent).toContain('3 min');
+});
+
+test('One add row', () => {
+	// spec: planner / Adding steps and repeats / One add row
+	render([rep(5, st('interval'), st('rest'))]);
+	expect(
+		[...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === '+ Step')
+	).toHaveLength(1);
+	expect(document.querySelector('.add')!.textContent).toMatch(/\+ Step\s*\+ Repeat/);
+	const count = document.querySelector('[aria-label="Repeat count"]')!;
+	expect(count.previousSibling!.textContent!.trim()).toBe('x');
+});
+
+test('Drag a step into a repeat', () => {
+	// spec: planner / Reordering steps / Drag into a repeat
+	layout();
+	render([st('warmup'), rep(2, st('interval'), st('rest'))]);
+	grab(0, 50);
+	dragTo(260, 30);
+	pointer(window, 'pointerup', 260, 30);
+	flushSync();
+	expect(box.steps).toHaveLength(1);
+	expect((box.steps[0] as Repeat).steps.map((x) => x.type)).toEqual(['interval', 'warmup', 'rest']);
+});
+
+test('spec: planner / Step rows / Row controls stay on the right', () => {
+	render([st('interval', 600)]);
+	expect(document.querySelectorAll('.row [aria-label="Move down"]')).toHaveLength(1);
+	click(document.querySelector('.summary')!);
+	expect(document.querySelectorAll('.editor [aria-label="Move up"]')).toHaveLength(0);
+});
+
+test('spec: planner / Step rows / Absolute fields on one row', () => {
+	render([st('interval', 600)]);
+	click(document.querySelector('.summary')!);
+	click(btn('Heart rate'));
+	click(btn('Absolute'));
+	const from = document.querySelector('[aria-label="From"]')!;
+	const to = document.querySelector('[aria-label="To"]')!;
+	expect(from.closest('.line')).toBe(to.closest('.line'));
+	expect(from.parentElement!.querySelector('em')!.textContent).toBe('bpm');
+	expect(document.body.textContent).not.toContain('optional');
+});
+
+test('spec: planner / Step rows / Absolute heart rate summary', () => {
+	render([st('interval', 600)]);
+	click(document.querySelector('.summary')!);
+	click(btn('Heart rate'));
+	click(btn('Absolute'));
+	change(document.querySelector('[aria-label="From"]')!, '140');
+	expect(rows()).toEqual(['Interval · 10 min · 140 bpm']);
+});
+
+test('spec: planner / Step targets in the builder / Absolute values are bounded', () => {
+	render([st('interval', 600)]);
+	click(document.querySelector('.summary')!);
+	click(btn('Heart rate'));
+	click(btn('Absolute'));
+	const from = document.querySelector<HTMLInputElement>('[aria-label="From"]')!;
+	expect([from.min, from.max]).toEqual(['30', '250']);
+	change(from, '140');
+	change(from, '140140');
+	expect(rows()).toEqual(['Interval · 10 min · 140 bpm']);
+});
+
+test('spec: planner / Step rows / Repeat header is separate from its steps', () => {
+	render([rep(5, st('interval', 180))]);
+	const rem = document.querySelectorAll('[data-block] [aria-label="Remove"]');
+	expect(rem[0].textContent).toBe('×');
+	expect(rem[0].closest('.head')).not.toBeNull();
+	expect(rem[1].closest('.head')).toBeNull();
+	expect(rem[1].closest('.body')).not.toBeNull();
 });

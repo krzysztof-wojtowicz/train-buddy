@@ -40,7 +40,7 @@
 		date: string;
 		sports: Sport[];
 		today: string;
-		onsaved: () => void;
+		onsaved: (date: string) => void; // the date the workout has now
 		oncancel: () => void;
 	} = $props();
 
@@ -188,7 +188,7 @@
 		error = '';
 		try {
 			await action();
-			onsaved();
+			onsaved(f.date);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Failed';
 		}
@@ -304,25 +304,27 @@
 			</div>
 			<label>Name <input bind:value={f.name} required maxlength="200" /></label>
 			<label>Note <textarea bind:value={f.note} rows="3" maxlength="4000"></textarea></label>
-			<h3>Steps</h3>
-			{#if estimate}<WorkoutProfile segments={estimate.segments} height={48} />{/if}
-			<StepBuilder bind:steps={f.steps} {family} {zones} />
-			{#if estimate}
-				<div class="estimate">
-					<div class="fig">
-						<strong><Num value={formatDuration(estimate.duration_s)} /></strong>
-						<small>Duration</small>
-					</div>
-					<div class="fig">
-						<strong><Num value={String(estimate.load)} /></strong>
-						<small>Load</small>
-					</div>
-					{#if !estimate.complete}<span class="badge">incomplete</span>{/if}
+			<div class="estimate">
+				<div class="fig">
+					<strong><Num value={estimate ? formatDuration(estimate.duration_s) : '–'} /></strong>
+					<small>Duration</small>
 				</div>
+				<div class="fig">
+					<strong><Num value={estimate ? String(estimate.load) : '–'} /></strong>
+					<small>Load</small>
+				</div>
+				{#if estimate && !estimate.complete}<span class="badge">incomplete</span>{/if}
+			</div>
+			{#if estimate}
 				{#each estimate.missing as name (name)}
 					{#if HINT[name]}<Message kind="warning">{HINT[name]}</Message>{/if}
 				{/each}
 			{/if}
+			<h3>Steps</h3>
+			<div class="profile">
+				{#if estimate}<WorkoutProfile segments={estimate.segments} height={48} />{/if}
+			</div>
+			<StepBuilder bind:steps={f.steps} {family} {zones} />
 		</form>
 	{/if}
 	{#if error}<Message kind="error">{error}</Message>{/if}
@@ -391,6 +393,9 @@
 		padding: var(--space-2) var(--space-3);
 		background: var(--surface-2);
 		border-radius: var(--radius);
+	}
+	.profile {
+		min-height: 48px; /* reserved so the dialog does not resize when the estimate arrives */
 	}
 	.fig {
 		display: grid;

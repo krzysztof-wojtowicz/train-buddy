@@ -55,7 +55,7 @@ test('Tile of a run', () => {
 	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
 	expect(a.querySelector('[data-sport-icon=run]')).not.toBeNull();
 	const t = a.textContent.replaceAll(' ', ' ');
-	expect(t).toMatch(/Morning Run.*20 Dec 2026.*52 min.*10\.2 km.*64 HR/);
+	expect(t).toMatch(/Morning Run.*20 Dec 2026.*52 min.*10\.2 km.*64 ?HR/);
 	const line = a.querySelector('polyline')!;
 	expect(line.getAttribute('points')).toBe('0,32 48,10 96,32');
 	expect(line.getAttribute('stroke')).toBe('var(--sport-run)');
@@ -360,15 +360,43 @@ test.each([
 	expect(document.querySelector('ul')!.classList.contains('above')).toBe(above);
 });
 
-test.each([
-	['SportPicker', 'ul.end', sportPicker],
-	['DateRangePicker', '.pop.end', range]
-])('%s right-aligns when it would leave the viewport sideways', async (_n, sel, mountIt) => {
+test.each([['SportPicker', 'ul.end', sportPicker]])(
+	'%s right-aligns when it would leave the viewport sideways',
+	async (_n, sel, mountIt) => {
+		// spec: activity-log / Sport filter picker / Popup stays in the viewport
+		stubRects({ height: 100, width: 300 }, { top: 100, bottom: 132, left: 800 });
+		mountIt(null);
+		click(document.querySelector('.trigger'));
+		await vi.waitFor(() => expect(document.querySelector(sel)).not.toBeNull());
+	}
+);
+
+test('DateRangePicker is shifted left to stay in the viewport', async () => {
 	// spec: activity-log / Sport filter picker / Popup stays in the viewport
 	stubRects({ height: 100, width: 300 }, { top: 100, bottom: 132, left: 800 });
-	mountIt(null as never);
+	range();
 	click(document.querySelector('.trigger'));
-	await vi.waitFor(() => expect(document.querySelector(sel)).not.toBeNull());
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('692px')
+	);
+});
+
+test('DateRangePicker closes when something outside it scrolls or the window resizes', async () => {
+	// spec: planner / Workout dialog fields (the popup is fixed, so it must not drift)
+	range();
+	for (const fire of [
+		() => document.body.dispatchEvent(new Event('scroll')),
+		() => dispatchEvent(new Event('resize'))
+	]) {
+		click(document.querySelector('.trigger'));
+		await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
+		fire();
+		await vi.waitFor(() => expect(document.querySelector('.pop')).toBeNull());
+	}
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
+	document.querySelector('.pop')!.dispatchEvent(new Event('scroll'));
+	expect(document.querySelector('.pop')).not.toBeNull();
 });
 
 test.each([
@@ -383,7 +411,6 @@ test.each([
 		expect(document.querySelector<HTMLElement>('.pop')?.style.maxHeight).toBeTruthy()
 	);
 	expect(document.querySelector('.pop')?.classList.contains('above')).toBe(above);
-	expect(document.querySelector('.pop.end')).toBeNull();
 });
 
 test('the metric chip keeps a value slot while the cursor is away', () => {
@@ -452,6 +479,5 @@ test('today and the chosen day are marked', () => {
 	expect(day('2026-12-23')!.classList.contains('today')).toBe(true);
 	expect(day('2026-12-25')!.classList.contains('edge')).toBe(true);
 	expect(day('2026-12-24')!.classList.contains('today')).toBe(false);
-	expect(document.querySelector('.pop.compact')).not.toBeNull();
-	expect(document.querySelector('.pop small')!.textContent).toBe('M');
+	expect(document.querySelector('.pop small')!.textContent).toBe('Mo');
 });

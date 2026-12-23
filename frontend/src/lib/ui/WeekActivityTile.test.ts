@@ -35,11 +35,11 @@ test('tile of a run', () => {
 	// spec: planner / Activity tiles in the week / Tile of a run
 	const a = render({ activity: act() });
 	const t = a.textContent.replace(/\s+/g, ' ');
-	expect(t).toContain('1 h 2 min');
+	expect(t).toContain('62 min');
 	expect(t).toContain('12.1 km');
 	expect(t).toContain('64');
 	expect(t).toContain('7/10');
-	expect(a.querySelector('svg[aria-label], svg')).not.toBeNull();
+	expect(a.querySelector('[data-feel="4"]')).not.toBeNull();
 	expect(a.getAttribute('href')).toBe('/activities/i1');
 	expect(a.querySelector('.effort')).not.toBeNull();
 });
@@ -49,11 +49,13 @@ test('tile without feedback', () => {
 	const a = render({ activity: act({ distance_m: null, rpe: null, feel: null }) });
 	expect(a.querySelector('.effort')).toBeNull();
 	expect(a.textContent).not.toContain('km');
-	expect([...a.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['1', '2', '64']);
+	expect([...a.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['62', '64']);
 });
 
 test('tile shows the planned line', () => {
 	// spec: planner / Day contents / Done workout
-	const a = render({ activity: act(), planned: 'Easy run' });
-	expect(a.textContent).toContain('Planned: Easy run');
+	const a = render({ activity: act(), planned: { name: 'Easy run', duration_s: 1800 } });
+	const t = a.querySelector('[title]')!;
+	expect(t.textContent).toContain('Easy run');
+	expect(t.getAttribute('title')).toBe('Planned 30 min');
 });

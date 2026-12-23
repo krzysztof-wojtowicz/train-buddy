@@ -36,14 +36,9 @@ def stored(c: TestClient) -> int:
         return len(s.scalars(select(SeasonEvent)).all())
 
 
-def season(c: TestClient, year: int, today: str = "2026-12-23") -> dict[str, Any]:
-    r = c.get(f"/api/season/{year}", params={"today": today})
-    assert r.status_code == 200, r.text
-    return r.json()  # type: ignore[no-any-return]
-
-
-def wk(s: dict[str, Any], monday: str) -> dict[str, Any]:
-    return next(w for w in s["weeks"] if w["week_start"] == monday)
+def plan_of(c: TestClient, monday: str) -> dict[str, Any] | None:
+    r = c.get("/api/plan/weeks", params={"from": monday, "count": 1, "today": "2026-12-23"})
+    return r.json()[0]["plan"]  # type: ignore[no-any-return]
 
 
 # --- events -----------------------------------------------------------------------------
@@ -134,19 +129,25 @@ def put_week(c: TestClient, monday: str, **kw: Any) -> Any:
 
 def test_save_a_week_plan(client: TestClient) -> None:
     """spec: season-plan / Week plans / Save a week plan"""
-    r = put_week(
-        client, "2027-06-21", focus="taper and race", target_time_s=21600, note="easy legs"
-    )
+    r = put_week(client, "2027-06-21", focus="taper and race", target_time_s=21600)
     assert r.status_code == 200
-    plan = wk(season(client, 2027), "2027-06-21")["plan"]
-    assert plan == {"focus": "taper and race", "target_time_s": 21600, "note": "easy legs"}
+    plan = plan_of(client, "2027-06-21")
+    assert plan == {"focus": "taper and race", "target_time_s": 21600}
+
+
+def test_week_plan_ignores_note(client: TestClient) -> None:
+    """spec: season-plan / Week plans / Save a week plan (no note field)"""
+    r = put_week(client, "2027-06-21", focus="x", note="ignored")
+    assert r.status_code == 200
+    assert "note" not in r.json()
+    assert plan_of(client, "2027-06-21") == {"focus": "x", "target_time_s": None}
 
 
 def test_clear_a_week_plan(client: TestClient) -> None:
     """spec: season-plan / Week plans / Clear a week plan"""
     put_week(client, "2027-06-21", focus="x")
-    assert put_week(client, "2027-06-21", focus="", note="").status_code == 204
-    assert wk(season(client, 2027), "2027-06-21")["plan"] is None
+    assert put_week(client, "2027-06-21", focus="").status_code == 204
+    assert plan_of(client, "2027-06-21") is None
 
 
 def test_week_plan_not_a_monday(client: TestClient) -> None:
@@ -160,73 +161,10 @@ def test_past_week_plan_editable(client: TestClient) -> None:
     assert put_week(client, "2020-01-06", target_time_s=0).status_code == 422
 
 
-# --- season year ------------------------------------------------------------------------
-
-
-def test_53_week_year(client: TestClient) -> None:
-    """spec: season-plan / Season year API / 53-week year"""
-    s = season(client, 2026)
-    assert len(s["weeks"]) == 53
-    assert (s["weeks"][0]["week_start"], s["weeks"][52]["week_start"]) == (
-        "2025-12-29",
-        "2026-12-28",
-    )
-    assert s["weeks"][52]["number"] == 53
-
-
-def test_year_starting_on_4_january(client: TestClient) -> None:
-    """spec: season-plan / Season year API / Year starting on 4 January"""
-    s = season(client, 2027)
-    assert len(s["weeks"]) == 52
-    assert s["weeks"][0]["week_start"] == "2027-01-04"
-
-
-def test_done_values_only_up_to_now(client: TestClient) -> None:
-    """spec: season-plan / Season year API / Done values only up to now"""
-    _seed(client, act("a1", "Ride", -100, 3600, 50))  # 2026-12-23
-    s = season(client, 2026)
-    w52 = wk(s, "2026-12-21")
-    assert w52["done"]["load"] == 50
-    d = client.get("/api/load/daily", params={"start": "2026-12-23", "end": "2026-12-23"}).json()
-    assert w52["ctl"] == d[0]["ctl"] > 0
-    assert wk(s, "2026-12-28")["done"] is None
-    assert wk(s, "2026-12-28")["ctl"] is None
-
-
-def test_event_across_the_year_boundary(client: TestClient) -> None:
-    """spec: season-plan / Season year API / Event across the year boundary"""
-    mk(client, type="camp", priority=None, start_date="2026-12-30", end_date="2027-01-06")
-    assert len(season(client, 2026)["events"]) == 1
-    assert len(season(client, 2027)["events"]) == 1
-    assert season(client, 2025)["events"] == []
-
-
-def test_past_week_stats(client: TestClient) -> None:
-    """spec: season-plan / Year calendar / Past week stats (API values)"""
-    _seed(client, act("a1", "Ride", 252, 33000, 410))  # 2026-12-08, week 50
-    w = wk(season(client, 2026), "2026-12-07")
-    assert w["done"]["moving_time_s"] == 33000
-    assert w["done"]["load"] == 410
-    assert w["ctl"] == round(w["ctl"], 2) and 0 < w["ctl"] < 410
-
-
-def test_hidden_activities_not_counted(client: TestClient) -> None:
-    """spec: season-plan / Season year API (done values as in training-load weekly totals)"""
-    _seed(client, act("a1", "Ride", 252, 33000, 410))
-    assert client.put("/api/activities/a1/hidden", json={"hidden": True}).status_code == 200
-    w = wk(season(client, 2026), "2026-12-07")
-    assert w["done"]["load"] == 0
-    assert w["ctl"] == 0
-
-
-def test_planned_load_per_week(client: TestClient) -> None:
-    """spec: season-plan / Season year API (planned load of workouts)"""
-    body = {**BODY, "date": "2026-12-22", "steps": HOUR_Z2}
-    r = client.post("/api/plan/workouts", params={"today": "2026-12-20"}, json=body)
-    assert r.status_code == 201
-    s = season(client, 2026, today="2026-12-20")
-    assert wk(s, "2026-12-21")["planned_load"] == r.json()["load"] > 0
-    assert wk(s, "2026-12-14")["planned_load"] == 0
+def test_year_api_removed(client: TestClient) -> None:
+    """spec: season-plan / Season year API (removed)"""
+    r = client.get("/api/season/2026", params={"today": "2026-12-23"})
+    assert r.status_code in (404, 422) and "weeks" not in r.json()
 
 
 # --- summary ----------------------------------------------------------------------------
@@ -287,10 +225,9 @@ def test_upcoming_includes_ongoing(client: TestClient) -> None:
     assert names == ["now", "edge"]
 
 
-def test_edges_clear_missing_plan_and_bad_year(client: TestClient) -> None:
-    """spec: season-plan / Week plans, Season year API (edges)"""
+def test_edges_clear_missing_plan(client: TestClient) -> None:
+    """spec: season-plan / Week plans (edges)"""
     assert put_week(client, "2027-06-21").status_code == 204
     put_week(client, "2027-06-21", focus="a")
     put_week(client, "2027-06-21", focus="b")
-    assert wk(season(client, 2027), "2027-06-21")["plan"]["focus"] == "b"
-    assert client.get("/api/season/99999", params={"today": "2026-12-23"}).status_code == 422
+    assert (plan_of(client, "2027-06-21") or {})["focus"] == "b"

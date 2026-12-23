@@ -125,3 +125,21 @@ test('month helpers step months in UTC', async () => {
 	expect(addMonths('2026-01-31', -1)).toBe('2025-12-01');
 	expect(monthLabel('2026-12-01')).toBe('December 2026');
 });
+
+test('weekTag and week range across a year boundary', async () => {
+	// spec: planner / Compact week header / Past compact header
+	const { weekTag, formatWeekRange } = await import('./locale');
+	expect(weekTag(51)).toBe('W51');
+	expect(formatWeekRange('2026-12-28')).toBe('28 Dec – 3 Jan');
+});
+
+test('formatWeekRange within one month', async () => {
+	// spec: planner / Compact week header / Past compact header
+	const { formatWeekRange } = await import('./locale');
+	expect(formatWeekRange('2026-12-14')).toBe('14–20 Dec');
+});
+
+test('formatMinutes', async () => {
+	const { formatMinutes } = await import('./locale');
+	expect([2760, 3600, 4800].map(formatMinutes)).toEqual(['46 min', '60 min', '80 min']);
+});

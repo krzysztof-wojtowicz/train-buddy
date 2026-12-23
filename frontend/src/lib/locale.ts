@@ -109,3 +109,8 @@ export const monthLabel = (iso: string): string =>
 		month: 'long',
 		year: 'numeric'
 	});
+
+export const weekTag = (number: number): string => `W${number}`;
+
+// "80 min": whole minutes for Planner tiles, never split into hours.
+export const formatMinutes = (s: number): string => `${Math.round(s / 60)} min`;

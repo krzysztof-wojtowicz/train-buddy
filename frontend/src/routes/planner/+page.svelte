@@ -2,60 +2,63 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { onMount, tick, untrack } from 'svelte';
 	import {
 		getPlanWeek,
-		getSeason,
 		getSeasonSummary,
 		getSyncStatus,
+		listPlanWeeks,
 		listSeasonEvents,
 		listSports,
 		pushWeek,
 		updateWorkout,
 		type PlanWeek,
 		type PushResult,
-		type EventType,
-		type Season,
 		type SeasonEvent,
 		type SeasonSummary as Summary,
 		type Sport,
 		type WeekWorkout
 	} from '#lib/api.js';
-	import { addDays, formatDuration, isoDate, weekStart } from '#lib/locale.js';
-	import { eventsOn, isoYear } from '#lib/season.js';
+	import { addDays, isoDate, mondayOf } from '#lib/locale.js';
 	import EventDialog from '#lib/EventDialog.svelte';
-	import SeasonCalendar from '#lib/SeasonCalendar.svelte';
-	import SeasonSummary from '#lib/SeasonSummary.svelte';
+	import EventLane from '#lib/EventLane.svelte';
+	import PlannedTile from '#lib/PlannedTile.svelte';
+	import SummaryBar from '#lib/SummaryBar.svelte';
+	import WeekRow from '#lib/WeekRow.svelte';
+	import { keepInPlace } from '#lib/anchor.js';
 	import { trackPointer } from '#lib/pointer-drag.js';
-	import { flip } from 'svelte/animate';
 	import Button from '#lib/ui/Button.svelte';
-	import Card from '#lib/ui/Card.svelte';
 	import Message from '#lib/ui/Message.svelte';
-	import SportIcon from '#lib/ui/SportIcon.svelte';
-	import WorkoutProfile from '#lib/ui/WorkoutProfile.svelte';
-	import WeekActivityTile from '#lib/ui/WeekActivityTile.svelte';
-	import WeekPicker from '#lib/ui/WeekPicker.svelte';
-	import Num from '#lib/ui/Num.svelte';
 	import WorkoutForm from '#lib/WorkoutForm.svelte';
 
-	const today = isoDate(new Date());
-	const thisWeek = isoDate(weekStart(new Date()));
+	const now = new Date();
+	const today = isoDate(now);
+	const thisWeek = mondayOf(now);
+	const FIRST = 6; // weeks loaded at the start, from the week before the active one
+	const MORE = 4; // weeks added by one scroll or "Load earlier weeks"
+	const BATCH = 12; // the API's largest range
 
-	let week = $state(thisWeek);
-	let year = $state(isoYear(today));
-	let season = $state<Season>();
+	// The URL names the active week; anything else means the current week.
+	const fromUrl = () => {
+		const w = page.url.searchParams.get('week');
+		return w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : thisWeek;
+	};
+
+	let active = $state(fromUrl());
+	let weeks = $state<PlanWeek[]>([]);
+	let events = $state<SeasonEvent[]>([]);
 	let summary = $state<Summary>();
-	let weekEvents = $state<SeasonEvent[]>([]);
 	let eventForm = $state<{
 		event: SeasonEvent | null;
 		range: { from: string; to: string };
-		type?: EventType;
 	}>();
-	let weekview = $state<HTMLElement>();
-	let data = $state<PlanWeek>();
 	let sports = $state<Sport[]>([]);
 	let configured = $state(true);
 	let failed = $state('');
 	let form = $state<{ workout: WeekWorkout | null; date: string }>();
+	let loading = false;
+	let sentinel = $state<HTMLElement>();
+	let list = $state<HTMLElement>();
 	// Pointer drag of a planned tile (design D10); `live` turns on after a few pixels so a click still opens it.
 	type Drag = {
 		id: number;
@@ -74,26 +77,25 @@
 	};
 	let drag = $state<Drag | null>(null);
 	let swallow = false;
-	let grid = $state<HTMLElement>();
 	let pushing = $state(false);
 	let pushError = $state('');
 	let pushFailed = $state<PushResult['failed']>([]);
 
-	// The URL is the source of truth, so reload and back/forward keep working.
-	$effect(() => {
-		const w = page.url.searchParams.get('week');
-		week = w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : thisWeek;
-		const y = page.url.searchParams.get('year');
-		year = y && /^\d{4}$/.test(y) ? Number(y) : isoYear(today);
-	});
+	// Replace loaded weeks in place by their Monday.
+	const put = (ds: PlanWeek[]) =>
+		(weeks = weeks.map((w) => ds.find((d) => d.week_start === w.week_start) ?? w));
+	const family = (key: string) => sports.find((s) => s.key === key)?.family ?? 'other';
+	const current = $derived(weeks.find((w) => w.week_start === active));
 
-	async function loadSeason() {
-		const y = year;
+	let evSeq = 0;
+	async function loadEvents() {
+		if (!weeks.length) return;
+		const mine = ++evSeq;
 		try {
-			const s = await getSeason(y, today);
-			if (y === year) season = s;
+			const e = await listSeasonEvents(weeks[0].week_start, addDays(weeks.at(-1)!.week_start, 6));
+			if (mine === evSeq) events = e;
 		} catch {
-			failed = 'Could not load the season';
+			failed = 'Could not load events';
 		}
 	}
 	async function loadSummary() {
@@ -103,64 +105,19 @@
 			failed = 'Could not load the season summary';
 		}
 	}
-	async function loadEvents() {
-		const w = week;
-		try {
-			const e = await listSeasonEvents(w, addDays(w, 6));
-			if (w === week) weekEvents = e;
-		} catch {
-			failed = 'Could not load events';
-		}
-	}
-	$effect(() => {
-		void year;
-		void loadSeason();
-	});
-	$effect(() => {
-		void loadSummary();
-	});
-	$effect(() => {
-		void week;
-		void loadEvents();
-	});
-	const reloadSeason = () => void Promise.all([loadSeason(), loadSummary(), loadEvents()]);
-	function eventSaved() {
-		eventForm = undefined;
-		reloadSeason();
-	}
-	function setYear(y: number) {
-		year = y;
-		void goto(resolve(`/planner?week=${week}&year=${y}`));
-	}
-	function openEvent(what: { from: string; to: string } | SeasonEvent) {
-		eventForm =
-			'id' in what
-				? { event: what, range: { from: what.start_date, to: what.end_date } }
-				: { event: null, range: what };
-	}
-	function pickWeek(monday: string) {
-		go(monday);
-		weekview?.scrollIntoView({ behavior: 'smooth' });
-	}
 
-	async function load() {
-		const w = week;
+	async function init() {
 		try {
-			const d = await getPlanWeek(w, today);
-			if (w === week) data = d;
+			weeks = await listPlanWeeks(addDays(active, -7), FIRST, today);
 			failed = '';
+			await loadEvents();
 		} catch {
 			failed = 'Could not load the week';
 		}
 	}
-	$effect(() => {
-		void week;
-		pushFailed = [];
-		pushError = '';
-		void load();
-	});
-
-	$effect(() => {
+	onMount(() => {
+		void init();
+		void loadSummary();
 		listSports().then(
 			(s) => (sports = s),
 			() => (failed = 'Could not load sports')
@@ -170,62 +127,120 @@
 			() => {}
 		);
 	});
+	// shortcut: a ?week= outside the loaded weeks restarts the list; weeks load only from the URL week on.
+	$effect(() => {
+		const w = fromUrl();
+		untrack(() => {
+			active = w;
+			if (weeks.length && !weeks.some((x) => x.week_start === w)) void init();
+		});
+	});
 
-	function go(to: string) {
-		week = to;
-		void goto(
-			resolve(`/planner?week=${to}${page.url.searchParams.has('year') ? `&year=${year}` : ''}`)
+	async function more(earlier: boolean) {
+		if (loading || !weeks.length) return;
+		loading = true;
+		try {
+			const from = earlier
+				? addDays(weeks[0].week_start, -7 * MORE)
+				: addDays(weeks.at(-1)!.week_start, 7);
+			const got = await listPlanWeeks(from, MORE, today);
+			const h = document.documentElement.scrollHeight;
+			weeks = earlier ? [...got, ...weeks] : [...weeks, ...got];
+			if (earlier) {
+				await tick();
+				window.scrollBy(0, document.documentElement.scrollHeight - h);
+			}
+			void loadEvents();
+		} catch {
+			failed = 'Could not load more weeks';
+		} finally {
+			loading = false;
+		}
+	}
+	// A new observer per list length: it reports again while the sentinel is still near the viewport.
+	$effect(() => {
+		void weeks.length;
+		if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+		const io = new IntersectionObserver(
+			(es) => es.some((e) => e.isIntersecting) && void more(false),
+			{ rootMargin: '600px' }
 		);
+		io.observe(sentinel);
+		return () => io.disconnect();
+	});
+
+	function activate(monday: string) {
+		if (monday === active) return;
+		const header = document.querySelector(`[data-week="${monday}"] .toggle`);
+		const change = async () => {
+			active = monday;
+			pushFailed = [];
+			pushError = '';
+			// reset: false is this SvelteKit's noScroll + keepFocus
+			void goto(resolve(`/planner?week=${monday}`), { replaceState: true, reset: false });
+			await tick();
+		};
+		void (header ? keepInPlace(header, change) : change());
 	}
 
-	const family = (key: string) => sports.find((s) => s.key === key)?.family ?? 'other';
-	const dayLabel = (iso: string) =>
-		new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
-			timeZone: 'UTC',
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short'
-		});
+	// An edit moves the active week and the projection of every later week.
+	// `from` is the earliest Monday the edit can touch (the active week, or an earlier week's workout).
+	async function refresh(from = active) {
+		const a = from < active ? from : active;
+		try {
+			put([await getPlanWeek(a, today)]);
+			const later = weeks.map((w) => w.week_start).filter((m) => m > a);
+			for (let i = 0; i < later.length; i += BATCH)
+				put(await listPlanWeeks(later[i], Math.min(BATCH, later.length - i), today));
+			failed = '';
+		} catch {
+			failed = 'Could not load the week';
+		}
+		void loadEvents();
+		void loadSummary();
+	}
+	function eventSaved() {
+		eventForm = undefined;
+		void loadEvents();
+		void loadSummary();
+	}
+	function openEvent(what: { from: string; to: string } | SeasonEvent) {
+		eventForm =
+			'id' in what
+				? { event: what, range: { from: what.start_date, to: what.end_date } }
+				: { event: null, range: what };
+	}
 
 	let dropSeq = 0;
 	async function drop(id: number, date: string, position: number) {
-		const w = data?.days.flatMap((d) => d.workouts).find((x) => x.id === id);
-		if (!w || date < today || w.date < today) return;
-		if (w.date === date && data?.days.find((d) => d.date === date)?.workouts[position]?.id === id)
+		const before = current;
+		const w = before?.days.flatMap((d) => d.workouts).find((x) => x.id === id);
+		if (!before || !w || date < today || w.date < today) return;
+		if (w.date === date && before.days.find((d) => d.date === date)?.workouts[position]?.id === id)
 			return;
-		const before = data;
 		const mine = ++dropSeq;
-		const wk0 = week;
 		// Optimistic: place the tile at once so it never shows in its old spot while saving.
-		if (before)
-			data = {
+		put([
+			{
 				...before,
 				days: before.days.map((d) => {
 					const rest = d.workouts.filter((x) => x.id !== id);
 					if (d.date === date) rest.splice(position, 0, { ...w, date });
 					return { ...d, workouts: rest };
 				})
-			};
+			}
+		]);
 		try {
 			await updateWorkout(
 				w.id,
-				{
-					date,
-					sport_key: w.sport_key,
-					name: w.name,
-					note: w.note,
-					steps: w.steps
-				},
+				{ date, sport_key: w.sport_key, name: w.name, note: w.note, steps: w.steps },
 				today,
 				position
 			);
-			if (mine === dropSeq) {
-				await load();
-				reloadSeason();
-			}
+			if (mine === dropSeq) await refresh();
 		} catch {
-			// A newer drop or another week owns the view now; restoring would clobber it.
-			if (mine === dropSeq && wk0 === week) data = before;
+			// A newer drop owns the view now; restoring would clobber it.
+			if (mine === dropSeq) put([before]);
 			failed = 'Could not move the workout';
 		}
 	}
@@ -250,9 +265,9 @@
 		};
 	}
 
-	// The day under the pointer, from today on, and the slot among its other tiles.
+	// The day under the pointer in the active week, from today on, and the slot among its other tiles.
 	function overAt(d: Drag) {
-		for (const el of grid!.querySelectorAll<HTMLElement>('section.day')) {
+		for (const el of list!.querySelectorAll<HTMLElement>('.row.active section.day')) {
 			const r = el.getBoundingClientRect();
 			if (d.x < r.left || d.x > r.right || d.y < r.top || d.y > r.bottom) continue;
 			const date = el.dataset.date!;
@@ -294,9 +309,8 @@
 		pushing = true;
 		pushError = '';
 		try {
-			pushFailed = (await pushWeek(week)).failed;
-			await load();
-			reloadSeason();
+			pushFailed = (await pushWeek(active)).failed;
+			await refresh();
 		} catch (e) {
 			pushError = e instanceof Error ? e.message : 'Push failed';
 		} finally {
@@ -304,90 +318,35 @@
 		}
 	}
 
-	function saved() {
+	function saved(date: string) {
+		const old = form?.workout?.date ?? date;
 		form = undefined;
-		void load();
-		reloadSeason();
+		void refresh(mondayOf(new Date(`${old < date ? old : date}T00:00:00`)));
 	}
-
-	const pushText = $derived(
-		!data
-			? ''
-			: data.push_state === 'pushed'
-				? `Pushed${data.pushed_at ? ` ${new Date(data.pushed_at).toLocaleString()}` : ''}`
-				: data.push_state === 'not_pushed'
-					? 'Not pushed'
-					: 'Nothing to push'
+	const lifted = $derived(
+		drag?.live
+			? { id: drag.id, height: drag.h, at: drag.over ?? { date: drag.from, index: drag.fi } }
+			: null
 	);
-	// Workouts of a day as shown now: while dragging, the lifted tile leaves its day and a placeholder
-	// marks the slot it would land in (its old slot when no day accepts it).
-	function items(d: PlanWeek['days'][number]) {
-		const all: { w?: WeekWorkout; i: number }[] = d.workouts.map((w, i) => ({ w, i }));
-		if (!drag?.live) return all;
-		const out = all.filter((x) => x.w?.id !== drag!.id);
-		const at = drag.over ?? { date: drag.from, index: drag.fi };
-		if (at.date === d.date) out.splice(at.index, 0, { w: undefined, i: -1 });
-		return out;
-	}
-	const empty = $derived(data?.days.every((d) => !d.workouts.length && !d.unplanned.length));
-	const sunday = $derived(data?.days[6]);
+	const floating = $derived(
+		drag?.live ? current?.days.flatMap((d) => d.workouts).find((x) => x.id === drag!.id) : undefined
+	);
 </script>
 
-{#snippet tile(w: WeekWorkout, i: number)}
-	<Card tag="article" compact dashed muted={w.status === 'skipped'}>
-		<button
-			class="open"
-			onpointerdown={(e) => grab(e, w, i)}
-			onclick={() => (swallow ? (swallow = false) : (form = { workout: w, date: w.date }))}
-		>
-			<strong>
-				<span class="icon" style:color="var(--sport-{family(w.sport_key)})">
-					<SportIcon key={w.sport_key} size={16} />
-				</span>
-				{w.name}
-			</strong>
-			{#if w.estimate?.segments.length}
-				<WorkoutProfile segments={w.estimate.segments} height={16} />
-			{/if}
-			{#if w.duration_s || w.load != null}
-				<span>
-					{#if w.duration_s}<Num value={formatDuration(w.duration_s)} />{/if}
-					{#if w.load != null}<Num value={String(w.load)} />{/if}
-				</span>
-			{/if}
-			<span class="chip">{w.status}</span>
-		</button>
-	</Card>
+{#snippet pushButton()}
+	<Button
+		variant="primary"
+		disabled={!configured || pushing || current?.push_state === 'empty'}
+		onclick={push}
+	>
+		{pushing ? 'Pushing...' : 'Push'}
+	</Button>
 {/snippet}
 
-<div class="weekview" bind:this={weekview}>
-	<header class="bar">
+<div class="weekview">
+	<header>
 		<h1>Planner</h1>
-		<WeekPicker bind:value={() => week, go} current={thisWeek} count={5} after={8} limit={false} />
-		<span class="push">
-			{#if data}<span class="chip">{pushText}</span>{/if}
-			<Button variant="primary" disabled={!configured || pushing} onclick={push}>Push</Button>
-		</span>
-		{#if data}
-			<div class="summary" aria-label="Week summary">
-				<span>
-					Planned <Num value={formatDuration(data.planned.moving_time_s)} />, load
-					<Num value={String(Math.round(data.planned.load))} />
-				</span>
-				<span>
-					Done <Num value={formatDuration(data.done.moving_time_s)} />, load
-					<Num value={String(Math.round(data.done.load))} />
-				</span>
-				{#if sunday}
-					<span>
-						End of week{sunday.projected ? ' (projected)' : ''}: Fitness
-						<Num value={String(Math.round(sunday.ctl))} />, Fatigue
-						<Num value={String(Math.round(sunday.atl))} />, Form
-						<Num value={String(Math.round(sunday.tsb))} />
-					</span>
-				{/if}
-			</div>
-		{/if}
+		{#if summary}<SummaryBar {summary} {today} />{/if}
 	</header>
 
 	{#if failed}<Message kind="error">{failed}</Message>{/if}
@@ -399,124 +358,56 @@
 		<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
 	{/if}
 
-	{#if data}
-		{#if empty && data.days.some((d) => d.date >= today)}
-			<p>Nothing planned this week. Add a workout to a day.</p>
-		{/if}
-
-		<div class="grid" bind:this={grid}>
-			{#each data.days as d (d.date)}
-				<section
-					class="day"
-					class:today={d.date === today}
-					aria-label={dayLabel(d.date)}
-					aria-current={d.date === today ? 'date' : undefined}
-					data-date={d.date}
+	{#if weeks.length}
+		<Button variant="ghost" onclick={() => more(true)}>Load earlier weeks</Button>
+		<div class="list" bind:this={list}>
+			{#each weeks as w (w.week_start)}
+				{@const on = w.week_start === active}
+				<WeekRow
+					week={w}
+					active={on}
+					current={thisWeek}
+					{today}
+					{family}
+					{events}
+					onactivate={() => activate(w.week_start)}
+					onchanged={() => void loadSummary()}
+					onopen={(x: WeekWorkout) =>
+						swallow ? (swallow = false) : (form = { workout: x, date: x.date })}
+					onadd={(date: string) => (form = { workout: null, date })}
+					onevent={openEvent}
+					ongrab={on ? grab : undefined}
+					lifted={on ? lifted : null}
+					push={on ? pushButton : undefined}
 				>
-					<h2>
-						{dayLabel(d.date)}
-						<span class="tsb" class:projected={d.projected}>
-							Form <Num value={String(Math.round(d.tsb))} />
-						</span>
-						{#each eventsOn(weekEvents, d.date) as e (e.id)}
-							<button
-								class="evchip"
-								style:background="var(--event-{e.type === 'race'
-									? `race-${e.priority!.toLowerCase()}`
-									: e.type})"
-								onclick={() => openEvent(e)}
-							>
-								{e.type === 'race' ? `${e.priority} · ` : ''}{e.name}
-							</button>
-						{/each}
-					</h2>
-					{#each items(d) as it (it.w?.id ?? 'ph')}
-						<div class="item" data-tile={it.w ? '' : undefined} animate:flip={{ duration: 150 }}>
-							{#if !it.w}
-								<div class="ph" style:height="{drag?.h}px"></div>
-							{:else if it.w.activity}
-								<WeekActivityTile
-									activity={it.w.activity}
-									family={family(it.w.activity.sport_key)}
-									planned={it.w.name}
-								/>
-							{:else}
-								{@render tile(it.w, it.i)}
-							{/if}
-						</div>
-					{/each}
-					{#each d.unplanned as a (a.id)}
-						<WeekActivityTile activity={a} family={family(a.sport_key)} />
-					{/each}
-					{#if d.date >= today}
-						<Button
-							variant="ghost"
-							aria-label="Add workout"
-							onclick={() => (form = { workout: null, date: d.date })}
-						>
-							+ Add
-						</Button>
-					{/if}
-				</section>
+					{#snippet lane()}
+						<EventLane monday={w.week_start} {events} onevent={openEvent} />
+					{/snippet}
+				</WeekRow>
 			{/each}
 		</div>
+		<div bind:this={sentinel}></div>
 	{/if}
 </div>
-
-<section class="season" aria-label="Season">
-	<div class="years">
-		<Button variant="ghost" aria-label="Previous year" onclick={() => setYear(year - 1)}>‹</Button>
-		<h2><Num value={String(year)} /></h2>
-		<Button variant="ghost" aria-label="Next year" onclick={() => setYear(year + 1)}>›</Button>
-	</div>
-	<div class="season-body">
-		{#if summary}
-			<div class="summary-col">
-				<SeasonSummary
-					{summary}
-					{today}
-					onadd={() =>
-						(eventForm = { event: null, range: { from: today, to: today }, type: 'race' })}
-				/>
-			</div>
-		{/if}
-		{#if season}
-			<div class="calendar-col">
-				<SeasonCalendar
-					{year}
-					{today}
-					{season}
-					onpickweek={pickWeek}
-					onchanged={reloadSeason}
-					onevent={openEvent}
-				/>
-			</div>
-		{/if}
-	</div>
-</section>
 
 {#if eventForm}
 	<EventDialog
 		event={eventForm.event}
 		range={eventForm.range}
-		type={eventForm.type}
 		onsaved={eventSaved}
 		oncancel={() => (eventForm = undefined)}
 	/>
 {/if}
 
-{#if drag?.live}
-	{@const w = data?.days.flatMap((d) => d.workouts).find((x) => x.id === drag!.id)}
-	{#if w}
-		<div
-			class="float"
-			style:left="{drag.x - drag.ox}px"
-			style:top="{drag.y - drag.oy}px"
-			style:width="{drag.w}px"
-		>
-			{@render tile(w, 0)}
-		</div>
-	{/if}
+{#if drag?.live && floating}
+	<div
+		class="float"
+		style:left="{drag.x - drag.ox}px"
+		style:top="{drag.y - drag.oy}px"
+		style:width="{drag.w}px"
+	>
+		<PlannedTile w={floating} family={family(floating.sport_key)} />
+	</div>
 {/if}
 
 {#if form}
@@ -531,114 +422,20 @@
 {/if}
 
 <style>
-	.bar {
-		position: sticky;
-		top: 0;
-		z-index: 5;
+	.weekview {
+		display: grid;
+		gap: var(--space-2);
+	}
+	header {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		padding: var(--space-2) 0;
-		background: var(--bg);
-	}
-	h1 {
-		margin: 0;
-		font-size: var(--text-lg);
-	}
-	.push {
-		display: inline-flex;
-		align-items: center;
+		justify-content: space-between;
 		gap: var(--space-2);
 	}
-	.summary {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-3);
-		flex-basis: 100%;
-		font-size: var(--text-sm);
-		color: var(--muted);
-	}
-	.season {
-		margin-top: var(--space-4);
-	}
-	.years {
-		display: flex;
-		align-items: center;
+	.list {
+		display: grid;
 		gap: var(--space-2);
-	}
-	.years h2 {
-		margin: 0;
-	}
-	.season-body {
-		display: grid;
-		gap: var(--space-3);
-		min-width: 0;
-	}
-	.calendar-col {
-		min-width: 0;
-	}
-	.evchip {
-		display: block;
-		margin-top: var(--space-1);
-		padding: 0 var(--space-1);
-		border: 0;
-		border-radius: var(--radius);
-		color: var(--bg);
-		font: inherit;
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: 1fr;
-		gap: var(--space-2);
-	}
-	.day {
-		display: grid;
-		align-content: start;
-		gap: var(--space-2);
-		padding: var(--space-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		min-width: 0;
-	}
-	.day.today {
-		border-color: var(--primary);
-	}
-	h2 {
-		margin: 0;
-		font-size: var(--text-md);
-	}
-	.tsb {
-		display: block;
-		font-size: var(--text-sm);
-		color: var(--muted);
-	}
-	.projected {
-		font-style: italic;
-	}
-	.open {
-		display: grid;
-		width: 100%;
-		text-align: left;
-		gap: var(--space-1);
-		background: none;
-		border: 0;
-		color: inherit;
-		font: inherit;
-		padding: 0;
-		cursor: pointer;
-	}
-	.open {
-		user-select: none;
-	}
-	.ph {
-		box-sizing: border-box;
-		border: 1px dashed var(--border);
-		border-radius: var(--radius);
-		background: var(--surface-2);
-		opacity: 0.5;
 	}
 	.float {
 		position: fixed;
@@ -646,41 +443,5 @@
 		pointer-events: none;
 		box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
 		cursor: grabbing;
-	}
-	.open strong {
-		display: flex;
-		align-items: center;
-		min-width: 0;
-	}
-	.icon {
-		display: flex;
-		flex: none;
-		margin-right: var(--space-1);
-	}
-	.chip {
-		font-size: var(--text-sm);
-		color: var(--primary);
-	}
-	:global(.muted) .chip {
-		color: var(--muted);
-	}
-	@media (min-width: 1100px) {
-		.bar {
-			position: static;
-		}
-		.grid {
-			grid-template-columns: repeat(7, minmax(0, 1fr));
-		}
-		.season-body {
-			grid-template-columns: minmax(0, 1fr) 16rem;
-		}
-		.summary-col {
-			grid-column: 2;
-			grid-row: 1;
-		}
-		.summary-col :global(.summary) {
-			position: sticky;
-			top: var(--space-2);
-		}
 	}
 </style>

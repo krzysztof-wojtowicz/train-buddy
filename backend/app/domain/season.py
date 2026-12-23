@@ -25,7 +25,7 @@ class SeasonEvent(Base):
 
 
 class WeekPlan(Base):
-    """User data: focus, target and note of one Monday-Sunday week."""
+    """User data: focus and target of one Monday-Sunday week."""
 
     __tablename__ = "week_plan"
     week_start: Mapped[dt.date] = mapped_column(primary_key=True)
@@ -33,13 +33,6 @@ class WeekPlan(Base):
     target_time_s: Mapped[int | None]
     note: Mapped[str] = mapped_column(server_default="")
     updated_at: Mapped[dt.datetime] = mapped_column(UTCDateTime)
-
-
-def iso_weeks(year: int) -> list[dt.date]:
-    """Mondays of every ISO week of the ISO year (52 or 53)."""
-    first = dt.date.fromisocalendar(year, 1, 1)
-    count = dt.date(year, 12, 28).isocalendar().week
-    return [first + dt.timedelta(weeks=i) for i in range(count)]
 
 
 def next_race(events: Iterable[SeasonEvent], today: dt.date) -> SeasonEvent | None:

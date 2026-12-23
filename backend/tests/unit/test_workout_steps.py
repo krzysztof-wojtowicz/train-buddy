@@ -358,6 +358,12 @@ def test_text_lap_step() -> None:
     assert workout_text("", [s], "run") == "- Warm up 10m press lap Z1 HR intensity=warmup"
 
 
+def test_text_other_step_untyped() -> None:
+    """spec: plan-push / Workout text from steps / Other step"""
+    s = step("other", ("s", 300), ("hr", "zone", 2))
+    assert workout_text("", [s], "run") == "- Other 5m Z2 HR"
+
+
 def test_text_distance_in_meters() -> None:
     """spec: plan-push / Workout text from steps (distance in mtr when not whole km)"""
     assert workout_text("", [step("warmup", ("m", 1500))], "run") == (

@@ -79,3 +79,8 @@ test('Interval color by zone', () => {
 test('empty segments render no bars', () => {
 	expect(render([])).toHaveLength(0);
 });
+
+test('Other step is grey', () => {
+	// spec: planner / Workout profile / Profile of an other step
+	expect(render([seg('other', 60, 0.5)])[0].getAttribute('fill')).toBe('var(--step-other)');
+});

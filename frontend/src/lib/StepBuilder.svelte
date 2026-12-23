@@ -3,6 +3,7 @@
 	import type { Repeat, Step, Target, Zones } from './api.js';
 	import {
 		defaultKind,
+		detail,
 		moveDown,
 		moveTo,
 		moveUp,
@@ -11,6 +12,7 @@
 		paceToSpeed,
 		speedToPace,
 		summary,
+		typeLabel,
 		zoneLabel,
 		type Entry,
 		type Path
@@ -34,7 +36,8 @@
 		{ value: 'warmup', label: 'Warm up' },
 		{ value: 'interval', label: 'Interval' },
 		{ value: 'rest', label: 'Rest' },
-		{ value: 'cooldown', label: 'Cool down' }
+		{ value: 'cooldown', label: 'Cool down' },
+		{ value: 'other', label: 'Other' }
 	] as const;
 	const UNITS = [
 		{ value: 's', label: 'Time' },
@@ -83,7 +86,9 @@
 			: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ n, text: `Z${n}` }));
 
 	// An empty or invalid value clears the optional upper bound and keeps the lower one.
+	const LIMITS = { hr: [30, 250], power: [0, 2000] } as const;
 	function setValue(t: Target, key: 'low' | 'high', v: number | null) {
+		if (v != null && t.kind !== 'pace' && (v < LIMITS[t.kind][0] || v > LIMITS[t.kind][1])) return;
 		if (v != null) t[key] = v;
 		else if (key === 'high') t.high = null;
 	}
@@ -184,7 +189,7 @@
 		// Below a repeat's last step, the pointer's indent decides between staying in and leaving it.
 		if (!rep && prev?.length === 2 && slots[k].length === 1) {
 			const left = els[k - 1].closest('.repeat')!.getBoundingClientRect().left;
-			if (d.x > left + 16) return [prev[0], prev[1] + 1];
+			if (d.x > left + 26) return [prev[0], prev[1] + 1];
 		}
 		return slots[k];
 	}
@@ -243,7 +248,7 @@
 {#snippet moves(p: Path)}
 	<Button aria-label="Move up" onclick={() => move(moveUp(plain(), p))}>↑</Button>
 	<Button aria-label="Move down" onclick={() => move(moveDown(plain(), p))}>↓</Button>
-	<Button variant="danger" onclick={() => remove(p)}>Remove</Button>
+	<Button variant="danger" aria-label="Remove" onclick={() => remove(p)}>×</Button>
 {/snippet}
 
 {#snippet value(t: Target, key: 'low' | 'high')}
@@ -260,6 +265,8 @@
 	{:else}
 		<input
 			type="number"
+			min={LIMITS[t.kind][0]}
+			max={LIMITS[t.kind][1]}
 			aria-label={key === 'low' ? 'From' : 'To'}
 			value={t[key]}
 			oninput={(e) => setValue(t, key, e.currentTarget.valueAsNumber || null)}
@@ -277,8 +284,11 @@
 			aria-expanded={same(open, p)}
 			onclick={() => (open = same(open, p) ? null : p)}
 		>
-			{summary(s, family)}
+			<span class="type">{typeLabel(s)}</span><span class="detail">
+				{` · ${detail(s, family)}`}
+			</span>
 		</button>
+		{@render moves(p)}
 	</div>
 	{#if same(open, p)}
 		<div class="editor">
@@ -289,15 +299,17 @@
 					options={[...UNITS]}
 					bind:value={() => s.length.unit, (u) => setUnit(s, u)}
 				/>
-				<input
-					type="text"
-					inputmode="decimal"
-					aria-label={s.length.unit === 'm' ? 'Meters' : 'Minutes'}
-					value={lenOf(s.length)}
-					oninput={(e) => typeLen(s.length, e.currentTarget.value)}
-					onblur={(e) => (e.currentTarget.value = String(lenOf(s.length)))}
-				/>
-				{s.length.unit === 'm' ? 'm' : 'min'}
+				<span class="in">
+					<input
+						type="text"
+						inputmode="decimal"
+						aria-label={s.length.unit === 'm' ? 'Meters' : 'Minutes'}
+						value={lenOf(s.length)}
+						oninput={(e) => typeLen(s.length, e.currentTarget.value)}
+						onblur={(e) => (e.currentTarget.value = String(lenOf(s.length)))}
+					/>
+					<em>{s.length.unit === 'm' ? 'm' : 'min'}</em>
+				</span>
 			</div>
 			<Segmented
 				label="Target kind"
@@ -311,20 +323,18 @@
 			/>
 			{#if s.target}
 				{@const t = s.target}
-				<div class="line">
+				<div class="line" class:abs={t.mode === 'absolute'}>
 					{#if t.mode === 'zone'}
 						<ZonePicker options={zoneList(t)} bind:value={t.low} />
 					{:else}
 						{#each ['low', 'high'] as const as key (key)}
 							<label class="fld">
-								<small>{key === 'low' ? 'From' : 'To (optional)'}</small>
-								<span class="line">{@render value(t, key)} {ABS_UNIT[t.kind]}</span>
+								<span class="in">{@render value(t, key)}<em>{ABS_UNIT[t.kind]}</em></span>
 							</label>
 						{/each}
 					{/if}
 				</div>
 			{/if}
-			<div class="line">{@render moves(p)}</div>
 		</div>
 	{/if}
 {/snippet}
@@ -335,24 +345,26 @@
 		<div class="item" class:dragging={drag?.id === n.id} animate:flip={{ duration: 150 }}>
 			{#if e.kind === 'repeat'}
 				<div class="repeat">
-					<div class="line" data-block>
+					<div class="line head" data-block>
 						{@render grip([i], n.id)}
-						<input type="number" min="2" max="99" aria-label="Repeat count" bind:value={e.count} />x
+						x<input type="number" min="2" max="99" aria-label="Repeat count" bind:value={e.count} />
+						<span class="gap"></span>
 						{@render moves([i])}
 					</div>
-					{#each n.steps ?? [] as c, j (c.id)}
-						<div class="item" class:dragging={drag?.id === c.id} animate:flip={{ duration: 150 }}>
-							{@render stepRow(ent(c.id) as Step, [i, j], c.id)}
-						</div>
-					{/each}
-					<Button onclick={() => e.steps.push(newStep($state.snapshot(e.steps)))}>+ Step</Button>
+					<div class="body">
+						{#each n.steps ?? [] as c, j (c.id)}
+							<div class="item" class:dragging={drag?.id === c.id} animate:flip={{ duration: 150 }}>
+								{@render stepRow(ent(c.id) as Step, [i, j], c.id)}
+							</div>
+						{/each}
+					</div>
 				</div>
 			{:else}
 				{@render stepRow(e, [i], n.id)}
 			{/if}
 		</div>
 	{/each}
-	<div class="line">
+	<div class="add">
 		<Button onclick={() => steps.push(newStep(plain(), family))}>+ Step</Button>
 		<Button onclick={() => steps.push(newRepeat())}>+ Repeat</Button>
 	</div>
@@ -387,6 +399,18 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 	}
+	.head {
+		padding: var(--space-1);
+		background: var(--surface-2);
+		border-radius: var(--radius-sm);
+	}
+	.body {
+		display: grid;
+		gap: var(--space-1);
+		margin-left: var(--space-3);
+		padding-left: var(--space-2);
+		border-left: 2px solid var(--border);
+	}
 	.row,
 	.line {
 		display: flex;
@@ -394,7 +418,54 @@
 		gap: var(--space-1);
 		flex-wrap: wrap;
 	}
+	.gap {
+		flex: 1;
+	}
+	.row {
+		flex-wrap: nowrap;
+	}
+	.line.abs {
+		flex-wrap: nowrap;
+	}
+	.in {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+	.in input {
+		padding-right: 3em;
+		box-sizing: border-box;
+		width: 10em;
+	}
+	.fld {
+		flex: 1;
+		min-width: 0;
+	}
+	.fld .in,
+	.fld .in input {
+		width: 100%;
+	}
+	.in input[type='number'] {
+		appearance: textfield; /* the spinner would eat the digits */
+	}
+	.in input::-webkit-inner-spin-button,
+	.in input::-webkit-outer-spin-button {
+		appearance: none;
+		margin: 0;
+	}
+	.in em {
+		position: absolute;
+		right: var(--space-2);
+		font-style: normal;
+		font-size: var(--text-sm);
+		color: var(--muted);
+		pointer-events: none;
+	}
 	.summary {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		--bar: var(--primary);
 		flex: 1;
 		text-align: left;
@@ -406,6 +477,17 @@
 		border-left: 4px solid var(--bar);
 		border-radius: var(--radius-sm);
 		cursor: pointer;
+	}
+	.add {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--space-1);
+	}
+	.add :global(button) {
+		width: 100%;
+	}
+	.detail {
+		color: var(--muted);
 	}
 	.warmup {
 		--bar: var(--step-warmup, var(--primary));
@@ -419,12 +501,12 @@
 	.cooldown {
 		--bar: var(--step-cooldown, var(--success));
 	}
+	.other {
+		--bar: var(--step-other, var(--muted));
+	}
 	.fld {
 		display: grid;
 		gap: 2px;
-	}
-	.fld small {
-		color: var(--muted);
 	}
 	.handle {
 		cursor: grab;
@@ -450,8 +532,8 @@
 		box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
 		cursor: grabbing;
 	}
-	input[type='number'],
-	input[type='text'] {
+	input[type='number']:not(.in input),
+	input[type='text']:not(.in input) {
 		width: 6em;
 	}
 </style>
