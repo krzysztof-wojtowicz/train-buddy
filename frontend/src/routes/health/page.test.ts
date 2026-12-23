@@ -161,10 +161,10 @@ test('arrow keys move the selection', async () => {
 	await render();
 	const group = document.querySelector('[role="radiogroup"]')!;
 	group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-	flushSync();
+	await vi.waitFor(() => expect(document.activeElement).toBe(tile('Resting HR')));
 	expect(tile('Resting HR').getAttribute('aria-checked')).toBe('true');
 	group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-	flushSync();
+	await vi.waitFor(() => expect(document.activeElement).toBe(tile('HRV')));
 	expect(tile('HRV').getAttribute('aria-checked')).toBe('true');
 });
 

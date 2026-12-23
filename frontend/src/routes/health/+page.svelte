@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { getRecovery, getWellnessSeries, type Recovery, type WellnessDay } from '#lib/api.js';
 	import { hrvStatus, rhrTone, sleepTone } from '#lib/form.js';
 	import { addDays, formatDuration, isoDate } from '#lib/locale.js';
-	import { HEALTH_METRICS, rolling7 } from '#lib/metrics.js';
+	import { HEALTH_METRICS, num, rolling7 } from '#lib/metrics.js';
 	import Card from '#lib/ui/Card.svelte';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
@@ -47,8 +48,7 @@
 		getRecovery(t).then((r) => g === gen && (recovery = r), fail);
 	});
 
-	const num = (n: number) => Math.round(n).toLocaleString('en').replace(',', ' ');
-	// Latest value and mean over the last 7 days of the series that have one.
+	// Latest value and mean over the last 7 calendar days that have one.
 	const recent = (pick: (d: WellnessDay) => number | null) => {
 		const v = (series ?? [])
 			.slice(-7)
@@ -73,11 +73,12 @@
 	const floors = $derived(recent((d) => d.floors));
 
 	const keys = HEALTH_METRICS.map((m) => m.key);
-	function onkey(e: KeyboardEvent) {
+	async function onkey(e: KeyboardEvent) {
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
 		if (!step) return;
 		e.preventDefault();
 		selected = keys[(keys.indexOf(selected) + step + keys.length) % keys.length];
+		await tick();
 		document.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
 	}
 </script>
@@ -111,7 +112,7 @@
 				role="radio"
 				aria-checked={selected === m.key}
 				tabindex={selected === m.key ? 0 : -1}
-				class={['tile', { on: selected === m.key }]}
+				class={{ on: selected === m.key }}
 				onclick={() => (selected = m.key)}
 			>
 				<small>{m.label}</small>
@@ -171,6 +172,7 @@
 					{values}
 					label={metric.label}
 					height={240}
+					format={metric.format}
 					average={rolling7(values)}
 					band={metric.band?.(recovery!) ?? undefined}
 				/>
@@ -202,7 +204,7 @@
 		gap: var(--space-2);
 		margin: var(--space-3) 0;
 	}
-	:global(.tile) {
+	.tiles :global(.card) {
 		display: grid;
 		gap: var(--space-1);
 		align-content: start;
@@ -210,13 +212,13 @@
 		text-align: left;
 		cursor: pointer;
 	}
-	:global(.tile:hover) {
+	.tiles :global(.card:hover),
+	.tiles :global(.card.on) {
 		background: var(--surface-2);
 		border-color: var(--muted);
 	}
-	:global(.tile.on) {
-		background: var(--surface-2);
-		border-left: 3px solid var(--primary);
+	.tiles :global(.card.on) {
+		box-shadow: inset 3px 0 0 var(--primary);
 	}
 	small,
 	.muted {

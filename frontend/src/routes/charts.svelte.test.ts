@@ -93,7 +93,8 @@ test('wellness chart draws the band and the average when given', async () => {
 			label: 'HRV',
 			height: 240,
 			average: [1],
-			band: { low: 46, high: 58 }
+			band: { low: 46, high: 58 },
+			format: (v: number) => `${v} steps`
 		}
 	});
 	flushSync();
@@ -104,6 +105,10 @@ test('wellness chart draws the band and the average when given', async () => {
 	];
 	expect(opts.height).toBe(240);
 	expect(opts.series).toHaveLength(3);
+	// spec: health / Metric chart / Hover a day
+	const hover = (i: number) =>
+		(opts.series[i] as { value: (u: null, v: number) => string }).value(null, 9812);
+	expect([hover(1), hover(2)]).toEqual(['9812 steps', '9812 steps']);
 	expect(data).toHaveLength(3);
 	expect(opts.hooks.drawClear).toHaveLength(1);
 });

@@ -27,6 +27,9 @@ export const rolling7 = (values: (number | null)[]): (number | null)[] =>
 		return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null;
 	});
 
+/** Whole number with a space as the thousands separator, e.g. "9 812". */
+export const num = (n: number): string => Math.round(n).toLocaleString('en').replace(/,/g, ' ');
+
 export type HealthMetric = {
 	key: string;
 	label: string;
@@ -56,6 +59,6 @@ export const HEALTH_METRICS: HealthMetric[] = [
 		pick: (d) => (d.sleep_s == null ? null : d.sleep_s / 3600),
 		format: (h) => formatDuration(h * 3600)
 	},
-	{ key: 'steps', label: 'Steps', unit: '', pick: (d) => d.steps },
-	{ key: 'floors', label: 'Floors', unit: '', pick: (d) => d.floors }
+	{ key: 'steps', label: 'Steps', unit: '', pick: (d) => d.steps, format: num },
+	{ key: 'floors', label: 'Floors', unit: '', pick: (d) => d.floors, format: num }
 ];

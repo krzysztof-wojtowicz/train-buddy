@@ -11,7 +11,8 @@
 		label,
 		height = 120,
 		average,
-		band
+		band,
+		format = (v: number) => v.toFixed(1)
 	}: {
 		dates: string[];
 		values: (number | null)[];
@@ -19,6 +20,7 @@
 		height?: number;
 		average?: (number | null)[];
 		band?: { low: number; high: number };
+		format?: (v: number) => string;
 	} = $props();
 	let wrap: HTMLDivElement;
 
@@ -64,7 +66,7 @@
 							size: 5,
 							filter: (u) => isolated(u.data[1] as (number | null)[])
 						},
-						value: (_u, v) => (v == null ? '–' : v.toFixed(1))
+						value: (_u, v) => (v == null ? '–' : format(v))
 					}),
 					...(average
 						? [
@@ -72,7 +74,7 @@
 									label: '7-day average',
 									width: 1.5,
 									spanGaps: false,
-									value: (_u: uPlot, v: number | null) => (v == null ? '–' : v.toFixed(1))
+									value: (_u: uPlot, v: number | null) => (v == null ? '–' : format(v))
 								})
 							]
 						: [])
