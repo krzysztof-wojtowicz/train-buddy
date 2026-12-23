@@ -180,6 +180,15 @@ class ActivityTrackThumb(Base):
     points: Mapped[str]  # JSON [[x, y], ...]
 
 
+class AthleteSettings(Base):
+    """The `sportSettings` list of the athlete, verbatim (single row)."""
+
+    __tablename__ = "athlete_settings"
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    raw_json: Mapped[str]
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class WellnessDay(Base):
     __tablename__ = "wellness_daily"
     date: Mapped[date] = mapped_column(Date, primary_key=True)

@@ -2,7 +2,12 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
 	createWorkout,
 	deleteWorkout,
+	createTemplate,
+	deleteTemplate,
+	errorText,
+	getZones,
 	estimateWorkout,
+	listTemplates,
 	getPlanWeek,
 	pushWeek,
 	updateWorkout,
@@ -16,9 +21,8 @@ const W: WorkoutIn = {
 	date: '2026-12-24',
 	sport_key: 'ride',
 	name: 'x',
-	description: '',
-	manual_duration_s: null,
-	manual_load: null
+	note: '',
+	steps: []
 };
 const stub = (status = 200, body: unknown = {}) => {
 	const f = vi.fn(() =>
@@ -50,9 +54,23 @@ test('plan calls build the expected URLs, methods and bodies', async () => {
 	expect(sent(f)[1].method).toBe('DELETE');
 
 	f = stub(200, null);
-	await estimateWorkout('- 1h Z2');
+	await estimateWorkout('ride', []);
 	expect(sent(f)[0]).toBe('/api/plan/estimate');
-	expect(sent(f)[1].body).toBe('{"description":"- 1h Z2"}');
+	expect(sent(f)[1].body).toBe('{"sport_key":"ride","steps":[]}');
+
+	f = stub(200, []);
+	await listTemplates();
+	expect(sent(f)[0]).toBe('/api/plan/templates');
+
+	f = stub(201);
+	await createTemplate({ ...W, name: 't' });
+	expect(sent(f)[0]).toBe('/api/plan/templates');
+	expect(sent(f)[1].method).toBe('POST');
+
+	f = stub(204);
+	await deleteTemplate(3);
+	expect(sent(f)[0]).toBe('/api/plan/templates/3');
+	expect(sent(f)[1].method).toBe('DELETE');
 
 	f = stub();
 	await pushWeek('2026-12-21');
@@ -74,4 +92,18 @@ test('a forward-only 422 surfaces its detail', async () => {
 test('week navigation crosses a year boundary', () => {
 	expect(addDays('2026-12-28', 7)).toBe('2027-01-04');
 	expect(addDays('2027-01-04', -7)).toBe('2026-12-28');
+});
+
+test('errorText turns a validation list into one readable line', () => {
+	// spec: planner / Dialog messages / Error message spacing
+	expect(errorText([{ loc: ['body', 'name'], msg: 'Field required' }])).toBe('Name: required');
+	expect(errorText('Not in the past')).toBe('Not in the past');
+	expect(errorText(undefined)).toBeNull();
+});
+
+test('getZones asks for the sport', async () => {
+	// spec: planner / Zone picker / Pick a heart-rate zone
+	const f = stub(200, { hr: [] });
+	await getZones('run');
+	expect(f).toHaveBeenCalledWith('/api/plan/zones?sport_key=run');
 });

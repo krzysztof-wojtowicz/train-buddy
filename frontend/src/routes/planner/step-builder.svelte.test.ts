@@ -1,0 +1,391 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { type Component, flushSync, mount, unmount } from 'svelte';
+import type { Repeat, Step, Zones } from '#lib/api.js';
+import StepBuilder from '#lib/StepBuilder.svelte';
+import type { Entry } from '#lib/steps.js';
+
+let m: object | null = null;
+const box = $state<{ steps: Entry[] }>({ steps: [] });
+afterEach(() => {
+	if (m) void unmount(m);
+	m = null;
+	document.body.innerHTML = '';
+});
+
+const st = (type: Step['type'], value = 600, target: Step['target'] = null): Step => ({
+	kind: 'step',
+	type,
+	length: { unit: 's', value },
+	target
+});
+const rep = (count: number, ...s: Step[]): Repeat => ({ kind: 'repeat', count, steps: s });
+
+// A `$state` list kept outside the component so the test can read what was bound back.
+function render(init: Entry[], family = 'run', zones: Zones | null = null) {
+	box.steps = init;
+	m = mount(StepBuilder as Component<{ steps: Entry[]; family: string; zones: Zones | null }>, {
+		target: document.body,
+		props: {
+			get steps() {
+				return box.steps;
+			},
+			set steps(v) {
+				box.steps = v;
+			},
+			family,
+			zones
+		}
+	});
+	flushSync();
+}
+const btn = (t: string) =>
+	[...document.querySelectorAll<HTMLButtonElement>('button')].find(
+		(b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === t
+	)!;
+const click = (b: HTMLElement) => {
+	b.click();
+	flushSync();
+};
+const rows = () => [...document.querySelectorAll('.summary')].map((r) => r.textContent.trim());
+const change = (el: HTMLInputElement, v: string) => {
+	el.value = v;
+	el.dispatchEvent(new Event('change', { bubbles: true }));
+	flushSync();
+};
+
+test('Collapsed summary', () => {
+	// spec: planner / Step rows / Collapsed summary
+	const km = st('interval', 1000, { kind: 'pace', mode: 'absolute', low: 1000 / 210, high: null });
+	km.length = { unit: 'm', value: 1000 };
+	render([rep(10, km)]);
+	expect(rows()).toEqual(['Interval · 1 km · 3:30 /km']);
+	expect(document.querySelector<HTMLInputElement>('[aria-label="Repeat count"]')!.value).toBe('10');
+});
+
+test('Expand one row', () => {
+	// spec: planner / Step rows / Expand one row
+	render([st('warmup'), st('interval')]);
+	click(document.querySelectorAll<HTMLElement>('.summary')[0]);
+	expect(document.querySelectorAll('.editor')).toHaveLength(1);
+	click(document.querySelectorAll<HTMLElement>('.summary')[1]);
+	expect(document.querySelectorAll('.editor')).toHaveLength(1);
+	expect(document.querySelectorAll('.summary')[0].getAttribute('aria-expanded')).toBe('false');
+	expect(document.querySelectorAll('.summary')[1].getAttribute('aria-expanded')).toBe('true');
+});
+
+test('Remove a step', () => {
+	// spec: planner / Step rows / Remove a step
+	render([rep(5, st('interval', 180), st('rest', 120))]);
+	click(document.querySelectorAll<HTMLElement>('.summary')[1]);
+	click(document.querySelector('.editor [data-variant=danger]')!);
+	expect(rows()).toEqual(['Interval · 3 min']);
+});
+
+test('Pace entry', () => {
+	// spec: planner / Step targets in the builder / Pace entry
+	const s = st('interval', 1000);
+	s.length = { unit: 'm', value: 1000 };
+	render([s]);
+	click(document.querySelector('.summary')!);
+	click(btn('Pace'));
+	click(btn('Absolute'));
+	change(document.querySelector('[aria-label="From"]')!, '3:30');
+	expect(rows()).toEqual(['Interval · 1 km · 3:30 /km']);
+});
+
+test('Swim pace unit', () => {
+	// spec: planner / Step targets in the builder / Swim pace unit
+	render([st('interval')], 'swim');
+	click(document.querySelector('.summary')!);
+	click(btn('Pace'));
+	click(btn('Absolute'));
+	change(document.querySelector('[aria-label="From"]')!, '1:40');
+	expect(rows()[0]).toMatch(/1:40 \/100m$/);
+});
+
+test('Default target kind', () => {
+	// spec: planner / Step targets in the builder / Default target kind
+	render([], 'ride');
+	click(btn('+ Repeat'));
+	click(document.querySelector('.summary')!);
+	click(btn('Zone'));
+	expect((box.steps[0] as Repeat).steps[0].target?.kind).toBe('power');
+});
+
+test('Default warm-up targets power for a ride', () => {
+	// spec: planner / Add and edit workouts with steps / Default warm-up for a ride
+	render([], 'ride');
+	click(btn('+ Step'));
+	expect(box.steps).toEqual([
+		st('warmup', 900, { kind: 'power', mode: 'zone', low: 1, high: null })
+	]);
+});
+
+test('First step', () => {
+	// spec: planner / Adding steps and repeats / First step
+	render([]);
+	click(btn('+ Step'));
+	expect(box.steps).toEqual([st('warmup', 900, { kind: 'hr', mode: 'zone', low: 1, high: null })]);
+});
+
+test('Copy the previous step', () => {
+	// spec: planner / Adding steps and repeats / Copy the previous step
+	const z1 = st('warmup', 900, { kind: 'hr', mode: 'zone', low: 1, high: null });
+	render([z1]);
+	click(btn('+ Step'));
+	expect(box.steps).toHaveLength(2);
+	expect(box.steps[1]).toEqual(z1);
+});
+
+test('Add a repeat', () => {
+	// spec: planner / Adding steps and repeats / Add a repeat
+	render([]);
+	click(btn('+ Repeat'));
+	const count = document.querySelector<HTMLInputElement>('[aria-label="Repeat count"]')!;
+	count.value = '10';
+	count.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	const r = box.steps[0] as Repeat;
+	expect([r.kind, r.count, r.steps.map((s) => s.type)]).toEqual([
+		'repeat',
+		10,
+		['interval', 'rest']
+	]);
+});
+
+test('Move up by button', () => {
+	// spec: planner / Reordering steps / Move up by button
+	render([rep(5, st('interval', 180), st('rest', 120)), st('cooldown')]);
+	click(document.querySelectorAll<HTMLElement>('.summary')[2]);
+	click(document.querySelector('.editor [aria-label="Move up"]')!);
+	expect((box.steps[0] as Repeat).steps.map((s) => s.type)).toEqual([
+		'interval',
+		'rest',
+		'cooldown'
+	]);
+});
+
+const type = (el: HTMLInputElement, v: string) => {
+	el.value = v;
+	el.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+};
+
+test('Retype a duration', () => {
+	// spec: planner / Step length in the builder / Retype a duration
+	render([st('interval', 600)]);
+	click(document.querySelector('.summary')!);
+	const min = document.querySelector<HTMLInputElement>('[aria-label="Minutes"]')!;
+	type(min, '');
+	expect(min.value).toBe('');
+	type(min, '30');
+	min.dispatchEvent(new Event('blur'));
+	expect((box.steps[0] as Step).length).toEqual({ unit: 's', value: 1800 });
+	type(min, '0');
+	min.dispatchEvent(new Event('blur'));
+	flushSync();
+	expect(min.value).toBe('30');
+});
+
+test('Lap length', () => {
+	// spec: planner / Step length in the builder / Lap length
+	render([st('warmup')]);
+	click(document.querySelector('.summary')!);
+	click(btn('Lap'));
+	const min = document.querySelector<HTMLInputElement>('[aria-label="Minutes"]')!;
+	expect(min.value).toBe('10');
+	expect(rows()).toEqual(['Warm up · 10 min until lap']);
+	type(min, '12');
+	expect((box.steps[0] as Step).length).toEqual({ unit: 'lap', value: 720 });
+});
+
+const BAND = (zone: number, low: number, high: number | null) => ({ zone, low, high });
+const ZONES: Zones = {
+	hr: [BAND(1, 0, 157), BAND(2, 158, 167), BAND(3, 168, 176)],
+	power: [BAND(1, 0, 110), BAND(2, 111, 150), BAND(7, 301, null)],
+	pace: [],
+	lthr: 170,
+	ftp: 200,
+	threshold_pace: null
+};
+const openZones = (kind: string, z: Zones = ZONES, family = 'run') => {
+	render([st('interval')], family, z);
+	click(document.querySelector('.summary')!);
+	click(btn(kind));
+	click(btn('Zone'));
+	click(document.querySelector('[aria-label="Zone"][aria-haspopup]')!);
+};
+const options = () =>
+	[...document.querySelectorAll('[role=option]')].map((o) => o.textContent.trim());
+
+test('Pick a heart-rate zone', () => {
+	// spec: planner / Zone picker / Pick a heart-rate zone
+	openZones('Heart rate');
+	expect(options()).toContain('Z2 · 158-167 bpm');
+	expect(document.querySelector('select')).toBeNull();
+	click(document.querySelectorAll<HTMLElement>('[role=option]')[1]);
+	expect((box.steps[0] as Step).target).toMatchObject({ kind: 'hr', mode: 'zone', low: 2 });
+	expect(document.querySelector('[role=listbox]')).toBeNull();
+});
+
+test('Pick a power zone', () => {
+	// spec: planner / Zone picker / Pick a power zone
+	openZones('Power', ZONES, 'ride');
+	expect(options()).toContain('Z2 · 111-150 W');
+	expect(document.querySelector('select')).toBeNull();
+});
+
+test('Zone outside the known zones shows its number', () => {
+	// spec: planner / Zone picker (unknown zones)
+	render([st('interval', 600, { kind: 'hr', mode: 'zone', low: 7, high: null })], 'run', ZONES);
+	click(document.querySelector('.summary')!);
+	expect(document.querySelector('[aria-haspopup]')!.textContent.trim()).toBe('Z7');
+});
+
+test('Open top zone', () => {
+	// spec: planner / Zone picker / Open top zone
+	openZones('Power', ZONES, 'ride');
+	expect(options()).toContain('Z7 · 301+ W');
+});
+
+test('Zone picker without known zones lists Z1 to Z7', () => {
+	// spec: planner / Zone picker (unknown zones)
+	openZones('Heart rate', { ...ZONES, hr: [] });
+	expect(options()).toEqual(['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7']);
+});
+
+test('Zone picker keyboard and Escape', () => {
+	// spec: planner / Zone picker (keyboard)
+	openZones('Heart rate');
+	const key = (el: Element, k: string) => {
+		el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+		flushSync();
+	};
+	const opts = () => [...document.querySelectorAll('[role=option]')];
+	key(opts()[0], 'ArrowDown');
+	expect(document.activeElement).toBe(opts()[1]);
+	key(opts()[1], 'Enter');
+	expect((box.steps[0] as Step).target).toMatchObject({ low: 2 });
+	click(document.querySelector('[aria-label="Zone"][aria-haspopup]')!);
+	key(opts()[0], 'Escape');
+	expect(document.querySelector('[role=listbox]')).toBeNull();
+	expect((box.steps[0] as Step).target).toMatchObject({ low: 2 });
+});
+
+// jsdom has no layout: every block is 100 px high, stacked in current DOM order.
+function layout() {
+	// happy-dom rejects a cancelled animation, which a browser does not.
+	Element.prototype.animate = () =>
+		({ cancel() {}, finish() {}, finished: Promise.resolve() }) as never;
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		const blocks = [...document.querySelectorAll('[data-block]')];
+		const own = this.matches('[data-block]') ? [this] : [...this.querySelectorAll('[data-block]')];
+		const top = own.length ? blocks.indexOf(own[0]) * 100 : 0;
+		const height = Math.max(own.length, 1) * 100;
+		return {
+			top,
+			left: 0,
+			right: 500,
+			bottom: top + height,
+			width: 500,
+			height,
+			x: 0,
+			y: top
+		} as DOMRect;
+	});
+}
+const pointer = (target: EventTarget, type: string, y: number, x = 10) =>
+	target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+const grab = (n: number, y: number) => {
+	pointer(document.querySelectorAll('.handle')[n], 'pointerdown', y);
+	flushSync();
+};
+const dragTo = (y: number, x = 10) => {
+	pointer(window, 'pointermove', y, x);
+	flushSync();
+};
+afterEach(() => vi.restoreAllMocks());
+
+test('Drag a repeat', () => {
+	// spec: planner / Reordering steps / Drag a repeat
+	layout();
+	render([st('warmup'), rep(5, st('interval', 180), st('rest', 120))]);
+	grab(1, 150);
+	expect(document.querySelector('.float')!.textContent.trim()).toBe('5x');
+	dragTo(10);
+	pointer(window, 'pointerup', 10);
+	flushSync();
+	expect(box.steps.map((e) => e.kind)).toEqual(['repeat', 'step']);
+	expect((box.steps[0] as Repeat).steps).toHaveLength(2);
+	expect(document.querySelector('.float')).toBeNull();
+});
+
+test('Placeholder while dragging', () => {
+	// spec: planner / Reordering steps / Placeholder while dragging
+	layout();
+	render([st('warmup'), st('interval'), st('cooldown')]);
+	grab(2, 250);
+	dragTo(10);
+	const first = document.querySelector('.builder > .item')!;
+	expect(first.classList.contains('dragging')).toBe(true);
+	expect(first.textContent).toContain('Cool down');
+	expect(document.querySelectorAll('.builder > .item')[1].textContent).toContain('Warm up');
+	expect(box.steps.map((e) => (e as Step).type)).toEqual(['warmup', 'interval', 'cooldown']);
+	pointer(window, 'pointerup', 10);
+	flushSync();
+	expect(box.steps.map((e) => (e as Step).type)).toEqual(['cooldown', 'warmup', 'interval']);
+});
+
+test('Escape cancels a drag', () => {
+	// spec: planner / Reordering steps (design D10: Escape restores the list)
+	layout();
+	render([st('warmup'), st('cooldown')]);
+	grab(1, 150);
+	dragTo(10);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	flushSync();
+	expect(document.querySelector('.float')).toBeNull();
+	expect(document.querySelector('.dragging')).toBeNull();
+	expect(rows()[0]).toContain('Warm up');
+	expect(box.steps.map((e) => (e as Step).type)).toEqual(['warmup', 'cooldown']);
+});
+
+test('a drag released far outside the list is cancelled', () => {
+	// spec: planner / Reordering steps (design D10)
+	layout();
+	render([st('warmup'), st('cooldown')]);
+	grab(1, 150);
+	dragTo(10);
+	pointer(window, 'pointerup', 900);
+	flushSync();
+	expect(box.steps.map((e) => (e as Step).type)).toEqual(['warmup', 'cooldown']);
+});
+
+test('Drag a step below a repeat into it', () => {
+	// spec: planner / Reordering steps (past the edge of a repeat)
+	layout();
+	render([rep(2, st('interval'), st('rest')), st('cooldown')]);
+	grab(3, 350);
+	dragTo(260, 30);
+	pointer(window, 'pointerup', 260, 30);
+	flushSync();
+	expect(box.steps).toHaveLength(1);
+	expect((box.steps[0] as Repeat).steps.map((x) => x.type)).toEqual([
+		'interval',
+		'rest',
+		'cooldown'
+	]);
+});
+
+test("Drag a repeat's last step out of it", () => {
+	// spec: planner / Reordering steps (past the edge of a repeat)
+	layout();
+	render([rep(2, st('interval'), st('rest')), st('warmup')]);
+	grab(2, 250);
+	dragTo(260);
+	pointer(window, 'pointerup', 260);
+	flushSync();
+	expect(box.steps.map((e) => e.kind)).toEqual(['repeat', 'step', 'step']);
+	expect((box.steps[0] as Repeat).steps).toHaveLength(1);
+	expect((box.steps[1] as Step).type).toBe('rest');
+});

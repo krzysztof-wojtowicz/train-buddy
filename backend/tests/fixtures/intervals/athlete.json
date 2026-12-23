@@ -1,0 +1,112 @@
+{
+ "sportSettings": [
+  {
+   "types": [
+    "Ride",
+    "VirtualRide",
+    "MountainBikeRide",
+    "GravelRide",
+    "TrackRide",
+    "Cyclocross"
+   ],
+   "ftp": 200,
+   "lthr": 187,
+   "threshold_pace": null,
+   "hr_zones": [
+    150,
+    167,
+    174,
+    186,
+    191,
+    197,
+    206
+   ],
+   "power_zones": [
+    55,
+    75,
+    90,
+    105,
+    120,
+    150,
+    999
+   ],
+   "pace_zones": null
+  },
+  {
+   "types": [
+    "Run",
+    "VirtualRun",
+    "TrailRun"
+   ],
+   "ftp": 333,
+   "lthr": 187,
+   "threshold_pace": 3.8610039,
+   "hr_zones": [
+    157,
+    167,
+    176,
+    186,
+    191,
+    197,
+    206
+   ],
+   "power_zones": [
+    55,
+    75,
+    90,
+    105,
+    120,
+    150,
+    999
+   ],
+   "pace_zones": [
+    77.5,
+    87.7,
+    94.3,
+    100.0,
+    103.4,
+    111.5,
+    999.0
+   ]
+  },
+  {
+   "types": [
+    "Swim",
+    "OpenWaterSwim"
+   ],
+   "ftp": null,
+   "lthr": 187,
+   "threshold_pace": 0.8333333,
+   "hr_zones": [
+    157,
+    167,
+    176,
+    186,
+    191,
+    197,
+    206
+   ],
+   "power_zones": null,
+   "pace_zones": null
+  },
+  {
+   "types": [
+    "Other"
+   ],
+   "ftp": null,
+   "lthr": 187,
+   "threshold_pace": null,
+   "hr_zones": [
+    157,
+    167,
+    176,
+    186,
+    191,
+    197,
+    206
+   ],
+   "power_zones": null,
+   "pace_zones": null
+  }
+ ]
+}

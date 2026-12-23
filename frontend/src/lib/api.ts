@@ -234,20 +234,53 @@ export const getLoadDaily = async (start: string, end: string): Promise<LoadDay[
 export const getLoadWeeks = async (until: string, count: number): Promise<LoadWeek[]> =>
 	json(await fetch(`/api/load/weeks?until=${until}&count=${count}`), 'load weeks');
 
+export type Target = {
+	kind: 'hr' | 'pace' | 'power';
+	mode: 'zone' | 'absolute';
+	low: number;
+	high: number | null;
+};
+export type Step = {
+	kind: 'step';
+	type: 'warmup' | 'interval' | 'rest' | 'cooldown';
+	length: { unit: 's' | 'm' | 'lap'; value: number };
+	target: Target | null;
+};
+export type Repeat = { kind: 'repeat'; count: number; steps: Step[] };
+
+export type Segment = {
+	type: Step['type'];
+	duration_s: number | null;
+	intensity: number | null;
+};
+// low is the previous zone's upper bound, high null for the open top zone; pace bounds are m/s.
+export type ZoneBand = { zone: number; low: number; high: number | null };
+export type Zones = {
+	hr: ZoneBand[];
+	power: ZoneBand[];
+	pace: ZoneBand[];
+	lthr: number | null;
+	ftp: number | null;
+	threshold_pace: number | null;
+};
+
+export const getZones = async (sport_key: string): Promise<Zones> =>
+	json(await fetch(`/api/plan/zones?sport_key=${encodeURIComponent(sport_key)}`), 'zones');
+
 export type Estimate = {
 	duration_s: number;
 	load: number;
 	complete: boolean;
-	ignored_repeats: string[];
+	missing: string[];
+	segments: Segment[];
 };
 
 export type WorkoutIn = {
 	date: string;
 	sport_key: string;
 	name: string;
-	description: string;
-	manual_duration_s: number | null;
-	manual_load: number | null;
+	note: string;
+	steps: (Step | Repeat)[];
 };
 
 export type Workout = WorkoutIn & {
@@ -312,11 +345,24 @@ const send = (method: string, url: string, body?: unknown) =>
 export const getPlanWeek = async (monday: string, today: string): Promise<PlanWeek> =>
 	json(await fetch(`/api/plan/weeks/${monday}?today=${today}`), 'plan week');
 
-// Backend errors carry a readable detail (forward-only 422, push 409) shown as is.
+// A string detail is shown as is, a FastAPI 422 list becomes "Name: required; ...".
+export function errorText(detail: unknown): string | null {
+	if (typeof detail === 'string') return detail;
+	if (!Array.isArray(detail) || !detail.length) return null;
+	return detail
+		.map((d: { loc?: (string | number)[]; msg?: string }) => {
+			const f = d.loc?.find((x): x is string => typeof x === 'string' && x !== 'body') ?? '';
+			const msg = (d.msg ?? 'invalid').replace(/^(Field|Value error, )/, '').trim();
+			return f ? `${f[0].toUpperCase()}${f.slice(1).replaceAll('_', ' ')}: ${msg}` : msg;
+		})
+		.join('; ');
+}
+
+// Backend errors carry a readable detail (forward-only 422, push 409, validation lists).
 async function jsonDetail<T>(r: Response, what: string): Promise<T> {
 	if (!r.ok) {
 		const d = ((await r.json().catch(() => ({}))) as { detail?: unknown }).detail;
-		throw new Error(typeof d === 'string' ? d : `${what} ${r.status}`);
+		throw new Error(errorText(d) ?? `${what} ${r.status}`);
 	}
 	return (await r.json()) as T;
 }
@@ -334,8 +380,25 @@ export async function deleteWorkout(id: number): Promise<void> {
 	if (!r.ok) throw new Error(`delete workout ${r.status}`);
 }
 
-export const estimateWorkout = async (description: string): Promise<Estimate | null> =>
-	json(await send('POST', '/api/plan/estimate', { description }), 'estimate');
+export const estimateWorkout = async (
+	sport_key: string,
+	steps: (Step | Repeat)[]
+): Promise<Estimate | null> =>
+	json(await send('POST', '/api/plan/estimate', { sport_key, steps }), 'estimate');
+
+export type TemplateIn = Pick<WorkoutIn, 'sport_key' | 'name' | 'note' | 'steps'>;
+export type Template = TemplateIn & { id: number };
+
+export const listTemplates = async (): Promise<Template[]> =>
+	json(await fetch('/api/plan/templates'), 'templates');
+
+export const createTemplate = async (body: TemplateIn): Promise<Template> =>
+	jsonDetail<Template>(await send('POST', '/api/plan/templates', body), 'create template');
+
+export async function deleteTemplate(id: number): Promise<void> {
+	const r = await send('DELETE', `/api/plan/templates/${id}`);
+	if (!r.ok) throw new Error(`delete template ${r.status}`);
+}
 
 export async function pushWeek(monday: string): Promise<PushResult> {
 	return jsonDetail<PushResult>(await send('POST', `/api/plan/weeks/${monday}/push`), 'push');

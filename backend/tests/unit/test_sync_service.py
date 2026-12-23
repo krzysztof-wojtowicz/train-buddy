@@ -13,7 +13,14 @@ from sqlalchemy.orm import Session
 
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
-from app.domain.training import Activity, ActivityAnnotation, ActivityStream, SyncState, WellnessDay
+from app.domain.training import (
+    Activity,
+    ActivityAnnotation,
+    ActivityStream,
+    AthleteSettings,
+    SyncState,
+    WellnessDay,
+)
 from app.integrations.intervals import IntervalsClient
 from app.sync.service import SyncService, sync_status
 from app.sync.store import STREAM_CHANNELS_VERSION
@@ -44,6 +51,8 @@ class FakeIntervals:
         self.files: list[str] = []
         self.streams_requests: list[str] = []
         self.fail_wellness = False
+        self.fail_athlete = False
+        self.athlete = _load("athlete.json")
 
     def add(self, *items: dict[str, Any]) -> None:
         self.activities.update({a["id"]: a for a in items})
@@ -52,6 +61,8 @@ class FakeIntervals:
         path, q = req.url.path.removeprefix("/api/v1"), req.url.params
         if self.unauthorized:
             return httpx.Response(401)
+        if path == "/athlete/i1":
+            return httpx.Response(500 if self.fail_athlete else 200, json=self.athlete)
         if path.endswith("/activities"):
             return httpx.Response(
                 200,
@@ -485,3 +496,31 @@ def test_streams_refresh_error_does_not_block_wellness_or_loop(
     with Session(engine) as s:
         assert s.get(WellnessDay, date(2025, 6, 1)) is not None
         assert s.get(ActivityStream, ids[0]) is not None  # the old row survives the failure
+
+
+def _settings(engine: Engine) -> list[dict[str, Any]]:
+    with Session(engine) as s:
+        row = s.get(AthleteSettings, 1)
+        return json.loads(row.raw_json) if row else []
+
+
+def test_settings_stored(engine: Engine, make_service: Callable[[], SyncService]) -> None:
+    """spec: intervals-sync / Athlete sport settings / Settings stored"""
+    make_service().run()
+    run = next(e for e in _settings(engine) if "Run" in e["types"])
+    fixture = next(e for e in _load("athlete.json")["sportSettings"] if "Run" in e["types"])
+    assert run["threshold_pace"] == fixture["threshold_pace"]
+
+
+def test_settings_read_fails(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Athlete sport settings / Settings read fails"""
+    make_service().run()
+    before = _settings(engine)
+    server.fail_athlete = True
+    server.athlete = {"sportSettings": []}
+    make_service().run()
+    assert _settings(engine) == before
+    with Session(engine) as s:
+        assert sync_status(s, configured=True, running=False).last_error is None

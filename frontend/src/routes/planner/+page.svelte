@@ -14,10 +14,13 @@
 		type WeekWorkout
 	} from '#lib/api.js';
 	import { formatDuration, isoDate, weekStart } from '#lib/locale.js';
+	import { trackPointer } from '#lib/pointer-drag.js';
+	import { flip } from 'svelte/animate';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
+	import WorkoutProfile from '#lib/ui/WorkoutProfile.svelte';
 	import WeekActivityTile from '#lib/ui/WeekActivityTile.svelte';
 	import WeekPicker from '#lib/ui/WeekPicker.svelte';
 	import Num from '#lib/ui/Num.svelte';
@@ -32,7 +35,25 @@
 	let configured = $state(true);
 	let failed = $state('');
 	let form = $state<{ workout: WeekWorkout | null; date: string }>();
-	let dragId: number | null = null;
+	// Pointer drag of a planned tile (design D10); `live` turns on after a few pixels so a click still opens it.
+	type Drag = {
+		id: number;
+		from: string;
+		fi: number;
+		sx: number;
+		sy: number;
+		x: number;
+		y: number;
+		ox: number;
+		oy: number;
+		w: number;
+		h: number;
+		live: boolean;
+		over: { date: string; index: number } | null;
+	};
+	let drag = $state<Drag | null>(null);
+	let swallow = false;
+	let grid = $state<HTMLElement>();
 	let pushing = $state(false);
 	let pushError = $state('');
 	let pushFailed = $state<PushResult['failed']>([]);
@@ -85,9 +106,8 @@
 			month: 'short'
 		});
 
-	async function drop(date: string) {
-		const w = data?.days.flatMap((d) => d.workouts).find((x) => x.id === dragId);
-		dragId = null;
+	async function drop(id: number, date: string) {
+		const w = data?.days.flatMap((d) => d.workouts).find((x) => x.id === id);
 		if (!w || w.date === date || date < today || w.date < today) return;
 		try {
 			await updateWorkout(
@@ -96,9 +116,8 @@
 					date,
 					sport_key: w.sport_key,
 					name: w.name,
-					description: w.description,
-					manual_duration_s: w.manual_duration_s,
-					manual_load: w.manual_load
+					note: w.note,
+					steps: w.steps
 				},
 				today
 			);
@@ -107,6 +126,66 @@
 			failed = 'Could not move the workout';
 		}
 	}
+
+	function grab(ev: PointerEvent, w: WeekWorkout, fi: number) {
+		if (ev.button || w.date < today) return;
+		const r = (ev.currentTarget as HTMLElement).closest('[data-tile]')!.getBoundingClientRect();
+		drag = {
+			id: w.id,
+			from: w.date,
+			fi,
+			sx: ev.clientX,
+			sy: ev.clientY,
+			x: ev.clientX,
+			y: ev.clientY,
+			ox: ev.clientX - r.left,
+			oy: ev.clientY - r.top,
+			w: r.width,
+			h: r.height,
+			live: false,
+			over: null
+		};
+	}
+
+	// The day under the pointer, from today on, and the slot among its other tiles.
+	function overAt(d: Drag) {
+		for (const el of grid!.querySelectorAll<HTMLElement>('section.day')) {
+			const r = el.getBoundingClientRect();
+			if (d.x < r.left || d.x > r.right || d.y < r.top || d.y > r.bottom) continue;
+			const date = el.dataset.date!;
+			if (date < today) return null;
+			const tiles = [...el.querySelectorAll<HTMLElement>('[data-tile]')];
+			const index = tiles.filter((t) => {
+				const b = t.getBoundingClientRect();
+				return b.top + b.height / 2 < d.y;
+			}).length;
+			return { date, index };
+		}
+		return null;
+	}
+
+	$effect(() => {
+		if (!drag) return;
+		return trackPointer(
+			(e) => {
+				if (!drag) return;
+				drag.x = e.clientX;
+				drag.y = e.clientY;
+				if (!drag.live && Math.hypot(drag.x - drag.sx, drag.y - drag.sy) < 5) return;
+				drag.live = true;
+				const o = overAt(drag);
+				if (o?.date !== drag.over?.date || o?.index !== drag.over?.index) drag.over = o;
+			},
+			(commit) => {
+				const d = drag;
+				drag = null;
+				if (!d?.live) return;
+				swallow = true;
+				setTimeout(() => (swallow = false));
+				if (commit && d.over && d.over.date !== d.from) void drop(d.id, d.over.date);
+			}
+		);
+	});
 
 	async function push() {
 		pushing = true;
@@ -135,6 +214,16 @@
 					? 'Not pushed'
 					: 'Nothing to push'
 	);
+	// Workouts of a day as shown now: while dragging, the lifted tile leaves its day and a placeholder
+	// marks the slot it would land in (its old slot when no day accepts it).
+	function items(d: PlanWeek['days'][number]) {
+		const all: { w?: WeekWorkout; i: number }[] = d.workouts.map((w, i) => ({ w, i }));
+		if (!drag?.live) return all;
+		const out = all.filter((x) => x.w?.id !== drag!.id);
+		const at = drag.over ?? { date: drag.from, index: drag.fi };
+		if (at.date === d.date) out.splice(at.index, 0, { w: undefined, i: -1 });
+		return out;
+	}
 	const empty = $derived(data?.days.every((d) => !d.workouts.length && !d.unplanned.length));
 	const sunday = $derived(data?.days[6]);
 </script>
@@ -177,23 +266,46 @@
 	<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
 {/if}
 
+{#snippet tile(w: WeekWorkout, i: number)}
+	<Card tag="article" compact dashed muted={w.status === 'skipped'}>
+		<button
+			class="open"
+			onpointerdown={(e) => grab(e, w, i)}
+			onclick={() => (swallow ? (swallow = false) : (form = { workout: w, date: w.date }))}
+		>
+			<strong>
+				<span class="icon" style:color="var(--sport-{family(w.sport_key)})">
+					<SportIcon key={w.sport_key} size={16} />
+				</span>
+				{w.name}
+			</strong>
+			{#if w.estimate?.segments.length}
+				<WorkoutProfile segments={w.estimate.segments} height={16} />
+			{/if}
+			{#if w.duration_s || w.load != null}
+				<span>
+					{#if w.duration_s}<Num value={formatDuration(w.duration_s)} />{/if}
+					{#if w.load != null}<Num value={String(w.load)} />{/if}
+				</span>
+			{/if}
+			<span class="chip">{w.status}</span>
+		</button>
+	</Card>
+{/snippet}
+
 {#if data}
 	{#if empty && data.days.some((d) => d.date >= today)}
 		<p>Nothing planned this week. Add a workout to a day.</p>
 	{/if}
 
-	<div class="grid">
+	<div class="grid" bind:this={grid}>
 		{#each data.days as d (d.date)}
 			<section
 				class="day"
 				class:today={d.date === today}
 				aria-label={dayLabel(d.date)}
 				aria-current={d.date === today ? 'date' : undefined}
-				ondragover={(e) => d.date >= today && e.preventDefault()}
-				ondrop={(e) => {
-					e.preventDefault();
-					void drop(d.date);
-				}}
+				data-date={d.date}
 			>
 				<h2>
 					{dayLabel(d.date)}
@@ -201,37 +313,20 @@
 						Form <Num value={String(Math.round(d.tsb))} />{d.projected ? ' (projected)' : ''}
 					</span>
 				</h2>
-				{#each d.workouts as w (w.id)}
-					{#if w.activity}
-						<WeekActivityTile
-							activity={w.activity}
-							family={family(w.activity.sport_key)}
-							planned={w.name}
-						/>
-					{:else}
-						<Card tag="article" compact dashed muted={w.status === 'skipped'}>
-							<button
-								class="open"
-								draggable={w.date >= today}
-								ondragstart={() => (dragId = w.id)}
-								onclick={() => (form = { workout: w, date: w.date })}
-							>
-								<strong>
-									<span class="icon" style:color="var(--sport-{family(w.sport_key)})">
-										<SportIcon key={w.sport_key} size={16} />
-									</span>
-									{w.name}
-								</strong>
-								{#if w.duration_s || w.load != null}
-									<span>
-										{#if w.duration_s}<Num value={formatDuration(w.duration_s)} />{/if}
-										{#if w.load != null}<Num value={String(w.load)} />{/if}
-									</span>
-								{/if}
-								<span class="chip">{w.status}</span>
-							</button>
-						</Card>
-					{/if}
+				{#each items(d) as it (it.w?.id ?? 'ph')}
+					<div class="item" data-tile={it.w ? '' : undefined} animate:flip={{ duration: 150 }}>
+						{#if !it.w}
+							<div class="ph" style:height="{drag?.h}px"></div>
+						{:else if it.w.activity}
+							<WeekActivityTile
+								activity={it.w.activity}
+								family={family(it.w.activity.sport_key)}
+								planned={it.w.name}
+							/>
+						{:else}
+							{@render tile(it.w, it.i)}
+						{/if}
+					</div>
 				{/each}
 				{#each d.unplanned as a (a.id)}
 					<WeekActivityTile activity={a} family={family(a.sport_key)} />
@@ -248,6 +343,20 @@
 			</section>
 		{/each}
 	</div>
+{/if}
+
+{#if drag?.live}
+	{@const w = data?.days.flatMap((d) => d.workouts).find((x) => x.id === drag!.id)}
+	{#if w}
+		<div
+			class="float"
+			style:left="{drag.x - drag.ox}px"
+			style:top="{drag.y - drag.oy}px"
+			style:width="{drag.w}px"
+		>
+			{@render tile(w, 0)}
+		</div>
+	{/if}
 {/if}
 
 {#if form}
@@ -331,8 +440,22 @@
 		padding: 0;
 		cursor: pointer;
 	}
-	.open[draggable='true'] {
-		cursor: grab;
+	.open {
+		user-select: none;
+	}
+	.ph {
+		box-sizing: border-box;
+		border: 1px dashed var(--border);
+		border-radius: var(--radius);
+		background: var(--surface-2);
+		opacity: 0.5;
+	}
+	.float {
+		position: fixed;
+		z-index: 100;
+		pointer-events: none;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+		cursor: grabbing;
 	}
 	.open strong {
 		display: flex;

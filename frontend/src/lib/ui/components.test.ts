@@ -406,7 +406,7 @@ test('the metric chip shows the value in the same slot when the cursor is on the
 });
 
 test('single mode picks one date with one click', () => {
-	// spec: planner / Add and edit workouts (single date picker)
+	// spec: planner / Workout dialog fields (single date picker)
 	const p = { from: '', to: '' };
 	render(DateRangePicker, {
 		single: true,
@@ -430,7 +430,7 @@ test('single mode picks one date with one click', () => {
 });
 
 test('days before min are disabled and cannot be picked', () => {
-	// spec: planner / Add and edit workouts / Past dates not selectable
+	// spec: planner / Workout dialog fields / Past dates not selectable
 	const p = { from: '2026-12-10', to: '2026-12-10' };
 	render(DateRangePicker, { single: true, min: '2026-12-10', ...p });
 	click(trigger());
@@ -438,4 +438,20 @@ test('days before min are disabled and cannot be picked', () => {
 	expect((day('2026-12-10') as HTMLButtonElement).disabled).toBe(false);
 	click(day('2026-12-09'));
 	expect(document.querySelector('.pop')).not.toBeNull();
+});
+
+test('today and the chosen day are marked', () => {
+	// spec: planner / Compact date picker / Today and chosen day marked
+	render(DateRangePicker, {
+		single: true,
+		min: '2026-12-23',
+		from: '2026-12-25',
+		to: '2026-12-25'
+	});
+	click(trigger());
+	expect(day('2026-12-23')!.classList.contains('today')).toBe(true);
+	expect(day('2026-12-25')!.classList.contains('edge')).toBe(true);
+	expect(day('2026-12-24')!.classList.contains('today')).toBe(false);
+	expect(document.querySelector('.pop.compact')).not.toBeNull();
+	expect(document.querySelector('.pop small')!.textContent).toBe('M');
 });

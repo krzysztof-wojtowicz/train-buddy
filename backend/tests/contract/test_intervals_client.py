@@ -75,6 +75,23 @@ def test_payloads_parse_and_auth_header_sent() -> None:
     assert seen[0].url.params["oldest"] == "2026-12-01"
 
 
+def test_athlete_settings_parse() -> None:
+    """spec: intervals-sync / Athlete sport settings (recorded shape parses)"""
+    paths: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        paths.append(req.url.path)
+        return httpx.Response(200, json=fixture("athlete.json"))
+
+    settings = make(handler, FakeClock()).athlete()
+    assert paths == ["/api/v1/athlete/i1"]
+    assert (
+        settings[1]["types"][0] == "Run"
+        and settings[1]["threshold_pace"] > 3.8
+        and settings[0]["pace_zones"] is None
+    )
+
+
 def test_min_gap_between_requests() -> None:
     """Task 3.1 check: at least 1 s between requests."""
     clock = FakeClock()

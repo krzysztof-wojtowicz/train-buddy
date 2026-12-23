@@ -1,5 +1,6 @@
 """Sync steps: initial, history listing, detail backfill, poll, status (design D6, D8)."""
 
+import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from app.domain.training import Activity, SyncState, WellnessDay
+from app.domain.training import Activity, AthleteSettings, SyncState, WellnessDay
 from app.integrations.intervals import (
     IntervalsAuthError,
     IntervalsClient,
@@ -106,6 +107,7 @@ class SyncService:
                 if not manual and state.auth_failed:
                     return
                 initial_done = state.initial_completed_at is not None
+            self.refresh_settings()
             self.poll() if initial_done else self.initial()
             self.list_history()
             self.fetch_pending(should_stop=should_stop)
@@ -121,6 +123,20 @@ class SyncService:
         except Exception as e:  # keep the worker thread alive on anything unexpected
             log.exception("sync crashed")
             self._record(f"{type(e).__name__}: {e}")
+
+    def refresh_settings(self) -> None:
+        """Replace the stored sport settings; a failed read keeps the old copy (design D3)."""
+        try:
+            settings = self._optional(self._client.athlete)
+        except IntervalsAuthError:
+            raise
+        except IntervalsError as e:
+            log.warning("athlete settings failed: %s", e)
+            return
+        if settings is None:
+            return
+        with Session(self._engine) as s, s.begin():
+            s.merge(AthleteSettings(id=1, raw_json=json.dumps(settings), fetched_at=self._clock()))
 
     def _record(self, error: str | None, auth_failed: bool = False) -> None:
         with Session(self._engine) as s, s.begin():
