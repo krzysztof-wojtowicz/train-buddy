@@ -19,9 +19,9 @@
 
 ## 4. Segments API (spec: activity-analysis / Laps API; activity-segments / Segment type correction, Activity profile; activity-log / Activity list API; training-plan / Activity references in the week view)
 
-- [ ] 4.1 Detail: replace `laps` with `segments {device, detected}` and add `plan_match`, types layered correction > plan > classified, the workout found with `match_day` for the activity's day (design D5, D7). Write tests first: Run with three laps, No FIT file, Plan match in the detail, Profile from laps, Profile from detection. Verify with the backend gates
-- [ ] 4.2 `PUT /api/activities/{id}/segments/{source}/{idx}` with `{"type": StepType | null}` (design D6). Write tests first: Correct a lap, Clear a correction, Unknown segment, plus an unknown type answered with a validation error. Verify with the backend gates
-- [ ] 4.3 `profile` on list entries and week-view activity refs, `plan_match` on fulfilling refs, without decoding streams (design D7). Write tests first: Profile in the list, Profile and match in the week view, Unplanned activity has no match. Verify with the backend gates
+- [x] 4.1 Detail: replace `laps` with `segments {device, detected}` and add `plan_match`, types layered correction > plan > classified, the workout found with `match_day` for the activity's day (design D5, D7). Write tests first: Run with three laps, No FIT file, Plan match in the detail, Profile from laps, Profile from detection. Verify with the backend gates
+- [x] 4.2 `PUT /api/activities/{id}/segments/{source}/{idx}` with `{"type": StepType | null}` (design D6). Write tests first: Correct a lap, Clear a correction, Unknown segment, plus an unknown type answered with a validation error. Verify with the backend gates
+- [x] 4.3 `profile` on list entries and week-view activity refs, `plan_match` on fulfilling refs, without decoding streams (design D7). Write tests first: Profile in the list, Profile and match in the week view, Unplanned activity has no match. Verify with the backend gates
 
 ## 5. Detail screen (spec: activity-analysis / Laps card on the detail screen, Segment type chips, Plan match on the detail screen, Lap boundaries on the combined chart)
 

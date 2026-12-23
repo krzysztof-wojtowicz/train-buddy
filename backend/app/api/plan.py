@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
 from app.api.load import ActivityRow, activity_rows
+from app.api.segments import PlanMatchOut, ProfileSegment, Stored
 from app.db.thresholds import thresholds
 from app.domain.load import daily_series
 from app.domain.plan import (
@@ -72,6 +73,8 @@ class ActivityRef(BaseModel):
     distance_m: float | None
     rpe: int | None
     feel: int | None
+    profile: list[ProfileSegment]
+    plan_match: PlanMatchOut | None
 
 
 class WeekWorkout(WorkoutOut):
@@ -147,8 +150,12 @@ def _out(session: Session, w: PlannedWorkout, today: date) -> WorkoutOut:
     return _workout_out(w, thresholds(session, session.get_one(Sport, w.sport_key).family, today))
 
 
-def _ref(a: ActivityRow) -> ActivityRef:
+def _ref(
+    a: ActivityRow, profile: list[ProfileSegment], plan_match: PlanMatchOut | None = None
+) -> ActivityRef:
     return ActivityRef(
+        profile=profile,
+        plan_match=plan_match,
         id=a.id,
         name=a.name,
         sport_key=a.sport_key,
@@ -340,6 +347,9 @@ def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOu
         acts_by_day[a.day].append(a)
         done_loads[a.day] += a.load
     by_id = {a.id: a for acts in acts_by_day.values() for a in acts}
+    stored = Stored(
+        session, [a.id for d, acts in acts_by_day.items() if first <= d <= last for a in acts]
+    )
 
     outs: defaultdict[date, list[WeekWorkout]] = defaultdict(list)
     matched_ids: set[str] = set()
@@ -363,13 +373,18 @@ def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOu
             act = by_id[match[w.id]] if w.id in match else None
             o = base[w.id]
             st = status(day, today, act.moving_s if act else None, o.duration_s)
+            ref = None
             if act:
                 matched_ids.add(act.id)
+                planned = o.estimate.segments if o.estimate else ()
+                ref = _ref(
+                    act,
+                    stored.profile(act.id, planned),
+                    stored.match(act.id, planned, o.name),
+                )
             if st == "planned" and o.load is not None:
                 open_loads.append((day, o.load))
-            outs[day].append(
-                WeekWorkout(**o.model_dump(), status=st, activity=_ref(act) if act else None)
-            )
+            outs[day].append(WeekWorkout(**o.model_dump(), status=st, activity=ref))
 
     series = daily_series(projected_day_loads(done_loads, open_loads, today), first, last)
     plans = {
@@ -405,7 +420,11 @@ def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOu
                         tsb=round(d.tsb, 2),
                         projected=d.date >= today,
                         workouts=outs[d.date],
-                        unplanned=[_ref(a) for a in acts_by_day[d.date] if a.id not in matched_ids],
+                        unplanned=[
+                            _ref(a, stored.profile(a.id))
+                            for a in acts_by_day[d.date]
+                            if a.id not in matched_ids
+                        ],
                     )
                     for d in days
                 ],

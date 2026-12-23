@@ -1,14 +1,18 @@
 import json
 import math
+from collections import defaultdict
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.api.deps import SessionDep
+from app.api.load import activity_rows
+from app.api.segments import PlanMatchOut, ProfileSegment, SegmentOut, Stored
+from app.db.thresholds import thresholds
 from app.domain.feedback import (
     annotation_for,
     effective_feedback,
@@ -16,18 +20,22 @@ from app.domain.feedback import (
     set_name,
     set_sport_override,
 )
-from app.domain.load import Method, activity_load
+from app.domain.load import Method, activity_load, local_day
+from app.domain.plan import PlanActivity, PlannedWorkout, PlanWorkout, match_day
 from app.domain.sports import Sport, SportMapping
 from app.domain.training import (
     CHANNELS,
     Activity,
     ActivityAnnotation,
-    ActivityLap,
+    ActivitySegment,
     ActivityStream,
     ActivityTrackThumb,
+    SegmentCorrection,
     decode_channel,
     zones_from_payload,
 )
+from app.domain.workout_steps import Estimate, StepType, estimate
+from app.sync.store import save_segments
 
 router = APIRouter()
 
@@ -45,6 +53,7 @@ class ActivitySummary(BaseModel):
     elevation_gain_m: float | None
     avg_hr: float | None
     track: list[tuple[float, float]] | None
+    profile: list[ProfileSegment]
     load: int
     load_method: Method
 
@@ -74,19 +83,9 @@ class ZoneOut(BaseModel):
     secs: int
 
 
-class LapOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    idx: int
-    start_offset_s: float
-    elapsed_s: float
-    moving_s: float | None
-    distance_m: float | None
-    avg_speed: float | None
-    avg_hr: float | None
-    max_hr: float | None
-    avg_power: float | None
-    avg_cadence: float | None
-    ascent_m: float | None
+class SegmentsOut(BaseModel):
+    device: list[SegmentOut] | None
+    detected: list[SegmentOut]
 
 
 class ActivityDetail(BaseModel):
@@ -110,7 +109,8 @@ class ActivityDetail(BaseModel):
     has_streams: bool
     device: DeviceOut
     zones: dict[str, list[ZoneOut]]
-    laps: list[LapOut]
+    segments: SegmentsOut
+    plan_match: PlanMatchOut | None
     feedback: FeedbackOut
     load: int
     load_method: Method
@@ -204,6 +204,9 @@ def list_activities(
             )
         )
     rows = list(session.execute(stmt))
+    page = [a for a, _ in rows[:limit]]
+    stored = Stored(session, [a.id for a in page])
+    fulfilled = _fulfilled(session, page)
     items = [
         ActivitySummary(
             **_load(a, effective_feedback(a.annotation, a.source_rpe, a.source_feel).rpe),
@@ -217,6 +220,9 @@ def list_activities(
             elevation_gain_m=a.elevation_gain_m,
             avg_hr=a.avg_hr,
             track=json.loads(points) if points else None,
+            profile=stored.profile(
+                a.id, e.segments if (e := fulfilled[a.id][1] if a.id in fulfilled else None) else ()
+            ),
         )
         for a, points in rows[:limit]
     ]
@@ -230,8 +236,68 @@ def _get(session: Session, activity_id: str) -> Activity:
     return a
 
 
+def _fulfilled(
+    session: Session, acts: list[Activity]
+) -> dict[str, tuple[PlannedWorkout, Estimate | None]]:
+    """Activity id -> the workout of its day it fulfils, as the week view matches them."""
+    days = {local_day(a.start_time, a.utc_offset_s) for a in acts}
+    ws_by_day: defaultdict[date, list[PlannedWorkout]] = defaultdict(list)
+    for w in session.scalars(
+        select(PlannedWorkout)
+        .where(PlannedWorkout.date.in_(days), PlannedWorkout.deleted.is_(False))
+        .order_by(PlannedWorkout.position, PlannedWorkout.id)
+    ):
+        ws_by_day[w.date].append(w)
+    if not ws_by_day:
+        return {}
+    family = {s.key: s.family for s in session.scalars(select(Sport))}
+    today = datetime.now(UTC).date()
+    th = {
+        f: thresholds(session, f, today)
+        for f in {family[w.sport_key] for ws in ws_by_day.values() for w in ws}
+    }
+    ests = {
+        w.id: estimate(w.steps, th[family[w.sport_key]]) for ws in ws_by_day.values() for w in ws
+    }
+    rows_by_day: defaultdict[date, list[PlanActivity]] = defaultdict(list)
+    for r in activity_rows(session):
+        if r.day in ws_by_day:
+            rows_by_day[r.day].append(
+                PlanActivity(r.id, r.sport_key, family[r.sport_key], r.start, r.moving_s)
+            )
+    wanted = {a.id for a in acts}
+    out: dict[str, tuple[PlannedWorkout, Estimate | None]] = {}
+    for day, ws in ws_by_day.items():
+        matched = match_day(
+            [
+                PlanWorkout(
+                    w.id,
+                    w.sport_key,
+                    family[w.sport_key],
+                    e.duration_s if (e := ests[w.id]) else None,
+                )
+                for w in ws
+            ],
+            rows_by_day[day],
+        )
+        for w in ws:
+            if matched.get(w.id) in wanted:
+                out[matched[w.id]] = (w, ests[w.id])
+    return out
+
+
 def _detail(session: Session, a: Activity) -> ActivityDetail:
     f = effective_feedback(a.annotation, a.source_rpe, a.source_feel)
+    stored = Stored(session, [a.id])
+    fulfilled = _fulfilled(session, [a]).get(a.id)
+    est = fulfilled[1] if fulfilled else None
+    planned = est.segments if est else ()
+    has_laps = bool(stored.rows[a.id, "device"])
+    segments = SegmentsOut(
+        device=stored.segments(a.id, "device", planned) if has_laps else None,
+        detected=stored.segments(a.id, "detected"),
+    )
+    plan_match = stored.match(a.id, planned, fulfilled[0].name) if fulfilled and est else None
     return ActivityDetail(
         id=a.id,
         name=_name(a),
@@ -256,12 +322,8 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
             k: [ZoneOut(**z) for z in v]
             for k, v in zones_from_payload(json.loads(a.raw_json)).items()
         },
-        laps=[
-            LapOut.model_validate(lap)
-            for lap in session.scalars(
-                select(ActivityLap).where(ActivityLap.activity_id == a.id).order_by(ActivityLap.idx)
-            )
-        ],
+        segments=segments,
+        plan_match=plan_match,
         feedback=FeedbackOut(**f.__dict__),
         **_load(a, f.rpe),
     )
@@ -299,6 +361,36 @@ def put_sport(activity_id: str, body: SportIn, session: SessionDep) -> ActivityD
         set_sport_override(session, a, body.sport_key)
     except KeyError:
         raise HTTPException(status_code=422, detail=f"Unknown sport: {body.sport_key}") from None
+    if a.detail_status != "pending":
+        save_segments(session, a)  # the family, so the thresholds, may have changed
+    return _detail(session, a)
+
+
+class SegmentTypeIn(BaseModel):
+    type: StepType | None
+
+
+@router.put("/activities/{activity_id}/segments/{source}/{idx}", response_model=ActivityDetail)
+def put_segment_type(
+    activity_id: str,
+    source: Literal["device", "detected"],
+    idx: int,
+    body: SegmentTypeIn,
+    session: SessionDep,
+) -> ActivityDetail:
+    a = _get(session, activity_id)
+    if session.get(ActivitySegment, (a.id, source, idx)) is None:
+        raise HTTPException(status_code=404, detail="Segment not found")
+    session.execute(
+        delete(SegmentCorrection).where(
+            SegmentCorrection.activity_id == a.id,
+            SegmentCorrection.source == source,
+            SegmentCorrection.idx == idx,
+        )
+    )
+    if body.type is not None:
+        session.add(SegmentCorrection(activity_id=a.id, source=source, idx=idx, type=body.type))
+    session.flush()
     return _detail(session, a)
 
 

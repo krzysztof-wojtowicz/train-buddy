@@ -284,16 +284,16 @@ def test_pace_zones_and_empty_times() -> None:
 def test_run_with_three_laps(client: TestClient, tmp_path: Path) -> None:
     """spec: activity-analysis / Laps API / Run with three laps"""
     p = {**RUN, "start_date": "2026-12-19T08:00:00Z"}
-    laps = _detail(client, p, tmp_path, make_fit(3))["laps"]
+    laps = _detail(client, p, tmp_path, make_fit(3))["segments"]["device"]
     assert [lap["idx"] for lap in laps] == [0, 1, 2]
-    assert (
-        laps[0]["distance_m"] == 1000 and laps[0]["elapsed_s"] == 300 and laps[1]["avg_hr"] == 141
-    )
+    assert laps[0]["distance_m"] == 1000 and laps[0]["duration_s"] == 300
+    assert laps[1]["avg_hr"] == 141 and laps[0]["type"] and laps[0]["corrected"] is False
 
 
 def test_no_fit_file(client: TestClient, tmp_path: Path) -> None:
     """spec: activity-analysis / Laps API / No FIT file"""
-    assert _detail(client, RUN, tmp_path, b"<gpx/>")["laps"] == []
+    segments = _detail(client, RUN, tmp_path, b"<gpx/>")["segments"]
+    assert segments["device"] is None and len(segments["detected"]) >= 1
 
 
 def test_hidden_activity_streams_not_found(client: TestClient, tmp_path: Path) -> None:
