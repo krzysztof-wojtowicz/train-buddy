@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import { getSyncStatus, syncLines, triggerSync, type SyncStatus } from '#lib/api.js';
 
@@ -37,9 +38,17 @@
 		{#each syncLines(status) as line (line)}<li>{line}</li>{/each}
 	</ul>
 	<Button onclick={syncNow} disabled={!status.configured || status.running}>Sync now</Button>
+{:else if !failed}
+	<div class="skeletons" aria-busy="true">
+		<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="6rem" h="2rem" />
+	</div>
 {/if}
 
 <style>
+	.skeletons {
+		display: grid;
+		gap: var(--space-2);
+	}
 	ul {
 		padding-left: var(--space-4);
 	}

@@ -7,6 +7,7 @@
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Message from '#lib/ui/Message.svelte';
 
 	let { sports }: { sports: Sport[] } = $props();
@@ -15,10 +16,12 @@
 	let month = $state(monthStart(today));
 	let cells = $state<Cell[]>([]);
 	let failed = $state(false);
+	let loading = $state(true);
 	let latest = 0;
 
 	async function show(m: string) {
 		month = m;
+		loading = true;
 		cells = calendarDays([], m, today, sports);
 		const mine = ++latest;
 		try {
@@ -26,9 +29,11 @@
 			if (mine !== latest) return; // drop stale responses
 			cells = calendarDays(weeks, m, today, sports);
 			failed = false;
+			loading = false;
 		} catch {
 			if (mine === latest) {
 				failed = true;
+				loading = false;
 			}
 		}
 	}
@@ -36,7 +41,7 @@
 	onMount(() => show(month));
 </script>
 
-<Card class="month-cal">
+<Card class="month-cal" aria-busy={loading}>
 	<div class="head">
 		<span class="nav">
 			<strong>{monthLabel(month)}</strong>
@@ -74,6 +79,7 @@
 			>
 				<span>{Number(c.date.slice(8))}</span>
 				<span class="dots">
+					{#if loading}<Skeleton w="8px" h="8px" radius="50%" />{/if}
 					{#each body as d, i (i)}
 						<i
 							class={d.kind}

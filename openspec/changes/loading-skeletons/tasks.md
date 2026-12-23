@@ -6,8 +6,8 @@
 
 ## 2. Dashboard and Settings (spec: app-shell / Skeleton placeholders, Content replaces its placeholder, Actions keep a busy button)
 
-- [ ] 2.1 Dashboard: the form tiles, Recovery, Last activity, week card, calendar and fitness chart are rendered at once with `Skeleton` in place of their values while each request is pending (design D3, D4). Write tests first: Dashboard loading, Content arrives in place (Recovery resolved alone: its card has values, the others still have placeholders). Existing dashboard tests stay green. Verify with the frontend gates
-- [ ] 2.2 Settings: the sync section shows placeholder lines until the first status arrives; "Sync now" is disabled while running. Write tests first: Settings loading, Sync now running. Verify with the frontend gates
+- [x] 2.1 Dashboard: the form tiles, Recovery, Last activity, week card, calendar and fitness chart are rendered at once with `Skeleton` in place of their values while each request is pending (design D3, D4). Write tests first: Dashboard loading, Content arrives in place (Recovery resolved alone: its card has values, the others still have placeholders). Existing dashboard tests stay green. Verify with the frontend gates
+- [x] 2.2 Settings: the sync section shows placeholder lines until the first status arrives; "Sync now" is disabled while running. Write tests first: Settings loading, Sync now running. Verify with the frontend gates
 
 ## 3. Activities list and detail (spec: app-shell / Skeleton placeholders, Content replaces its placeholder)
 
