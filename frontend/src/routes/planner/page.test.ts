@@ -902,3 +902,33 @@ test('a save in a compact earlier week refetches that week', async () => {
 	expect(urls).toContain('/api/plan/weeks/2026-12-21?today=2026-12-23');
 	expect(document.querySelector('[data-week="2026-12-21"] [aria-label="Easy run"]')).toBeNull();
 });
+
+test('planner loading shows day tiles for the active week and compact rows', async () => {
+	// spec: app-shell / Skeleton placeholders / Planner loading
+	mounted.push(mount(Page, { target: document.body }));
+	flushSync();
+	expect(document.querySelectorAll('.days .skeleton')).toHaveLength(7);
+	expect(document.querySelectorAll('[aria-busy=true]').length).toBeGreaterThan(3);
+	expect(rows()).toHaveLength(0);
+	await settle();
+	expect(document.querySelector('.skeleton')).toBeNull();
+	expect(rows()).toHaveLength(6);
+});
+
+test('earlier weeks keep the loaded weeks and add placeholders above them', async () => {
+	// spec: app-shell / Skeleton placeholders / Planner loading (Load earlier weeks keeps the weeks)
+	await render();
+	let release!: () => void;
+	fetchMock.mockImplementationOnce(
+		(u: string) =>
+			new Promise((res) => (release = () => res(fetchMock.getMockImplementation()!(u))))
+	);
+	btn('Load earlier weeks').click();
+	flushSync();
+	expect(document.querySelectorAll('.skeleton')).toHaveLength(4);
+	expect(rows()).toHaveLength(6);
+	release();
+	await settle();
+	expect(document.querySelector('.skeleton')).toBeNull();
+	expect(rows()).toHaveLength(10);
+});

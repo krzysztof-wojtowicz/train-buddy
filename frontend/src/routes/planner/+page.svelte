@@ -28,6 +28,8 @@
 	import { keepInPlace } from '#lib/anchor.js';
 	import { trackPointer } from '#lib/pointer-drag.js';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import WorkoutForm from '#lib/WorkoutForm.svelte';
 
@@ -57,6 +59,7 @@
 	let failed = $state('');
 	let form = $state<{ workout: WeekWorkout | null; date: string }>();
 	let loading = false;
+	let pendingMore = $state<'earlier' | 'later' | null>(null); // where placeholder rows go
 	let sentinel = $state<HTMLElement>();
 	let list = $state<HTMLElement>();
 	// Pointer drag of a planned tile (design D10); `live` turns on after a few pixels so a click still opens it.
@@ -139,12 +142,14 @@
 	async function more(earlier: boolean) {
 		if (loading || !weeks.length) return;
 		loading = true;
+		pendingMore = earlier ? 'earlier' : 'later';
 		try {
 			const from = earlier
 				? addDays(weeks[0].week_start, -7 * MORE)
 				: addDays(weeks.at(-1)!.week_start, 7);
 			const got = await listPlanWeeks(from, MORE, today);
 			const h = document.documentElement.scrollHeight;
+			pendingMore = null; // swapped for the rows in the same update, so the scroll fix below holds
 			weeks = earlier ? [...got, ...weeks] : [...weeks, ...got];
 			if (earlier) {
 				await tick();
@@ -154,6 +159,7 @@
 		} catch {
 			failed = 'Could not load more weeks';
 		} finally {
+			pendingMore = null;
 			loading = false;
 		}
 	}
@@ -333,6 +339,12 @@
 	);
 </script>
 
+{#snippet rowSkeletons(n: number)}
+	{#each { length: n }, i (i)}
+		<Card compact aria-busy="true"><Skeleton h="3rem" /></Card>
+	{/each}
+{/snippet}
+
 {#snippet pushButton()}
 	<Button
 		variant="primary"
@@ -358,8 +370,19 @@
 		<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
 	{/if}
 
+	{#if !weeks.length && !failed}
+		<div class="list">
+			<Card aria-busy="true">
+				<div class="days">
+					{#each { length: 7 }, i (i)}<Skeleton h="8rem" />{/each}
+				</div>
+			</Card>
+			{@render rowSkeletons(3)}
+		</div>
+	{/if}
 	{#if weeks.length}
 		<Button variant="ghost" onclick={() => more(true)}>Load earlier weeks</Button>
+		{#if pendingMore === 'earlier'}<div class="list">{@render rowSkeletons(MORE)}</div>{/if}
 		<div class="list" bind:this={list}>
 			{#each weeks as w (w.week_start)}
 				{@const on = w.week_start === active}
@@ -386,6 +409,7 @@
 				</WeekRow>
 			{/each}
 		</div>
+		{#if pendingMore === 'later'}<div class="list">{@render rowSkeletons(MORE)}</div>{/if}
 		<div bind:this={sentinel}></div>
 	{/if}
 </div>
@@ -435,6 +459,11 @@
 	}
 	.list {
 		display: grid;
+		gap: var(--space-2);
+	}
+	.days {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
 		gap: var(--space-2);
 	}
 	.float {
