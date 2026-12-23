@@ -5,6 +5,7 @@
 	import SportIcon from './SportIcon.svelte';
 	import ActivityMeta from './ActivityMeta.svelte';
 	import Card from './Card.svelte';
+	import WorkoutProfile from './WorkoutProfile.svelte';
 
 	let { activity, family, label }: { activity: ActivitySummary; family: string; label?: string } =
 		$props();
@@ -29,6 +30,9 @@
 			loadLabel={activity.load_method !== 'none' ? LOAD_LABELS[activity.load_method] : ''}
 		/>
 	</div>
+	{#if activity.profile.length}
+		<div class="profile"><WorkoutProfile segments={activity.profile} height={32} /></div>
+	{/if}
 	{#if activity.track}
 		<svg viewBox="0 0 96 64" width="96" height="64" aria-label="Track" role="img">
 			<polyline
@@ -56,6 +60,12 @@
 		display: grid;
 		gap: var(--space-1);
 		min-width: 0;
+	}
+	.profile {
+		flex: 1;
+		min-width: 3rem;
+		max-width: 8rem;
+		margin-left: auto;
 	}
 	svg {
 		flex: none;

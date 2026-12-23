@@ -22,6 +22,7 @@
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
+	import Totals from '#lib/ui/Totals.svelte';
 	import WeekPicker from '#lib/ui/WeekPicker.svelte';
 	import {
 		addDays,
@@ -215,9 +216,12 @@
 				{#if week}
 					<div class="row totals">
 						<span>Total</span>
-						<span><Num value={formatDuration(week.moving_time_s)} /></span>
-						<span><Num value={dist(week.distance_m)} /></span>
-						<span><Num value={String(Math.round(week.load))} /></span>
+						<Totals
+							aligned
+							time={formatDuration(week.moving_time_s)}
+							distance={dist(week.distance_m)}
+							load={String(Math.round(week.load))}
+						/>
 					</div>
 					{@const groups = groupTotals(week, sports)}
 					<div class="stack" aria-hidden="true">
@@ -230,9 +234,12 @@
 							<span class="name">
 								<i style:background="var({GROUPS[g.group].color})"></i>{GROUPS[g.group].label}
 							</span>
-							<span><Num value={formatDuration(g.moving_time_s)} /></span>
-							<span><Num value={dist(g.distance_m)} /></span>
-							<span><Num value={String(Math.round(g.load))} /></span>
+							<Totals
+								aligned
+								time={formatDuration(g.moving_time_s)}
+								distance={dist(g.distance_m)}
+								load={String(Math.round(g.load))}
+							/>
 						</div>
 					{:else}
 						<p class="none">No training</p>
@@ -328,11 +335,8 @@
 	}
 	.row {
 		display: grid;
-		grid-template-columns: 1fr 6rem 5rem 3rem;
+		grid-template-columns: 1fr auto;
 		gap: var(--space-2);
-	}
-	.row span:nth-child(n + 2) {
-		text-align: right;
 	}
 	.head {
 		display: flex;

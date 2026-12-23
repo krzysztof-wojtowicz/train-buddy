@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
+import { readFileSync } from 'node:fs';
 
 const params = vi.hoisted(() => ({ id: 'a1' }));
 const nav = vi.hoisted(() => ({ goto: vi.fn(() => Promise.resolve()) }));
@@ -44,7 +45,8 @@ const detail = (over: Record<string, unknown> = {}) => ({
 	has_streams: false,
 	device: { name: 'Forerunner 965', kind: 'watch' },
 	zones: {},
-	laps: [],
+	segments: { device: null, detected: [] },
+	plan_match: null,
 	feedback: {
 		rpe: null,
 		rpe_origin: null,
@@ -554,8 +556,9 @@ test('failed delete shows a delete error, not a load error', async () => {
 
 const lap = (idx: number, over: Record<string, unknown> = {}) => ({
 	idx,
+	type: 'steady',
 	start_offset_s: idx * 300,
-	elapsed_s: 300,
+	duration_s: 300,
 	moving_s: 300,
 	distance_m: 1000,
 	avg_speed: 3.5,
@@ -564,8 +567,13 @@ const lap = (idx: number, over: Record<string, unknown> = {}) => ({
 	avg_power: null,
 	avg_cadence: null,
 	ascent_m: null,
+	intensity: 0.8,
+	zone: 3,
+	corrected: false,
 	...over
 });
+const segs = (n: number, over: Record<string, unknown> = {}) =>
+	Array.from({ length: n }, (_, i) => lap(i, over));
 const metricKeys = () =>
 	[...document.querySelectorAll<HTMLElement>('[data-testid="metric"]')].map((e) => e.dataset.key);
 const withStreams = (channels: Record<string, number[]>, over: Record<string, unknown> = {}) => {
@@ -601,30 +609,162 @@ test('no zone section without zones', async () => {
 });
 
 test('laps table lists the laps, also while the recording is pending', async () => {
-	// spec: activity-analysis / Laps table on the detail screen / Laps shown
+	// spec: activity-analysis / Laps card on the detail screen / Laps shown
 	routes['GET /api/activities/a1'] = () =>
-		detail({ detail_status: 'pending', laps: [0, 1, 2, 3, 4].map((i) => lap(i)) });
+		detail({
+			detail_status: 'pending',
+			segments: { device: segs(5), detected: segs(7) }
+		});
 	render();
 	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(5));
 	const head = document.querySelector('thead')!.textContent;
-	for (const h of ['Time', 'Distance', 'Pace', 'Avg HR']) expect(head).toContain(h);
+	for (const h of ['Type', 'Time', 'Distance', 'Pace', 'Avg HR']) expect(head).toContain(h);
 	expect(head).not.toContain('power');
 	expect(text()).toContain('4:46 min/km');
 	expect(text()).toContain('The recording is not downloaded yet.');
+	expect(byText('.toggle button', 'Device').getAttribute('aria-pressed')).toBe('true');
 });
 
-test('a single lap is not shown as a table', async () => {
-	// spec: activity-analysis / Laps table on the detail screen / Single lap hidden
-	routes['GET /api/activities/a1'] = () => detail({ laps: [lap(0)] });
+test('a single lap is still shown, with the toggle when detected segments exist', async () => {
+	// spec: activity-analysis / Laps card on the detail screen / Single lap still shown
+	routes['GET /api/activities/a1'] = () =>
+		detail({ segments: { device: segs(1), detected: segs(3) } });
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Morning run'));
-	expect(document.querySelector('table')).toBeNull();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(1));
+	expect(byText('.toggle button', 'Detected')).toBeDefined();
+});
+
+test('no laps shows the detected segments without a toggle', async () => {
+	// spec: activity-analysis / Laps card on the detail screen / No laps shows detected
+	routes['GET /api/activities/a1'] = () =>
+		detail({ segments: { device: null, detected: segs(3) } });
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(3));
+	expect(document.querySelector('.toggle')).toBeNull();
+});
+
+test('picking Detected shows the detected segments in table and profile', async () => {
+	// spec: activity-analysis / Laps card on the detail screen / Switch to detected
+	routes['GET /api/activities/a1'] = () =>
+		detail({ segments: { device: segs(5), detected: segs(7) } });
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(5));
+	byText('.toggle button', 'Detected').click();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(7));
+	expect(document.querySelectorAll('svg[aria-label="Workout profile"] rect')).toHaveLength(7);
+});
+
+test('lap rows highlight on hover through the row style', () => {
+	// spec: activity-analysis / Laps card on the detail screen / Lap row highlight
+	const css = readFileSync('src/lib/LapsTable.svelte', 'utf8');
+	expect(css).toMatch(/tbody tr:hover\s*{\s*background: var\(--surface-2\)/);
+});
+
+test('hovering a lap row shades that lap on the chart', async () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	withStreams(
+		{ time: [0, 1], heartrate: [140, 141] },
+		{ segments: { device: segs(5), detected: [] } }
+	);
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(5));
+	const charts = () => document.querySelector<HTMLElement>('[data-testid="charts"]')!;
+	const row = document.querySelectorAll('tbody tr')[2];
+	row.dispatchEvent(new MouseEvent('mouseenter'));
+	await vi.waitFor(() => expect(charts().dataset.hover).toBe('600,900'));
+	row.dispatchEvent(new MouseEvent('mouseleave'));
+	await vi.waitFor(() => expect(charts().dataset.hover).toBe(''));
+});
+
+test('match shown in the laps heading, absent without a match', async () => {
+	// spec: activity-analysis / Plan match on the detail screen / Match shown, No match
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			segments: { device: segs(2), detected: [] },
+			plan_match: { score: 92, approximate: false, workout_name: '4x8 threshold' }
+		});
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Plan match 92%'));
+	expect(document.querySelector('.match')!.getAttribute('title')).toBe('4x8 threshold');
+	void unmount(mounted.pop()!);
+	document.body.innerHTML = '';
+	routes['GET /api/activities/a1'] = () => detail({ segments: { device: segs(2), detected: [] } });
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(2));
+	expect(text()).not.toContain('Plan match');
+});
+
+test('approximate match carries a tilde', async () => {
+	// spec: planner / Plan match on the week tile (approximate)
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			segments: { device: null, detected: segs(2) },
+			plan_match: { score: 70, approximate: true, workout_name: 'W' }
+		});
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Plan match ~70%'));
+});
+
+const chips = () => [...document.querySelectorAll('tbody .chip')].map((c) => c.textContent.trim());
+
+test('chips of an interval run show type and zone in step colors', async () => {
+	// spec: activity-analysis / Segment type chips / Chips of an interval run
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			segments: {
+				device: [lap(0, { type: 'warmup', zone: null }), lap(1, { type: 'interval', zone: 5 })],
+				detected: []
+			}
+		});
+	render();
+	await vi.waitFor(() => expect(chips()).toEqual(['Warm up', 'Interval Z5']));
+	const style = document.querySelectorAll<HTMLElement>('tbody .chip')[1].getAttribute('style');
+	expect(style).toContain('--step-interval');
+});
+
+test('correcting a type saves it and redraws the row as corrected', async () => {
+	// spec: activity-analysis / Segment type chips / Correct a type
+	routes['GET /api/activities/a1'] = () => detail({ segments: { device: segs(3), detected: [] } });
+	routes['PUT /api/activities/a1/segments/device/2'] = () =>
+		detail({
+			segments: {
+				device: [lap(0), lap(1), lap(2, { type: 'interval', corrected: true })],
+				detected: []
+			}
+		});
+	render();
+	await vi.waitFor(() => expect(chips()).toHaveLength(3));
+	document.querySelectorAll<HTMLButtonElement>('tbody .trigger')[2].click();
+	await vi.waitFor(() => expect(document.querySelector('[role=option]')).not.toBeNull());
+	byText('[role=option]', 'Interval').click();
+	await vi.waitFor(() => expect(chips()[2]).toBe('Interval Z3'));
+	expect(bodyOf('PUT', '/api/activities/a1/segments/device/2')).toEqual({ type: 'interval' });
+	expect(document.querySelectorAll('tbody .chip.corrected')).toHaveLength(1);
+});
+
+test('picking Auto clears the correction', async () => {
+	// spec: activity-analysis / Segment type chips / Back to auto
+	routes['GET /api/activities/a1'] = () =>
+		detail({ segments: { device: [lap(0, { type: 'interval', corrected: true })], detected: [] } });
+	routes['PUT /api/activities/a1/segments/device/0'] = () =>
+		detail({ segments: { device: [lap(0)], detected: [] } });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.chip.corrected')).not.toBeNull());
+	document.querySelector<HTMLButtonElement>('tbody .trigger')!.click();
+	await vi.waitFor(() => expect(document.querySelector('[role=option]')).not.toBeNull());
+	byText('[role=option]', 'Auto').click();
+	await vi.waitFor(() => expect(document.querySelector('.chip.corrected')).toBeNull());
+	expect(bodyOf('PUT', '/api/activities/a1/segments/device/0')).toEqual({ type: null });
+	expect(chips()).toEqual(['Steady Z3']);
 });
 
 test('power column only when a lap has power', async () => {
-	// spec: activity-analysis / Laps table on the detail screen / power column only with power
+	// spec: activity-analysis / Laps card on the detail screen (power column)
 	routes['GET /api/activities/a1'] = () =>
-		detail({ laps: [lap(0), lap(1, { avg_power: 210 })], sport_key: 'indoor_ride' });
+		detail({
+			segments: { device: [lap(0), lap(1, { avg_power: 210 })], detected: [] },
+			sport_key: 'indoor_ride'
+		});
 	render();
 	await vi.waitFor(() =>
 		expect(document.querySelector('thead')?.textContent).toContain('Avg power')
@@ -664,15 +804,48 @@ test('run with running dynamics shows its small charts with the payload GAP aver
 	expect(gap.dataset.average).toBe('250'); // 4 m/s from the payload, not the computed mean
 });
 
+const marks = () => document.querySelector<HTMLElement>('[data-testid=charts]')?.dataset.marks;
+
+test('the chart marks follow the chosen source and skip the first segment', async () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Lines follow the toggle
+	withStreams(
+		{ time: [0, 1] },
+		{ segments: { device: segs(3), detected: segs(2, { start_offset_s: 100 }) } }
+	);
+	render();
+	await vi.waitFor(() => expect(marks()).toBe('300,600'));
+	byText('.toggle button', 'Detected').click();
+	await vi.waitFor(() => expect(marks()).toBe('100'));
+});
+
+test('a failed retype shows its own error, not the feedback one', async () => {
+	// spec: activity-analysis / Segment type chips / Correct a type (failure)
+	routes['GET /api/activities/a1'] = () => detail({ segments: { device: segs(2), detected: [] } });
+	routes['PUT /api/activities/a1/segments/device/1'] = () => {
+		throw new Error('boom');
+	};
+	render();
+	await vi.waitFor(() => expect(chips()).toHaveLength(2));
+	document.querySelectorAll<HTMLButtonElement>('tbody .trigger')[1].click();
+	await vi.waitFor(() => expect(document.querySelector('[role=option]')).not.toBeNull());
+	byText('[role=option]', 'Rest').click();
+	await vi.waitFor(() => expect(text()).toContain('Could not save the segment type'));
+	expect(document.querySelectorAll('[role=alert]')).toHaveLength(1);
+});
+
+test('one segment gives no chart marks', async () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / One segment, no line
+	withStreams({ time: [0, 1] }, { segments: { device: null, detected: segs(1) } });
+	render();
+	await vi.waitFor(() => expect(marks()).toBe(''));
+});
+
 test('zones and laps are separate blocks with their own headings', async () => {
-	// spec: activity-analysis / Laps table on the detail screen / Zones and laps apart
+	// spec: activity-analysis / Laps card on the detail screen / Zones and laps apart
 	routes['GET /api/activities/a1'] = () =>
 		detail({
 			zones: { hr: [{ zone: 1, low: 0, high: 120, secs: 60 }] },
-			laps: [
-				{ idx: 0, elapsed_s: 300, distance_m: 1000, avg_speed: 3, avg_hr: 140, avg_power: null },
-				{ idx: 1, elapsed_s: 300, distance_m: 1000, avg_speed: 3, avg_hr: 150, avg_power: null }
-			]
+			segments: { device: segs(2), detected: [] }
 		});
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Laps'));

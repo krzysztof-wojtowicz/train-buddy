@@ -128,7 +128,7 @@ After new range data loads, the fitness chart SHALL animate its visible dates to
 - **THEN** the chart shows it without animation
 
 ### Requirement: Week totals by sport
-The Dashboard SHALL show one Monday-Sunday week in a card, by default the last complete week, named "Last week", "This week" or its date range, with total time, distance and load, and those per sport group trained. A missing distance SHALL show a dash.
+The Dashboard SHALL show one Monday-Sunday week in a card, by default the last complete week, named "Last week", "This week" or its date range, with total time, distance and load, and those per sport group trained. The totals and each group row SHALL be set like the Planner's active week header: time, distance and load as groups with dividers, the load muted after its divider, in aligned columns. A missing distance SHALL show a dash.
 
 #### Scenario: Last week by default
 - **WHEN** the user opens the Dashboard on Wednesday 23 December 2026
@@ -145,6 +145,10 @@ The Dashboard SHALL show one Monday-Sunday week in a card, by default the last c
 #### Scenario: Sport without distance
 - **WHEN** the week has a strength session without distance
 - **THEN** the Other row shows a dash for distance
+
+#### Scenario: Set like the Planner header
+- **WHEN** the week has 5 h 10 min, 98 km and load 320
+- **THEN** the totals read 5 h 10 min, 98 km and 320 separated by dividers, 320 muted, aligned with the group rows' columns
 
 ### Requirement: Stable week picker
 The week button SHALL keep one width for every label so the arrows never move, and the week list SHALL open fully inside the viewport, above the button when there is no room below.
@@ -165,7 +169,7 @@ On window resize the tiles, cards and charts SHALL refit to the new width.
 - **THEN** everything shrinks to fit and nothing extends past the screen
 
 ### Requirement: Last activity card
-The Dashboard SHALL show a card with the newest activity: name, sport family marker, local date, moving time, distance (omitted if missing) and load, linking as a whole to the activity, with the track thumbnail (line only, family color, no map) on the right when it has GPS.
+The Dashboard SHALL show a card with the newest activity: name, sport family marker, local date, moving time, distance (omitted if missing) and load, linking as a whole to the activity, with a small activity profile on the right, left of the track thumbnail (line only, family color, no map) when it has GPS.
 
 #### Scenario: Newest activity shown
 - **WHEN** the newest activity is "Morning Run" on 20 December 2026 with 52 min, 10.2 km and load 64
@@ -181,11 +185,11 @@ The Dashboard SHALL show a card with the newest activity: name, sport family mar
 
 #### Scenario: Track thumbnail
 - **WHEN** the newest activity has a GPS track
-- **THEN** the card shows its line on the right without a map background
+- **THEN** the card shows its profile and, right of it, its line without a map background
 
 #### Scenario: No track
 - **WHEN** the newest activity has no GPS track
-- **THEN** the card shows no thumbnail
+- **THEN** the card shows its profile on the right and no thumbnail
 
 ### Requirement: Month calendar
 The Dashboard SHALL show a month calendar card, by default today's month, as 6 Monday-Sunday weeks starting with the week of the 1st. The header SHALL show the month name with previous/next arrows on the left and a Today button on the right. Today SHALL be outlined in the primary color; days outside the month dimmed.
@@ -213,35 +217,16 @@ The month name SHALL keep one width for every month so the arrows never move.
 - **WHEN** the user moves from May 2027 to September 2027
 - **THEN** both arrows stay in place
 
-### Requirement: Calendar day entries
-Each day SHALL show one dot per entry in its sport family color: filled per activity, outlined per `planned` workout, muted outlined per `skipped` workout. A fulfilled workout SHALL show only the activity's dot. A day with exactly one dot SHALL also show that entry's sport icon. Each dot SHALL have an accessible name with the entry's name.
-
-#### Scenario: Done and planned days
-- **WHEN** 20 December has one run and 23 December one planned ride
-- **THEN** 20 December shows a filled run-colored dot and 23 December an outlined ride-colored dot
-
-#### Scenario: Fulfilled plan shows once
-- **WHEN** a planned run on 18 December is fulfilled by a run
-- **THEN** 18 December shows one filled run-colored dot
-
-#### Scenario: Single entry shows its icon
-- **WHEN** 20 December has one gravel ride and 16 December a run and a ride
-- **THEN** 20 December shows the ride-colored dot with the gravel ride icon, 16 December two dots without icons
-
-#### Scenario: Skipped workout
-- **WHEN** a workout on 15 December is `skipped`
-- **THEN** 15 December shows a muted outlined dot
-
 ### Requirement: Calendar day links
-A day with exactly one activity and nothing else SHALL link to that activity; any other day with entries SHALL link to the planner on its week; an empty day SHALL not be a link.
+A day with entries SHALL link to the Planner with its week as the active week; an empty day SHALL not be a link.
 
 #### Scenario: Single activity day
 - **WHEN** the user clicks 20 December with one activity and no plan
-- **THEN** that activity's page opens
+- **THEN** the Planner opens with the week of 14 December active
 
 #### Scenario: Day with plans
 - **WHEN** the user clicks 23 December, which has a planned workout
-- **THEN** the planner opens on the week of 21 December
+- **THEN** the Planner opens with the week of 21 December active
 
 #### Scenario: Empty day
 - **WHEN** a day has no entries
@@ -360,3 +345,22 @@ The resting HR difference SHALL be in the warning color at +3 or more, muted oth
 #### Scenario: Elevated resting heart rate
 - **WHEN** the difference to the 60-day mean is +4
 - **THEN** it is in the warning color
+
+### Requirement: Calendar day dots
+Each day SHALL show one dot per entry in its sport family color: filled per activity, outlined per `planned` workout, muted outlined per `skipped` workout. A fulfilled workout SHALL show only the activity's dot. No sport icon SHALL be shown. Each dot SHALL have an accessible name with the entry's name.
+
+#### Scenario: Done and planned days
+- **WHEN** 20 December has one run and 23 December one planned ride
+- **THEN** 20 December shows a filled run-colored dot and 23 December an outlined ride-colored dot
+
+#### Scenario: Fulfilled plan shows once
+- **WHEN** a planned run on 18 December is fulfilled by a run
+- **THEN** 18 December shows one filled run-colored dot
+
+#### Scenario: Single entry shows only its dot
+- **WHEN** 20 December has one gravel ride
+- **THEN** 20 December shows the ride-colored dot and no sport icon
+
+#### Scenario: Skipped workout
+- **WHEN** a workout on 15 December is `skipped`
+- **THEN** 15 December shows a muted outlined dot

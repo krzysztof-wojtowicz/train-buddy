@@ -21,6 +21,7 @@ from app.integrations.intervals import (
 from app.sync.store import (
     STREAM_CHANNELS_VERSION,
     delete_activity,
+    fill_segments,
     store_details,
     store_streams,
     upsert_activity,
@@ -137,6 +138,7 @@ class SyncService:
             return
         with Session(self._engine) as s, s.begin():
             s.merge(AthleteSettings(id=1, raw_json=json.dumps(settings), fetched_at=self._clock()))
+            fill_segments(s)  # new thresholds change intensities, zones and types
 
     def _record(self, error: str | None, auth_failed: bool = False) -> None:
         with Session(self._engine) as s, s.begin():

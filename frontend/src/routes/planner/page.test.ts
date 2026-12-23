@@ -35,7 +35,9 @@ const act = {
 	load: 30.4,
 	distance_m: null,
 	rpe: null,
-	feel: null
+	feel: null,
+	profile: [],
+	plan_match: null
 };
 const wk = (o: Record<string, unknown> = {}) => ({
 	id: 1,

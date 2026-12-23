@@ -37,6 +37,7 @@
 		{ value: 'interval', label: 'Interval' },
 		{ value: 'rest', label: 'Rest' },
 		{ value: 'cooldown', label: 'Cool down' },
+		{ value: 'steady', label: 'Steady' },
 		{ value: 'other', label: 'Other' }
 	] as const;
 	const UNITS = [
@@ -500,6 +501,9 @@
 	}
 	.cooldown {
 		--bar: var(--step-cooldown, var(--success));
+	}
+	.steady {
+		--bar: var(--step-steady, var(--warning));
 	}
 	.other {
 		--bar: var(--step-other, var(--muted));

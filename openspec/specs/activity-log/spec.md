@@ -7,7 +7,7 @@ Browse the imported activities: a filterable list, a detail view (summary, map, 
 ## Requirements
 
 ### Requirement: Activity list API
-The service SHALL return non-hidden activities newest first, in pages of a client-chosen size (default 50, max 200), each with ID, name, UTC start time, local UTC offset, effective sport, distance, moving time, elevation gain, average heart rate and track thumbnail.
+The service SHALL return non-hidden activities newest first, in pages of a client-chosen size (default 50, max 200), each with ID, name, UTC start time, local UTC offset, effective sport, distance, moving time, elevation gain, average heart rate, track thumbnail and profile (activity-segments / Activity profile).
 
 #### Scenario: Newest first in pages
 - **WHEN** a client requests the first page of 2 activities while 3 are stored
@@ -24,6 +24,10 @@ The service SHALL return non-hidden activities newest first, in pages of a clien
 #### Scenario: Hidden activity not listed
 - **WHEN** one of 3 stored activities is hidden
 - **THEN** the list holds only the other 2
+
+#### Scenario: Profile in the list
+- **WHEN** a stored run without laps has 3 detected segments
+- **THEN** its entry holds a profile of 3 segments with type, duration and intensity
 
 ### Requirement: Filter activities by sport
 The list API SHALL accept a sport key or a sport family and return only activities whose effective sport (after any override) is that sport or in that family. Giving both SHALL be a validation error.
@@ -242,15 +246,15 @@ Each list entry SHALL carry a GPS track thumbnail of at most 64 points scaled in
 - **THEN** its entry holds no thumbnail
 
 ### Requirement: Activity tiles
-Each activity SHALL be a tile linking to its detail with a sport family marker, sport icon, name, local date, distance, moving time and load, and on the right the track thumbnail as a line in the family color without a map. Missing values SHALL be omitted.
+Each activity SHALL be a tile linking to its detail with a sport family marker, sport icon, name, local date, distance, moving time and load, and on the right a small activity profile followed by the track thumbnail as a line in the family color without a map. Missing values SHALL be omitted.
 
 #### Scenario: Tile of a run
 - **WHEN** the list shows "Morning Run" of 20 December 2026, 10.2 km, 52 min, load 64 from HR, with a GPS track
-- **THEN** its tile shows a run-colored marker and icon, "Morning Run", the date, 10.2 km, 52 min, 64 HR and the track line on the right
+- **THEN** its tile shows a run-colored marker and icon, "Morning Run", the date, 10.2 km, 52 min, 64 HR and, on the right, its profile left of the track line
 
 #### Scenario: Tile without track
 - **WHEN** the list shows an indoor ride without GPS
-- **THEN** its tile shows no thumbnail
+- **THEN** its tile shows its profile on the right and no thumbnail
 
 ### Requirement: Sport filter picker
 The sport filter SHALL be a single-choice picker with "All sports" and the catalog sports grouped under their family, each with icon and family color. Picking a family header SHALL filter by the family; picking a sport by that sport.

@@ -26,6 +26,7 @@ const item = ({ id, sport_key = 'ride' }: Item) => ({
 	elevation_gain_m: 77,
 	avg_hr: 145,
 	track: null,
+	profile: [],
 	load: 42,
 	load_method: 'hr'
 });

@@ -11,8 +11,11 @@
 		loadText,
 		saveFeedback,
 		setName,
+		setSegmentType,
 		setSport,
 		type ActivityDetail,
+		type SegmentSource,
+		type SegmentType,
 		type Sport,
 		type Streams
 	} from '#lib/api.js';
@@ -68,6 +71,9 @@
 	let deleteFailed = $state(false);
 	let pick = $state<{ kind: 'sport' | 'family'; key: string } | null>(null);
 	let cursor = $state<number | null>(null);
+	let lapStarts = $state<number[]>([]);
+	let lapHover = $state<[number, number | null] | null>(null);
+	let retypeFailed = $state(false);
 	// Loaded on demand so maplibre-gl and uplot stay out of the list bundle (design D6).
 	let MapView =
 		$state<
@@ -80,6 +86,8 @@
 				streams: Streams;
 				family: string;
 				mode?: string | null;
+				marks: number[];
+				hover?: [number, number | null] | null;
 				oncursor: (i: number | null) => void;
 			},
 			Record<string, never>,
@@ -127,6 +135,7 @@
 		a = null;
 		streams = null;
 		mode = 'time';
+		retypeFailed = false;
 		saveState = 'idle';
 		editing = false;
 		confirming = false;
@@ -181,6 +190,16 @@
 			saveState = 'saved';
 		} catch {
 			saveState = 'failed';
+		}
+	}
+
+	async function retype(src: SegmentSource, idx: number, type: SegmentType | null) {
+		if (!a) return;
+		retypeFailed = false;
+		try {
+			a = await setSegmentType(a.id, src, idx, type);
+		} catch {
+			retypeFailed = true;
 		}
 	}
 
@@ -377,17 +396,30 @@
 				: 'The recording is not downloaded yet.'}
 		</p>
 	{:else if streams && Charts}
-		<Charts {streams} {family} bind:mode oncursor={(i) => (cursor = i)} />
+		<Charts
+			{streams}
+			{family}
+			marks={lapStarts}
+			hover={lapHover}
+			bind:mode
+			oncursor={(i) => (cursor = i)}
+		/>
 	{/if}
 
-	{#if zoneKinds.length || a.laps.length > 1}
-		<div class="analysis">
-			<div class="zones">
-				{#each zoneKinds as k (k)}<ZoneBars kind={k} zones={a.zones[k] ?? []} />{/each}
-			</div>
-			{#if a.laps.length > 1}<LapsTable laps={a.laps} {family} />{/if}
+	<div class="analysis">
+		<div class="zones">
+			{#each zoneKinds as k (k)}<ZoneBars kind={k} zones={a.zones[k] ?? []} />{/each}
 		</div>
-	{/if}
+		<LapsTable
+			segments={a.segments}
+			match={a.plan_match}
+			{family}
+			bind:starts={lapStarts}
+			bind:hover={lapHover}
+			onretype={(s: SegmentSource, i: number, t: SegmentType | null) => void retype(s, i, t)}
+		/>
+		{#if retypeFailed}<Message kind="error">Could not save the segment type</Message>{/if}
+	</div>
 
 	{#if MetricChart && metrics.length}
 		<div class="metrics">

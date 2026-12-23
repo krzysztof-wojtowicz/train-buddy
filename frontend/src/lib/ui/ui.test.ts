@@ -357,7 +357,13 @@ test('Same card on every screen: Activities tile and Dashboard card share the su
 	// spec: app-shell / Shared cards / Same card on every screen
 	render(Card, { children: text('x') });
 	render(ActivityTile, {
-		activity: { id: 'a', name: 'Run', start_time: '2026-12-20T07:00:00Z', utc_offset_s: 0 },
+		activity: {
+			id: 'a',
+			name: 'Run',
+			start_time: '2026-12-20T07:00:00Z',
+			utc_offset_s: 0,
+			profile: []
+		},
 		family: 'run'
 	});
 	const cards = document.querySelectorAll('.card');

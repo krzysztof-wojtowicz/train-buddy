@@ -7,6 +7,7 @@
 	import Num from '#lib/ui/Num.svelte';
 	import OptionPicker from '#lib/ui/OptionPicker.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
+	import Totals from '#lib/ui/Totals.svelte';
 	import TargetPicker from '#lib/ui/TargetPicker.svelte';
 
 	let {
@@ -109,13 +110,13 @@
 			{/if}
 		</span>
 		<span class="totals">
-			<span class="g">
-				<Num value={dur(future ? week.planned.moving_time_s : week.done.moving_time_s)} />
-			</span>
-			{#if !future && week.done.distance_m !== null}
-				<span class="g"><Num value={formatDistance(week.done.distance_m)} /></span>
-			{/if}
-			<span class="g ld"><Num value={loadText} /></span>
+			<Totals
+				time={dur(future ? week.planned.moving_time_s : week.done.moving_time_s)}
+				distance={!future && week.done.distance_m !== null
+					? formatDistance(week.done.distance_m)
+					: null}
+				load={loadText}
+			/>
 		</span>
 		<span class="split" aria-hidden="true">
 			{#each split as s (s.family)}
@@ -226,8 +227,7 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 	}
-	.id,
-	.totals {
+	.id {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -242,10 +242,6 @@
 	}
 	.totals {
 		font-size: var(--text-sm);
-	}
-	.g + .g {
-		padding-left: var(--space-2);
-		border-left: 1px solid var(--border);
 	}
 	.ld {
 		color: var(--muted);

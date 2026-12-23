@@ -23,9 +23,11 @@
 			const z = s.intensity === null ? null : zoneOf(s.intensity);
 			const h = z === null ? 10 : Math.max(10, (z / 7) * 100);
 			const fill =
-				s.type === 'interval' && z
-					? `var(--zone-${z})`
-					: FILL[s.type === 'interval' ? 'rest' : s.type];
+				s.type === 'interval' || s.type === 'steady'
+					? z
+						? `var(--zone-${z})`
+						: 'var(--step-rest)'
+					: FILL[s.type];
 			const bar = { x, w, h, fill, type: s.type, z };
 			x += w;
 			return bar;

@@ -13,11 +13,12 @@ type Plot = {
 		}[];
 		axes: { show?: boolean; side?: number; scale?: string; stroke?: string }[];
 		scales: Record<string, { dir?: number }>;
-		hooks: { setCursor: ((u: unknown) => void)[] };
+		hooks: { setCursor: ((u: unknown) => void)[]; draw: ((u: unknown) => void)[] };
 	};
 	data: (number | null)[][];
 };
 const plots = vi.hoisted(() => [] as Plot[]);
+const redraw = vi.hoisted(() => vi.fn());
 vi.mock('uplot', () => ({
 	default: class {
 		static sync = () => ({ key: 'activity' });
@@ -26,11 +27,13 @@ vi.mock('uplot', () => ({
 			plots.push({ opts, data });
 		}
 		setSize() {}
+		redraw = redraw;
 		destroy() {}
 	}
 }));
 
 import ActivityChart from './ActivityChart.svelte';
+import MarksHost from './MarksHost.test.svelte';
 import MetricChart from './MetricChart.svelte';
 import type { Streams } from './api';
 import type { Series } from './streams';
@@ -66,9 +69,18 @@ afterEach(() => {
 	document.documentElement.removeAttribute('style');
 });
 
-const render = (streams: Streams = ride, family = 'ride', oncursor = vi.fn()) => {
+const render = (
+	streams: Streams = ride,
+	family = 'ride',
+	oncursor = vi.fn(),
+	marks: number[] = [],
+	hover: [number, number | null] | null = null
+) => {
 	mounted.push(
-		mount(ActivityChart, { target: document.body, props: { streams, family, oncursor } })
+		mount(ActivityChart, {
+			target: document.body,
+			props: { streams, family, oncursor, marks, hover }
+		})
 	);
 	flushSync();
 };
@@ -310,4 +322,123 @@ test('chips and the axis switch share one row, switch on the right', () => {
 	const bar = document.querySelector('.bar')!;
 	expect(bar.children[0].classList.contains('chips')).toBe(true);
 	expect(bar.children[1].getAttribute('role')).toBe('group');
+});
+
+// Runs the draw hook against a fake canvas; returns the x pixel of each line (valToPos = value * 10).
+const lines = () => {
+	const xs: number[] = [];
+	const ctx = {
+		save() {},
+		restore() {},
+		beginPath() {},
+		stroke() {},
+		moveTo: (px: number) => xs.push(px),
+		lineTo() {},
+		strokeStyle: '',
+		lineWidth: 0
+	};
+	const u = { ctx, bbox: { top: 0, height: 100 }, valToPos: (v: number) => v * 10 };
+	plots.at(-1)!.opts.hooks.draw[0](u);
+	return xs;
+};
+const long: Streams = {
+	sample_count: 5,
+	channels: {
+		time: [0, 100, 200, 300, 400],
+		distance: [0, 1000, 2000, 3000, 4000],
+		heartrate: [1, 1, 1, 1, 1]
+	}
+};
+
+test('lines at lap starts on the time axis', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Lines at laps
+	render(long, 'ride', vi.fn(), [100, 300]);
+	expect(lines()).toEqual([10.5, 30.5]);
+});
+
+test('lines stay at the same laps on the distance axis', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Lines at laps
+	render(long, 'ride', vi.fn(), [100, 300]);
+	click(chip('Distance'));
+	expect(lines()).toEqual([10.5, 30.5]); // 1 km and 3 km, value * 10
+});
+
+test('no marks draw no lines', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / One segment, no line
+	render(long);
+	expect(lines()).toEqual([]);
+});
+
+test('changing the marks redraws the lines', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Lines follow the toggle
+	const host: { set: (m: number[]) => void } = mount(MarksHost, {
+		target: document.body,
+		props: { streams: long }
+	});
+	mounted.push(host);
+	flushSync();
+	const before = plots.length;
+	expect(lines()).toEqual([10.5]);
+	host.set([100, 300]);
+	flushSync();
+	expect(plots.length).toBeGreaterThan(before);
+	expect(lines()).toEqual([10.5, 30.5]);
+});
+
+// Runs the draw hook; returns the [left, width] of each shaded rect (valToPos = value * 10).
+const shades = () => {
+	const rects: number[][] = [];
+	const ctx = {
+		save() {},
+		restore() {},
+		beginPath() {},
+		stroke() {},
+		moveTo() {},
+		lineTo() {},
+		fillRect: (l: number, _t: number, w: number) => rects.push([l, w])
+	};
+	const u = { ctx, bbox: { top: 0, height: 100 }, valToPos: (v: number) => v * 10 };
+	plots.at(-1)!.opts.hooks.draw[0](u);
+	return rects;
+};
+
+test('hovered lap shaded from its start to the next lap start', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long, 'ride', vi.fn(), [], [100, 300]);
+	expect(shades()).toEqual([[10, 20]]);
+});
+
+test('hovered lap shaded on the distance axis, last lap to the end', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long, 'ride', vi.fn(), [], [300, null]);
+	click(chip('Distance'));
+	expect(shades()).toEqual([[30, 10]]);
+});
+
+test('no hover, no shade', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long);
+	expect(shades()).toEqual([]);
+});
+
+test('hover span ending past the last sample shades to the end', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	render(long, 'ride', vi.fn(), [], [300, 9999]);
+	expect(shades()).toEqual([[30, 10]]);
+});
+
+test('changing hover redraws the same plot without rebuilding', () => {
+	// spec: activity-analysis / Lap boundaries on the combined chart / Hovered lap shaded on the chart
+	const host: { setHover: (h: [number, number | null] | null) => void } = mount(MarksHost, {
+		target: document.body,
+		props: { streams: long }
+	});
+	mounted.push(host);
+	flushSync();
+	const before = plots.length;
+	redraw.mockClear();
+	host.setHover([100, 300]);
+	flushSync();
+	expect(plots.length).toBe(before);
+	expect(redraw).toHaveBeenCalledTimes(1);
 });

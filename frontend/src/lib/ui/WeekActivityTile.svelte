@@ -6,6 +6,7 @@
 	import Icon from './Icon.svelte';
 	import ActivityMeta from './ActivityMeta.svelte';
 	import SportIcon from './SportIcon.svelte';
+	import WorkoutProfile from './WorkoutProfile.svelte';
 
 	let {
 		activity: a,
@@ -27,9 +28,13 @@
 		>
 			<span class="chip"><Icon name="check" /></span>
 			<span class="sr">Planned:</span>
+			{#if a.plan_match}<span class="score">
+					{a.plan_match.approximate ? '~' : ''}{a.plan_match.score}%
+				</span>{/if}
 			<span class="name">{planned.name}</span>
 		</small>
 	{/if}
+	{#if a.profile.length}<WorkoutProfile segments={a.profile} height={16} />{/if}
 	<ActivityMeta
 		time={a.moving_time_s}
 		distance={a.distance_m}
@@ -78,6 +83,10 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+	.score {
+		flex: none;
+		color: var(--text);
 	}
 	.chip {
 		display: inline-flex;

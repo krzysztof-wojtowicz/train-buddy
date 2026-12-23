@@ -139,7 +139,7 @@ It SHALL NOT offer manual duration or load. Text and number fields SHALL share t
 - **THEN** it has no duration or load field, and date and sport share one row in equal halves
 
 ### Requirement: Activity tiles in the week
-Activity cards (Planner, Activities list, Dashboard last activity) SHALL share one layout: sport icon and name, then time, distance and load (muted after a divider), then RPE as "n/10" and the feel face on one fixed line, each value only when present. A week tile SHALL link to the activity's detail.
+Activity cards (Planner, Activities list, Dashboard last activity) SHALL share one layout: sport icon and name, then time, distance and load (muted after a divider), then RPE as "n/10" and the feel face on one fixed line, each value only when present, and a small profile of the activity (activity-segments / Activity profile). A week tile SHALL link to the activity's detail.
 
 #### Scenario: Tile of a run
 - **WHEN** a day of the active week has a run of 3720 s, 12.1 km, load 64, RPE 7 and feel 4
@@ -148,6 +148,10 @@ Activity cards (Planner, Activities list, Dashboard last activity) SHALL share o
 #### Scenario: Tile without feedback
 - **WHEN** an indoor ride has no distance, RPE or feel
 - **THEN** its tile shows moving time and load only
+
+#### Scenario: Week tile profile
+- **WHEN** a day of the active week has a ride with 10 device segments
+- **THEN** its tile shows a small profile of 10 segments drawn like a planned workout's profile
 
 ### Requirement: Planned tiles
 In the active week, a planned tile SHALL be outlined with a dashed border in the shared card surface and show the sport color and icon, name, effective duration, effective load, status and, when the workout has steps, a small workout profile. A value without an effective number SHALL be left out.
@@ -222,7 +226,7 @@ From today on, each day of the active week SHALL offer an add control that opens
 - **THEN** none of its days has an add control
 
 ### Requirement: Step rows
-The step builder SHALL list each step as a collapsed block with a colored bar on its left for its type (warm-up, interval, rest, cool-down, other), summarizing type, length and target, with the type in the primary text color and the length and target muted; repeats are a framed block showing their count with a header band, their steps indented below. Move up, move down and remove (×) SHALL always show on the right; field units show inside, muted. Only one block SHALL be expanded at a time.
+The step builder SHALL list each step as a collapsed block with a colored bar on its left for its type (warm-up, interval, steady, rest, cool-down, other), summarizing type, length and target, with the type in the primary text color and the length and target muted; repeats are a framed block showing their count with a header band, their steps indented below. Move up, move down and remove (×) SHALL always show on the right; field units show inside, muted. Only one block SHALL be expanded at a time.
 
 #### Scenario: Row controls stay on the right
 - **WHEN** the dialog shows a collapsed block and the user expands it
@@ -243,6 +247,10 @@ The step builder SHALL list each step as a collapsed block with a colored bar on
 #### Scenario: Other step type
 - **WHEN** the user expands a block and picks the type "Other"
 - **THEN** the step has the type other and its block shows "Other" with a grey bar
+
+#### Scenario: Steady step type
+- **WHEN** the user expands a block and picks the type "Steady"
+- **THEN** the step has the type steady and its block shows "Steady" with the steady bar
 
 #### Scenario: Expand one row
 - **WHEN** a warm-up block is expanded and the user presses the interval block
@@ -350,7 +358,7 @@ Steps SHALL be reorderable by dragging a block's handle and by up and down butto
 - **THEN** a greyed placeholder stands first, the warm-up has moved down, and nothing is changed until release
 
 ### Requirement: Workout profile
-Between the "Steps" heading and the step list the dialog SHALL show a profile bar: one segment per expanded step, its width proportional to duration. Warm-ups SHALL be blue, cool-downs green and rests and other steps grey. An interval's color and height SHALL follow the zone of its intensity, higher zones taller and warmer; other steps' heights SHALL follow their intensity. Segments without duration or intensity SHALL be drawn at a minimal size.
+Between the "Steps" heading and the step list the dialog SHALL show a profile bar: one segment per expanded step, its width proportional to duration. Warm-ups SHALL be blue, cool-downs green and rests and other steps grey. An interval's or steady step's color and height SHALL follow the zone of its intensity, higher zones taller and warmer; other steps' heights SHALL follow their intensity. Segments without duration or intensity SHALL be drawn at a minimal size. Activity profiles SHALL be drawn the same way.
 
 #### Scenario: Profile of intervals
 - **WHEN** the workout is a warm-up, 10x interval and rest, and a cool-down
@@ -363,6 +371,10 @@ Between the "Steps" heading and the step list the dialog SHALL show a profile ba
 #### Scenario: Interval color by zone
 - **WHEN** one interval is at power zone 2 and another at power zone 5
 - **THEN** the zone 5 interval is taller and drawn in the zone 5 color
+
+#### Scenario: Steady color by zone
+- **WHEN** the workout has one steady step at power zone 2
+- **THEN** its segment is drawn in the zone 2 color at the zone 2 height
 
 ### Requirement: Missing threshold hint
 When the estimate lists an unknown value, the dialog SHALL say which one is missing and where it comes from.
@@ -607,3 +619,18 @@ From 1100 px, clicking or dragging along a week's event lane SHALL open the even
 #### Scenario: Edit and delete
 - **WHEN** the user presses the ribbon of "Bieszczady", presses Delete and confirms
 - **THEN** its ribbon is no longer shown
+
+### Requirement: Plan match on the week tile
+A week tile of an activity fulfilling a workout SHALL show its plan match score as "n%" right after the tick, prefixed with "~" when approximate, and nothing when it has no score.
+
+#### Scenario: Paired score
+- **WHEN** a ride fulfils "4x8 threshold" with a paired score of 92
+- **THEN** its tile shows the tick, "92%" and "4x8 threshold"
+
+#### Scenario: Approximate score
+- **WHEN** a run fulfils a workout with an approximate score of 87
+- **THEN** its tile shows "~87%" after the tick
+
+#### Scenario: No score
+- **WHEN** a padel session fulfils a workout without steps
+- **THEN** its tile shows the tick and the workout name without a percentage
