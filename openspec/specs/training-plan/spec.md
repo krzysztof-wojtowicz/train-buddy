@@ -7,10 +7,10 @@ Planned workouts: storage, duration/load estimates from intervals.icu workout te
 ## Requirements
 
 ### Requirement: Planned workout records
-The service SHALL store planned workouts with a local date, a catalog sport, a name of 1-200 characters, a description of at most 4000 characters, and optional manual duration (whole seconds above zero) and manual load (whole number, zero or more).
+The service SHALL store planned workouts with a local date, a catalog sport, a name of 1-200 characters, a note of at most 4000 characters and a list of steps (possibly empty). Duration and load SHALL NOT be entered by hand.
 
 #### Scenario: Create a planned workout
-- **WHEN** a client creates a workout on 2026-12-22 with sport `indoor_ride`, name "Sweet spot" and description "- 10m Z2"
+- **WHEN** a client creates a workout on 2026-12-22 with sport `indoor_ride`, name "Sweet spot", note "Keep cadence high" and one 10-minute interval step at zone 2 power
 - **THEN** the response holds a new ID and those values, and the week of 2026-12-21 lists it on 2026-12-22
 
 #### Scenario: Unknown sport rejected
@@ -18,7 +18,7 @@ The service SHALL store planned workouts with a local date, a catalog sport, a n
 - **THEN** the service answers with a validation error and nothing changes
 
 #### Scenario: Invalid values rejected
-- **WHEN** a client sends an empty name, a description over 4000 characters, manual duration 0 or a negative manual load
+- **WHEN** a client sends an empty name or a note over 4000 characters
 - **THEN** the service answers with a validation error and nothing changes
 
 ### Requirement: Edit and delete planned workouts
@@ -47,72 +47,12 @@ Planned workouts SHALL be unchanged by syncs, mapping changes and rebuilds, and 
 - **WHEN** a sync imports, changes and deletes activities in a planned workout's week
 - **THEN** the workout is unchanged
 
-### Requirement: Estimate from workout text
-The service SHALL estimate duration and load from the description's step lines (`- <duration> <target>`). Durations use `h`, `m`, `s` (e.g. `1h30m`, `90s`); targets are a percentage, a percentage range (midpoint) or a zone `Z1`-`Z7`. Load SHALL be the sum over steps of hours × intensity² × 100, rounded.
-
-#### Scenario: Steps with repeats
-- **WHEN** the description is "- 10m Z2", blank, "3x", "- 4m 95%", "- 2m 55%", blank, "- 10m 50%"
-- **THEN** the estimate is 2280 s and load 32, complete
-
-#### Scenario: Percentage range
-- **WHEN** the description is "- 1h 55-65%"
-- **THEN** the estimate is 3600 s and load 36
-
-#### Scenario: Zone intensities
-- **WHEN** a step targets a zone
-- **THEN** its intensity is 0.50, 0.65, 0.80, 0.95, 1.10, 1.30 or 1.50 for Z1 to Z7
-
-#### Scenario: Labelled repeat block
-- **WHEN** the description has "Main set 4x" followed by "- 5m 100%" and "- 1m 50%"
-- **THEN** both steps count four times, giving 1440 s
-
-### Requirement: Repeat headers start a block
-A repeat header (a line ending in `<N>x`, e.g. `3x`, `Main set 4x`) SHALL apply only as the first line or after a blank line, as in intervals.icu. Any other repeat header SHALL be ignored (its steps counted once) and listed by the estimate as ignored.
-
-#### Scenario: Repeat header inside a block
-- **WHEN** the description is "- 10m Z2", "3x", "- 4m 95%", "- 2m 55%", blank, "- 10m 50%"
-- **THEN** the estimate is 1560 s and load 18 and lists "3x" as ignored
-
-#### Scenario: Header after a blank line
-- **WHEN** a blank line precedes "3x" in that description
-- **THEN** the estimate is 2280 s with no ignored header
-
-#### Scenario: Header after free text
-- **WHEN** the description is "Warm up well", "2x", "- 5m Z3"
-- **THEN** the estimate is 300 s and lists "2x" as ignored
-
-### Requirement: Partial and missing estimates
-Lines that are neither step lines nor repeat headers SHALL be ignored. A step without a readable duration or target SHALL mark the estimate incomplete (a readable duration still counts). Without any readable step there SHALL be no estimate.
-
-#### Scenario: Distance step
-- **WHEN** the description is "- 10m Z1" and "- 5km Z3"
-- **THEN** the estimate is 600 s and load 4, incomplete
-
-#### Scenario: Step without target
-- **WHEN** the description is "- 20m easy spin"
-- **THEN** the estimate is 1200 s with load 0, incomplete
-
-#### Scenario: Free text only
-- **WHEN** the description is "Padel with the club, play relaxed"
-- **THEN** there is no estimated duration or load
-
 ### Requirement: Estimate preview
-The service SHALL return the estimate for a given description without storing anything.
+The service SHALL return the estimate for a given sport and list of steps without storing anything.
 
 #### Scenario: Preview while typing
-- **WHEN** a client asks for the estimate of "- 1h Z2"
-- **THEN** the response holds 3600 s, load 42 and complete, and no workout is created
-
-### Requirement: Effective planned values
-Effective duration and load SHALL be the manual value if set, else the estimate, else none. Each workout SHALL report its estimate, manual and effective values.
-
-#### Scenario: Manual load overrides estimate
-- **WHEN** a workout with estimated load 32 has manual load 45
-- **THEN** its effective load is 45 and its estimate is still 32
-
-#### Scenario: Manual duration for free text
-- **WHEN** a free-text padel workout has manual duration 5400 s
-- **THEN** its effective duration is 5400 s and it has no effective load
+- **WHEN** a client asks for the estimate of an `indoor_ride` with one 1-hour step at zone 2 power
+- **THEN** the response holds 3600 s, load 42, complete and one segment, and no workout is created
 
 ### Requirement: Matching activities to planned workouts
 On each read, an activity SHALL fulfil at most one workout, on the same local day and of the same sport family as its effective sport, preferring the same sport, then the closest duration.
@@ -222,3 +162,140 @@ Each activity in the week view, fulfilling or unplanned, SHALL carry its ID, nam
 #### Scenario: Activity without feedback
 - **WHEN** an indoor ride has no distance and no RPE or feel at any source
 - **THEN** its week view entry holds no distance, RPE or feel
+
+### Requirement: Planned values from the estimate
+Effective duration and load SHALL be the estimate's values, or none without an estimate. Each workout SHALL report its estimate and its effective values.
+
+#### Scenario: Estimate is effective
+- **WHEN** a workout's steps estimate to 2280 s and load 32
+- **THEN** its effective duration is 2280 s and its effective load is 32
+
+#### Scenario: No steps, no values
+- **WHEN** a padel workout has no steps
+- **THEN** it has no effective duration and no effective load
+
+### Requirement: Workout steps
+Steps SHALL be an ordered list of at most 50 entries, each a step or a repeat. A step SHALL have a type (`warmup`, `interval`, `rest`, `cooldown`), a length and an optional target. The length SHALL be whole seconds above zero, whole meters above zero, or lap: the step ends when the lap button is pressed and has a planned time in whole seconds above zero, 600 s when none is stored. A repeat SHALL hold a count of 2-99 and 1-20 steps, and SHALL NOT hold a repeat.
+
+#### Scenario: Repeat of steps
+- **WHEN** a client saves a warm-up until lap, a repeat 10x of a 1000 m interval and a 120 s rest, and a cool-down
+- **THEN** the workout returns those steps in that order
+
+#### Scenario: Nested repeat rejected
+- **WHEN** a client saves a repeat that holds a repeat
+- **THEN** the service answers with a validation error and nothing changes
+
+#### Scenario: Invalid step rejected
+- **WHEN** a client saves a step with length 0, an unknown type or a repeat count of 1
+- **THEN** the service answers with a validation error and nothing changes
+
+### Requirement: Step targets
+A target SHALL be heart rate as a zone or beats per minute; pace as a zone or an absolute pace; or power as a zone or watts. A zone SHALL be a single zone 1-7. An absolute target SHALL be a single value or a low-high range. Absolute pace is stored as speed in m/s.
+
+#### Scenario: Pace range
+- **WHEN** a client saves an interval with an absolute pace range from 3:35 to 3:25 per km
+- **THEN** the step returns that range as speeds 4.651 and 4.878 m/s
+
+#### Scenario: Invalid target rejected
+- **WHEN** a client saves a percent target, zone 8, a zone range or a range whose low is above its high
+- **THEN** the service answers with a validation error and nothing changes
+
+### Requirement: Estimate from steps
+The estimate SHALL expand repeats and sum each step's duration. The duration is the length for time steps and the planned time for lap steps. For distance steps it is the length divided by the target's speed: the absolute pace, the middle of the pace zone, or else the average speed of the sport family. Load SHALL be the sum over steps of hours x intensity squared x 100, rounded once at the end.
+
+#### Scenario: Steps with repeats
+- **WHEN** the steps are 10 min zone 2, a repeat 3x of 4 min at zone 4 and 2 min at zone 1, and 10 min at zone 1, all power
+- **THEN** the estimate is 2280 s and load 32, complete
+
+#### Scenario: Distance at an absolute pace
+- **WHEN** a run has 15 min HR zone 1, a repeat 10x of 1000 m at 3:30/km and 2 min HR zone 1, and 15 min HR zone 1, with threshold pace 4:00/km
+- **THEN** the estimate is 5100 s and load 97, complete
+
+#### Scenario: Distance at a heart-rate target
+- **WHEN** a run has 5000 m at HR zone 2 and the run average speed is 2.5 m/s
+- **THEN** the step lasts 2000 s and the estimate is complete
+
+### Requirement: Step intensity
+A step's intensity SHALL be: for a zone, 0.50, 0.65, 0.80, 0.95, 1.10, 1.30 or 1.50 for Z1 to Z7; for beats per minute, bpm / LTHR; for watts, watts / FTP; for an absolute pace, its speed / the threshold pace speed. A range SHALL use the mean of its two ends.
+
+#### Scenario: Heart rate in bpm
+- **WHEN** a step targets 150-160 bpm and the LTHR is 187
+- **THEN** its intensity is 0.83 (rounded)
+
+#### Scenario: Watts with FTP
+- **WHEN** a ride step targets 220 W and the FTP is 200 W
+- **THEN** its intensity is 1.10
+
+### Requirement: Thresholds from athlete settings
+FTP, LTHR, threshold pace, heart-rate zones, power zones and pace zones SHALL come from the athlete's intervals.icu sport settings for the workout's sport family, as stored by the last sync. A value the stored settings do not hold SHALL be taken from the newest visible activity of the family that reports it. The average speed SHALL be the total distance over the total moving time of the family's visible activities in the last 8 weeks. A missing value SHALL leave it unknown.
+
+#### Scenario: Settings win over activities
+- **WHEN** the stored run settings hold threshold pace 4:00/km and no run activity reports one
+- **THEN** run estimates use 4:00/km
+
+#### Scenario: Newest value wins
+- **WHEN** no settings are stored and run activities from 2026-12-01 and 2026-12-20 report threshold pace 4:10/km and 4:00/km
+- **THEN** run estimates use 4:00/km
+
+#### Scenario: Other family ignored
+- **WHEN** only ride activities report an FTP and a run step targets 300 W
+- **THEN** the FTP is unknown for that run
+
+#### Scenario: Average speed of the family
+- **WHEN** the runs of the last 8 weeks cover 30 km in 3 h of moving time, and an older run covered 10 km in 2 h
+- **THEN** the run average speed is 2.78 m/s
+
+### Requirement: Zones for the builder
+The service SHALL return for a sport its family's zones and thresholds: heart-rate zones in bpm, power zones in watts and pace zones as speeds, each with its number and bounds, plus LTHR, FTP and threshold pace. A top zone without an upper bound SHALL be returned with an open upper bound. Unknown zones SHALL be returned as an empty list.
+
+#### Scenario: Ride zones in watts
+- **WHEN** the newest ride reports FTP 200 and power zones 55, 75, 90, 105, 120, 150 and 999 percent
+- **THEN** zone 2 of a ride spans 111-150 W and zone 7 starts at 301 W with an open upper bound
+
+#### Scenario: No pace zones
+- **WHEN** no run reports a threshold pace
+- **THEN** the run pace zones are empty
+
+### Requirement: Incomplete estimates
+A step whose duration cannot be computed SHALL add no time and no load. A step with no target, or needing an unknown value, SHALL add no load. Either case SHALL mark the estimate incomplete and list each unknown value (`ftp`, `lthr`, `threshold_pace`, `average_speed`) once. Without steps there SHALL be no estimate.
+
+#### Scenario: Pace without threshold
+- **WHEN** the intervals run above is estimated with no threshold pace known
+- **THEN** the estimate is 5100 s and load 21, incomplete, listing `threshold_pace`
+
+#### Scenario: Distance without speed
+- **WHEN** the steps are 10 min power zone 1 and 5000 m at heart-rate zone 3, and the family has no recent activity
+- **THEN** the estimate is 600 s and load 4, incomplete, listing `average_speed`
+
+#### Scenario: Step without target
+- **WHEN** the only step is 20 min with no target
+- **THEN** the estimate is 1200 s with load 0, incomplete
+
+#### Scenario: Lap step
+- **WHEN** the steps are a warm-up until lap planned at 10 min at HR zone 1 and 30 min at power zone 2
+- **THEN** the estimate is 2400 s and load 25, complete
+
+#### Scenario: No steps
+- **WHEN** a padel workout has no steps
+- **THEN** there is no estimated duration or load
+
+### Requirement: Profile segments
+The estimate SHALL list the expanded steps in order as segments, each with type, duration (or none) and intensity (or none), for drawing the workout profile.
+
+#### Scenario: Segments of a repeat
+- **WHEN** the steps are a warm-up, a repeat 3x of interval and rest, and a cool-down
+- **THEN** the estimate lists 8 segments: warmup, 3 times interval and rest, cooldown
+
+### Requirement: Text workouts moved to the note
+On upgrade, each existing workout's description SHALL become its note and its steps SHALL be empty. Its revision SHALL stay unchanged.
+
+#### Scenario: Description migrated
+- **WHEN** a workout with description "- 1h Z2" is upgraded
+- **THEN** its note is "- 1h Z2", it has no steps and no estimate
+
+### Requirement: Manual values removed
+On upgrade, manual duration and manual load SHALL be dropped from planned workouts and templates. Stored percent targets SHALL become no target, and stored press-lap steps SHALL become lap steps. The revision SHALL stay unchanged.
+
+#### Scenario: Percent target dropped
+- **WHEN** a stored step targets 95% power and another is 10 min with press lap set
+- **THEN** after the upgrade the first has no target and the second is a lap step

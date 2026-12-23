@@ -1,8 +1,9 @@
 """Record anonymized intervals.icu fixtures into tests/fixtures/intervals/.
 
 Run once by hand with credentials in the environment or backend/.env:
-    PYTHONPATH=. uv run python scripts/record_intervals_fixtures.py [--dynamics]
-Add `--dynamics` to record only streams_run_dynamics.json (newest Garmin run, extra channels).
+    PYTHONPATH=. uv run python scripts/record_intervals_fixtures.py [--dynamics|--athlete]
+Add `--dynamics` to record only streams_run_dynamics.json (newest Garmin run, extra channels),
+`--athlete` to record only athlete.json (sport settings).
 This is the only code outside tests that talks to the network.
 """
 
@@ -72,6 +73,18 @@ def anonymize_streams(
     return out
 
 
+ATHLETE_KEYS = ("types", "ftp", "lthr", "threshold_pace", "hr_zones", "power_zones", "pace_zones")
+
+
+def anonymize_athlete(athlete: dict[str, Any]) -> dict[str, Any]:
+    """Keep only the thresholds and zones per sport type; everything else identifies the person."""
+    return {
+        "sportSettings": [
+            {k: e.get(k) for k in ATHLETE_KEYS} for e in athlete.get("sportSettings") or []
+        ]
+    }
+
+
 def _get(client: httpx.Client, path: str, **params: str) -> Any:
     r = client.get(path, params=params)
     r.raise_for_status()
@@ -90,6 +103,11 @@ def main() -> None:
     auth = httpx.BasicAuth("API_KEY", s.intervals_api_key.get_secret_value())
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with httpx.Client(base_url=BASE_URL, auth=auth, timeout=30) as client:
+        if "--athlete" in sys.argv:
+            out = OUT_DIR / "athlete.json"
+            out.write_text(json.dumps(anonymize_athlete(_get(client, athlete)), indent=1) + "\n")
+            print(f"Wrote {out}. Review it for personal data before committing.")
+            return
         activities = _get(client, f"{athlete}/activities", **window)
         if "--dynamics" in sys.argv:
             runs = [

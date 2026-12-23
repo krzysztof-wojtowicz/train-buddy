@@ -69,7 +69,11 @@ const chartNames = [
 	'sport-racket',
 	'sport-target',
 	'sport-orienteering',
-	'sport-other'
+	'sport-other',
+	'step-warmup',
+	'step-cooldown',
+	'step-rest',
+	...[1, 2, 3, 4, 5, 6, 7].map((n) => `zone-${n}`)
 ];
 
 test.each(pairs(chartNames))('contrast: %s on %s is >= 3:1', (name, bg) => {

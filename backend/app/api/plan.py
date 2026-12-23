@@ -1,11 +1,14 @@
+import json
 from collections import defaultdict
-from datetime import UTC, date, datetime, timedelta
-from typing import Literal
+from collections.abc import Iterator
+from dataclasses import replace
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
@@ -17,8 +20,8 @@ from app.domain.plan import (
     PlanWeekPush,
     PlanWorkout,
     Status,
+    WorkoutTemplate,
     check_forward,
-    effective,
     event_body,
     match_day,
     projected_day_loads,
@@ -27,20 +30,31 @@ from app.domain.plan import (
     totals,
     week_push_state,
 )
-from app.domain.sports import Sport
-from app.domain.workout_text import Estimate, estimate
+from app.domain.sports import Sport, SportMapping
+from app.domain.training import SOURCE, Activity, ActivityAnnotation, AthleteSettings
+from app.domain.workout_steps import (
+    Estimate,
+    Steps,
+    Thresholds,
+    Zone,
+    average_speed,
+    estimate,
+    pick_thresholds,
+    zones,
+)
 from app.integrations.intervals import EventNotFound, IntervalsAuthError, IntervalsError
 
 router = APIRouter()
+
+AVERAGE_DAYS = 56
 
 
 class WorkoutIn(BaseModel):
     date: date
     sport_key: str
     name: str = Field(min_length=1, max_length=200)
-    description: str = Field(default="", max_length=4000)
-    manual_duration_s: int | None = Field(default=None, gt=0)
-    manual_load: int | None = Field(default=None, ge=0)
+    note: str = Field(default="", max_length=4000)
+    steps: Steps = []
 
 
 class WorkoutOut(WorkoutIn):
@@ -96,23 +110,90 @@ class WeekOut(BaseModel):
     days: list[PlanDay]
 
 
-def _workout_out(w: PlannedWorkout) -> WorkoutOut:
-    est = estimate(w.description)
-    duration, load = effective(w.manual_duration_s, w.manual_load, est)
+_SETTING_KEYS = ("ftp", "lthr", "threshold_pace", "hr_zones", "power_zones", "pace_zones")
+
+
+def _settings(session: Session, family: str) -> dict[str, Any]:
+    """The stored sport settings entry of the family, or empty (design D3)."""
+    row = session.get(AthleteSettings, 1)
+    if row is None:
+        return {}
+    families = {
+        r[0]: r[1]
+        for r in session.execute(
+            select(SportMapping.external_type, Sport.family)
+            .join(Sport, Sport.key == SportMapping.sport_key)
+            .where(SportMapping.source == SOURCE)
+        )
+    }
+    entries = json.loads(row.raw_json)
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("types"), list):
+            continue
+        # the family of an entry is that of the first of its types we map
+        if next((families[t] for t in entry["types"] if t in families), None) == family:
+            return {k: v for k in _SETTING_KEYS if _numeric(v := entry.get(k))}
+    return {}
+
+
+def _numeric(v: Any) -> bool:
+    """A non-zero number, or a list of numbers; anything else counts as unknown."""
+    if isinstance(v, list):
+        return bool(v) and all(_numeric(x) for x in v)
+    return isinstance(v, int | float) and not isinstance(v, bool) and v != 0
+
+
+def thresholds(session: Session, family: str, today: date) -> Thresholds:
+    """Stored settings of the family, then the newest visible activity reporting each value."""
+    sport = func.coalesce(ActivityAnnotation.sport_key, SportMapping.sport_key)
+    q = (
+        select(Activity.raw_json, Activity.start_time, Activity.distance_m, Activity.moving_time_s)
+        .join(Activity.mapping)
+        .outerjoin(Activity.annotation)
+        .join(Sport, Sport.key == sport)
+        .where(ActivityAnnotation.hidden.is_not(True), Sport.family == family)
+        .order_by(Activity.start_time.desc())
+    )
+    since = datetime.combine(today - timedelta(days=AVERAGE_DAYS), time.min, UTC)
+    rows = iter(session.execute(q))  # streamed, newest first
+    speeds: list[tuple[float | None, float | None]] = []
+
+    def payloads() -> Iterator[dict[str, Any]]:
+        for r in rows:
+            if r.start_time >= since:
+                speeds.append((r[2], r[3]))
+            yield json.loads(r.raw_json)
+
+    th = pick_thresholds(payloads())  # stops once every value is found
+    for r in rows:  # the rest of the 8-week window
+        if r.start_time < since:
+            break
+        speeds.append((r[2], r[3]))
+    given: dict[str, Any] = {
+        k: tuple(v) if isinstance(v, list) else v for k, v in _settings(session, family).items()
+    }
+    return replace(th, average_speed=average_speed(speeds), **given)
+
+
+def _workout_out(w: PlannedWorkout, th: Thresholds) -> WorkoutOut:
+    est = estimate(w.steps, th)
     return WorkoutOut(
         id=w.id,
         date=w.date,
         sport_key=w.sport_key,
         name=w.name,
-        description=w.description,
-        manual_duration_s=w.manual_duration_s,
-        manual_load=w.manual_load,
+        note=w.note,
+        steps=w.steps,
         revision=w.revision,
         estimate=est,
-        duration_s=duration,
-        load=load,
+        duration_s=est.duration_s if est else None,
+        load=est.load if est else None,
         pushed=w.event_id is not None and w.revision == w.pushed_revision,
     )
+
+
+def _out(session: Session, w: PlannedWorkout, today: date) -> WorkoutOut:
+    return _workout_out(w, thresholds(session, session.get_one(Sport, w.sport_key).family, today))
 
 
 def _ref(a: ActivityRow) -> ActivityRef:
@@ -148,29 +229,58 @@ def _check_sport(session: SessionDep, key: str) -> None:
         raise HTTPException(status_code=422, detail=f"Unknown sport: {key}")
 
 
+def _place(session: Session, w: PlannedWorkout, position: int | None) -> None:
+    """Renumber w's day 0..n-1 with w at `position` (last when None), design D10."""
+    others = list(
+        session.scalars(
+            select(PlannedWorkout)
+            .where(
+                PlannedWorkout.date == w.date,
+                PlannedWorkout.deleted.is_(False),
+                PlannedWorkout.id != w.id,
+            )
+            .order_by(PlannedWorkout.position, PlannedWorkout.id)
+        )
+    )
+    others.insert(len(others) if position is None else position, w)
+    for i, x in enumerate(others):
+        x.position = i
+
+
 @router.post("/plan/workouts", response_model=WorkoutOut, status_code=201)
 def create_workout(body: WorkoutIn, today: date, session: SessionDep) -> WorkoutOut:
     _check_forward(None, body.date, today)
     _check_sport(session, body.sport_key)
     now = datetime.now(UTC)
-    w = PlannedWorkout(**body.model_dump(), revision=1, created_at=now, updated_at=now)
+    w = PlannedWorkout(**dict(body), revision=1, created_at=now, updated_at=now)
     session.add(w)
     session.flush()
-    return _workout_out(w)
+    _place(session, w, None)
+    return _out(session, w, today)
 
 
 @router.put("/plan/workouts/{workout_id}", response_model=WorkoutOut)
 def update_workout(
-    workout_id: int, body: WorkoutIn, today: date, session: SessionDep
+    workout_id: int,
+    body: WorkoutIn,
+    today: date,
+    session: SessionDep,
+    position: Annotated[int | None, Query(ge=0)] = None,
 ) -> WorkoutOut:
     w = _live(session, workout_id)
     _check_forward(w.date, body.date, today)
     _check_sport(session, body.sport_key)
-    for k, v in body.model_dump().items():
+    moved = body.date != w.date
+    changed = any(getattr(w, k) != v for k, v in dict(body).items())
+    for k, v in dict(body).items():
         setattr(w, k, v)
-    w.revision += 1
-    w.updated_at = datetime.now(UTC)
-    return _workout_out(w)
+    session.flush()
+    if moved or position is not None:
+        _place(session, w, position)
+    if changed:  # a pure reorder is not pushed content (design D10)
+        w.revision += 1
+        w.updated_at = datetime.now(UTC)
+    return _out(session, w, today)
 
 
 @router.delete("/plan/workouts/{workout_id}", status_code=204)
@@ -183,12 +293,80 @@ def delete_workout(workout_id: int, session: SessionDep) -> None:
 
 
 class EstimateIn(BaseModel):
-    description: str = Field(max_length=4000)
+    sport_key: str
+    steps: Steps
+
+
+def _family_thresholds(session: SessionDep, sport_key: str, today: date | None) -> Thresholds:
+    _check_sport(session, sport_key)
+    family = session.get_one(Sport, sport_key).family
+    return thresholds(session, family, today or datetime.now(UTC).date())
 
 
 @router.post("/plan/estimate", response_model=Estimate | None)
-def preview_estimate(body: EstimateIn) -> Estimate | None:
-    return estimate(body.description)
+def preview_estimate(
+    body: EstimateIn, session: SessionDep, today: date | None = None
+) -> Estimate | None:
+    return estimate(body.steps, _family_thresholds(session, body.sport_key, today))
+
+
+class ZonesOut(BaseModel):
+    hr: list[Zone]
+    power: list[Zone]
+    pace: list[Zone]
+    lthr: float | None
+    ftp: float | None
+    threshold_pace: float | None
+
+
+@router.get("/plan/zones", response_model=ZonesOut)
+def get_zones(sport_key: str, session: SessionDep, today: date | None = None) -> ZonesOut:
+    th = _family_thresholds(session, sport_key, today)
+    return ZonesOut(**zones(th), lthr=th.lthr, ftp=th.ftp, threshold_pace=th.threshold_pace)
+
+
+FAMILIES = ["run", "ride", "swim", "gym", "racket", "target", "other"]
+
+
+class TemplateIn(BaseModel):
+    sport_key: str
+    name: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=4000)
+    steps: Steps = []
+
+
+class TemplateOut(TemplateIn):
+    id: int
+
+
+@router.get("/plan/templates", response_model=list[TemplateOut])
+def list_templates(session: SessionDep) -> list[WorkoutTemplate]:
+    family = {s.key: s.family for s in session.scalars(select(Sport))}
+    rows = session.scalars(select(WorkoutTemplate)).all()
+    return sorted(
+        rows,
+        key=lambda t: (
+            FAMILIES.index(f) if (f := family[t.sport_key]) in FAMILIES else len(FAMILIES),
+            t.name.lower(),
+        ),
+    )
+
+
+@router.post("/plan/templates", response_model=TemplateOut, status_code=201)
+def create_template(body: TemplateIn, session: SessionDep) -> WorkoutTemplate:
+    _check_sport(session, body.sport_key)
+    t = WorkoutTemplate(**dict(body), created_at=datetime.now(UTC))
+    session.add(t)
+    session.flush()
+    return t
+
+
+@router.delete("/plan/templates/{template_id}", status_code=204)
+def delete_template(template_id: int, session: SessionDep) -> None:
+    t = session.get(WorkoutTemplate, template_id)
+    if t is None:
+        raise HTTPException(status_code=404, detail="Template not found")
+    session.delete(t)
 
 
 @router.get("/plan/weeks/{monday}", response_model=WeekOut)
@@ -204,8 +382,9 @@ def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
             PlannedWorkout.date >= min(monday, today),
             PlannedWorkout.date <= sunday,
         )
-        .order_by(PlannedWorkout.id)
+        .order_by(PlannedWorkout.position, PlannedWorkout.id)
     ).all()
+    th = {f: thresholds(session, f, today) for f in {sports[w.sport_key].family for w in rows}}
     acts_by_day: defaultdict[date, list[ActivityRow]] = defaultdict(list)
     done_loads: defaultdict[date, float] = defaultdict(float)
     for a in activity_rows(session):
@@ -220,7 +399,7 @@ def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
     for w in rows:
         days_rows[w.date].append(w)
     for day, ws in days_rows.items():
-        base = {w.id: _workout_out(w) for w in ws}
+        base = {w.id: _workout_out(w, th[sports[w.sport_key].family]) for w in ws}
         match = match_day(
             [
                 PlanWorkout(w.id, w.sport_key, sports[w.sport_key].family, base[w.id].duration_s)
@@ -308,6 +487,7 @@ def push_week(monday: date, request: Request) -> PushOut:
     with Session(engine) as s:
         ops = push_ops(_week_rows(s, monday), monday)
     failed: list[FailedOp] = []
+    cache: dict[str, Thresholds] = {}  # once per family (design D3)
     for op in ops:  # one short transaction per op: a failure keeps what was already sent
         with Session(engine) as s, s.begin():
             w = s.get(PlannedWorkout, op.workout_id)
@@ -321,7 +501,10 @@ def push_week(monday: date, request: Request) -> PushOut:
                         pass  # already gone: the deletion counts as done
                     s.delete(w)
                     continue
-                body = event_body(w, s.get_one(Sport, w.sport_key))
+                sport = s.get_one(Sport, w.sport_key)
+                if sport.family not in cache:
+                    cache[sport.family] = thresholds(s, sport.family, datetime.now(UTC).date())
+                body = event_body(w, sport, cache[sport.family])
                 if op.kind == "update":
                     try:
                         client.update_event(w.event_id, body)

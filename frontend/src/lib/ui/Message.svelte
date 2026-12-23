@@ -10,7 +10,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin: 0;
+		margin: var(--space-2) 0;
 		padding: 6px 10px;
 		font-size: var(--text-sm);
 		border-radius: var(--radius);

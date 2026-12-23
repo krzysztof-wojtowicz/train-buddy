@@ -51,6 +51,19 @@
 	--sport-orienteering: #f09ac4;
 	--sport-other: #a0958f;
 
+	--step-warmup: #5b9bff;
+	--step-cooldown: #7fcf9c;
+	--step-rest: #8a807b;
+	--step-interval: #eec46e;
+	--zone-1: #6fb3e8;
+	--zone-2: #68c4c4;
+	--zone-3: #7fcf9c;
+	--zone-4: #e8d36a;
+	--zone-5: #f2994a;
+	--zone-6: #ff6b6b;
+	--zone-7: #f06fb0;
+
+	--field-pad-x: 0.625rem;
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
 	--space-3: 1rem;
@@ -109,6 +122,7 @@ textarea {
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
 	font: inherit;
+	padding-inline: var(--field-pad-x);
 }
 
 textarea {

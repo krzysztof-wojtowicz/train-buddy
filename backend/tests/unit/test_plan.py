@@ -10,7 +10,6 @@ from app.domain.plan import (
     PlannedWorkout,
     PlanWorkout,
     check_forward,
-    effective,
     event_body,
     match_day,
     projected_day_loads,
@@ -20,7 +19,7 @@ from app.domain.plan import (
     week_push_state,
 )
 from app.domain.sports import Sport
-from app.domain.workout_text import Estimate
+from app.domain.workout_steps import Step, Target, TimedLength
 
 T0 = datetime(2026, 12, 22, 8, tzinfo=UTC)
 
@@ -31,16 +30,6 @@ def w(id: int, sport: str = "run", family: str = "run", dur: int | None = 3600) 
 
 def a(id: int, sport: str = "run", family: str = "run", moving: int = 3600, hour: int = 0):
     return PlanActivity(id, sport, family, T0 + timedelta(hours=hour), moving)
-
-
-def test_manual_load_overrides_estimate():
-    """spec: training-plan / Effective planned values / Manual load overrides estimate"""
-    assert effective(None, 45, Estimate(1800, 32, True)) == (1800, 45)
-
-
-def test_manual_duration_for_free_text():
-    """spec: training-plan / Effective planned values / Manual duration for free text"""
-    assert effective(5400, None, None) == (5400, None)
 
 
 def test_same_day_same_family():
@@ -153,8 +142,8 @@ NEXT = date(2026, 12, 28)
 
 def pw(id=1, d=date(2026, 12, 22), sport="run", pushed=True, **kw) -> PlannedWorkout:
     base = dict(
-        id=id, date=d, sport_key=sport, name="n", description="", manual_duration_s=None,
-        manual_load=None, revision=1, event_id="e1" if pushed else None,
+        id=id, date=d, sport_key=sport, name="n", note="", steps=[], revision=1,
+        event_id="e1" if pushed else None,
         pushed_revision=1 if pushed else None, pushed_date=d if pushed else None, deleted=False,
     )  # fmt: skip
     return PlannedWorkout(**{**base, **kw})
@@ -165,24 +154,28 @@ def sp(key: str, indoor: bool = False) -> Sport:
 
 
 def test_indoor_ride_event():
-    """spec: plan-push / Event content / Indoor ride"""
-    w = pw(7, sport="indoor_ride", name="Sweet spot", description="- 10m Z2")
+    """spec: plan-push / Event content from steps / Indoor ride"""
+    w = pw(7, sport="indoor_ride", name="Sweet spot",
+        note="Keep cadence high",
+        steps=[Step(type="interval", length=TimedLength(unit="s", value=600),
+                    target=Target(kind="power", mode="zone", low=2))],
+    )  # fmt: skip
     assert event_body(w, sp("indoor_ride", True)) == {
         "category": "WORKOUT",
         "start_date_local": "2026-12-22T00:00:00",
         "type": "VirtualRide",
         "name": "Sweet spot",
-        "description": "- 10m Z2",
+        "description": "Keep cadence high\n\n- Interval 10m Z2 intensity=interval",
         "indoor": True,
         "external_id": "train-buddy-7",
     }
 
 
-def test_manual_values_sent():
-    """spec: plan-push / Event content / Manual values sent"""
-    body = event_body(pw(sport="padel", manual_duration_s=5400), sp("padel"))
-    assert body["type"] == "Padel" and body["moving_time"] == 5400
-    assert "icu_training_load" not in body
+def test_workout_without_steps_event():
+    """spec: plan-push / Event content from steps / Workout without steps"""
+    body = event_body(pw(sport="padel", note="Club night"), sp("padel"))
+    assert body["type"] == "Padel" and body["description"] == "Club night"
+    assert "moving_time" not in body and "icu_training_load" not in body
 
 
 def test_second_push_without_changes():

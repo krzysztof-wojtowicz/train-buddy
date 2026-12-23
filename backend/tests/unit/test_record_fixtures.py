@@ -44,3 +44,12 @@ def test_anonymize_edges() -> None:
     assert a == {"id": "i1", "name": None, "description": ""}  # nothing invented
     short = [{"type": "watts", "data": [1, 2]}, {"type": "latlng", "data": [], "data2": []}]
     assert rec.anonymize_streams(short) == short  # short and empty streams untouched
+
+
+def test_anonymize_athlete_keeps_only_settings_fields() -> None:
+    """spec: intervals-sync / Athlete sport settings (fixture holds no personal data)"""
+    raw = {"id": "i1", "name": "Me", "sportSettings": [{"types": ["Run"], "ftp": 1, "email": "x"}]}
+    out = rec.anonymize_athlete(raw)
+    assert list(out) == ["sportSettings"]
+    assert set(out["sportSettings"][0]) == set(rec.ATHLETE_KEYS)
+    assert out["sportSettings"][0]["ftp"] == 1

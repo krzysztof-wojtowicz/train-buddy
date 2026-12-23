@@ -3,17 +3,35 @@
 import datetime as dt
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import ForeignKey, text
+from pydantic import TypeAdapter
+from sqlalchemy import Dialect, ForeignKey, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 from app.domain.sports import Base, Sport
 from app.domain.training import UTCDateTime
-from app.domain.workout_text import Estimate
+from app.domain.workout_steps import NO_THRESHOLDS, Steps, Thresholds, workout_text
 
 MARGIN = 0.2
 Status = Literal["planned", "done", "modified", "skipped"]
+
+
+_STEPS = TypeAdapter(Steps)
+
+
+class StepsJSON(TypeDecorator[list[Any]]):
+    """Steps as JSON text (design D1): validated on the way in and out."""
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value: list[Any] | None, dialect: Dialect) -> str | None:
+        return None if value is None else _STEPS.dump_json(value).decode()
+
+    def process_result_value(self, value: str | None, dialect: Dialect) -> list[Any] | None:
+        return None if value is None else _STEPS.validate_json(value)
 
 
 class PlannedWorkout(Base):
@@ -22,11 +40,11 @@ class PlannedWorkout(Base):
     __tablename__ = "planned_workout"
     id: Mapped[int] = mapped_column(primary_key=True)
     date: Mapped[dt.date] = mapped_column(index=True)
+    position: Mapped[int] = mapped_column(server_default="0")
     sport_key: Mapped[str] = mapped_column(ForeignKey("sport.key"))
     name: Mapped[str]
-    description: Mapped[str] = mapped_column(server_default="")
-    manual_duration_s: Mapped[int | None]
-    manual_load: Mapped[int | None]
+    note: Mapped[str] = mapped_column(server_default="")
+    steps: Mapped[list[Any]] = mapped_column(StepsJSON, server_default="[]")
     revision: Mapped[int] = mapped_column(server_default="1")
     event_id: Mapped[str | None]
     pushed_revision: Mapped[int | None]
@@ -34,6 +52,16 @@ class PlannedWorkout(Base):
     deleted: Mapped[bool] = mapped_column(server_default=text("0"))
     created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime)
     updated_at: Mapped[dt.datetime] = mapped_column(UTCDateTime)
+
+
+class WorkoutTemplate(Base):
+    __tablename__ = "workout_template"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sport_key: Mapped[str] = mapped_column(ForeignKey("sport.key"))
+    name: Mapped[str]
+    note: Mapped[str] = mapped_column(server_default="")
+    steps: Mapped[list[Any]] = mapped_column(StepsJSON, server_default="[]")
+    created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime)
 
 
 class PlanWeekPush(Base):
@@ -56,7 +84,7 @@ class PlanWorkout:
     id: int
     sport_key: str
     family: str
-    duration_s: int | None  # effective
+    duration_s: int | None  # estimated
 
 
 @dataclass(frozen=True)
@@ -66,17 +94,6 @@ class PlanActivity:
     family: str
     start: dt.datetime
     moving_s: int
-
-
-def effective(
-    manual_duration_s: int | None, manual_load: int | None, est: Estimate | None
-) -> tuple[int | None, int | None]:
-    """Manual wins per field."""
-    duration = (
-        manual_duration_s if manual_duration_s is not None else est.duration_s if est else None
-    )
-    load = manual_load if manual_load is not None else est.load if est else None
-    return duration, load
 
 
 def match_day(workouts: list[PlanWorkout], activities: list[PlanActivity]) -> dict[int, str]:
@@ -187,18 +204,16 @@ def week_push_state(
     )
 
 
-def event_body(w: PlannedWorkout, sport: Sport) -> dict[str, object]:
-    body: dict[str, object] = {
+def event_body(
+    w: PlannedWorkout, sport: Sport, th: Thresholds = NO_THRESHOLDS
+) -> dict[str, object]:
+    """No moving time or load: intervals.icu computes them from the text."""
+    return {
         "category": "WORKOUT",
         "start_date_local": f"{w.date}T00:00:00",
         "type": INTERVALS_TYPE.get(w.sport_key, "Other"),
         "name": w.name,
-        "description": w.description,
+        "description": workout_text(w.note, w.steps, sport.family, th),
         "indoor": sport.indoor,
         "external_id": f"train-buddy-{w.id}",
     }
-    if w.manual_duration_s is not None:
-        body["moving_time"] = w.manual_duration_s
-    if w.manual_load is not None:
-        body["icu_training_load"] = w.manual_load
-    return body

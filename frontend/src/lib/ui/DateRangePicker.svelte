@@ -34,6 +34,8 @@
 		const sameYear = from.slice(0, 4) === to.slice(0, 4);
 		return `${fmt(from, !sameYear)} – ${fmt(to, true)}`;
 	});
+	// shortcut: assumes `min` is today (true in the workout dialog), upgrade with a `today` prop if not.
+	const today = $derived(min || isoDate(new Date()));
 	const weeks = $derived(
 		monthMondays(month).map((m) => Array.from({ length: 7 }, (_, i) => addDays(m, i)))
 	);
@@ -99,6 +101,7 @@
 			class="pop"
 			class:above
 			class:end
+			class:compact={single}
 			style:max-height={maxH ? `${maxH}px` : undefined}
 			role="dialog"
 			aria-label="Date range"
@@ -123,7 +126,9 @@
 				</Button>
 			</div>
 			<div class="grid">
-				{#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as w (w)}<small>{w}</small>{/each}
+				{#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as w (w)}<small>
+						{single ? w[0] : w}
+					</small>{/each}
 				{#each weeks.flat() as d (d)}
 					<button
 						type="button"
@@ -131,6 +136,7 @@
 						class:out={d.slice(0, 7) !== month.slice(0, 7)}
 						class:in={from && d >= from && d <= to}
 						class:edge={d === from || d === to}
+						class:today={d === today}
 						data-date={d}
 						disabled={d < min}
 						aria-pressed={d === from || d === to}
@@ -151,6 +157,8 @@
 		display: inline-block;
 	}
 	.trigger {
+		display: inline-flex;
+		align-items: center;
 		border: 0;
 		background: var(--surface-2);
 		color: var(--text);
@@ -242,5 +250,22 @@
 	.day.edge {
 		background: var(--primary);
 		color: var(--on-primary);
+	}
+	/* Single-date variant: borderless cells, a filled circle for the chosen day, a ring for today. */
+	.compact {
+		width: 17rem;
+		padding: var(--space-2);
+	}
+	.compact .day {
+		width: 2rem;
+		height: 2rem;
+		justify-self: center;
+		border-radius: 50%;
+	}
+	.compact .day:hover:not(:disabled, .edge) {
+		background: var(--border);
+	}
+	.compact .day.today:not(.edge) {
+		box-shadow: inset 0 0 0 1.5px var(--primary);
 	}
 </style>

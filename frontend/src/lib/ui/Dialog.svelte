@@ -6,13 +6,15 @@
 		open = $bindable(true),
 		onclose,
 		children,
-		actions
+		actions,
+		header
 	}: {
 		title: string;
 		open?: boolean;
 		onclose?: () => void;
 		children: Snippet;
 		actions?: Snippet;
+		header?: Snippet; // right of the title
 	} = $props();
 
 	let el = $state<HTMLDialogElement>();
@@ -47,7 +49,10 @@
 		dismiss();
 	}}
 >
-	<h2>{title}</h2>
+	<div class="head">
+		<h2>{title}</h2>
+		{#if header}{@render header()}{/if}
+	</div>
 	<div class="body">{@render children()}</div>
 	{#if actions}<div class="actions">{@render actions()}</div>{/if}
 </dialog>
@@ -71,8 +76,15 @@
 	dialog::backdrop {
 		background: rgb(0 0 0 / 0.5);
 	}
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin-bottom: var(--space-2);
+	}
 	h2 {
-		margin: 0 0 var(--space-2);
+		margin: 0;
 	}
 	.actions {
 		display: flex;

@@ -95,6 +95,11 @@ class IntervalsClient:
         data = self._get(f"{self._athlete}/wellness", oldest=str(oldest), newest=str(newest))
         return [WellnessPayload.model_validate(w) for w in data.json()]
 
+    def athlete(self) -> list[dict[str, Any]]:
+        """The athlete's `sportSettings`: thresholds and zones per sport type."""
+        data = self._get(self._athlete, missing=True).json()
+        return list(data.get("sportSettings") or [])
+
     def original_file(self, activity_id: str) -> bytes:
         return self._get(f"/activity/{activity_id}/file", missing=True).content
 

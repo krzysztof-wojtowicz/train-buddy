@@ -1,3 +1,6 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -7,16 +10,33 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.domain.plan import PlannedWorkout
+from app.domain.training import AthleteSettings
 from app.sync.store import delete_activity
 from tests.api.test_activities import _engine, _payload, _seed
 
+
+def step(seconds: int, kind: str, zone: int, type_: str = "interval") -> dict[str, Any]:
+    return {
+        "kind": "step",
+        "type": type_,
+        "length": {"unit": "s", "value": seconds},
+        "target": {"kind": kind, "mode": "zone", "low": zone},
+    }
+
+
+HOUR_Z2 = [step(3600, "power", 2)]
+Z4_HOUR = [step(3600, "power", 4)]
+SETTINGS = json.loads(
+    (Path(__file__).parents[1] / "fixtures" / "intervals" / "athlete.json").read_text()
+)["sportSettings"]
 WEEK = "2026-12-21"  # Monday
 TODAY = {"today": "2026-12-20"}  # before every workout the tests plan
 BODY: dict[str, Any] = {
     "date": "2026-12-22",
     "sport_key": "indoor_ride",
     "name": "Sweet spot",
-    "description": "- 10m Z2",
+    "note": "Keep cadence high",
+    "steps": [step(600, "power", 2)],
 }
 
 
@@ -104,7 +124,7 @@ def test_activity_with_feedback(client: TestClient) -> None:
 
 def test_activity_without_feedback(client: TestClient) -> None:
     """spec: training-plan / Activity references in the week view / Activity without feedback"""
-    add(client, description="- 1h Z2")
+    add(client, steps=HOUR_Z2)
     bare = {"distance": None, "icu_rpe": None, "feel": None}
     _seed(
         client,
@@ -118,7 +138,7 @@ def test_activity_without_feedback(client: TestClient) -> None:
 
 def test_fulfilling_activity_carries_feedback(client: TestClient) -> None:
     """spec: training-plan / Activity references in the week view / Activity with feedback"""
-    add(client, description="- 1h Z2")
+    add(client, steps=HOUR_Z2)
     _seed(client, _payload("r1", "Ride", -84, moving_time=3300, icu_training_load=45, icu_rpe=3))
     client.put("/api/activities/r1/feedback", json={"feel": 2})
     a = week(client)["days"][1]["workouts"][0]["activity"]
@@ -132,6 +152,10 @@ def test_create_a_planned_workout(client: TestClient) -> None:
     """spec: training-plan / Planned workout records / Create a planned workout"""
     w = add(client)
     assert w["id"] and w["date"] == "2026-12-22" and w["sport_key"] == "indoor_ride"
+    assert (w["note"], w["steps"][0]["length"]) == (
+        "Keep cadence high",
+        {"unit": "s", "value": 600},
+    )
     assert [x["id"] for x in day(client, "2026-12-22")["workouts"]] == [w["id"]]
 
 
@@ -154,7 +178,7 @@ def test_unknown_sport_rejected(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     "bad",
-    [{"name": ""}, {"description": "x" * 4001}, {"manual_duration_s": 0}, {"manual_load": -1}],
+    [{"name": ""}, {"note": "x" * 4001}],
 )
 def test_invalid_values_rejected(client: TestClient, bad: dict[str, Any]) -> None:
     """spec: training-plan / Planned workout records / Invalid values rejected"""
@@ -197,19 +221,185 @@ def test_unknown_workout(client: TestClient) -> None:
 
 def test_preview_while_typing(client: TestClient) -> None:
     """spec: training-plan / Estimate preview / Preview while typing"""
-    r = client.post("/api/plan/estimate", json={"description": "- 1h Z2"})
-    assert r.json() == {"duration_s": 3600, "load": 42, "complete": True, "ignored_repeats": []}
+    r = client.post("/api/plan/estimate", json={"sport_key": "indoor_ride", "steps": HOUR_Z2})
+    assert r.json() == {
+        "duration_s": 3600,
+        "load": 42,
+        "complete": True,
+        "missing": [],
+        "segments": [{"type": "interval", "duration_s": 3600, "intensity": 0.65}],
+    }
     assert count(client) == 0
-    assert client.post("/api/plan/estimate", json={"description": "free text"}).json() is None
+    assert (
+        client.post("/api/plan/estimate", json={"sport_key": "padel", "steps": []}).json() is None
+    )
 
 
-def test_ignored_repeats_in_preview_and_week(client: TestClient) -> None:
-    """spec: training-plan / Repeat headers start a block / Repeat header inside a block"""
-    text = "- 10m Z2\n3x\n- 4m 95%"
-    r = client.post("/api/plan/estimate", json={"description": text})
-    assert r.json()["ignored_repeats"] == ["3x"]
-    add(client, description=text)
-    assert week(client)["days"][1]["workouts"][0]["estimate"]["ignored_repeats"] == ["3x"]
+def test_preview_invalid_steps(client: TestClient) -> None:
+    """Edge: the preview validates steps like a save."""
+    bad = [{"kind": "step", "type": "interval", "length": {"unit": "s", "value": 0}}]
+    assert (
+        client.post("/api/plan/estimate", json={"sport_key": "run", "steps": bad}).status_code
+        == 422
+    )
+
+
+def test_preview_unknown_sport(client: TestClient) -> None:
+    """spec: training-plan / Unknown sport rejected (estimate preview)"""
+    r = client.post("/api/plan/estimate", json={"sport_key": "nope", "steps": HOUR_Z2})
+    assert r.status_code == 422
+
+
+def test_estimate_is_effective(client: TestClient) -> None:
+    """spec: training-plan / Planned values from the estimate / Estimate is effective"""
+    steps = [
+        step(600, "power", 2),
+        {"kind": "repeat", "count": 3, "steps": [step(240, "power", 4), step(120, "power", 1)]},
+        step(600, "power", 1),
+    ]
+    w = add(client, steps=steps)
+    assert (w["duration_s"], w["load"]) == (2280, 32)
+    assert (w["estimate"]["duration_s"], w["estimate"]["load"]) == (2280, 32)
+    listed = day(client, "2026-12-22")["workouts"][0]
+    assert (listed["duration_s"], listed["load"]) == (2280, 32)
+
+
+def test_no_steps_no_values(client: TestClient) -> None:
+    """spec: training-plan / Planned values from the estimate / No steps, no values"""
+    w = add(client, sport_key="padel", steps=[], manual_duration_s=5400, manual_load=70)
+    assert (w["estimate"], w["duration_s"], w["load"]) == (None, None, None)
+    assert "manual_load" not in w
+
+
+def test_ride_zones_in_watts(client: TestClient) -> None:
+    """spec: training-plan / Zones for the builder / Ride zones in watts"""
+    _seed(
+        client,
+        act("r1", "Ride", -84, 3300, 45)
+        | {"icu_ftp": 200, "icu_power_zones": [55, 75, 90, 105, 120, 150, 999], "lthr": 170},
+    )
+    r = client.get("/api/plan/zones", params={"sport_key": "indoor_ride", **TODAY})
+    body = r.json()
+    assert body["power"][1] == {"zone": 2, "low": 111, "high": 150}
+    assert body["power"][6] == {"zone": 7, "low": 301, "high": None}
+    assert (body["ftp"], body["lthr"], body["pace"]) == (200, 170, [])
+
+
+def test_no_pace_zones_and_unknown_sport(client: TestClient) -> None:
+    """spec: training-plan / Zones for the builder / No pace zones"""
+    body = client.get("/api/plan/zones", params={"sport_key": "run", **TODAY}).json()
+    assert body["pace"] == [] and body["threshold_pace"] is None
+    r = client.get("/api/plan/zones", params={"sport_key": "nope"})
+    assert r.status_code == 422
+
+
+def test_average_speed_of_the_family(client: TestClient) -> None:
+    """spec: training-plan / Thresholds from athlete settings / Average speed of the family"""
+    _seed(
+        client,
+        act("n1", "Run", -24, 3600, 30) | {"distance": 10_000},  # 2026-12-20
+        act("n2", "Run", -48, 7200, 30) | {"distance": 20_000},
+        act("old", "Run", 24 * 70, 7200, 30) | {"distance": 10_000},  # older than 56 days
+    )
+    step_m = {**step(0, "hr", 2), "length": {"unit": "m", "value": 5000}}
+    r = client.post(
+        "/api/plan/estimate", params=TODAY, json={"sport_key": "run", "steps": [step_m]}
+    )
+    assert r.json()["duration_s"] == 1800  # 5000 m at 30 km / 3 h
+
+
+def test_week_workout_carries_segments(client: TestClient) -> None:
+    """spec: training-plan / Profile segments (week view)"""
+    add(client)
+    est = day(client, "2026-12-22")["workouts"][0]["estimate"]
+    assert [s["type"] for s in est["segments"]] == ["interval"]
+
+
+def test_nested_repeat_rejected(client: TestClient) -> None:
+    """spec: training-plan / Workout steps / Nested repeat rejected"""
+    nested = {"kind": "repeat", "count": 2, "steps": [{"kind": "repeat", "count": 2, "steps": []}]}
+    r = client.post("/api/plan/workouts", params=TODAY, json={**BODY, "steps": [nested]})
+    assert r.status_code == 422 and count(client) == 0
+
+
+RUN_STEP = {
+    "kind": "step",
+    "type": "interval",
+    "length": {"unit": "s", "value": 3600},
+    "target": {"kind": "power", "mode": "absolute", "low": 150},
+}
+
+
+def test_other_family_ignored(client: TestClient) -> None:
+    """spec: training-plan / Thresholds from athlete settings / Other family ignored"""
+    _seed(
+        client,
+        act("r1", "Ride", -84, 3300, 45) | {"icu_ftp": 300},
+        act("r2", "Ride", -100, 3300, 45) | {"icu_ftp": 250},  # newest, hidden below
+    )
+    client.put("/api/activities/r2/hidden", json={"hidden": True})
+    run = client.post("/api/plan/estimate", json={"sport_key": "run", "steps": [RUN_STEP]}).json()
+    assert run["missing"] == ["ftp"]
+    ride = client.post(
+        "/api/plan/estimate", json={"sport_key": "indoor_ride", "steps": [RUN_STEP]}
+    ).json()
+    assert ride["missing"] == [] and ride["load"] == 25  # hidden r2 skipped: ftp 300, 150/300
+
+
+def test_newest_value_wins(client: TestClient) -> None:
+    """spec: training-plan / Thresholds from athlete settings / Newest value wins"""
+    _seed(
+        client,
+        act("r1", "Ride", -84, 3300, 45) | {"icu_ftp": 300},
+        act("r2", "Ride", -100, 3300, 45) | {"icu_ftp": 150},
+    )
+    est = client.post("/api/plan/estimate", json={"sport_key": "ride", "steps": [RUN_STEP]}).json()
+    assert est["load"] == 100
+
+
+def store_settings(c: TestClient) -> None:
+    with Session(_engine(c)) as s, s.begin():
+        s.add(AthleteSettings(id=1, raw_json=json.dumps(SETTINGS), fetched_at=datetime.now(UTC)))
+
+
+def test_settings_win_over_activities(client: TestClient) -> None:
+    """spec: training-plan / Thresholds from athlete settings / Settings win over activities"""
+    store_settings(client)
+    _seed(client, act("n1", "Run", -24, 3600, 30) | {"threshold_pace": 3.0, "lthr": 150})
+    body = client.get("/api/plan/zones", params={"sport_key": "run", **TODAY}).json()
+    assert body["threshold_pace"] == 3.8610039 and body["lthr"] == 187  # not the activity's
+    assert body["pace"][0]["zone"] == 1 and len(body["pace"]) == 7
+    assert body["pace"][6]["high"] is None
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"sportSettings": 1},
+        ["x", {"types": "Run"}, {"types": ["Run"], "hr_zones": [150, None], "ftp": "a"}],
+    ],
+)
+def test_malformed_settings_are_ignored(client: TestClient, raw: Any) -> None:
+    """spec: training-plan / Thresholds from athlete settings (malformed: unknown)"""
+    with Session(_engine(client)) as s, s.begin():
+        s.add(AthleteSettings(id=1, raw_json=json.dumps(raw), fetched_at=datetime.now(UTC)))
+    r = client.get("/api/plan/zones", params={"sport_key": "run", **TODAY})
+    assert r.status_code == 200 and r.json()["hr"] == [] and r.json()["ftp"] is None
+
+
+def test_settings_of_another_family_ignored(client: TestClient) -> None:
+    """spec: training-plan / Thresholds from athlete settings / Other family ignored"""
+    store_settings(client)
+    body = client.get("/api/plan/zones", params={"sport_key": "run", **TODAY}).json()
+    ride = client.get("/api/plan/zones", params={"sport_key": "indoor_ride", **TODAY}).json()
+    assert (body["ftp"], ride["ftp"]) == (333, 200)  # each family keeps its own
+
+
+def test_ride_settings_zone_7_open(client: TestClient) -> None:
+    """spec: training-plan / Zones for the builder / Ride zones in watts"""
+    store_settings(client)
+    body = client.get("/api/plan/zones", params={"sport_key": "indoor_ride", **TODAY}).json()
+    assert body["power"][6] == {"zone": 7, "low": 301, "high": None}
 
 
 # --- 3.2 week view ---------------------------------------------------------------------
@@ -217,7 +407,7 @@ def test_ignored_repeats_in_preview_and_week(client: TestClient) -> None:
 
 def test_week_with_plans_and_activities(client: TestClient) -> None:
     """spec: training-plan / Week view API / Week with plans and activities"""
-    add(client, description="- 1h Z2")  # Tue 22nd, ride family
+    add(client, steps=HOUR_Z2)  # Tue 22nd, ride family
     _seed(client, act("r1", "Ride", -84, 3300, 45), act("n1", "Run", -108, 1800, 20))  # Tue, Wed
     body = week(client)
     assert [d["date"] for d in body["days"]] == [f"2026-12-{i}" for i in range(21, 28)]
@@ -244,7 +434,7 @@ def test_not_a_monday(client: TestClient) -> None:
 
 def test_override_changes_the_match(client: TestClient) -> None:
     """spec: training-plan / Matching activities to planned workouts / Override changes the match"""
-    add(client, sport_key="run", description="- 30m Z2")
+    add(client, sport_key="run", steps=[step(1800, "power", 2)])
     _seed(client, act("n1", "Run", -84, 1800, 30))
     assert day(client, "2026-12-22")["workouts"][0]["activity"]["id"] == "n1"
     assert client.put("/api/activities/n1/sport", json={"sport_key": "padel"}).status_code == 200
@@ -260,33 +450,35 @@ def test_sync_leaves_plans_alone(client: TestClient) -> None:
     _seed(client, act("a", "Ride", -84, 1800, 20))
     with Session(_engine(client)) as s:
         delete_activity(s, client.app.state.settings.data_dir, "b")  # type: ignore[attr-defined]
-    assert {k: day(client, "2026-12-22")["workouts"][0][k] for k in BODY} == BODY
+    assert {k: day(client, "2026-12-22")["workouts"][0][k] for k in BODY if k != "steps"} == {
+        k: v for k, v in BODY.items() if k != "steps"
+    }
     assert count(client) == 1
 
 
 def test_totals_of_a_week(client: TestClient) -> None:
     """spec: training-plan / Planned vs done totals / Totals of a week"""
-    add(client, sport_key="ride", manual_duration_s=3600, manual_load=50, description="")
-    add(client, sport_key="run", manual_duration_s=5400, manual_load=70, description="")
+    add(client, sport_key="ride", steps=HOUR_Z2)  # 3600 s, load 42
+    add(client, sport_key="run", steps=[step(5400, "hr", 2)])  # 5400 s, load 63
     _seed(client, act("r1", "Ride", -84, 3300, 45), act("x", "Swim", -108, 1800, 20))
     body = week(client)
-    assert body["planned"] == {"moving_time_s": 9000, "load": 120}
+    assert body["planned"] == {"moving_time_s": 9000, "load": 105}
     assert body["done"] == {"moving_time_s": 5100, "load": 65}
 
 
 def test_rest_of_week_projected(client: TestClient) -> None:
     """spec: training-plan / Projected form / Rest of week projected"""
-    add(client, date="2026-12-24", manual_load=80, description="")
+    add(client, date="2026-12-24", steps=Z4_HOUR)  # load 90
     days = week(client, today="2026-12-23")["days"]
     assert [d["projected"] for d in days] == [False, False] + [True] * 5
-    assert days[3]["load"] == 80
+    assert days[3]["load"] == 90
     # only `today` changes the projection
     assert day(client, "2026-12-24", today="2026-12-25")["load"] == 0
 
 
 def test_done_workout_is_not_counted_twice(client: TestClient) -> None:
     """spec: training-plan / Projected form / Done workout is not counted twice"""
-    add(client, date="2026-12-23", sport_key="ride", manual_load=60, manual_duration_s=3600)
+    add(client, date="2026-12-23", sport_key="ride", steps=Z4_HOUR)
     _seed(client, act("r1", "Ride", -108, 3600, 55))  # Wed 12-23 12:00
     assert day(client, "2026-12-23")["load"] == 55
 
@@ -306,14 +498,14 @@ def test_future_week_builds_on_plans_before_it(client: TestClient) -> None:
     """spec: training-plan / Projected form / Future week builds on plans before it"""
     nxt = {"monday": "2026-12-28", "today": "2026-12-23"}
     before = week(client, **nxt)["days"][0]
-    add(client, date="2026-12-24", manual_load=100, description="")
+    add(client, date="2026-12-24", steps=Z4_HOUR)
     after = week(client, **nxt)["days"][0]
     assert after["projected"] and after["ctl"] > before["ctl"] and after["atl"] > before["atl"]
 
 
 def test_past_week_is_not_projected(client: TestClient) -> None:
     """spec: training-plan / Projected form / Past week"""
-    add(client, manual_load=80, description="")  # planned, never done
+    add(client, steps=Z4_HOUR)  # planned, never done
     _seed(client, act("r1", "Ride", -84, 3300, 45))
     days = week(client, today="2026-12-30")["days"]
     assert not any(d["projected"] for d in days)
@@ -496,6 +688,14 @@ def test_one_workout_fails(client: TestClient, fake: FakeIntervals) -> None:
     assert [w["pushed"] for w in ws] == [True, False, True]
 
 
+def test_push_sends_open_zone_as_lower_bound(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Open top zone sent as its lower bound / Power zone 7 (indoor ride push)"""
+    store_settings(client)
+    add(client, steps=[step(300, "power", 7)])
+    push(client)
+    assert fake.calls[0][1]["description"].endswith("- Interval 5m 301w intensity=interval")
+
+
 def test_credentials_rejected(client: TestClient, fake: FakeIntervals) -> None:
     """spec: plan-push / Push failures / Credentials rejected"""
     add(client)
@@ -540,3 +740,192 @@ def test_network_error_listed_as_failed(client: TestClient, fake: FakeIntervals)
     r = push(client).json()
     assert len(r["failed"]) == 2 and r["failed"][0]["detail"] == "create -> network error"
     assert r["push_state"] == "not_pushed"
+
+
+# --- templates ---------------------------------------------------------------------------
+
+
+def tpl(c: TestClient, **kw: Any) -> Any:
+    return c.post("/api/plan/templates", json={"sport_key": "run", "name": "Easy run", **kw})
+
+
+def test_save_a_template(client: TestClient) -> None:
+    """spec: workout-library / Template records / Save a template"""
+    rep = {"kind": "repeat", "count": 10, "steps": [step(180, "hr", 4), step(60, "hr", 1, "rest")]}
+    r = tpl(client, name="Intervals 10x1km", steps=[step(900, "hr", 1, "warmup"), rep])
+    assert r.status_code == 201
+    body = r.json()
+    assert body["id"] and body["name"] == "Intervals 10x1km" and body["steps"][1]["count"] == 10
+
+
+@pytest.mark.parametrize(
+    ("bad", "field"),
+    [
+        ({"sport_key": "nope"}, "sport"),
+        ({"name": ""}, "name"),
+        ({"note": "x" * 4001}, "note"),
+        ({"steps": [HOUR_Z2[0]] * 51}, "steps"),
+        ({"steps": [{"kind": "repeat", "count": 2, "steps": [{"kind": "repeat"}]}]}, "steps"),
+    ],
+)
+def test_invalid_template_rejected(client: TestClient, bad: dict[str, Any], field: str) -> None:
+    """spec: workout-library / Template records / Invalid template rejected"""
+    r = tpl(client, **bad)
+    assert r.status_code == 422
+    assert field in str(r.json()["detail"])  # names the invalid field
+    assert client.get("/api/plan/templates").json() == []
+
+
+def test_list_templates(client: TestClient) -> None:
+    """spec: workout-library / Template list and delete / List templates"""
+    tpl(client, name="Long run")
+    tpl(client, name="Easy run")
+    tpl(client, sport_key="indoor_ride", name="Sweet spot")
+    got = [(t["name"], t["sport_key"]) for t in client.get("/api/plan/templates").json()]
+    assert got == [
+        ("Easy run", "run"),
+        ("Long run", "run"),
+        ("Sweet spot", "indoor_ride"),
+    ]
+
+
+def test_delete_a_template_used_before(client: TestClient) -> None:
+    """spec: workout-library / Template list and delete / Delete a template used before"""
+    t = tpl(client, steps=HOUR_Z2).json()
+    w = add(client, name=t["name"], steps=t["steps"])
+    assert client.delete(f"/api/plan/templates/{t['id']}").status_code == 204
+    assert client.get("/api/plan/templates").json() == []
+    assert day(client, "2026-12-22")["workouts"][0]["steps"] == w["steps"]
+
+
+def test_unknown_template(client: TestClient) -> None:
+    """spec: workout-library / Template list and delete / Unknown template"""
+    r = client.delete("/api/plan/templates/99")
+    assert r.status_code == 404 and "detail" in r.json()
+
+
+def test_push_event_has_no_time_or_load(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Event content from steps / Indoor ride"""
+    add(client)
+    push(client)
+    body = fake.calls[0][1]
+    assert body["description"] == "Keep cadence high\n\n- Interval 10m Z2 intensity=interval"
+    assert body["type"] == "VirtualRide" and body["indoor"] is True
+    assert "moving_time" not in body and "icu_training_load" not in body
+
+
+def test_push_workout_without_steps(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Event content from steps / Workout without steps"""
+    add(client, sport_key="padel", note="Club night", steps=[])
+    push(client)
+    body = fake.calls[0][1]
+    assert (body["type"], body["description"]) == ("Padel", "Club night")
+    assert "moving_time" not in body and "icu_training_load" not in body
+
+
+def test_save_template_with_default_warmup_as_the_dialog_sends_it(client: TestClient) -> None:
+    """spec: workout-library / Save the current workout as a template (frontend body, high null)"""
+    warmup = {
+        "kind": "step",
+        "type": "warmup",
+        "length": {"unit": "s", "value": 900},
+        "target": {"kind": "hr", "mode": "zone", "low": 1, "high": None},
+    }
+    r = client.post(
+        "/api/plan/templates",
+        json={"sport_key": "run", "name": "New", "note": "", "steps": [warmup]},
+    )
+    assert r.status_code == 201, r.text
+
+
+def names(c: TestClient, d: str) -> list[str]:
+    return [w["name"] for w in day(c, d)["workouts"]]
+
+
+def test_drop_above_another_workout(client: TestClient) -> None:
+    """spec: planner / Order within a day / Drop above another workout"""
+    add(client, date="2026-12-26", name="Easy run")
+    add(client, date="2026-12-26", name="Strength")
+    w = add(client, date="2026-12-24", name="Intervals")
+    r = client.put(
+        f"/api/plan/workouts/{w['id']}",
+        params={**TODAY, "position": 0},
+        json={**BODY, "date": "2026-12-26", "name": "Intervals"},
+    )
+    assert r.status_code == 200
+    assert names(client, "2026-12-26") == ["Intervals", "Easy run", "Strength"]
+
+
+def test_reorder_within_a_day(client: TestClient) -> None:
+    """spec: planner / Order within a day / Reorder within a day"""
+    add(client, date="2026-12-26", name="Easy run")
+    w = add(client, date="2026-12-26", name="Strength")
+    client.put(
+        f"/api/plan/workouts/{w['id']}",
+        params={**TODAY, "position": 0},
+        json={**BODY, "date": "2026-12-26", "name": "Strength"},
+    )
+    assert names(client, "2026-12-26") == ["Strength", "Easy run"]
+
+
+def put_at(c: TestClient, w: dict, **kw: object) -> object:
+    params = {**TODAY, **{k: v for k, v in kw.items() if k == "position"}}
+    body = {
+        **BODY,
+        "date": w["date"],
+        "name": w["name"],
+        **{k: v for k, v in kw.items() if k != "position"},
+    }
+    return c.put(f"/api/plan/workouts/{w['id']}", params=params, json=body)
+
+
+def test_new_workout_goes_last(client: TestClient) -> None:
+    """spec: planner / Order within a day (new workout last)"""
+    for n in ("A", "B", "C"):
+        add(client, date="2026-12-26", name=n)
+    assert names(client, "2026-12-26") == ["A", "B", "C"]
+
+
+def test_position_negative_is_rejected(client: TestClient) -> None:
+    """spec: planner / Order within a day (negative position)"""
+    w = add(client, date="2026-12-26", name="A")
+    assert put_at(client, w, position=-1).status_code == 422  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(("pos", "expected"), [(99, ["B", "C", "A"]), (1, ["B", "A", "C"])])
+def test_position_out_of_range_clamps_to_end(
+    client: TestClient, pos: int, expected: list[str]
+) -> None:
+    """spec: planner / Order within a day (position beyond the day)"""
+    w = add(client, date="2026-12-26", name="A")
+    add(client, date="2026-12-26", name="B")
+    add(client, date="2026-12-26", name="C")
+    assert put_at(client, w, position=pos).status_code == 200  # type: ignore[attr-defined]
+    assert names(client, "2026-12-26") == expected
+
+
+def test_move_to_other_day_without_position_goes_last(client: TestClient) -> None:
+    """spec: planner / Order within a day (move without position)"""
+    add(client, date="2026-12-26", name="A")
+    w = add(client, date="2026-12-24", name="X")
+    put_at(client, w, date="2026-12-26")
+    assert names(client, "2026-12-26") == ["A", "X"]
+    assert names(client, "2026-12-24") == []
+
+
+def test_deleted_workouts_do_not_count_for_position(client: TestClient) -> None:
+    """spec: planner / Order within a day (deleted not counted)"""
+    a = add(client, date="2026-12-26", name="A")
+    add(client, date="2026-12-26", name="B")
+    client.delete(f"/api/plan/workouts/{a['id']}")
+    w = add(client, date="2026-12-24", name="X")
+    put_at(client, w, date="2026-12-26", position=0)
+    assert names(client, "2026-12-26") == ["X", "B"]
+
+
+def test_pure_reorder_does_not_bump_revision(client: TestClient) -> None:
+    """spec: planner / Order within a day (revision on pure reorder)"""
+    add(client, date="2026-12-26", name="A")
+    w = add(client, date="2026-12-26", name="B")
+    r = put_at(client, w, position=0).json()  # type: ignore[attr-defined]
+    assert r["revision"] == w["revision"]
