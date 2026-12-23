@@ -2,11 +2,12 @@
 	import { getStatsWeeks, getThresholds, type StatsWeek, type Thresholds } from '#lib/api.js';
 	import { isoDate } from '#lib/locale.js';
 	import { hasTraining, presetRange, PRESETS } from '#lib/stats.js';
-	import Card from '#lib/ui/Card.svelte';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
-	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import SportSplit from '#lib/SportSplit.svelte';
+	import ThresholdCards from '#lib/ThresholdCards.svelte';
+	import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 	const today = isoDate(new Date());
 	let from = $state(presetRange(12, today).from);
@@ -58,18 +59,11 @@
 	<p>No training in this range</p>
 {:else}
 	<div class="sections" aria-busy={weeks === null || thresholds === null}>
-		{#if weeks === null}
-			<div class="cards">
-				{#each [0, 1, 2, 3] as i (i)}
-					<Card compact><Skeleton w="40%" h="0.9rem" /><Skeleton h="4rem" /></Card>
-				{/each}
-			</div>
-			<div class="pair">
-				<Card><Skeleton h="10rem" /></Card>
-				<Card><Skeleton h="10rem" /></Card>
-			</div>
-			<Card><Skeleton h="14rem" /></Card>
-		{/if}
+		<ThresholdCards {thresholds} />
+		<div class="pair">
+			<SportSplit {weeks} />
+			<WeeklyVolume {weeks} />
+		</div>
 	</div>
 {/if}
 
@@ -93,11 +87,6 @@
 	.sections {
 		display: grid;
 		gap: var(--space-3);
-	}
-	.cards {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-		gap: var(--space-2);
 	}
 	.pair {
 		display: grid;

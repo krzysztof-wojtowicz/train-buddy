@@ -18,9 +18,9 @@
 
 ## 4. Sections (spec: stats / Threshold cards, Sport split, Weekly volume chart)
 
-- [ ] 4.1 Threshold cards (design D4). Write tests first: FTP card, Faster threshold pace, Series without values. Verify with the frontend gates
-- [ ] 4.2 Sport split card (design D4). Write tests first: Two groups, Group without distance. Verify with the frontend gates
-- [ ] 4.3 Weekly volume bars with the Time/Distance/Load toggle and the tooltip (design D4). Write tests first: Toggle distance, Week details on hover. Verify with the frontend gates
+- [x] 4.1 Threshold cards (design D4). Write tests first: FTP card, Faster threshold pace, Series without values. Verify with the frontend gates
+- [x] 4.2 Sport split card (design D4). Write tests first: Two groups, Group without distance. Verify with the frontend gates
+- [x] 4.3 Weekly volume bars with the Time/Distance/Load toggle and the tooltip (design D4). Write tests first: Toggle distance, Week details on hover. Verify with the frontend gates
 
 ## 5. Weekly table (spec: stats / Weekly table, Zone heat cells)
 

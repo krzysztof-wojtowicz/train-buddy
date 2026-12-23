@@ -90,3 +90,18 @@ export const complianceTone = (pct: number): string =>
 /** h:mm of seconds, "-" for none. */
 export const hm = (s: number): string =>
 	s > 0 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : '–';
+
+/** "14 Dec" of an ISO date. */
+export const dayMonth = (iso: string): string =>
+	new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+		timeZone: 'UTC',
+		day: 'numeric',
+		month: 'short'
+	});
+
+/** ISO week number of a Monday, "W51". */
+export const weekNumber = (monday: string): string => {
+	const thursday = new Date(Date.parse(`${monday}T00:00:00Z`) + 3 * 86400000);
+	const jan1 = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+	return `W${Math.floor((thursday.getTime() - jan1) / (7 * 86400000)) + 1}`;
+};
