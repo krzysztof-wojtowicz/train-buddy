@@ -181,3 +181,64 @@ def test_plan_types_layer_into_every_profile(client: TestClient) -> None:
     assert types() == [["warmup", "cooldown"]] * 3
     _put(client, "r1", "device", 1, "rest")
     assert types() == [["warmup", "rest"]] * 3
+
+
+def watts(seconds: int, low: int, high: int, type_: str = "interval") -> dict[str, Any]:
+    target = {"kind": "power", "mode": "absolute", "low": low, "high": high}
+    return {
+        "kind": "step",
+        "type": type_,
+        "length": {"unit": "s", "value": seconds},
+        "target": target,
+    }
+
+
+def test_paired_comparison(client: TestClient) -> None:
+    """spec: activity-analysis / Plan comparison API / Paired comparison"""
+    rep = {
+        "kind": "repeat",
+        "count": 3,
+        "steps": [watts(300, 250, 265), step(120, "power", 1, "rest")],
+    }
+    add(client, steps=[step(600, "power", 2, "warmup"), rep, step(300, "power", 1, "cooldown")])
+    _seed(client, _payload("r1", "Ride", -84, moving_time=2400))
+    put_segments(client, "r1", "device", [(600, 0.65, "steady")] * 8)
+    plan = client.get("/api/activities/r1").json()["plan"]
+    assert plan["workout_name"] == "Sweet spot" and plan["source"] == "device"
+    assert [s["type"] for s in plan["steps"]] == ["warmup"] + ["interval", "rest"] * 3 + [
+        "cooldown"
+    ]
+    assert plan["steps"][1]["target"] == "250-265w" and plan["steps"][2]["target"] == "Z1"
+    assert len(plan["step_scores"]) == 8 and plan["planned_duration_s"] == 600 + 3 * 420 + 300
+    assert plan["planned_load"] > 0
+
+
+def test_approximate_comparison(client: TestClient) -> None:
+    """spec: activity-analysis / Plan comparison API / Approximate comparison"""
+    add(client, steps=[step(300, "power", 2)] * 8)
+    _seed(client, _payload("r1", "Ride", -84, moving_time=2400))
+    put_segments(client, "r1", "device", [(800, 0.65, "steady")] * 3)
+    put_segments(client, "r1", "detected", [(480, 0.65, "steady")] * 5)
+    plan = client.get("/api/activities/r1").json()["plan"]
+    assert len(plan["steps"]) == 8 and plan["planned_duration_s"] == 2400
+    assert plan["source"] is None and plan["step_scores"] is None
+
+
+def test_no_comparison_without_a_match(client: TestClient) -> None:
+    """spec: activity-analysis / Plan comparison API / No comparison without a match"""
+    _seed(client, _payload("r1", "Ride", -84, moving_time=4200))
+    assert client.get("/api/activities/r1").json()["plan"] is None
+    add(client, steps=[])
+    assert client.get("/api/activities/r1").json()["plan"] is None
+
+
+def test_step_without_duration_has_no_score(client: TestClient) -> None:
+    """spec: activity-analysis / Plan comparison API (a step without duration has no score)"""
+    dist = {**watts(0, 200, 210), "length": {"unit": "m", "value": 1000}}
+    dist["target"] = {"kind": "pace", "mode": "zone", "low": 2}  # no pace zones for a ride
+    add(client, steps=[step(600, "power", 2), dist])
+    _seed(client, _payload("r1", "Ride", -84, moving_time=600))
+    put_segments(client, "r1", "device", [(600, 0.65, "steady")])
+    plan = client.get("/api/activities/r1").json()["plan"]
+    assert plan["step_scores"] is not None
+    assert plan["step_scores"][1] is None and plan["step_scores"][0] is not None

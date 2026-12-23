@@ -444,6 +444,9 @@
 		<LapsTable
 			segments={a.segments}
 			match={a.plan_match}
+			plan={a.plan}
+			moving={a.moving_time_s}
+			load={a.load}
 			{family}
 			bind:starts={lapStarts}
 			bind:hover={lapHover}

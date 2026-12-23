@@ -14,7 +14,9 @@ from app.domain.workout_steps import (
     Zone,
     average_speed,
     estimate,
+    flat_steps,
     pick_thresholds,
+    target_text,
     workout_text,
     zones,
 )
@@ -458,3 +460,22 @@ def test_text_zone_7_unknown_zones() -> None:
     """spec: plan-push / Open top zone sent as its lower bound / Zones unknown"""
     s = step(target=("power", "zone", 7))
     assert workout_text("", [s], "ride", Thresholds()).split()[3] == "Z7"
+
+
+def test_flat_steps_align_with_estimate_segments() -> None:
+    """spec: activity-analysis / Plan comparison API / Paired comparison (steps match segments)"""
+    steps = [step("warmup"), rep(3, step(), step("rest")), step("cooldown")]
+    e = estimate(steps, Thresholds())
+    assert e is not None
+    assert [s.type for s in flat_steps(steps)] == [s.type for s in e.segments]
+
+
+def test_target_text_forms() -> None:
+    """spec: activity-analysis / Plan comparison API / Paired comparison (target text)"""
+    assert target_text(Target(kind="hr", mode="zone", low=4), False) == "Z4 HR"
+    assert (
+        target_text(Target(kind="power", mode="absolute", low=250, high=265), False) == "250-265w"
+    )
+    t = Target(kind="pace", mode="absolute", low=pace(4, 10), high=pace(4, 0))
+    assert target_text(t, False) == "4:10-4:00/km Pace"
+    assert target_text(Target(kind="pace", mode="zone", low=2), True) == "Z2 Pace"

@@ -2,15 +2,15 @@
 
 from collections import defaultdict
 from collections.abc import Sequence
-from typing import cast
+from typing import Literal, cast
 
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.segments import match, plan_types, zone_of
+from app.domain.segments import Match, match, plan_types, zone_of
 from app.domain.training import ActivityLap, ActivitySegment, SegmentCorrection
-from app.domain.workout_steps import Segment, StepType
+from app.domain.workout_steps import Estimate, Segment, Step, StepType, flat_steps, target_text
 
 
 class ProfileSegment(BaseModel):
@@ -23,6 +23,20 @@ class PlanMatchOut(BaseModel):
     score: int
     approximate: bool
     workout_name: str
+
+
+class PlanStepOut(ProfileSegment):
+    target: str | None
+    lap: bool  # press-lap step: its duration is only a planned default
+
+
+class PlanCompareOut(BaseModel):
+    workout_name: str
+    planned_duration_s: int
+    planned_load: int
+    steps: list[PlanStepOut]
+    source: Literal["device", "detected"] | None
+    step_scores: list[int | None] | None  # one per step, None for steps without duration
 
 
 class SegmentOut(ProfileSegment):
@@ -38,6 +52,10 @@ class SegmentOut(ProfileSegment):
     ascent_m: float | None
     zone: int | None
     corrected: bool
+
+
+def match_out(m: Match | None, name: str) -> PlanMatchOut | None:
+    return PlanMatchOut(score=m.score, approximate=m.approximate, workout_name=name) if m else None
 
 
 class Stored:
@@ -112,14 +130,40 @@ class Stored:
             for r, t, corrected in self.typed(aid, source, planned)
         ]
 
-    def match(self, aid: str, planned: Sequence[Segment], name: str) -> PlanMatchOut | None:
+    def scored(self, aid: str, planned: Sequence[Segment]) -> Match | None:
         def done(source: str) -> list[Segment]:
             return [
                 Segment(cast(StepType, r.type), r.duration_s, r.intensity)
                 for r in self.rows[aid, source]
             ]
 
-        m = match(planned, done("device"), done("detected"))
-        return (
-            PlanMatchOut(score=m.score, approximate=m.approximate, workout_name=name) if m else None
+        return match(planned, done("device"), done("detected"))
+
+    def match(self, aid: str, planned: Sequence[Segment], name: str) -> PlanMatchOut | None:
+        m = self.scored(aid, planned)
+        return match_out(m, name)
+
+    def compare(
+        self, m: Match, est: Estimate, steps: Sequence[Step], swim: bool, name: str
+    ) -> PlanCompareOut:
+        scores: list[int | None] | None = None
+        if m.steps is not None:
+            by_index = dict(zip(m.kept, m.steps, strict=True))
+            scores = [by_index.get(i) for i in range(len(est.segments))]
+        return PlanCompareOut(
+            workout_name=name,
+            planned_duration_s=est.duration_s,
+            planned_load=est.load,
+            steps=[
+                PlanStepOut(
+                    type=g.type,
+                    duration_s=g.duration_s or 0,
+                    intensity=g.intensity,
+                    target=target_text(st.target, swim) if st.target else None,
+                    lap=st.length.unit == "lap",
+                )
+                for st, g in zip(flat_steps(steps), est.segments, strict=True)
+            ],
+            source=m.source,
+            step_scores=scores,
         )

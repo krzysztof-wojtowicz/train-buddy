@@ -5,6 +5,7 @@ import math
 import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from app.domain.workout_steps import ZONE_IF, Segment, StepType, Thresholds
 
@@ -204,6 +205,9 @@ def plan_types(planned: Sequence[Segment], n: int) -> list[StepType] | None:
 class Match:
     score: int
     approximate: bool
+    source: Literal["device", "detected"] | None = None  # when paired
+    steps: tuple[int, ...] | None = None  # per-pair score, in `kept` order, when paired
+    kept: tuple[int, ...] = ()  # indexes into the planned list of the steps with a duration
 
 
 def _parts(segs: Sequence[Segment]) -> list[Segment]:
@@ -225,11 +229,19 @@ def match(
     done_detected: Sequence[Segment],
 ) -> Match | None:
     """Plan match score 0-100 (design D8); None when nothing planned has a duration."""
-    plan = [s for s in planned if s.duration_s]
+    kept = tuple(i for i, s in enumerate(planned) if s.duration_s)
+    plan = [planned[i] for i in kept]
     if not plan:
         return None
     done = done_device if done_device else done_detected
-    pairs = next((d for d in (done_device, done_detected) if d and len(d) == len(plan)), None)
+    options: list[tuple[Literal["device", "detected"], Sequence[Segment] | None]] = [
+        ("device", done_device),
+        ("detected", done_detected),
+    ]
+    source, pairs = next(
+        ((n, d) for n, d in options if d and len(d) == len(plan)),
+        (None, None),
+    )
     approximate = pairs is None
     if pairs is None:
         plan, pairs = _parts(plan), _parts(done)
@@ -239,6 +251,7 @@ def match(
     total_d = sum(s.duration_s or 0 for s in pairs)
     gross = 1 - min(1, abs(total_d - total_p) / total_p)
     num = den = 0.0
+    scores: list[int] = []
     for p, d in zip(plan, pairs, strict=True):
         pd = p.duration_s or 0
         time = gross if approximate else 1 - min(1, abs((d.duration_s or 0) - pd) / pd)
@@ -248,7 +261,14 @@ def match(
             score *= 1 - min(1, diff / p.intensity)
         num += pd * score
         den += pd
-    return Match(round(100 * num / den), approximate)
+        scores.append(round(100 * score))
+    return Match(
+        round(100 * num / den),
+        approximate,
+        source,
+        None if approximate else tuple(scores),
+        kept,
+    )
 
 
 def lap_intensity(
