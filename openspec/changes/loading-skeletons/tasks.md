@@ -11,8 +11,8 @@
 
 ## 3. Activities list and detail (spec: app-shell / Skeleton placeholders, Content replaces its placeholder)
 
-- [ ] 3.1 Activities: 6 placeholder tiles before the first page, 3 below the list while loading more, removed on error (design D3). Write tests first: Activities first page loading, Loading more activities, Load fails. Verify with the frontend gates
-- [ ] 3.2 Activity detail: header, summary values, zones and laps placeholders until the detail arrives; chart and map placeholders until the streams arrive (design D4). Write tests first: Activity detail loading, Charts load after the detail. Verify with the frontend gates
+- [x] 3.1 Activities: 6 placeholder tiles before the first page, 3 below the list while loading more, removed on error (design D3). Write tests first: Activities first page loading, Loading more activities, Load fails. Verify with the frontend gates
+- [x] 3.2 Activity detail: header, summary values, zones and laps placeholders until the detail arrives; chart and map placeholders until the streams arrive (design D4). Write tests first: Activity detail loading, Charts load after the detail. Verify with the frontend gates
 
 ## 4. Planner and integration (spec: app-shell / Skeleton placeholders, Content replaces its placeholder)
 

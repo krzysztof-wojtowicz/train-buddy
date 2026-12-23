@@ -34,6 +34,7 @@
 	import SportPicker from '#lib/ui/SportPicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import {
 		averageOf,
@@ -119,6 +120,8 @@
 	const zoneKinds = $derived(
 		(['hr', 'power', 'pace'] as const).flatMap((k) => (a?.zones[k] ? [k] : []))
 	);
+	// Streams still to come for a recording that may have a map; the right column is reserved for it.
+	const mapPending = $derived(!!a?.has_streams && !streams && !failed && sport?.has_gps !== false);
 	const marker = $derived(streams && cursor !== null ? positionAt(streams, cursor) : null);
 
 	function show(d: ActivityDetail) {
@@ -218,7 +221,31 @@
 
 {#if failed}<Message kind="error">Could not load the activity</Message>{/if}
 
-{#if a}
+{#if !a && !failed}
+	<div aria-busy="true">
+		<header>
+			<Skeleton w="2rem" h="2rem" />
+			<div class="title">
+				<Skeleton w="10rem" h="0.9rem" />
+				<Skeleton w="16rem" h="2rem" />
+			</div>
+		</header>
+		<div class="cols">
+			<div class="left">
+				<dl>
+					{#each [0, 1, 2, 3, 4, 5] as i (i)}
+						<div><Skeleton w="5rem" h="0.9rem" /><Skeleton w="4rem" h="1.25rem" /></div>
+					{/each}
+				</dl>
+			</div>
+		</div>
+		<Skeleton h="220px" />
+		<div class="analysis">
+			<div class="zones"><Skeleton h="8rem" /></div>
+			<Skeleton h="12rem" />
+		</div>
+	</div>
+{:else if a}
 	<header>
 		<span class="marker" style:background="var(--sport-{family})"></span>
 		<span class="icon" style:color="var(--sport-{family})">
@@ -243,7 +270,7 @@
 		{/if}
 	</header>
 
-	<div class="cols" class:nomap={!track}>
+	<div class="cols" class:nomap={!track && !mapPending}>
 		<div class="left">
 			<dl>
 				{#if a.distance_m}
@@ -386,6 +413,8 @@
 
 		{#if track && MapView}
 			<div class="right"><MapView coords={drawn} bounds={track.bounds} {marker} {family} /></div>
+		{:else if mapPending}
+			<div class="right" aria-busy="true"><Skeleton h="18rem" /></div>
 		{/if}
 	</div>
 
@@ -404,6 +433,8 @@
 			bind:mode
 			oncursor={(i) => (cursor = i)}
 		/>
+	{:else if !failed}
+		<div aria-busy="true"><Skeleton h="220px" /></div>
 	{/if}
 
 	<div class="analysis">

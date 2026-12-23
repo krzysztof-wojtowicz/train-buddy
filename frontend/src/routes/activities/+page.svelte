@@ -15,6 +15,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
+	import TileSkeleton from '#lib/ui/TileSkeleton.svelte';
 	import SportPicker from '#lib/ui/SportPicker.svelte';
 
 	const PAGE_SIZE = 50;
@@ -37,7 +38,7 @@
 	let loaded = $state(false);
 	let failed = $state(false);
 	let sentinel = $state<HTMLElement>();
-	let loading = false;
+	let loading = $state(false);
 	let timer: ReturnType<typeof setTimeout>;
 
 	const filter = $derived<ActivityFilter>({
@@ -159,6 +160,9 @@
 	{#each items as a (a.id)}
 		<li><ActivityTile activity={a} family={familyOf(a.sport_key, sports)} /></li>
 	{/each}
+	{#if loading && !failed}
+		{#each { length: items.length ? 3 : 6 }, i (i)}<li><TileSkeleton /></li>{/each}
+	{/if}
 </ul>
 {#if hasMore}<div bind:this={sentinel} class="sentinel" aria-hidden="true"></div>{/if}
 
