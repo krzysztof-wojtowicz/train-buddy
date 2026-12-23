@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatDistance, formatDuration } from '#lib/locale.js';
+	import { formatDistance, formatDuration, formatMinutes } from '#lib/locale.js';
 	import FeelFace from './FeelFace.svelte';
 	import Num from './Num.svelte';
 	import { effort } from './effort.js';
@@ -10,6 +10,7 @@
 		distance = null,
 		load = null,
 		loadLabel = '',
+		minutes = false,
 		rpe = null,
 		feel = null
 	}: {
@@ -17,13 +18,16 @@
 		distance?: number | null;
 		load?: number | null;
 		loadLabel?: string;
+		minutes?: boolean; // Planner tiles: whole minutes, never hours
 		rpe?: number | null;
 		feel?: number | null;
 	} = $props();
 </script>
 
 <span class="meta">
-	{#if time !== null}<span><Num value={formatDuration(time)} /></span>{/if}
+	{#if time !== null}<span>
+			<Num value={(minutes ? formatMinutes : formatDuration)(time)} />
+		</span>{/if}
 	{#if distance !== null}<span><Num value={formatDistance(distance)} /></span>{/if}
 	{#if load !== null}
 		<span class="ld">

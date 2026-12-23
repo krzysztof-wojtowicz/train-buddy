@@ -112,10 +112,5 @@ export const monthLabel = (iso: string): string =>
 
 export const weekTag = (number: number): string => `W${number}`;
 
-// "46m", "1h", "2h54": duration for compact tiles.
-export function formatShortDuration(s: number): string {
-	const m = Math.round(s / 60);
-	return m < 60
-		? `${m}m`
-		: `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
-}
+// "80 min": whole minutes for Planner tiles, never split into hours.
+export const formatMinutes = (s: number): string => `${Math.round(s / 60)} min`;

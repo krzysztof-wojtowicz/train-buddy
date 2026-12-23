@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { MAX_TARGET_HOURS } from '#lib/season.js';
-	import Segmented from './Segmented.svelte';
+	import { MAX_TARGET_S, TARGET_STEP_S, targetLabel } from '#lib/season.js';
 
 	let {
 		label,
@@ -8,54 +7,48 @@
 		onpick
 	}: { label: string; value: number | null; onpick: (seconds: number | null) => void } = $props();
 
-	const hours = $derived(Math.floor((value ?? 0) / 3600));
-	const minutes = $derived(Math.round(((value ?? 0) % 3600) / 60));
-	const MINUTES = [0, 15, 30, 45].map((m) => ({ value: m, label: String(m).padStart(2, '0') }));
-	const set = (h: number, m: number) => onpick(h * 3600 + m * 60 || null);
+	// Old targets off the grid (5 h 15, 30 h) are clamped, then step to the next grid point.
+	const s = $derived(Math.min(value ?? 0, MAX_TARGET_S));
+	const set = (v: number) => onpick(v || null);
 </script>
 
 <div class="picker" role="group" aria-label={label}>
-	<span class="hours">
+	<span class="field">
 		<button
 			type="button"
-			aria-label="Fewer hours"
-			disabled={hours <= 0}
-			onclick={() => set(hours - 1, minutes)}
+			aria-label="Less time"
+			disabled={s <= 0}
+			onclick={() => set((Math.ceil(s / TARGET_STEP_S) - 1) * TARGET_STEP_S)}
 		>
 			−
 		</button>
-		<output aria-label="Hours">{value === null ? 'No target' : `${hours} h`}</output>
+		<output aria-label="Target">{value === null ? 'Not set' : targetLabel(value)}</output>
 		<button
 			type="button"
-			aria-label="More hours"
-			disabled={hours >= MAX_TARGET_HOURS}
-			onclick={() => set(hours + 1, minutes)}
+			aria-label="More time"
+			disabled={s >= MAX_TARGET_S}
+			onclick={() => set((Math.floor(s / TARGET_STEP_S) + 1) * TARGET_STEP_S)}
 		>
 			+
 		</button>
 	</span>
-	<span class="mins">
-		<Segmented
-			label="Minutes"
-			options={MINUTES}
-			bind:value={() => (value === null ? null : minutes), (m) => m !== null && set(hours, m)}
-		/>
-	</span>
-	{#if value !== null}
-		<button type="button" class="clear" aria-label="No target" onclick={() => onpick(null)}>
-			×
-		</button>
-	{/if}
+	<button
+		type="button"
+		class="clear"
+		aria-label="No target"
+		onclick={() => value !== null && onpick(null)}
+	>
+		×
+	</button>
 </div>
 
 <style>
 	.picker {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
 	}
-	.hours {
+	.field {
 		display: inline-flex;
 		flex: 1;
 		justify-content: space-between;
@@ -66,8 +59,7 @@
 		border-radius: var(--radius);
 		padding: 2px;
 	}
-	.hours button,
-	.clear {
+	button {
 		flex: none;
 		width: 1.75rem;
 		height: 1.75rem;
@@ -78,34 +70,19 @@
 		font: inherit;
 		cursor: pointer;
 	}
-	.hours button:hover:not(:disabled),
-	.clear:hover {
+	button:hover:not(:disabled) {
 		background: var(--surface);
 	}
-	.hours button:disabled {
+	button:disabled {
 		color: var(--muted);
 		cursor: default;
 	}
 	.clear {
-		order: 2;
+		color: var(--muted);
 	}
 	output {
 		min-width: 0;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
-	}
-	.mins {
-		order: 3;
-		flex: 1 1 100%;
-		min-width: 0;
-	}
-	.mins :global(.track) {
-		display: flex;
-	}
-	.mins :global(.track button) {
-		flex: 1;
-	}
-	.clear {
-		color: var(--muted);
 	}
 </style>

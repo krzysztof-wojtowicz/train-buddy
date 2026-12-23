@@ -73,7 +73,7 @@ test('spec: planner / Compact day', () => {
 	);
 	const d = day('2026-12-29');
 	const tiles = [...d.querySelectorAll('.ct')];
-	expect(tiles.map(text)).toEqual(['30m 25', '46m 18']);
+	expect(tiles.map(text)).toEqual(['30 min 25', '46 min 18']);
 	expect(d.querySelector('.tiles')!.className).toBeTruthy();
 	expect(tiles[0].classList.contains('planned')).toBe(true);
 	expect(tiles[1].classList.contains('planned')).toBe(false);
@@ -167,7 +167,7 @@ test('spec: planner / Planned tile', () => {
 	show(withDay('2026-12-21', 3, { workouts: [w] }), true);
 	const t = day('2026-12-24').querySelector('article')!;
 	expect(t.querySelector('svg:not([data-sport-icon])')).not.toBeNull();
-	expect(text(t)).toBe('Intervals 1 h 25 min 97 planned');
+	expect(text(t)).toBe('Intervals 85 min 97 planned');
 	expect(t.className).toContain('dashed');
 	t.querySelector('button')!.click();
 	expect(onopen).toHaveBeenCalledWith(w);

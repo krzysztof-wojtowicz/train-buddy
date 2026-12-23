@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { ActivityRef, PlanWeek, SeasonEvent, WeekWorkout } from '#lib/api.js';
-	import { formatShortDuration } from '#lib/locale.js';
+	import { formatMinutes } from '#lib/locale.js';
 	import { eventLabel, eventShade, ribbons } from '#lib/season.js';
 	import PlannedTile from '#lib/PlannedTile.svelte';
 	import WeekHeader from '#lib/WeekHeader.svelte';
@@ -80,7 +80,7 @@
 </script>
 
 {#snippet meta(seconds: number | null, load: number | null)}
-	{#if seconds}<Num value={formatShortDuration(seconds)} />{/if}
+	{#if seconds}<Num value={formatMinutes(seconds)} />{/if}
 	{#if load}<span class="ld"><Num value={String(Math.round(load))} /></span>{/if}
 {/snippet}
 

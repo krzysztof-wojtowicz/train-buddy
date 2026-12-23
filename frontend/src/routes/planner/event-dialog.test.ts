@@ -74,15 +74,18 @@ test('spec: season-plan / Create on one day (dialog side)', async () => {
 });
 
 test('spec: season-plan / Editing events: priority is shown only for races', () => {
+	// priority is always laid out (no resize) and inert unless the kind is a race
+	const prio = () => document.querySelector('.prio')!.hasAttribute('inert');
 	open(null);
 	expect(btn('Trip')).toBeTruthy();
-	expect(document.querySelector('[aria-label="Priority"]')).toBeNull();
+	expect(document.querySelector('[aria-label="Priority"]')).not.toBeNull();
+	expect(prio()).toBe(true);
 	btn('Race').click();
 	flushSync();
-	expect(document.querySelector('[aria-label="Priority"]')).not.toBeNull();
+	expect(prio()).toBe(false);
 	btn('Camp').click();
 	flushSync();
-	expect(document.querySelector('[aria-label="Priority"]')).toBeNull();
+	expect(prio()).toBe(true);
 });
 
 test('spec: season-plan / Edit and delete (dialog side): delete needs a confirming press', async () => {
@@ -140,4 +143,15 @@ test('closing after the first Delete press deletes nothing', () => {
 	flushSync();
 	expect(fetchMock).not.toHaveBeenCalled();
 	expect(oncancel).toHaveBeenCalled();
+});
+
+test('spec: planner / Adding and editing events / Date picker above the name', () => {
+	open(null);
+	const form = q('#event-form');
+	expect(form.querySelector('.picker')!.compareDocumentPosition(q('input[name=name]'))).toBe(
+		Node.DOCUMENT_POSITION_FOLLOWING
+	);
+	q<HTMLElement>('.trigger').click();
+	flushSync();
+	expect(btn('Clear')).toBeUndefined();
 });

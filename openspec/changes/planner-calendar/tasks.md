@@ -71,6 +71,27 @@
 
 - [x] 11.1 Use the planned-workout card style (icon + name row, then time, distance and load as tight grouped values with load muted after a divider) for past activity tiles in the Planner, the Activities list cards and the Dashboard last-activity card. Feel and RPE get one fixed, consistent place and format on every card (e.g. a small "RPE 6 · Feel 3" muted line or two small chips), so cards in one week line up. Keep the existing scenarios of those cards passing, updating their assertions only where the format changes. Verify with the frontend gates
 
+## 12. Planner polish, round 3 (user review after group 11; update delta specs/design where behaviour changes, every changed scenario keeps a named test)
+
+- [x] 12.1 Time bar: remove the text caption under the TIME bar; the bar alone stays (target grey, planned blue, done green). Keep the values available as the bar's accessible label/title. Verify with the frontend gates
+- [x] 12.2 Target picker: one field with minus and plus around the value, 30-minute steps from 0 to 20 h (0 reads "Not set" and means no target); remove the 00/15/30/45 minutes control. The clear (×) is always shown; with no target it does nothing. Update the target scenarios and tests. Verify with the frontend gates
+- [x] 12.3 Focus colours: each focus option (Base, Build, Peak, Taper, Race, Recovery, Transition) has its own token colour, used for a small focus chip in the top-right corner of the week header, in compact and active weeks alike (a stored focus outside the list uses a neutral colour). Write tests first: the chip shows the focus with its colour class in compact and active headers. Verify with the frontend gates
+- [x] 12.4 Planner tiles (activity and planned, compact and active) show duration in whole minutes with "min" (e.g. "80 min", compact "80m" becomes "80 min" only if it fits; otherwise keep one consistent minutes format), never split into hours, to save space. Verify with the frontend gates
+
+## 13. Dialogs polish (user review after group 11; update delta specs where behaviour changes)
+
+- [x] 13.1 Step builder rows: the move up/down arrows and remove are always visible on the right of every step and repeat row, and no longer inside the expanded editor. Absolute HR/pace/power targets: the from and to fields sit on one row, with the unit shown inside each field on the right in muted grey (not beside it), and "To" has no "optional" note. Length fields also show their unit inside the field. Verify with the frontend gates
+- [x] 13.2 One date picker for the workout and event dialogs: the same component and look, square day selection; the event dialog's calendar is as wide as the workout one; no "Clear" action; in the event dialog the date picker sits above the name. Verify with the frontend gates
+- [x] 13.3 Event dialog: choosing Race must not make the dialog grow or jump. Keep the priority control's space reserved for every kind (e.g. shown but disabled and muted for non-race kinds, or placed inline in the kind row), so the dialog keeps one size when switching to and from Race. Verify with the frontend gates
+- [x] 13.4 Workout dialog: the estimated duration and load block is rendered from the first frame with its final size (placeholder values such as "–" while the estimate loads), so the dialog does not resize when the estimate arrives. Verify with the frontend gates
+
+## 14. Step builder polish (user review after group 13)
+
+- [x] 14.1 Step and repeat row controls: "Remove" becomes a compact × icon button (aria-label "Remove"), next to the move arrows. Verify with the frontend gates
+- [x] 14.2 Absolute targets: no "From"/"To" labels above the fields, just the two inputs (keep their aria-labels). Verify with the frontend gates
+- [x] 14.3 The length input is wide enough for a four-digit distance plus its inner unit (e.g. "4000 m"). Verify with the frontend gates
+- [x] 14.4 A repeat's header row (count, arrows, ×) is visually separated from its inner steps (e.g. its own header band/background and an indented, left-bordered body), so its controls do not blend with the inner rows' controls. Verify with the frontend gates
+
 ## 7. Integration check
 
 - [ ] 7.1 Full gates from CLAUDE.md, plus `grep -rn "spec: planner\|spec: season-plan\|spec: training-plan" backend/tests frontend/src` covering every scenario of this change's specs except the `manual` ones in 6.1. Then a manual run in the dev stack: open the Planner, scroll down past several weeks, load earlier weeks twice, switch the active week by mouse and keyboard, drag a workout in the active week, add a camp across two weeks by dragging along a lane, edit and delete it, edit the week focus, and push. Update the README feature line for the Planner

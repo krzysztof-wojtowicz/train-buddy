@@ -139,7 +139,7 @@ test('formatWeekRange within one month', async () => {
 	expect(formatWeekRange('2026-12-14')).toBe('14–20 Dec');
 });
 
-test('formatShortDuration', async () => {
-	const { formatShortDuration } = await import('./locale');
-	expect([2760, 3600, 10440].map(formatShortDuration)).toEqual(['46m', '1h', '2h54']);
+test('formatMinutes', async () => {
+	const { formatMinutes } = await import('./locale');
+	expect([2760, 3600, 4800].map(formatMinutes)).toEqual(['46 min', '60 min', '80 min']);
 });

@@ -74,11 +74,12 @@
 <Dialog title={event ? 'Edit event' : 'Add event'} onclose={oncancel}>
 	<form id="event-form" onsubmit={save}>
 		<Segmented label="Type" options={TYPES} bind:value={f.type} />
-		{#if f.type === 'race'}
+		<!-- always rendered so the dialog keeps one size; inert and muted unless the kind is a race -->
+		<div class="prio" class:off={f.type !== 'race'} inert={f.type !== 'race'}>
 			<Segmented label="Priority" options={PRIORITIES} bind:value={f.priority} />
-		{/if}
+		</div>
+		<DateRangePicker bind:from={f.from} bind:to={f.to} clearable={false} />
 		<label>Name <input name="name" bind:value={f.name} required maxlength="200" /></label>
-		<DateRangePicker bind:from={f.from} bind:to={f.to} />
 		<label>Note <textarea bind:value={f.note} rows="3" maxlength="4000"></textarea></label>
 	</form>
 	{#if error}<Message kind="error">{error}</Message>{/if}
@@ -101,6 +102,9 @@
 		display: grid;
 		gap: var(--space-2);
 		justify-items: start;
+	}
+	.prio.off {
+		opacity: 0.4;
 	}
 	label {
 		display: grid;

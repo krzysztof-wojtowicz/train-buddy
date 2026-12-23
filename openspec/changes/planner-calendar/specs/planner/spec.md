@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Day contents
-Each day of the active week SHALL show its weekday and date and its form (TSB) as a small muted value, in italics when projected, followed by one tile per activity and per planned workout without an activity. A workout done by an activity SHALL be one activity tile with a muted line of a check mark and the workout's name (truncated with an ellipsis), its planned duration as the tooltip. No tile SHALL overflow its day.
+Each day of the active week SHALL show its weekday and date and its form (TSB) as a small muted value, in italics when projected, followed by one tile per activity and per planned workout without an activity. A workout done by an activity SHALL be one activity tile with a muted line of a check mark and the workout's name (truncated with an ellipsis), its planned duration as the tooltip. Tile durations SHALL be whole minutes ("80 min"), never hours. No tile SHALL overflow its day.
 
 #### Scenario: Done workout
 - **WHEN** a planned run "Easy run" is done by an activity
@@ -65,7 +65,7 @@ The active week's header SHALL show, from top to bottom: its number and dates wi
 
 #### Scenario: Time bar
 - **WHEN** the target is 5 h, planned time 3 h and done time 1 h
-- **THEN** the bar's planned (blue) fill is 60 % wide and the done (green) fill 20 %, and the values read "1 h 0 min done · 3 h 0 min planned · 5 h target"
+- **THEN** the bar's planned (blue) fill is 60 % wide and the done (green) fill 20 %, with no text under the bar, and its accessible label and title read "1 h 0 min done · 3 h 0 min planned · 5 h target"
 
 #### Scenario: Sport rows
 - **WHEN** the week has done a ride of 1 h 21 min / 21 km and a run of 31 min / 3.6 km
@@ -118,7 +118,7 @@ Activity cards (Planner, Activities list, Dashboard last activity) SHALL share o
 
 #### Scenario: Tile of a run
 - **WHEN** a day of the active week has a run of 3720 s, 12.1 km, load 64, RPE 7 and feel 4
-- **THEN** its tile shows 1 h 2 min, 12.1 km, 64, 7/10 and the feel 4 face, and opens the run's detail
+- **THEN** its tile shows 62 min, 12.1 km, 64, 7/10 and the feel 4 face, and opens the run's detail
 
 #### Scenario: Tile without feedback
 - **WHEN** an indoor ride has no distance, RPE or feel
@@ -129,7 +129,7 @@ In the active week, a planned tile SHALL be outlined with a dashed border in the
 
 #### Scenario: Planned tile
 - **WHEN** Thursday of the active week has a planned run "Intervals" with steps, effective duration 5100 s and load 97
-- **THEN** its tile shows the run icon, "Intervals", 1 h 25 min, 97, "planned" and its profile, with a dashed outline
+- **THEN** its tile shows the run icon, "Intervals", 85 min, 97, "planned" and its profile, with a dashed outline
 
 #### Scenario: Free text without estimate
 - **WHEN** a padel workout has no steps
@@ -153,6 +153,10 @@ From today on, each day of the active week SHALL offer an add control that opens
 #### Scenario: Estimate while editing steps
 - **WHEN** the steps are 10 minutes at power zone 1 and 5 km at heart-rate zone 3, and the family has no average speed
 - **THEN** the dialog shows 10 min and load 4 with an "incomplete" badge
+
+#### Scenario: Estimate block reserved
+- **WHEN** the dialog opens and the estimate has not arrived
+- **THEN** the duration and load block is shown with "–" for both figures and the dialog does not resize when the estimate arrives
 
 #### Scenario: Estimate above the steps
 - **WHEN** the dialog is open with a step list
@@ -182,7 +186,15 @@ The Planner SHALL show, from top to bottom, the season summary bar, the control 
 - **THEN** the order is summary bar, load earlier weeks, week list
 
 ### Requirement: Step rows
-The step builder SHALL list each step as a collapsed block with a colored bar on its left for its type (warm-up, interval, rest, cool-down, or Other in grey), summarizing type, length and target, with the type in the primary text color and the length and target muted; repeats are a framed block showing their count. Pressing a block SHALL expand it in place to edit type, length and target, and remove it. Only one block SHALL be expanded at a time.
+The step builder SHALL list each step as a collapsed block with a colored bar on its left for its type (warm-up, interval, rest, cool-down, other), summarizing type, length and target, with the type in the primary text color and the length and target muted; repeats are a framed block showing their count with a header band, their steps indented below. Move up, move down and remove (×) SHALL always show on the right; field units show inside, muted. Only one block SHALL be expanded at a time.
+
+#### Scenario: Row controls stay on the right
+- **WHEN** the dialog shows a collapsed block and the user expands it
+- **THEN** the block's row has move up, move down and remove, and the expanded editor has none
+
+#### Scenario: Absolute fields on one row
+- **WHEN** the user picks an absolute heart-rate target
+- **THEN** the two fields are on one row without text labels, each with "bpm" inside the field
 
 #### Scenario: Collapsed summary
 - **WHEN** the dialog shows a 1 km interval at 3:30/km inside a 10x repeat
@@ -224,7 +236,7 @@ The step builder SHALL list each step as a collapsed block with a colored bar on
 - **THEN** a 10x block with an interval and a rest step is added
 
 ### Requirement: Reordering steps
-Steps SHALL be reorderable by dragging a block's handle and by up and down buttons in an expanded block. While dragging, the block SHALL follow the pointer, the other blocks SHALL slide aside with an animation, and a greyed placeholder SHALL show where it lands; on release it SHALL settle there. Moving a step past the edge of a repeat SHALL move it into or out of that repeat. A repeat SHALL move as a whole by its handle and buttons.
+Steps SHALL be reorderable by dragging a block's handle and by up and down buttons on every block. While dragging, the block SHALL follow the pointer, the other blocks SHALL slide aside with an animation, and a greyed placeholder SHALL show where it lands; on release it SHALL settle there. Moving a step past the edge of a repeat SHALL move it into or out of that repeat. A repeat SHALL move as a whole by its handle and buttons.
 
 #### Scenario: Move up by button
 - **WHEN** the user presses up on the cool-down step below a repeat
@@ -342,7 +354,7 @@ Every week but the active one SHALL be compact: its rows lower than the active w
 - **THEN** the workout dialog opens for that workout
 
 ### Requirement: Compact week header
-A compact week's header SHALL show its week number and dates, a line of totals set as groups with dividers (time, distance, load) and a time bar split by sport family. Up to the current week the totals SHALL be done time and distance and the load as a plain muted number, "done / planned" when the week has planned load. For later weeks they SHALL be planned time and load. The focus, when set, SHALL be in the header's top-right corner. A week with unpushed changes SHALL show a small marker.
+A compact week's header SHALL show its week number and dates, a line of totals set as groups with dividers (time, distance, load) and a time bar split by sport family. Up to the current week the totals SHALL be done time and distance and the load as a plain muted number, "done / planned" when the week has planned load. For later weeks they SHALL be planned time and load. A week with unpushed changes SHALL show a small marker.
 
 #### Scenario: Past compact header
 - **WHEN** week 51 has done 4 h 29 min, 67 km and load 162, of which ride is 2 h 54 min
@@ -372,7 +384,7 @@ Later weeks SHALL load without limit as the user scrolls near the end of the lis
 - **THEN** the weeks of 2026-11-16 to 2026-12-07 are added above, and the week of 2026-12-14 stays at the same height on screen
 
 ### Requirement: Week plan in the week header
-In the active week's header, the focus SHALL be picked from a custom dropdown picker and the target time from hours and minutes controls: an hours stepper (0 to 30 h), minutes as a segmented choice (00, 15, 30, 45) and a clear action. Both SHALL be keyboard accessible, never clipped, and save at once. The dropdown SHALL close on Escape or Tab without saving. There SHALL be no note field. Plans of past weeks SHALL stay editable.
+In the active week's header, the focus SHALL be picked from a custom dropdown picker and the target time from one field with minus and plus, in 30-minute steps from 0 to 20 h (0 reads "Not set" and means no target), and an always visible clear action that does nothing when no target is set. Both SHALL be keyboard accessible, never clipped, and save at once. The dropdown SHALL close on Escape or Tab without saving. There SHALL be no note field. Plans of past weeks SHALL stay editable.
 
 #### Scenario: Picker options
 - **WHEN** the user opens the focus picker
@@ -394,13 +406,20 @@ In the active week's header, the focus SHALL be picked from a custom dropdown pi
 - **WHEN** the user opens the focus picker and presses Escape
 - **THEN** the picker closes, the old focus is shown and nothing is saved
 
-#### Scenario: Target hours and minutes
-- **WHEN** the target is 5 h and the user presses plus on the hours, then picks 30 minutes
-- **THEN** the week plan is saved with 21600 s, then 23400 s, and the target reads "6 h 30 min"
+#### Scenario: Target in 30-minute steps
+- **WHEN** the target is 5 h and the user presses plus twice
+- **THEN** the week plan is saved with 19800 s, then 21600 s, and the target reads "6 h"
 
 #### Scenario: Clear and bounds
-- **WHEN** the target is 30 h 15 min, or 0
-- **THEN** plus is disabled at 30 h and minus at 0 h, and pressing the clear action saves no target
+- **WHEN** the target is 20 h, or not set
+- **THEN** plus is disabled at 20 h and minus at 0, the clear action is shown in both cases, saves no target at 20 h and does nothing when none is set
+
+### Requirement: Focus chip
+A week's focus, when set, SHALL be a small chip in the top-right corner of its header, in compact and active weeks alike, in a colour of its own per focus (Base, Build, Peak, Taper, Race, Recovery, Transition); any other value SHALL be neutral.
+
+#### Scenario: Focus chip colour
+- **WHEN** a week's focus is "Peak", compact or active, or "Camp week"
+- **THEN** the chip is in the top-right corner in the Peak colour, or neutral for "Camp week"
 
 ### Requirement: Event ribbons
 Each event SHALL be shown on every week it overlaps as a ribbon over the days it covers in that week, named, with "A", "B" or "C" before a race's name, in its event color: race A, B and C each in its own shade, and trip, camp, illness and other in their own colors. Overlapping events SHALL share one line as semi-transparent ribbons, the shortest drawn on top (equal length: races first).
@@ -436,7 +455,11 @@ From 1100 px a ribbon SHALL be horizontal, in a single-line event lane above the
 - **WHEN** the Planner is opened 390 px wide and a trip covers Wednesday to Friday
 - **THEN** those three days show a bar in the trip color on their left edge, with the trip's name on Wednesday
 ### Requirement: Adding and editing events
-From 1100 px, clicking a week's event lane over a day, or dragging along it across days of that week, SHALL open the event dialog with that date range. Below 1100 px, pressing a day's weekday and date SHALL open it for that day. Pressing a ribbon SHALL edit its event; dragging from or across ribbons selects a range. The dialog SHALL hold type, name, date range, priority (races only) and note, and Delete after a confirming press. Saved changes SHALL show without a page reload.
+From 1100 px, clicking or dragging along a week's event lane SHALL open the event dialog with that date range; below 1100 px, pressing a day's weekday and date SHALL open it for that day. Pressing a ribbon edits its event. The dialog SHALL hold type, priority (races only, its space always kept), date range, name and note, and Delete after a confirming press. Its date picker SHALL look like the workout dialog's, without Clear. Saved changes SHALL show without a page reload.
+
+#### Scenario: Date picker above the name
+- **WHEN** the event dialog opens
+- **THEN** the date picker sits above the name and its calendar has no Clear action
 
 #### Scenario: Create by dragging
 - **WHEN** the user drags along the event lane of a week from Monday to Wednesday and saves a trip "Bieszczady"

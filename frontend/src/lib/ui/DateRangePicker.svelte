@@ -9,13 +9,14 @@
 		from = $bindable(''),
 		to = $bindable(''),
 		single = false,
-		min = ''
-	}: { from?: string; to?: string; single?: boolean; min?: string } = $props();
+		min = '',
+		clearable = true
+	}: { from?: string; to?: string; single?: boolean; min?: string; clearable?: boolean } = $props();
 
 	let open = $state(false);
 	let above = $state(false);
 	let maxH = $state(0);
-	let end = $state(false); // right-aligned when it would leave the viewport
+	let pos = $state({ left: 0, top: 0, bottom: 0 }); // fixed, so a dialog's overflow never clips or grows
 	let picking = $state(false); // true between the first and the second click
 	let month = $state(monthStart(from || isoDate(new Date())));
 	let root: HTMLElement;
@@ -53,7 +54,11 @@
 		const below = innerHeight - t.bottom - 8;
 		above = below < (r?.height ?? 0) && t.top > below;
 		maxH = Math.max(above ? t.top - 8 : below, 96);
-		end = t.left + (r?.width ?? 0) > innerWidth;
+		pos = {
+			left: Math.max(8, Math.min(t.left, innerWidth - (r?.width ?? 0) - 8)),
+			top: t.bottom + 4,
+			bottom: innerHeight - t.top + 4
+		};
 	}
 	function close(refocus: boolean) {
 		open = false;
@@ -79,8 +84,17 @@
 	$effect(() => {
 		if (!open) return;
 		const away = (e: PointerEvent) => root.contains(e.target as Node) || close(false);
+		// the popup is fixed at the trigger's spot, so any scroll or resize outside it would leave it adrift
+		const drift = (e: Event) =>
+			(e.type === 'scroll' && root.contains(e.target as Node)) || close(false);
 		document.addEventListener('pointerdown', away);
-		return () => document.removeEventListener('pointerdown', away);
+		document.addEventListener('scroll', drift, true);
+		addEventListener('resize', drift);
+		return () => {
+			document.removeEventListener('pointerdown', away);
+			document.removeEventListener('scroll', drift, true);
+			removeEventListener('resize', drift);
+		};
 	});
 </script>
 
@@ -100,9 +114,10 @@
 		<div
 			class="pop"
 			class:above
-			class:end
-			class:compact={single}
 			style:max-height={maxH ? `${maxH}px` : undefined}
+			style:left="{pos.left}px"
+			style:top={above ? undefined : `${pos.top}px`}
+			style:bottom={above ? `${pos.bottom}px` : undefined}
 			role="dialog"
 			aria-label="Date range"
 			tabindex="-1"
@@ -126,9 +141,7 @@
 				</Button>
 			</div>
 			<div class="grid">
-				{#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as w (w)}<small>
-						{single ? w[0] : w}
-					</small>{/each}
+				{#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as w (w)}<small>{w}</small>{/each}
 				{#each weeks.flat() as d (d)}
 					<button
 						type="button"
@@ -146,7 +159,7 @@
 					</button>
 				{/each}
 			</div>
-			{#if !single}<Button variant="ghost" onclick={clear}>Clear</Button>{/if}
+			{#if clearable && !single}<Button variant="ghost" onclick={clear}>Clear</Button>{/if}
 		</div>
 	{/if}
 </div>
@@ -179,28 +192,17 @@
 	}
 	.pop {
 		overflow: auto;
-		position: absolute;
-		top: 100%;
-		left: 0;
+		position: fixed;
 		z-index: 10;
-		width: 100%;
+		width: 17rem;
 		box-sizing: border-box;
 		display: grid;
 		gap: var(--space-2);
-		margin: var(--space-1) 0 0;
-		padding: var(--space-1);
+		margin: 0;
+		padding: var(--space-2);
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
-	}
-	.pop.above {
-		top: auto;
-		bottom: 100%;
-		margin: 0 0 var(--space-1);
-	}
-	.pop.end {
-		left: auto;
-		right: 0;
 	}
 	.nav {
 		display: flex;
@@ -251,21 +253,7 @@
 		background: var(--primary);
 		color: var(--on-primary);
 	}
-	/* Single-date variant: borderless cells, a filled circle for the chosen day, a ring for today. */
-	.compact {
-		width: 17rem;
-		padding: var(--space-2);
-	}
-	.compact .day {
-		width: 2rem;
-		height: 2rem;
-		justify-self: center;
-		border-radius: 50%;
-	}
-	.compact .day:hover:not(:disabled, .edge) {
-		background: var(--border);
-	}
-	.compact .day.today:not(.edge) {
+	.day.today:not(.edge) {
 		box-shadow: inset 0 0 0 1.5px var(--primary);
 	}
 </style>

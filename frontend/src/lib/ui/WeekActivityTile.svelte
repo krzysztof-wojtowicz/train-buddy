@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { ActivityRef, WeekWorkout } from '#lib/api.js';
-	import { formatDuration } from '#lib/locale.js';
+	import { formatMinutes } from '#lib/locale.js';
 	import Card from './Card.svelte';
 	import Icon from './Icon.svelte';
 	import ActivityMeta from './ActivityMeta.svelte';
@@ -23,7 +23,7 @@
 	{#if planned}
 		<small
 			class="linked"
-			title={planned.duration_s ? `Planned ${formatDuration(planned.duration_s)}` : 'Planned'}
+			title={planned.duration_s ? `Planned ${formatMinutes(planned.duration_s)}` : 'Planned'}
 		>
 			<span class="chip"><Icon name="check" /></span>
 			<span class="sr">Planned:</span>
@@ -34,6 +34,7 @@
 		time={a.moving_time_s}
 		distance={a.distance_m}
 		load={a.load > 0 ? a.load : null}
+		minutes
 		rpe={a.rpe}
 		feel={a.feel}
 	/>

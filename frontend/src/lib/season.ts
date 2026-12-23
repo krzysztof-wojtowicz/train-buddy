@@ -13,7 +13,8 @@ export const topEvent = (events: SeasonEvent[], day: string): SeasonEvent | unde
 		.sort((a, b) => rank(a).localeCompare(rank(b)) || order(a, b))[0];
 
 export const FOCUS = ['Base', 'Build', 'Peak', 'Taper', 'Race', 'Recovery', 'Transition'];
-export const MAX_TARGET_HOURS = 30;
+export const MAX_TARGET_S = 20 * 3600;
+export const TARGET_STEP_S = 1800;
 
 export type Ribbon = { event: SeasonEvent; start: number; end: number };
 

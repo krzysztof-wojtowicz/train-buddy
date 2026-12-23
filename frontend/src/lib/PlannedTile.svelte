@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { WeekWorkout } from '#lib/api.js';
-	import { formatDuration } from '#lib/locale.js';
+	import { formatMinutes } from '#lib/locale.js';
 	import Card from '#lib/ui/Card.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
@@ -32,7 +32,7 @@
 		{/if}
 		{#if w.duration_s || w.load != null}
 			<span class="meta">
-				{#if w.duration_s}<span><Num value={formatDuration(w.duration_s)} /></span>{/if}
+				{#if w.duration_s}<span><Num value={formatMinutes(w.duration_s)} /></span>{/if}
 				{#if w.load != null}<span class="ld"><Num value={String(w.load)} /></span>{/if}
 			</span>
 		{/if}

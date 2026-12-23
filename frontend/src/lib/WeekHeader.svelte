@@ -97,7 +97,16 @@
 					<span class="dot" role="img" aria-label="Not pushed"></span>
 				{/if}
 			</span>
-			{#if !active && plan?.focus}<span class="focus">{plan.focus}</span>{/if}
+			{#if plan?.focus}
+				<span
+					class="focus"
+					style:color="var(--{FOCUS.includes(plan.focus)
+						? `focus-${plan.focus.toLowerCase()}`
+						: 'muted'})"
+				>
+					{plan.focus}
+				</span>
+			{/if}
 		</span>
 		<span class="totals">
 			<span class="g">
@@ -141,11 +150,10 @@
 			{/if}
 			<div class="time">
 				<span class="lbl">Time</span>
-				<span class="track" role="img" aria-label={timeText}>
+				<span class="track" role="img" aria-label={timeText} title={timeText}>
 					<span class="tp" style:width="{bar.planned}%"></span>
 					<span class="td" style:width="{bar.done}%"></span>
 				</span>
-				<span class="tv"><Num value={timeText} /></span>
 			</div>
 			<div class="plan">
 				<span class="field stack">
@@ -243,7 +251,11 @@
 		color: var(--muted);
 	}
 	.focus {
-		color: var(--primary);
+		flex: none;
+		padding: 0 var(--space-2);
+		border: 1px solid currentColor;
+		border-radius: var(--radius);
+		font-size: var(--text-xs);
 	}
 	.dot {
 		width: 0.5rem;
@@ -316,11 +328,6 @@
 	}
 	.td {
 		background: var(--success);
-	}
-	.tv {
-		overflow-wrap: anywhere;
-		font-size: var(--text-xs);
-		color: var(--muted);
 	}
 	.sports {
 		display: grid;

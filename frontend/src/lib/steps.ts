@@ -42,7 +42,7 @@ function target(t: Target, swim: boolean): string {
 	const unit = UNIT[t.kind];
 	const vals = [t.low, ...(t.high === null ? [] : [t.high])];
 	if (t.mode === 'zone') return `${vals.map((v) => `Z${v}`).join('-')} ${unit}`.trim();
-	if (t.kind === 'power') return `${vals.join('-')} W`;
+	if (t.kind !== 'pace') return `${vals.join('-')} ${UNITS[t.kind]}`;
 	return `${vals.map((v) => speedToPace(v, swim)).join('-')} /${swim ? '100m' : 'km'}`;
 }
 

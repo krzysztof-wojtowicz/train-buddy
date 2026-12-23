@@ -58,7 +58,9 @@ test('spec: planner / Summary shown', () => {
 	);
 	const t = text(document.querySelector('.toggle')!);
 	expect(t).toContain('1 h 25 min 65 / 120');
-	expect(text(more())).toContain('1 h 25 min done · 2 h 30 min planned');
+	expect(more().querySelector('.track')!.getAttribute('aria-label')).toBe(
+		'1 h 25 min done · 2 h 30 min planned'
+	);
 	expect(document.querySelector('progress')).toBeNull();
 	expect(document.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
 });
@@ -127,13 +129,13 @@ test('spec: planner / Compact week header / Header totals (with a plan)', () => 
 	expect(document.querySelector('.totals .ld')!.textContent).toBe('55');
 });
 
-test('spec: planner / Week plan in the week header / Target hours and minutes (keyboard)', async () => {
+test('spec: planner / Week plan in the week header / Target in 30-minute steps (keyboard)', async () => {
 	show(target(2, 0), true);
-	const minus = document.querySelector<HTMLButtonElement>('[aria-label="Fewer hours"]')!;
+	const minus = document.querySelector<HTMLButtonElement>('[aria-label="Less time"]')!;
 	minus.focus();
 	minus.click();
 	await tick();
-	expect(body()).toEqual({ focus: '', target_time_s: 3600 });
+	expect(body()).toEqual({ focus: '', target_time_s: 5400 });
 });
 
 test.each([
@@ -188,36 +190,50 @@ const press = (label: string) => {
 const target = (h: number, m: number) =>
 	planWeek('2026-12-21', { plan: { focus: '', target_time_s: h * 3600 + m * 60 || null } });
 
-test('spec: planner / Week plan in the week header / Target hours and minutes', async () => {
+test('spec: planner / Week plan in the week header / Target in 30-minute steps', async () => {
 	show(target(5, 0), true);
-	expect(text(document.querySelector('[role=group][aria-label="Target week 51"] output')!)).toBe(
-		'5 h'
-	);
-	press('More hours');
+	press('More time');
+	await tick();
+	expect(body()).toEqual({ focus: '', target_time_s: 19800 });
+	fetchMock.mockClear();
+	press('More time');
 	await tick();
 	expect(body()).toEqual({ focus: '', target_time_s: 21600 });
-	fetchMock.mockClear();
-	[...document.querySelectorAll('[aria-label="Minutes"] button')]
-		.find((b) => text(b) === '30')!
-		.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-	await tick();
-	expect(body()).toEqual({ focus: '', target_time_s: 6 * 3600 + 1800 });
+	expect(text(document.querySelector('[role=group][aria-label="Target week 51"] output')!)).toBe(
+		'6 h'
+	);
+	expect(document.querySelector('[aria-label="Minutes"]')).toBeNull();
 });
 
 test('spec: planner / Week plan in the week header / Clear and bounds', async () => {
 	show(target(0, 0), true);
-	expect(document.querySelector<HTMLButtonElement>('[aria-label="Fewer hours"]')!.disabled).toBe(
+	expect(document.querySelector<HTMLButtonElement>('[aria-label="Less time"]')!.disabled).toBe(
 		true
 	);
-	expect(document.querySelector('[aria-label="No target"]')).toBeNull();
+	expect(text(document.querySelector('[aria-label="Target week 51"] output')!)).toBe('Not set');
+	press('No target');
+	await tick();
+	expect(fetchMock).not.toHaveBeenCalled();
 	void unmount(m!);
-	show(target(30, 15), true);
-	expect(document.querySelector<HTMLButtonElement>('[aria-label="More hours"]')!.disabled).toBe(
+	show(target(20, 0), true);
+	expect(document.querySelector<HTMLButtonElement>('[aria-label="More time"]')!.disabled).toBe(
 		true
 	);
 	press('No target');
 	await tick();
 	expect(body()).toEqual({ focus: '', target_time_s: null });
+});
+
+test('spec: planner / Focus chip / Focus chip colour', () => {
+	for (const active of [false, true]) {
+		show(planWeek('2026-12-21', { plan: { focus: 'Peak', target_time_s: null } }), active);
+		expect(document.querySelector<HTMLElement>('.title .focus')!.style.color).toContain(
+			'--focus-peak'
+		);
+		void unmount(m!);
+	}
+	show(planWeek('2026-12-21', { plan: { focus: 'Camp week', target_time_s: null } }));
+	expect(document.querySelector('.title .focus')!.getAttribute('style')).toContain('--muted');
 });
 
 test('spec: planner / Week plan in the week header / Stored focus outside the list', () => {
@@ -261,9 +277,10 @@ test('spec: planner / Week summary and projected form / Time bar', () => {
 	);
 	expect(more().querySelector<HTMLElement>('.tp')!.style.width).toBe('60%');
 	expect(more().querySelector<HTMLElement>('.td')!.style.width).toBe('20%');
-	expect(text(more().querySelector('.tv')!)).toBe(
-		'1 h 0 min done · 3 h 0 min planned · 5 h target'
-	);
+	expect(more().querySelector('.tv')).toBeNull();
+	const track = more().querySelector('.track')!;
+	for (const v of [track.getAttribute('aria-label'), track.getAttribute('title')])
+		expect(v).toBe('1 h 0 min done · 3 h 0 min planned · 5 h target');
 	expect(more().querySelectorAll('progress')).toHaveLength(0);
 });
 
@@ -294,7 +311,9 @@ test('Switching animation: aria-expanded and the active class move together', ()
 
 test('Empty week: zero time reads 0 min', () => {
 	show(planWeek('2026-12-28'), true);
-	expect(text(document.body)).toContain('0 min done · 0 min planned');
+	expect(document.querySelector('.track')!.getAttribute('aria-label')).toBe(
+		'0 min done · 0 min planned'
+	);
 	expect(text(document.body)).not.toContain('0 s');
 });
 
@@ -316,4 +335,17 @@ test('spec: planner / Active week header layout / Labelled header', () => {
 		'Fatigue',
 		'Form'
 	]);
+});
+
+test('spec: planner / Week plan in the week header / Target off the 30-minute grid', async () => {
+	show(target(5, 15), true);
+	press('More time');
+	await tick();
+	expect(body()).toEqual({ focus: '', target_time_s: 19800 });
+	void unmount(m!);
+	fetchMock.mockClear();
+	show(target(30, 0), true);
+	press('Less time');
+	await tick();
+	expect(body()).toEqual({ focus: '', target_time_s: 19.5 * 3600 });
 });

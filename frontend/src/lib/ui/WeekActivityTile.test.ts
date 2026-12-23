@@ -35,7 +35,7 @@ test('tile of a run', () => {
 	// spec: planner / Activity tiles in the week / Tile of a run
 	const a = render({ activity: act() });
 	const t = a.textContent.replace(/\s+/g, ' ');
-	expect(t).toContain('1 h 2 min');
+	expect(t).toContain('62 min');
 	expect(t).toContain('12.1 km');
 	expect(t).toContain('64');
 	expect(t).toContain('7/10');
@@ -49,7 +49,7 @@ test('tile without feedback', () => {
 	const a = render({ activity: act({ distance_m: null, rpe: null, feel: null }) });
 	expect(a.querySelector('.effort')).toBeNull();
 	expect(a.textContent).not.toContain('km');
-	expect([...a.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['1', '2', '64']);
+	expect([...a.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['62', '64']);
 });
 
 test('tile shows the planned line', () => {

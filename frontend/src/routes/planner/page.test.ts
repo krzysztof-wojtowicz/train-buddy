@@ -291,7 +291,15 @@ test('add a workout reloads the week', async () => {
 	).toBeGreaterThan(before);
 	expect(document.querySelector('form')).toBeNull();
 	expect(text()).toContain('Threshold');
-	expect(text()).toMatch(/1 h 0 min 42/);
+	expect(text()).toMatch(/60 min 42/);
+});
+
+test('spec: planner / Add and edit workouts with steps / Estimate block reserved', async () => {
+	await render();
+	btn('Add workout').click();
+	await settle();
+	const est = document.querySelector('form .estimate')!;
+	expect(est.textContent).toMatch(/–[\s\S]*Duration[\s\S]*–[\s\S]*Load/);
 });
 
 test('delete a workout removes it from the day', async () => {
@@ -650,7 +658,7 @@ test('planned tile', async () => {
 	await render();
 	const t = document.querySelector('article')!;
 	expect(t.className).toContain('dashed');
-	expect(t.textContent.replace(/\s+/g, ' ')).toContain('1 h 10 min');
+	expect(t.textContent.replace(/\s+/g, ' ')).toContain('70 min');
 	expect(t.textContent).toContain('85');
 	expect(t.textContent).toContain('planned');
 	expect(t.querySelector('svg[aria-label="Workout profile"]')).not.toBeNull();

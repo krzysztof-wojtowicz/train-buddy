@@ -58,6 +58,13 @@
 	--event-camp: #f2994a;
 	--event-illness: #9db0c8;
 	--event-other: #8a807b;
+	--focus-base: #5aa9e6;
+	--focus-build: #f2c14e;
+	--focus-peak: #ff8c61;
+	--focus-taper: #7fcf9c;
+	--focus-race: #ff6b6b;
+	--focus-recovery: #9db0c8;
+	--focus-transition: #b794f4;
 
 	--step-warmup: #5b9bff;
 	--step-cooldown: #7fcf9c;
