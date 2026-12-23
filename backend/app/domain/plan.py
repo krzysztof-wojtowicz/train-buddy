@@ -42,6 +42,15 @@ class PlanWeekPush(Base):
     pushed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime)
 
 
+def check_forward(stored: dt.date | None, new: dt.date, today: dt.date) -> str | None:
+    """Error text when a create or update reaches into the past (design D1), else None."""
+    if new < today:
+        return "Date is in the past"
+    if stored is not None and stored < today:
+        return "Past workouts cannot be edited"
+    return None
+
+
 @dataclass(frozen=True)
 class PlanWorkout:
     id: int

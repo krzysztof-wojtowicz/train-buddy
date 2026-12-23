@@ -35,13 +35,13 @@ test('plan calls build the expected URLs, methods and bodies', async () => {
 	expect(f).toHaveBeenCalledWith('/api/plan/weeks/2026-12-21?today=2026-12-23');
 
 	f = stub();
-	await createWorkout(W);
-	expect(sent(f)[0]).toBe('/api/plan/workouts');
+	await createWorkout(W, '2026-12-23');
+	expect(sent(f)[0]).toBe('/api/plan/workouts?today=2026-12-23');
 	expect(sent(f)[1]).toMatchObject({ method: 'POST', body: JSON.stringify(W) });
 
 	f = stub();
-	await updateWorkout(7, W);
-	expect(sent(f)[0]).toBe('/api/plan/workouts/7');
+	await updateWorkout(7, W, '2026-12-23');
+	expect(sent(f)[0]).toBe('/api/plan/workouts/7?today=2026-12-23');
 	expect(sent(f)[1].method).toBe('PUT');
 
 	f = stub(204);
@@ -63,6 +63,12 @@ test('plan calls build the expected URLs, methods and bodies', async () => {
 test('push surfaces the backend detail', async () => {
 	stub(409, { detail: 'Sync is not configured' });
 	await expect(pushWeek('2026-12-21')).rejects.toThrow('Sync is not configured');
+});
+
+test('a forward-only 422 surfaces its detail', async () => {
+	// spec: training-plan / Planning only forward / Move into the past rejected
+	stub(422, { detail: 'Workouts cannot be planned in the past' });
+	await expect(createWorkout(W, '2026-12-23')).rejects.toThrow('cannot be planned in the past');
 });
 
 test('week navigation crosses a year boundary', () => {

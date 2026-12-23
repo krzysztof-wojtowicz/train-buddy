@@ -15,6 +15,7 @@
 		type Sport
 	} from '#lib/api.js';
 	import RecoveryCard from '#lib/Recovery.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import LastActivity from '#lib/LastActivity.svelte';
 	import MonthCalendar from '#lib/MonthCalendar.svelte';
 	import FitnessChart from '#lib/FitnessChart.svelte';
@@ -181,7 +182,7 @@
 		{#if today}
 			<dl class="tiles">
 				{#each tiles as t (t.label)}
-					<div>
+					<Card tag="div" compact>
 						<dt>{t.label}</dt>
 						<dd>
 							<Num value={t.value} />
@@ -192,18 +193,18 @@
 							{/if}
 						</dd>
 						{#if t.zone}<div class="zone" style:color="var({t.zone.color})">{t.zone.name}</div>{/if}
-					</div>
+					</Card>
 				{/each}
 			</dl>
 		{/if}
-		<div class="card"><FitnessChart {days} /></div>
+		<Card compact><FitnessChart {days} /></Card>
 	</div>
 
 	<div class="widgets">
 		<div class="left">
 			{#if recovery}<RecoveryCard {recovery} />{/if}
 			{#if last}<LastActivity activity={last} family={familyOf(last.sport_key)} />{/if}
-			<section class="card week">
+			<Card class="dash-week">
 				<div class="row head">
 					<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>
 					<span class="picker">
@@ -237,7 +238,7 @@
 						<p class="none">No training</p>
 					{/each}
 				{/if}
-			</section>
+			</Card>
 		</div>
 		<div class="right"><MonthCalendar {sports} /></div>
 	</div>
@@ -261,14 +262,6 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: var(--space-2);
 		margin: 0;
-	}
-	.tiles > div,
-	.card {
-		min-width: 0;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		padding: var(--space-2);
 	}
 	.tiles dt,
 	.zone {
@@ -324,11 +317,8 @@
 		overflow: hidden;
 		margin-bottom: var(--space-1);
 	}
-	.week {
-		padding: var(--space-2) var(--space-3);
-	}
 	@media (min-width: 768px) {
-		.week {
+		.left :global(.dash-week) {
 			flex: 1; /* as tall as the calendar, whatever the week holds */
 		}
 	}

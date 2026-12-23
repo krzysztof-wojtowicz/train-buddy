@@ -140,7 +140,7 @@ const week = (week_start: string, over: Record<string, unknown> = {}) => ({
 // Wednesday 23 Dec 2026: the current week starts Monday 21 Dec, so last week is 14-20 Dec
 const clock = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) });
 afterEach(() => vi.useRealTimers());
-const weekCard = () => document.querySelector('.week')!;
+const weekCard = () => document.querySelector('.dash-week')!;
 
 test('last week by default', async () => {
 	// spec: dashboard / Week totals by sport / Last week by default
@@ -243,7 +243,7 @@ test('widgets keep phone order Recovery, Last activity, week card, calendar', as
 	const left = document.querySelector('.widgets .left')!;
 	expect(left.children[0].textContent).toContain('HRV');
 	expect(left.children[1].getAttribute('href')).toBe('/activities/a1');
-	expect(left.children[2].classList).toContain('week');
+	expect(left.children[2].classList).toContain('dash-week');
 	expect(document.querySelector('.widgets')!.children[0].classList).toContain('left');
 	expect(document.querySelector('.widgets')!.children[1].classList).toContain('right');
 });

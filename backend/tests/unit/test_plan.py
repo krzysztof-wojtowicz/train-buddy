@@ -9,6 +9,7 @@ from app.domain.plan import (
     PlanActivity,
     PlannedWorkout,
     PlanWorkout,
+    check_forward,
     effective,
     event_body,
     match_day,
@@ -231,3 +232,15 @@ def test_every_catalog_sport_has_an_intervals_type(client):
 
     with Session(client.app.state.engine) as s:
         assert set(s.scalars(select(Sport.key))) <= set(INTERVALS_TYPE)
+
+
+D = date(2026, 12, 23)
+
+
+def test_check_forward() -> None:
+    """spec: training-plan / Planning only forward"""
+    assert check_forward(None, D, D) is None  # create today
+    assert check_forward(D, D, D) is None
+    assert check_forward(None, D - timedelta(1), D) == "Date is in the past"
+    assert check_forward(D + timedelta(1), D - timedelta(1), D) == "Date is in the past"
+    assert check_forward(D - timedelta(1), D + timedelta(1), D) == "Past workouts cannot be edited"

@@ -2,6 +2,7 @@
 	import type { Recovery } from '#lib/api.js';
 	import { hrvStatus, rhrTone, sleepTone } from '#lib/form.js';
 	import { formatDuration } from '#lib/locale.js';
+	import Card from '#lib/ui/Card.svelte';
 	import Num from '#lib/ui/Num.svelte';
 
 	let { recovery }: { recovery: Recovery } = $props();
@@ -19,7 +20,7 @@
 	);
 </script>
 
-<section class="card">
+<Card>
 	<small>Recovery</small>
 	<div class="metrics">
 		<div>
@@ -64,15 +65,9 @@
 			{/if}
 		</div>
 	</div>
-</section>
+</Card>
 
 <style>
-	.card {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		padding: var(--space-2) var(--space-3);
-	}
 	.metrics {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));

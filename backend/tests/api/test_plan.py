@@ -11,6 +11,7 @@ from app.sync.store import delete_activity
 from tests.api.test_activities import _engine, _payload, _seed
 
 WEEK = "2026-12-21"  # Monday
+TODAY = {"today": "2026-12-20"}  # before every workout the tests plan
 BODY: dict[str, Any] = {
     "date": "2026-12-22",
     "sport_key": "indoor_ride",
@@ -20,7 +21,7 @@ BODY: dict[str, Any] = {
 
 
 def add(c: TestClient, **kw: Any) -> dict[str, Any]:
-    r = c.post("/api/plan/workouts", json={**BODY, **kw})
+    r = c.post("/api/plan/workouts", params=TODAY, json={**BODY, **kw})
     assert r.status_code == 201, r.text
     return r.json()  # type: ignore[no-any-return]
 
@@ -45,6 +46,85 @@ def act(id_: str, type_: str, hours_ago: int, moving: int, load: int) -> dict[st
     return _payload(id_, type_, hours_ago, moving_time=moving, icu_training_load=load)
 
 
+def test_check_forward_is_wired_into_the_api(client: TestClient) -> None:
+    """spec: training-plan / Planning only forward / Create today"""
+    r = client.post("/api/plan/workouts", params={"today": "2026-12-22"}, json=BODY)
+    assert r.status_code == 201
+
+
+def test_create_in_the_past_rejected(client: TestClient) -> None:
+    """spec: training-plan / Planning only forward / Create in the past rejected"""
+    r = client.post("/api/plan/workouts", params={"today": "2026-12-23"}, json=BODY)
+    assert r.status_code == 422 and r.json()["detail"] == "Date is in the past"
+    assert count(client) == 0
+
+
+def test_move_into_the_past_rejected(client: TestClient) -> None:
+    """spec: training-plan / Planning only forward / Move into the past rejected"""
+    w = add(client, date="2026-12-24")
+    r = client.put(f"/api/plan/workouts/{w['id']}", params={"today": "2026-12-23"}, json=BODY)
+    assert r.status_code == 422
+    assert day(client, "2026-12-24")["workouts"][0]["id"] == w["id"]
+
+
+def test_past_workout_not_editable(client: TestClient) -> None:
+    """spec: training-plan / Planning only forward / Past workout not editable"""
+    w = add(client, date="2026-12-21")
+    r = client.put(
+        f"/api/plan/workouts/{w['id']}",
+        params={"today": "2026-12-23"},
+        json={**BODY, "date": "2026-12-25", "name": "x"},
+    )
+    assert r.status_code == 422 and r.json()["detail"] == "Past workouts cannot be edited"
+    assert day(client, "2026-12-21")["workouts"][0]["name"] == "Sweet spot"
+
+
+def test_current_date_missing(client: TestClient) -> None:
+    """spec: training-plan / Planning only forward / Current date missing"""
+    assert client.post("/api/plan/workouts", json=BODY).status_code == 422
+    w = add(client)
+    assert client.put(f"/api/plan/workouts/{w['id']}", json=BODY).status_code == 422
+    assert count(client) == 1
+
+
+def test_delete_a_past_workout(client: TestClient) -> None:
+    """spec: training-plan / Edit and delete planned workouts / Delete a past workout"""
+    w = add(client, date="2026-12-21")
+    assert client.delete(f"/api/plan/workouts/{w['id']}").status_code == 204
+    assert count(client) == 0
+
+
+def test_activity_with_feedback(client: TestClient) -> None:
+    """spec: training-plan / Activity references in the week view / Activity with feedback"""
+    _seed(client, _payload("n1", "Run", -108, moving_time=1800, icu_rpe=4, feel=2, distance=12100))
+    client.put("/api/activities/n1/feedback", json={"rpe": 7})
+    a = week(client)["days"][2]["unplanned"][0]
+    assert (a["distance_m"], a["rpe"], a["feel"]) == (12100, 7, 4)  # icu feel 2 -> ours 4
+
+
+def test_activity_without_feedback(client: TestClient) -> None:
+    """spec: training-plan / Activity references in the week view / Activity without feedback"""
+    add(client, description="- 1h Z2")
+    bare = {"distance": None, "icu_rpe": None, "feel": None}
+    _seed(
+        client,
+        {**act("r1", "Ride", -84, 3300, 45), **bare},
+        {**act("n1", "Run", -108, 1800, 20), **bare},
+    )
+    body = week(client)
+    for a in (body["days"][1]["workouts"][0]["activity"], body["days"][2]["unplanned"][0]):
+        assert (a["distance_m"], a["rpe"], a["feel"]) == (None, None, None)
+
+
+def test_fulfilling_activity_carries_feedback(client: TestClient) -> None:
+    """spec: training-plan / Activity references in the week view / Activity with feedback"""
+    add(client, description="- 1h Z2")
+    _seed(client, _payload("r1", "Ride", -84, moving_time=3300, icu_training_load=45, icu_rpe=3))
+    client.put("/api/activities/r1/feedback", json={"feel": 2})
+    a = week(client)["days"][1]["workouts"][0]["activity"]
+    assert (a["rpe"], a["feel"]) == (3, 2)  # own feel overrides, source rpe kept
+
+
 # --- 3.1 workouts ----------------------------------------------------------------------
 
 
@@ -57,10 +137,17 @@ def test_create_a_planned_workout(client: TestClient) -> None:
 
 def test_unknown_sport_rejected(client: TestClient) -> None:
     """spec: training-plan / Planned workout records / Unknown sport rejected"""
-    assert client.post("/api/plan/workouts", json={**BODY, "sport_key": "nope"}).status_code == 422
+    assert (
+        client.post(
+            "/api/plan/workouts", params=TODAY, json={**BODY, "sport_key": "nope"}
+        ).status_code
+        == 422
+    )
     assert count(client) == 0
     w = add(client)
-    r = client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, "sport_key": "nope"})
+    r = client.put(
+        f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, "sport_key": "nope"}
+    )
     assert r.status_code == 422
     assert day(client, "2026-12-22")["workouts"][0]["sport_key"] == "indoor_ride"
 
@@ -71,10 +158,13 @@ def test_unknown_sport_rejected(client: TestClient) -> None:
 )
 def test_invalid_values_rejected(client: TestClient, bad: dict[str, Any]) -> None:
     """spec: training-plan / Planned workout records / Invalid values rejected"""
-    assert client.post("/api/plan/workouts", json={**BODY, **bad}).status_code == 422
+    assert client.post("/api/plan/workouts", params=TODAY, json={**BODY, **bad}).status_code == 422
     assert count(client) == 0
     w = add(client)
-    assert client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, **bad}).status_code == 422
+    assert (
+        client.put(f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, **bad}).status_code
+        == 422
+    )
     assert day(client, "2026-12-22")["workouts"][0]["name"] == "Sweet spot"
 
 
@@ -82,9 +172,9 @@ def test_move_to_another_day(client: TestClient) -> None:
     """spec: training-plan / Edit and delete planned workouts / Move to another day"""
     w = add(client)
     assert (
-        client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, "date": "2026-12-24"}).json()[
-            "revision"
-        ]
+        client.put(
+            f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, "date": "2026-12-24"}
+        ).json()["revision"]
         == 2
     )
     assert day(client, "2026-12-22")["workouts"] == []
@@ -101,7 +191,7 @@ def test_delete_a_workout(client: TestClient) -> None:
 
 def test_unknown_workout(client: TestClient) -> None:
     """spec: training-plan / Edit and delete planned workouts / Unknown workout"""
-    assert client.put("/api/plan/workouts/99", json=BODY).status_code == 404
+    assert client.put("/api/plan/workouts/99", params=TODAY, json=BODY).status_code == 404
     assert client.delete("/api/plan/workouts/99").status_code == 404
 
 
@@ -209,7 +299,7 @@ def test_deleted_pushed_workout_not_listed(client: TestClient) -> None:
     assert client.delete(f"/api/plan/workouts/{w['id']}").status_code == 204
     assert day(client, "2026-12-22")["workouts"] == []
     assert count(client) == 1
-    assert client.put(f"/api/plan/workouts/{w['id']}", json=BODY).status_code == 404
+    assert client.put(f"/api/plan/workouts/{w['id']}", params=TODAY, json=BODY).status_code == 404
 
 
 def test_future_week_builds_on_plans_before_it(client: TestClient) -> None:
@@ -287,7 +377,7 @@ def push(c: TestClient, monday: str = WEEK) -> Any:
 def test_editing_makes_no_request(client: TestClient, fake: FakeIntervals) -> None:
     """spec: plan-push / Push a week on request / Editing makes no request"""
     w = add(client)
-    client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, "name": "x"})
+    client.put(f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, "name": "x"})
     client.delete(f"/api/plan/workouts/{w['id']}")
     assert fake.calls == []
 
@@ -326,7 +416,7 @@ def test_moved_workout_updates_event(client: TestClient, fake: FakeIntervals) ->
     """spec: plan-push / Only changes are sent / Moved workout"""
     w = add(client)
     push(client)
-    client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, "date": "2026-12-24"})
+    client.put(f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, "date": "2026-12-24"})
     fake.calls.clear()
     push(client)
     assert [c[0] for c in fake.calls] == ["update"]
@@ -352,7 +442,7 @@ def test_edit_after_push(client: TestClient, fake: FakeIntervals) -> None:
     """spec: plan-push / Push state of a week / Edit after push"""
     w = add(client)
     push(client)
-    client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, "name": "renamed"})
+    client.put(f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, "name": "renamed"})
     assert week(client)["push_state"] == "not_pushed"
 
 
@@ -369,7 +459,7 @@ def test_event_deleted_by_hand_workout_changed(client: TestClient, fake: FakeInt
     w = add(client)
     push(client)
     fake.missing.add("ev1")
-    client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, "name": "renamed"})
+    client.put(f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, "name": "renamed"})
     push(client)
     assert [c[0] for c in fake.calls] == ["create", "update", "create"]
     assert week(client)["push_state"] == "pushed"
@@ -426,7 +516,7 @@ def test_moved_to_another_week_api(client: TestClient, fake: FakeIntervals) -> N
     """spec: plan-push / Only changes are sent / Moved to another week"""
     w = add(client)
     push(client)
-    client.put(f"/api/plan/workouts/{w['id']}", json={**BODY, "date": "2026-12-29"})
+    client.put(f"/api/plan/workouts/{w['id']}", params=TODAY, json={**BODY, "date": "2026-12-29"})
     fake.calls.clear()
     push(client)
     assert fake.calls == []

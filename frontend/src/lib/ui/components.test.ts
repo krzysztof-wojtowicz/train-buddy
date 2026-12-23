@@ -404,3 +404,38 @@ test('the metric chip shows the value in the same slot when the cursor is on the
 	expect(document.querySelectorAll('.val')).toHaveLength(1);
 	expect(document.querySelector('.val')!.textContent).toBe('142 bpm');
 });
+
+test('single mode picks one date with one click', () => {
+	// spec: planner / Add and edit workouts (single date picker)
+	const p = { from: '', to: '' };
+	render(DateRangePicker, {
+		single: true,
+		get from() {
+			return p.from;
+		},
+		set from(v: string) {
+			p.from = v;
+		},
+		get to() {
+			return p.to;
+		},
+		set to(v: string) {
+			p.to = v;
+		}
+	});
+	click(trigger());
+	click(day('2026-12-09'));
+	expect([p.from, p.to]).toEqual(['2026-12-09', '2026-12-09']);
+	expect(document.querySelector('.pop')).toBeNull();
+});
+
+test('days before min are disabled and cannot be picked', () => {
+	// spec: planner / Add and edit workouts / Past dates not selectable
+	const p = { from: '2026-12-10', to: '2026-12-10' };
+	render(DateRangePicker, { single: true, min: '2026-12-10', ...p });
+	click(trigger());
+	expect((day('2026-12-09') as HTMLButtonElement).disabled).toBe(true);
+	expect((day('2026-12-10') as HTMLButtonElement).disabled).toBe(false);
+	click(day('2026-12-09'));
+	expect(document.querySelector('.pop')).not.toBeNull();
+});

@@ -17,6 +17,7 @@ from app.domain.plan import (
     PlanWeekPush,
     PlanWorkout,
     Status,
+    check_forward,
     effective,
     event_body,
     match_day,
@@ -60,6 +61,9 @@ class ActivityRef(BaseModel):
     moving_time_s: int
     load: float
     load_method: str
+    distance_m: float | None
+    rpe: int | None
+    feel: int | None
 
 
 class WeekWorkout(WorkoutOut):
@@ -121,6 +125,9 @@ def _ref(a: ActivityRow) -> ActivityRef:
         moving_time_s=a.moving_s,
         load=a.load,
         load_method=a.method,
+        distance_m=a.distance_m,
+        rpe=a.rpe,
+        feel=a.feel,
     )
 
 
@@ -131,13 +138,19 @@ def _live(session: SessionDep, workout_id: int) -> PlannedWorkout:
     return w
 
 
+def _check_forward(stored: date | None, new: date, today: date) -> None:
+    if (err := check_forward(stored, new, today)) is not None:
+        raise HTTPException(status_code=422, detail=err)
+
+
 def _check_sport(session: SessionDep, key: str) -> None:
     if session.get(Sport, key) is None:
         raise HTTPException(status_code=422, detail=f"Unknown sport: {key}")
 
 
 @router.post("/plan/workouts", response_model=WorkoutOut, status_code=201)
-def create_workout(body: WorkoutIn, session: SessionDep) -> WorkoutOut:
+def create_workout(body: WorkoutIn, today: date, session: SessionDep) -> WorkoutOut:
+    _check_forward(None, body.date, today)
     _check_sport(session, body.sport_key)
     now = datetime.now(UTC)
     w = PlannedWorkout(**body.model_dump(), revision=1, created_at=now, updated_at=now)
@@ -147,8 +160,11 @@ def create_workout(body: WorkoutIn, session: SessionDep) -> WorkoutOut:
 
 
 @router.put("/plan/workouts/{workout_id}", response_model=WorkoutOut)
-def update_workout(workout_id: int, body: WorkoutIn, session: SessionDep) -> WorkoutOut:
+def update_workout(
+    workout_id: int, body: WorkoutIn, today: date, session: SessionDep
+) -> WorkoutOut:
     w = _live(session, workout_id)
+    _check_forward(w.date, body.date, today)
     _check_sport(session, body.sport_key)
     for k, v in body.model_dump().items():
         setattr(w, k, v)

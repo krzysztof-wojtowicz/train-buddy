@@ -330,3 +330,106 @@ test('Segmented content snippet replaces the text, keeps the label and resets wh
 	flushSync();
 	expect(value).toBeNull();
 });
+
+// Card
+import Card from './Card.svelte';
+import ActivityTile from './ActivityTile.svelte';
+import Dialog from './Dialog.svelte';
+
+test('Card without href is a section, with href a link', () => {
+	// spec: app-shell / Shared cards / Same card on every screen
+	render(Card, { children: text('x') });
+	expect(document.querySelector('section.card')).not.toBeNull();
+	expect(document.querySelector('a')).toBeNull();
+	render(Card, { href: '/x', children: text('y') });
+	expect(document.querySelector('a.card')!.getAttribute('href')).toBe('/x');
+});
+
+test('Card dashed, muted and compact classes', () => {
+	// spec: app-shell / Shared cards / Same card on every screen
+	render(Card, { dashed: true, muted: true, compact: true, children: text('x') });
+	const c = document.querySelector('.card')!;
+	for (const k of ['dashed', 'muted', 'compact']) expect(c.classList.contains(k)).toBe(true);
+	expect(c.classList.contains('link')).toBe(false);
+});
+
+test('Same card on every screen: Activities tile and Dashboard card share the surface', () => {
+	// spec: app-shell / Shared cards / Same card on every screen
+	render(Card, { children: text('x') });
+	render(ActivityTile, {
+		activity: { id: 'a', name: 'Run', start_time: '2026-12-20T07:00:00Z', utc_offset_s: 0 },
+		family: 'run'
+	});
+	const cards = document.querySelectorAll('.card');
+	expect(cards).toHaveLength(2);
+	expect(cards[1].classList.contains('link')).toBe(true);
+});
+
+test('Clickable card hover: only links get the hover class', () => {
+	// spec: app-shell / Shared cards / Clickable card hover
+	render(Card, { href: '/x', children: text('x') });
+	render(Card, { children: text('y') });
+	expect([...document.querySelectorAll('.card')].map((c) => c.classList.contains('link'))).toEqual([
+		true,
+		false
+	]);
+});
+
+// Dialog
+const stubOpener = () => {
+	const b = document.createElement('button');
+	document.body.append(b);
+	b.focus();
+	return b;
+};
+
+test('Dialog renders title, body and actions in order', () => {
+	// spec: app-shell / Shared dialog / Dialog layout
+	render(Dialog, {
+		title: 'Add workout',
+		children: text('body'),
+		actions: createRawSnippet(() => ({
+			render: () => '<span><button>Cancel</button><button>Save</button></span>'
+		}))
+	});
+	expect(document.querySelector('h2')!.textContent).toBe('Add workout');
+	expect(document.querySelector('.body')!.textContent).toBe('body');
+	expect([...document.querySelectorAll('.actions button')].map((b) => b.textContent)).toEqual([
+		'Cancel',
+		'Save'
+	]);
+});
+
+test('Dialog closes on Escape and returns focus to the opener', () => {
+	// spec: app-shell / Shared dialog / Open and close by keyboard
+	const opener = stubOpener();
+	const onclose = vi.fn();
+	render(Dialog, { title: 'T', children: text('b'), onclose });
+	expect(document.querySelector('dialog')!.hasAttribute('open')).toBe(true);
+	document
+		.querySelector('dialog')!
+		.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	flushSync();
+	expect(onclose).toHaveBeenCalledTimes(1);
+	expect(document.querySelector('dialog')!.hasAttribute('open')).toBe(false);
+	expect(document.activeElement).toBe(opener);
+});
+
+test('WeekPicker lists weeks ahead and leaves the arrows open with after and limit', () => {
+	// spec: planner / Week navigation / Next week, Far future week
+	const p = {
+		current: CUR,
+		after: 8,
+		limit: false,
+		value: CUR
+	};
+	render(WeekPicker, p);
+	expect(btn('Next week').disabled).toBe(false);
+	trigger().click();
+	flushSync();
+	const labels = opts().map((o) => o.textContent?.trim());
+	expect(labels).toHaveLength(13);
+	expect(labels[7]).toBe('Next week');
+	expect(labels[8]).toBe('This week');
+	expect(labels.at(-1)).toBe('23–29 Nov');
+});

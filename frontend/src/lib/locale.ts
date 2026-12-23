@@ -92,7 +92,9 @@ export const weekLabel = (mondayIso: string, currentIso: string): string =>
 		? 'This week'
 		: mondayIso === addDays(currentIso, -7)
 			? 'Last week'
-			: formatWeekRange(mondayIso);
+			: mondayIso === addDays(currentIso, 7)
+				? 'Next week'
+				: formatWeekRange(mondayIso);
 
 // First day of the month of an ISO date, a month shifted by n, and "December 2026".
 export const monthStart = (iso: string): string => `${iso.slice(0, 8)}01`;
