@@ -3,6 +3,7 @@
 	import type { Repeat, Step, Target, Zones } from './api.js';
 	import {
 		defaultKind,
+		detail,
 		moveDown,
 		moveTo,
 		moveUp,
@@ -11,6 +12,7 @@
 		paceToSpeed,
 		speedToPace,
 		summary,
+		typeLabel,
 		zoneLabel,
 		type Entry,
 		type Path
@@ -34,7 +36,8 @@
 		{ value: 'warmup', label: 'Warm up' },
 		{ value: 'interval', label: 'Interval' },
 		{ value: 'rest', label: 'Rest' },
-		{ value: 'cooldown', label: 'Cool down' }
+		{ value: 'cooldown', label: 'Cool down' },
+		{ value: 'other', label: 'Other' }
 	] as const;
 	const UNITS = [
 		{ value: 's', label: 'Time' },
@@ -277,7 +280,9 @@
 			aria-expanded={same(open, p)}
 			onclick={() => (open = same(open, p) ? null : p)}
 		>
-			{summary(s, family)}
+			<span class="type">{typeLabel(s)}</span><span class="detail">
+				{` · ${detail(s, family)}`}
+			</span>
 		</button>
 	</div>
 	{#if same(open, p)}
@@ -337,7 +342,7 @@
 				<div class="repeat">
 					<div class="line" data-block>
 						{@render grip([i], n.id)}
-						<input type="number" min="2" max="99" aria-label="Repeat count" bind:value={e.count} />x
+						x<input type="number" min="2" max="99" aria-label="Repeat count" bind:value={e.count} />
 						{@render moves([i])}
 					</div>
 					{#each n.steps ?? [] as c, j (c.id)}
@@ -345,14 +350,13 @@
 							{@render stepRow(ent(c.id) as Step, [i, j], c.id)}
 						</div>
 					{/each}
-					<Button onclick={() => e.steps.push(newStep($state.snapshot(e.steps)))}>+ Step</Button>
 				</div>
 			{:else}
 				{@render stepRow(e, [i], n.id)}
 			{/if}
 		</div>
 	{/each}
-	<div class="line">
+	<div class="add">
 		<Button onclick={() => steps.push(newStep(plain(), family))}>+ Step</Button>
 		<Button onclick={() => steps.push(newRepeat())}>+ Repeat</Button>
 	</div>
@@ -407,6 +411,17 @@
 		border-radius: var(--radius-sm);
 		cursor: pointer;
 	}
+	.add {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--space-1);
+	}
+	.add :global(button) {
+		width: 100%;
+	}
+	.detail {
+		color: var(--muted);
+	}
 	.warmup {
 		--bar: var(--step-warmup, var(--primary));
 	}
@@ -418,6 +433,9 @@
 	}
 	.cooldown {
 		--bar: var(--step-cooldown, var(--success));
+	}
+	.other {
+		--bar: var(--step-other, var(--muted));
 	}
 	.fld {
 		display: grid;

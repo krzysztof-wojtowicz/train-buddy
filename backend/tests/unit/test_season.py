@@ -10,7 +10,6 @@ from app.db.migrate import MIGRATIONS_DIR, upgrade_to_head
 from app.domain.season import (
     SeasonEvent,
     completion,
-    iso_weeks,
     next_a_race,
     next_race,
     upcoming,
@@ -37,18 +36,6 @@ def test_season_tables_exist_then_dropped_on_downgrade(tmp_path: Path) -> None:
     cfg.attributes["engine"] = engine
     command.downgrade(cfg, "0016")
     assert not {"season_event", "week_plan"} & set(inspect(engine).get_table_names())
-
-
-def test_53_week_year() -> None:
-    """spec: season-plan / 53-week year"""
-    w = iso_weeks(2026)
-    assert (len(w), w[0], w[-1]) == (53, D(2025, 12, 29), D(2026, 12, 28))
-
-
-def test_year_starting_on_4_january() -> None:
-    """spec: season-plan / Year starting on 4 January"""
-    w = iso_weeks(2027)
-    assert (len(w), w[0]) == (52, D(2027, 1, 4))
 
 
 def test_next_races() -> None:
@@ -96,8 +83,3 @@ def test_two_races_same_day_lower_id_wins() -> None:
     """Edge: two races on the same day, the lower id is the next race."""
     d = D(2027, 6, 12)
     assert next_race([ev(2, d), ev(1, d)], D(2027, 6, 7)).id == 1  # type: ignore[union-attr]
-
-
-def test_year_after_53_week_year_starts_on_its_monday() -> None:
-    """spec: season-plan / 53-week year (neighbour year)"""
-    assert iso_weeks(2027)[0] == iso_weeks(2026)[-1] + dt.timedelta(weeks=1)

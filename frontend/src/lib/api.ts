@@ -242,7 +242,7 @@ export type Target = {
 };
 export type Step = {
 	kind: 'step';
-	type: 'warmup' | 'interval' | 'rest' | 'cooldown';
+	type: 'warmup' | 'interval' | 'rest' | 'cooldown' | 'other';
 	length: { unit: 's' | 'm' | 'lap'; value: number };
 	target: Target | null;
 };
@@ -320,12 +320,23 @@ export type PlanDay = {
 export type PushState = 'empty' | 'pushed' | 'not_pushed';
 type Totals = { moving_time_s: number; load: number };
 
+export type SportTotals = {
+	family: string;
+	done_s: number;
+	distance_m: number | null;
+	load: number;
+	planned_s: number;
+};
+
 export type PlanWeek = {
 	week_start: string;
+	number: number;
+	plan: WeekPlanIn | null;
 	push_state: PushState;
 	pushed_at: string | null;
 	planned: Totals;
-	done: Totals;
+	done: Totals & { distance_m: number | null };
+	sports: SportTotals[];
 	days: PlanDay[];
 };
 
@@ -344,6 +355,13 @@ const send = (method: string, url: string, body?: unknown) =>
 
 export const getPlanWeek = async (monday: string, today: string): Promise<PlanWeek> =>
 	json(await fetch(`/api/plan/weeks/${monday}?today=${today}`), 'plan week');
+
+export const listPlanWeeks = async (
+	from: string,
+	count: number,
+	today: string
+): Promise<PlanWeek[]> =>
+	json(await fetch(`/api/plan/weeks?from=${from}&count=${count}&today=${today}`), 'plan weeks');
 
 // A string detail is shown as is, a FastAPI 422 list becomes "Name: required; ...".
 export function errorText(detail: unknown): string | null {
@@ -438,16 +456,7 @@ export type EventIn = {
 	note: string;
 };
 export type SeasonEvent = EventIn & { id: number };
-export type WeekPlanIn = { focus: string; target_time_s: number | null; note: string };
-export type SeasonWeek = {
-	week_start: string;
-	number: number;
-	plan: WeekPlanIn | null;
-	planned_load: number;
-	done: { moving_time_s: number; distance_m: number | null; load: number } | null;
-	ctl: number | null;
-};
-export type Season = { year: number; weeks: SeasonWeek[]; events: SeasonEvent[] };
+export type WeekPlanIn = { focus: string; target_time_s: number | null };
 export type SeasonSummary = {
 	next_race: SeasonEvent | null;
 	next_a_race: SeasonEvent | null;
@@ -456,9 +465,6 @@ export type SeasonSummary = {
 	completion_pct: number | null;
 	upcoming: SeasonEvent[];
 };
-
-export const getSeason = async (year: number, today: string): Promise<Season> =>
-	json(await fetch(`/api/season/${year}?today=${today}`), 'season');
 
 export const getSeasonSummary = async (today: string): Promise<SeasonSummary> =>
 	json(await fetch(`/api/season/summary?today=${today}`), 'season summary');

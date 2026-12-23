@@ -9,6 +9,7 @@ import {
 	estimateWorkout,
 	listTemplates,
 	getPlanWeek,
+	listPlanWeeks,
 	pushWeek,
 	updateWorkout,
 	type WorkoutIn
@@ -37,6 +38,10 @@ test('plan calls build the expected URLs, methods and bodies', async () => {
 	let f = stub();
 	await getPlanWeek('2026-12-21', '2026-12-23');
 	expect(f).toHaveBeenCalledWith('/api/plan/weeks/2026-12-21?today=2026-12-23');
+
+	f = stub();
+	await listPlanWeeks('2026-12-14', 6, '2026-12-23');
+	expect(f).toHaveBeenCalledWith('/api/plan/weeks?from=2026-12-14&count=6&today=2026-12-23');
 
 	f = stub();
 	await createWorkout(W, '2026-12-23');

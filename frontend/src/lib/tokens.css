@@ -62,6 +62,7 @@
 	--step-warmup: #5b9bff;
 	--step-cooldown: #7fcf9c;
 	--step-rest: #8a807b;
+	--step-other: var(--step-rest);
 	--step-interval: #eec46e;
 	--zone-1: #6fb3e8;
 	--zone-2: #68c4c4;

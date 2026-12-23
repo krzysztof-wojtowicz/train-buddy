@@ -30,6 +30,7 @@ from app.domain.plan import (
     totals,
     week_push_state,
 )
+from app.domain.season import WeekPlan
 from app.domain.sports import Sport, SportMapping
 from app.domain.training import SOURCE, Activity, ActivityAnnotation, AthleteSettings
 from app.domain.workout_steps import (
@@ -101,12 +102,34 @@ class Totals(BaseModel):
     load: float
 
 
+class Done(BaseModel):
+    moving_time_s: int
+    load: float
+    distance_m: float | None
+
+
+class WeekPlanIn(BaseModel):
+    focus: str = Field(default="", max_length=60)
+    target_time_s: int | None = Field(default=None, gt=0)
+
+
+class SportTotals(BaseModel):
+    family: str
+    done_s: int
+    distance_m: float | None
+    load: float
+    planned_s: int
+
+
 class WeekOut(BaseModel):
     week_start: date
+    number: int
+    plan: WeekPlanIn | None
     push_state: Literal["empty", "pushed", "not_pushed"]
     pushed_at: datetime | None
     planned: Totals
-    done: Totals
+    done: Done
+    sports: list[SportTotals]
     days: list[PlanDay]
 
 
@@ -369,18 +392,16 @@ def delete_template(template_id: int, session: SessionDep) -> None:
     session.delete(t)
 
 
-@router.get("/plan/weeks/{monday}", response_model=WeekOut)
-def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
-    if monday.weekday() != 0:
-        raise HTTPException(status_code=422, detail="Week must start on a Monday")
-    sunday = monday + timedelta(days=6)
+def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOut]:
+    """`count` consecutive weeks from the Monday `first`, with one activity scan (design D1)."""
+    last = first + timedelta(days=7 * count - 1)
     sports = {s.key: s for s in session.scalars(select(Sport))}
     rows = session.scalars(
         select(PlannedWorkout)
         .where(
             PlannedWorkout.deleted.is_(False),
-            PlannedWorkout.date >= min(monday, today),
-            PlannedWorkout.date <= sunday,
+            PlannedWorkout.date >= min(first, today),
+            PlannedWorkout.date <= last,
         )
         .order_by(PlannedWorkout.position, PlannedWorkout.id)
     ).all()
@@ -418,36 +439,97 @@ def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
                 matched_ids.add(act.id)
             if st == "planned" and o.load is not None:
                 open_loads.append((day, o.load))
-            if monday <= day:
-                outs[day].append(
-                    WeekWorkout(**o.model_dump(), status=st, activity=_ref(act) if act else None)
-                )
-
-    series = daily_series(projected_day_loads(done_loads, open_loads, today), monday, sunday)
-    week_acts = [a for d in series for a in acts_by_day[d.date]]
-    plan_s, plan_load = totals((w.duration_s, w.load) for ws in outs.values() for w in ws)
-    done_s, done_load = totals((a.moving_s, a.load) for a in week_acts)
-    pushed = session.get(PlanWeekPush, monday)
-    return WeekOut(
-        week_start=monday,
-        push_state=week_push_state(_week_rows(session, monday), monday),
-        pushed_at=pushed.pushed_at if pushed else None,
-        planned=Totals(moving_time_s=plan_s, load=plan_load),
-        done=Totals(moving_time_s=done_s, load=done_load),
-        days=[
-            PlanDay(
-                date=d.date,
-                load=round(d.load, 2),
-                ctl=round(d.ctl, 2),
-                atl=round(d.atl, 2),
-                tsb=round(d.tsb, 2),
-                projected=d.date >= today,
-                workouts=outs[d.date],
-                unplanned=[_ref(a) for a in acts_by_day[d.date] if a.id not in matched_ids],
+            outs[day].append(
+                WeekWorkout(**o.model_dump(), status=st, activity=_ref(act) if act else None)
             )
-            for d in series
-        ],
-    )
+
+    series = daily_series(projected_day_loads(done_loads, open_loads, today), first, last)
+    plans = {
+        p.week_start: p
+        for p in session.scalars(select(WeekPlan).where(WeekPlan.week_start.between(first, last)))
+    }
+    result = []
+    for i in range(count):
+        monday = first + timedelta(days=7 * i)
+        days = series[7 * i : 7 * i + 7]
+        week_acts = [a for d in days for a in acts_by_day[d.date]]
+        week_ws = [w for d in days for w in outs[d.date]]
+        plan_s, plan_load = totals((w.duration_s, w.load) for w in week_ws)
+        done_s, done_load = totals((a.moving_s, a.load) for a in week_acts)
+        pushed = session.get(PlanWeekPush, monday)
+        p = plans.get(monday)
+        result.append(
+            WeekOut(
+                week_start=monday,
+                number=monday.isocalendar().week,
+                plan=WeekPlanIn(focus=p.focus, target_time_s=p.target_time_s) if p else None,
+                push_state=week_push_state(_week_rows(session, monday), monday),
+                pushed_at=pushed.pushed_at if pushed else None,
+                planned=Totals(moving_time_s=plan_s, load=plan_load),
+                done=Done(moving_time_s=done_s, load=done_load, distance_m=_distance(week_acts)),
+                sports=_sports(week_acts, week_ws, {k: s.family for k, s in sports.items()}),
+                days=[
+                    PlanDay(
+                        date=d.date,
+                        load=round(d.load, 2),
+                        ctl=round(d.ctl, 2),
+                        atl=round(d.atl, 2),
+                        tsb=round(d.tsb, 2),
+                        projected=d.date >= today,
+                        workouts=outs[d.date],
+                        unplanned=[_ref(a) for a in acts_by_day[d.date] if a.id not in matched_ids],
+                    )
+                    for d in days
+                ],
+            )
+        )
+    return result
+
+
+def _distance(acts: list[ActivityRow]) -> float | None:
+    known = [a.distance_m for a in acts if a.distance_m is not None]
+    return sum(known) if known else None
+
+
+def _sports(
+    acts: list[ActivityRow], workouts: list[WeekWorkout], family: dict[str, str]
+) -> list[SportTotals]:
+    out = []
+    for f in {family[x.sport_key] for x in acts} | {family[w.sport_key] for w in workouts}:
+        done = [a for a in acts if family[a.sport_key] == f]
+        planned_s = sum(w.duration_s or 0 for w in workouts if family[w.sport_key] == f)
+        done_s = sum(a.moving_s for a in done)
+        if done_s + planned_s:
+            load = round(sum(a.load for a in done), 2)
+            out.append(
+                SportTotals(
+                    family=f,
+                    done_s=done_s,
+                    distance_m=_distance(done),
+                    load=load,
+                    planned_s=planned_s,
+                )
+            )
+    return sorted(out, key=lambda t: (-(t.done_s + t.planned_s), t.family))
+
+
+@router.get("/plan/weeks", response_model=list[WeekOut])
+def get_weeks(
+    from_: Annotated[date, Query(alias="from")],
+    today: date,
+    session: SessionDep,
+    count: Annotated[int, Query(ge=1, le=12)] = 1,
+) -> list[WeekOut]:
+    if from_.weekday() != 0:
+        raise HTTPException(status_code=422, detail="Week must start on a Monday")
+    return weeks(session, from_, count, today)
+
+
+@router.get("/plan/weeks/{monday}", response_model=WeekOut)
+def get_week(monday: date, today: date, session: SessionDep) -> WeekOut:
+    if monday.weekday() != 0:
+        raise HTTPException(status_code=422, detail="Week must start on a Monday")
+    return weeks(session, monday, 1, today)[0]
 
 
 class FailedOp(BaseModel):

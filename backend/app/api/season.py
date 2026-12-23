@@ -9,14 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
 from app.api.load import activity_rows
-from app.api.plan import _workout_out, thresholds
+from app.api.plan import WeekPlanIn, _workout_out, thresholds
 from app.domain.load import daily_series, weekly_totals
 from app.domain.plan import PlannedWorkout
 from app.domain.season import (
     SeasonEvent,
     WeekPlan,
     completion,
-    iso_weeks,
     next_a_race,
     next_race,
     upcoming,
@@ -108,12 +107,6 @@ def delete_event(event_id: int, session: SessionDep) -> None:
     session.delete(_event(session, event_id))
 
 
-class WeekPlanIn(BaseModel):
-    focus: str = Field(default="", max_length=60)
-    target_time_s: int | None = Field(default=None, gt=0)
-    note: str = Field(default="", max_length=500)
-
-
 class WeekPlanOut(WeekPlanIn):
     week_start: date
 
@@ -123,37 +116,16 @@ def save_week_plan(monday: date, body: WeekPlanIn, session: SessionDep) -> WeekP
     if monday.weekday() != 0:
         raise HTTPException(status_code=422, detail="Week must start on a Monday")
     row = session.get(WeekPlan, monday)
-    if not (body.focus or body.target_time_s or body.note):
+    if not (body.focus or body.target_time_s):
         if row:
             session.delete(row)
         return Response(status_code=204)
     if row is None:
         row = WeekPlan(week_start=monday)
         session.add(row)
-    row.focus, row.target_time_s, row.note = body.focus, body.target_time_s, body.note
+    row.focus, row.target_time_s = body.focus, body.target_time_s
     row.updated_at = datetime.now(UTC)
     return WeekPlanOut(week_start=monday, **body.model_dump())
-
-
-class Done(BaseModel):
-    moving_time_s: int
-    distance_m: float | None
-    load: float
-
-
-class SeasonWeek(BaseModel):
-    week_start: date
-    number: int
-    plan: WeekPlanIn | None
-    planned_load: float
-    done: Done | None
-    ctl: float | None
-
-
-class SeasonOut(BaseModel):
-    year: int
-    weeks: list[SeasonWeek]
-    events: list[EventOut]
 
 
 def _planned_by_week(session: Session, start: date, end: date, today: date) -> dict[date, float]:
@@ -232,47 +204,4 @@ def season_summary(today: date, session: SessionDep) -> SummaryOut:
             [(planned[m], done[m]) for m in (monday - timedelta(weeks=i) for i in range(1, 5))]
         ),
         upcoming=[_event_out(e) for e in upcoming(events, today)],
-    )
-
-
-@router.get("/season/{year}", response_model=SeasonOut)
-def get_season(year: int, today: date, session: SessionDep) -> SeasonOut:
-    try:
-        mondays = iso_weeks(year)
-    except ValueError:
-        raise HTTPException(status_code=422, detail="Year out of range") from None
-    last = mondays[-1] + timedelta(days=6)
-    plans = {p.week_start: p for p in session.scalars(select(WeekPlan))}
-    planned = _planned_by_week(session, mondays[0], last, today)
-    shown = [m for m in mondays if m <= today]
-    until = min(today, last)
-    done = {}
-    ctl = {}
-    if shown:
-        loads, day_loads = _loads(session)
-        done = {w.week_start: w for w in weekly_totals(loads, until, len(shown))}
-        ctl = {d.date: d.ctl for d in daily_series(day_loads, mondays[0], until)}
-    weeks = []
-    for i, m in enumerate(mondays, 1):
-        p, d = plans.get(m), done.get(m)
-        weeks.append(
-            SeasonWeek(
-                week_start=m,
-                number=i,
-                plan=WeekPlanIn(focus=p.focus, target_time_s=p.target_time_s, note=p.note)
-                if p
-                else None,
-                planned_load=round(planned[m], 2),
-                done=Done(
-                    moving_time_s=d.moving_time_s, distance_m=d.distance_m, load=round(d.load, 2)
-                )
-                if d
-                else None,
-                ctl=round(ctl[min(m + timedelta(days=6), until)], 2) if d else None,
-            )
-        )
-    return SeasonOut(
-        year=year,
-        weeks=weeks,
-        events=[_event_out(e) for e in _overlapping(session, mondays[0], last)],
     )

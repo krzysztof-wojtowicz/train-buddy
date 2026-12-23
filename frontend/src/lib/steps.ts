@@ -4,7 +4,13 @@ export type Entry = Step | Repeat;
 // [i] is a top-level entry, [i, j] a step inside the repeat at i.
 export type Path = number[];
 
-const LABEL = { warmup: 'Warm up', interval: 'Interval', rest: 'Rest', cooldown: 'Cool down' };
+const LABEL = {
+	warmup: 'Warm up',
+	interval: 'Interval',
+	rest: 'Rest',
+	cooldown: 'Cool down',
+	other: 'Other'
+};
 const UNIT = { hr: 'HR', pace: 'pace', power: '' };
 
 export const defaultKind = (family: string): Target['kind'] =>
@@ -55,10 +61,12 @@ export function zoneLabel(z: ZoneBand, kind: Target['kind'], family: string): st
 	return `${head}${z.low}${z.high === null ? '+' : `-${z.high}`} ${UNITS[kind]}`;
 }
 
+export const typeLabel = (s: Step): string => LABEL[s.type];
+// Length and target, without the type.
+export const detail = (s: Step, family: string): string =>
+	[length(s.length), s.target && target(s.target, family === 'swim')].filter(Boolean).join(' · ');
 export const summary = (s: Step, family: string): string =>
-	[LABEL[s.type], length(s.length), s.target && target(s.target, family === 'swim')]
-		.filter(Boolean)
-		.join(' · ');
+	`${LABEL[s.type]} · ${detail(s, family)}`;
 
 const step = (type: Step['type'], value: number): Step => ({
 	kind: 'step',

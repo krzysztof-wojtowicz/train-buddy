@@ -1,18 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { ActivityRef } from '#lib/api.js';
-	import { formatDistance, formatDuration } from '#lib/locale.js';
+	import type { ActivityRef, WeekWorkout } from '#lib/api.js';
+	import { formatDuration } from '#lib/locale.js';
 	import Card from './Card.svelte';
-	import FeelFace from './FeelFace.svelte';
-	import Num from './Num.svelte';
+	import Icon from './Icon.svelte';
+	import ActivityMeta from './ActivityMeta.svelte';
 	import SportIcon from './SportIcon.svelte';
-	import { effort } from './effort.js';
 
 	let {
 		activity: a,
 		family,
 		planned
-	}: { activity: ActivityRef; family: string; planned?: string } = $props();
+	}: { activity: ActivityRef; family: string; planned?: WeekWorkout } = $props();
 </script>
 
 <Card class="week-tile" href={resolve('/activities/[id]', { id: a.id })} compact>
@@ -21,21 +20,30 @@
 			<SportIcon key={a.sport_key} size={16} />
 		</span><span class="name">{a.name}</span>
 	</strong>
-	{#if planned}<small>Planned: {planned}</small>{/if}
-	<span class="meta">
-		<span><Num value={formatDuration(a.moving_time_s)} /></span>
-		{#if a.distance_m !== null}<span><Num value={formatDistance(a.distance_m)} /></span>{/if}
-		{#if a.load > 0}<span><Num value={String(Math.round(a.load))} /></span>{/if}
-		{#if a.rpe !== null}
-			<span class="effort" style:--effort={effort(a.rpe)}><Num value="{a.rpe}/10" /></span>
-		{/if}
-		{#if a.feel !== null}<FeelFace value={a.feel} size={16} />{/if}
-	</span>
+	{#if planned}
+		<small
+			class="linked"
+			title={planned.duration_s ? `Planned ${formatDuration(planned.duration_s)}` : 'Planned'}
+		>
+			<span class="chip"><Icon name="check" /></span>
+			<span class="sr">Planned:</span>
+			<span class="name">{planned.name}</span>
+		</small>
+	{/if}
+	<ActivityMeta
+		time={a.moving_time_s}
+		distance={a.distance_m}
+		load={a.load > 0 ? a.load : null}
+		rpe={a.rpe}
+		feel={a.feel}
+	/>
 </Card>
 
 <style>
 	:global(.week-tile) {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-width: 0;
 		gap: var(--space-1);
 	}
 	strong {
@@ -54,18 +62,25 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	small {
+	.linked {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-width: 0;
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-1) var(--space-2);
-		font-size: var(--text-sm);
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
-	.effort {
-		color: color-mix(in oklab, var(--danger) var(--effort), var(--success));
+	.chip {
+		display: inline-flex;
+		flex: none;
+		color: var(--success);
 	}
 </style>

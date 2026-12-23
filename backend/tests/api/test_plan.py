@@ -250,6 +250,14 @@ def test_preview_unknown_sport(client: TestClient) -> None:
     assert r.status_code == 422
 
 
+def test_other_step_saved(client: TestClient) -> None:
+    """spec: training-plan / Workout steps / Other step saved"""
+    other = {**step(300, "power", 2), "type": "other"}
+    w = add(client, steps=[other])
+    assert w["steps"][0]["type"] == "other"
+    assert day(client, "2026-12-22")["workouts"][0]["steps"][0]["type"] == "other"
+
+
 def test_estimate_is_effective(client: TestClient) -> None:
     """spec: training-plan / Planned values from the estimate / Estimate is effective"""
     steps = [
@@ -463,7 +471,7 @@ def test_totals_of_a_week(client: TestClient) -> None:
     _seed(client, act("r1", "Ride", -84, 3300, 45), act("x", "Swim", -108, 1800, 20))
     body = week(client)
     assert body["planned"] == {"moving_time_s": 9000, "load": 105}
-    assert body["done"] == {"moving_time_s": 5100, "load": 65}
+    assert body["done"] == {"moving_time_s": 5100, "load": 65, "distance_m": 42818.02}
 
 
 def test_rest_of_week_projected(client: TestClient) -> None:
@@ -929,3 +937,86 @@ def test_pure_reorder_does_not_bump_revision(client: TestClient) -> None:
     w = add(client, date="2026-12-26", name="B")
     r = put_at(client, w, position=0).json()  # type: ignore[attr-defined]
     assert r["revision"] == w["revision"]
+
+
+# --- week range -------------------------------------------------------------------------
+
+
+def weeks(c: TestClient, frm: str, count: int, today: str = "2026-12-23") -> list[dict[str, Any]]:
+    r = c.get("/api/plan/weeks", params={"from": frm, "count": count, "today": today})
+    assert r.status_code == 200, r.text
+    return r.json()  # type: ignore[no-any-return]
+
+
+def test_range_four_weeks(client: TestClient) -> None:
+    """spec: training-plan / Week range API / Four weeks"""
+    got = [w["week_start"] for w in weeks(client, "2026-12-14", 4)]
+    assert got == ["2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04"]
+
+
+def test_range_same_as_single_weeks(client: TestClient) -> None:
+    """spec: training-plan / Week range API / Same as single weeks"""
+    add(client, date="2026-12-24")
+    add(client, date="2026-12-28", name="Next week")
+    _seed(client, act("a1", "Ride", -100, 3600, 50))
+    got = weeks(client, "2026-12-21", 3)
+    for w in got:
+        assert w == week(client, monday=w["week_start"])
+    assert got[0]["days"][3]["projected"] and got[1]["days"][0]["workouts"]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"from": "2026-12-22", "count": 1}, {"from": WEEK, "count": 13}, {"from": WEEK, "count": 0}],
+)
+def test_range_invalid(client: TestClient, params: dict[str, Any]) -> None:
+    """spec: training-plan / Week range API / Invalid range"""
+    r = client.get("/api/plan/weeks", params={**params, "today": "2026-12-23"})
+    assert r.status_code == 422
+
+
+def test_week_number_at_year_boundary(client: TestClient) -> None:
+    """spec: training-plan / Week header data / Week number at the year boundary"""
+    assert [w["number"] for w in weeks(client, "2026-12-28", 2)] == [53, 1]
+
+
+def test_sport_split(client: TestClient) -> None:
+    """spec: training-plan / Week header data / Sport split"""
+    _seed(
+        client,
+        {**act("a1", "Ride", -100, 4860, 32), "distance": 21000},
+        {**act("a2", "Run", -90, 1860, 31), "distance": 3600},
+    )
+    add(client, date="2026-12-25", sport_key="strength", steps=[step(2700, "power", 2)])
+    w = weeks(client, WEEK, 1)[0]
+    by = {s["family"]: s for s in w["sports"]}
+    assert (by["ride"]["done_s"], by["ride"]["distance_m"], by["ride"]["load"]) == (4860, 21000, 32)
+    assert by["ride"]["planned_s"] == 0
+    assert (by["run"]["done_s"], by["run"]["distance_m"], by["run"]["load"]) == (1860, 3600, 31)
+    assert (by["gym"]["done_s"], by["gym"]["planned_s"]) == (0, 2700)
+    assert by["gym"]["distance_m"] is None
+    assert w["done"]["distance_m"] == 24600
+    assert [s["family"] for s in w["sports"]] == ["ride", "gym", "run"]
+
+
+def test_ride_without_distance(client: TestClient) -> None:
+    """spec: training-plan / Week header data (a ride without distance has none)"""
+    _seed(client, {**act("a1", "Ride", -100, 3600, 50), "distance": None})
+    w = weeks(client, WEEK, 1)[0]
+    assert w["sports"][0]["distance_m"] is None and w["done"]["distance_m"] is None
+
+
+def test_week_plan_included(client: TestClient) -> None:
+    """spec: training-plan / Week header data / Week plan included"""
+    client.put("/api/season/weeks/2027-06-21", json={"focus": "taper and race"})
+    a, b = weeks(client, "2027-06-21", 2)
+    assert a["plan"]["focus"] == "taper and race" and b["plan"] is None
+
+
+def test_range_upper_bound_and_past_weeks(client: TestClient) -> None:
+    """spec: training-plan / Week range API (12 weeks accepted, past weeks equal single views)"""
+    _seed(client, act("a1", "Ride", -100, 3600, 50))
+    got = weeks(client, "2026-10-05", 12)
+    assert len(got) == 12
+    assert got[11] == week(client, monday=got[11]["week_start"])
+    assert got[11]["days"][6]["projected"] and not got[0]["days"][0]["projected"]

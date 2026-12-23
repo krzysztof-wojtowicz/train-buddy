@@ -109,3 +109,13 @@ export const monthLabel = (iso: string): string =>
 		month: 'long',
 		year: 'numeric'
 	});
+
+export const weekTag = (number: number): string => `W${number}`;
+
+// "46m", "1h", "2h54": duration for compact tiles.
+export function formatShortDuration(s: number): string {
+	const m = Math.round(s / 60);
+	return m < 60
+		? `${m}m`
+		: `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
+}

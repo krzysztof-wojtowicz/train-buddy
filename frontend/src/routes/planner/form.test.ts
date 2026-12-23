@@ -79,6 +79,17 @@ const settle = async () => {
 	flushSync();
 };
 
+test('estimate above the steps', async () => {
+	// spec: planner / Add and edit workouts with steps / Estimate above the steps
+	render();
+	await settle();
+	const h3 = [...document.querySelectorAll('h3')].find((h) => h.textContent === 'Steps')!;
+	expect(
+		document.querySelector('.estimate')!.compareDocumentPosition(h3) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+});
+
 test('estimate while editing steps', async () => {
 	// spec: planner / Add and edit workouts with steps / Estimate while editing steps
 	render();

@@ -40,7 +40,7 @@
 		date: string;
 		sports: Sport[];
 		today: string;
-		onsaved: () => void;
+		onsaved: (date: string) => void; // the date the workout has now
 		oncancel: () => void;
 	} = $props();
 
@@ -188,7 +188,7 @@
 		error = '';
 		try {
 			await action();
-			onsaved();
+			onsaved(f.date);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Failed';
 		}
@@ -304,9 +304,6 @@
 			</div>
 			<label>Name <input bind:value={f.name} required maxlength="200" /></label>
 			<label>Note <textarea bind:value={f.note} rows="3" maxlength="4000"></textarea></label>
-			<h3>Steps</h3>
-			{#if estimate}<WorkoutProfile segments={estimate.segments} height={48} />{/if}
-			<StepBuilder bind:steps={f.steps} {family} {zones} />
 			{#if estimate}
 				<div class="estimate">
 					<div class="fig">
@@ -323,6 +320,9 @@
 					{#if HINT[name]}<Message kind="warning">{HINT[name]}</Message>{/if}
 				{/each}
 			{/if}
+			<h3>Steps</h3>
+			{#if estimate}<WorkoutProfile segments={estimate.segments} height={48} />{/if}
+			<StepBuilder bind:steps={f.steps} {family} {zones} />
 		</form>
 	{/if}
 	{#if error}<Message kind="error">{error}</Message>{/if}

@@ -41,7 +41,7 @@ class Target(BaseModel):
         return self
 
 
-StepType = Literal["warmup", "interval", "rest", "cooldown"]
+StepType = Literal["warmup", "interval", "rest", "cooldown", "other"]
 
 
 class Step(BaseModel):
@@ -226,7 +226,13 @@ def estimate(steps: list[Step | Repeat], th: Thresholds) -> Estimate | None:
     return Estimate(round(seconds), round(load), complete, tuple(missing), tuple(segments))
 
 
-_CUE = {"warmup": "Warm up", "interval": "Interval", "rest": "Rest", "cooldown": "Cool down"}
+_CUE = {
+    "warmup": "Warm up",
+    "interval": "Interval",
+    "rest": "Rest",
+    "cooldown": "Cool down",
+    "other": "Other",
+}
 
 
 def _num(v: float) -> str:
@@ -270,7 +276,9 @@ def _line(s: Step, swim: bool, th: Thresholds) -> str:
     parts = [f"- {_CUE[s.type]} {_length(s.length)}"]
     if s.target:
         parts.append(_target(_open_zone(s.target, th), swim))
-    parts.append(f"intensity={s.type}")
+    # "other" has no intervals.icu intensity, so it is sent untyped.
+    if s.type != "other":
+        parts.append(f"intensity={s.type}")
     return " ".join(parts)
 
 

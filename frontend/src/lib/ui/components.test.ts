@@ -55,7 +55,7 @@ test('Tile of a run', () => {
 	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
 	expect(a.querySelector('[data-sport-icon=run]')).not.toBeNull();
 	const t = a.textContent.replaceAll(' ', ' ');
-	expect(t).toMatch(/Morning Run.*20 Dec 2026.*52 min.*10\.2 km.*64 HR/);
+	expect(t).toMatch(/Morning Run.*20 Dec 2026.*52 min.*10\.2 km.*64 ?HR/);
 	const line = a.querySelector('polyline')!;
 	expect(line.getAttribute('points')).toBe('0,32 48,10 96,32');
 	expect(line.getAttribute('stroke')).toBe('var(--sport-run)');

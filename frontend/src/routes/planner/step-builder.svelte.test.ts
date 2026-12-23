@@ -389,3 +389,42 @@ test("Drag a repeat's last step out of it", () => {
 	expect((box.steps[0] as Repeat).steps).toHaveLength(1);
 	expect((box.steps[1] as Step).type).toBe('rest');
 });
+
+test('Other step type', () => {
+	// spec: planner / Step rows / Other step type
+	render([st('warmup')]);
+	click(document.querySelector('.summary')!);
+	click(btn('Other'));
+	expect((box.steps[0] as Step).type).toBe('other');
+	expect(document.querySelector('.summary.other .type')!.textContent).toBe('Other');
+});
+
+test('Muted step detail', () => {
+	// spec: planner / Step rows / Type and detail
+	render([st('interval', 180)]);
+	expect(document.querySelector('.summary .type')!.textContent).toBe('Interval');
+	expect(document.querySelector('.summary .detail')!.textContent).toContain('3 min');
+});
+
+test('One add row', () => {
+	// spec: planner / Adding steps and repeats / One add row
+	render([rep(5, st('interval'), st('rest'))]);
+	expect(
+		[...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === '+ Step')
+	).toHaveLength(1);
+	expect(document.querySelector('.add')!.textContent).toMatch(/\+ Step\s*\+ Repeat/);
+	const count = document.querySelector('[aria-label="Repeat count"]')!;
+	expect(count.previousSibling!.textContent!.trim()).toBe('x');
+});
+
+test('Drag a step into a repeat', () => {
+	// spec: planner / Reordering steps / Drag into a repeat
+	layout();
+	render([st('warmup'), rep(2, st('interval'), st('rest'))]);
+	grab(0, 50);
+	dragTo(260, 30);
+	pointer(window, 'pointerup', 260, 30);
+	flushSync();
+	expect(box.steps).toHaveLength(1);
+	expect((box.steps[0] as Repeat).steps.map((x) => x.type)).toEqual(['interval', 'warmup', 'rest']);
+});

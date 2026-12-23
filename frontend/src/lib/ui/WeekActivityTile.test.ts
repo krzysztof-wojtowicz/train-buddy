@@ -39,7 +39,7 @@ test('tile of a run', () => {
 	expect(t).toContain('12.1 km');
 	expect(t).toContain('64');
 	expect(t).toContain('7/10');
-	expect(a.querySelector('svg[aria-label], svg')).not.toBeNull();
+	expect(a.querySelector('[data-feel="4"]')).not.toBeNull();
 	expect(a.getAttribute('href')).toBe('/activities/i1');
 	expect(a.querySelector('.effort')).not.toBeNull();
 });
@@ -54,6 +54,8 @@ test('tile without feedback', () => {
 
 test('tile shows the planned line', () => {
 	// spec: planner / Day contents / Done workout
-	const a = render({ activity: act(), planned: 'Easy run' });
-	expect(a.textContent).toContain('Planned: Easy run');
+	const a = render({ activity: act(), planned: { name: 'Easy run', duration_s: 1800 } });
+	const t = a.querySelector('[title]')!;
+	expect(t.textContent).toContain('Easy run');
+	expect(t.getAttribute('title')).toBe('Planned 30 min');
 });
