@@ -7,10 +7,10 @@
 
 ## 2. Segments domain (spec: activity-segments / Segment intensity, Detected segments, Segment classification, Device laps typed from the plan, Plan match score, Plan match formula)
 
-- [ ] 2.1 `app/domain/segments.py`: `signal()` per family with the Minetti GAP port from `streams.ts`, HR fallback and zone of nearest `ZONE_IF` (design D2, D3). Write tests first: Ride with power, Ride without power meter, No thresholds, plus GAP parity with the frontend on a few grade values. Verify with the backend gates
-- [ ] 2.2 `detect()`: per-second resample without pauses, 30 s median, zone hysteresis, the two merge passes, per-span averages (design D4). Write tests first on synthetic streams: Easy run is one segment, Interval ride, Short spike merged, Pause left out. Verify with the backend gates
-- [ ] 2.3 `classify()` and `plan_types()` (design D2, D5). Write tests first: Steady run, Intervals, Single tempo block, Long easy start, Unknown intensity, Structured workout recorded, Lap count differs. Verify with the backend gates
-- [ ] 2.4 `match()`: pairing device then detected, 100-part fallback, the formula, planned segments without duration dropped (design D8). Write tests first: Paired match, Approximate match, No score without plan, Perfect execution, Short interval, Too easy, Planned step without target. Verify with the backend gates and `pytest --cov=app` keeping `app/domain` at 85 % or more
+- [x] 2.1 `app/domain/segments.py`: `signal()` per family with the Minetti GAP port from `streams.ts`, HR fallback and zone of nearest `ZONE_IF` (design D2, D3). Write tests first: Ride with power, Ride without power meter, No thresholds, plus GAP parity with the frontend on a few grade values. Verify with the backend gates
+- [x] 2.2 `detect()`: per-second resample without pauses, 30 s median, zone hysteresis, the two merge passes, per-span averages (design D4). Write tests first on synthetic streams: Easy run is one segment, Interval ride, Short spike merged, Pause left out. Verify with the backend gates
+- [x] 2.3 `classify()` and `plan_types()` (design D2, D5). Write tests first: Steady run, Intervals, Single tempo block, Long easy start, Unknown intensity, Structured workout recorded, Lap count differs. Verify with the backend gates
+- [x] 2.4 `match()`: pairing device then detected, 100-part fallback, the formula, planned segments without duration dropped (design D8). Write tests first: Paired match, Approximate match, No score without plan, Perfect execution, Short interval, Too easy, Planned step without target. Verify with the backend gates and `pytest --cov=app` keeping `app/domain` at 85 % or more
 
 ## 3. Storage and recomputation (spec: activity-segments / Segment sources, Segments kept as derived data, Corrections are user data)
 

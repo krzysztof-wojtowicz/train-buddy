@@ -32,6 +32,7 @@ Columns: `activity_id`, `source` (`device` | `detected`), `idx`, `start_offset_s
 
 ### D3. Signal and intensity
 - Ride family: power / FTP; run family: grade-adjusted speed / threshold speed (Minetti port of `streams.ts`, same clamp); otherwise or when missing: HR / LTHR; none of them: no intensity.
+- A run with speed but no grade stream has no GAP, so it falls back to HR / LTHR.
 - Device segment intensity uses the same signal averaged over the lap's time range of the streams; without streams it falls back to the lap averages (avg power, avg speed, avg HR).
 - Zone = nearest `ZONE_IF` value, as `WorkoutProfile.zoneOf` does today.
 

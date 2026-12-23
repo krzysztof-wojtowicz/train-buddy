@@ -45,7 +45,7 @@ Detection SHALL use the activity's intensity signal per second, smoothed over 30
 
 #### Scenario: Interval ride
 - **WHEN** a ride holds 10 min in zone 1, five times 3 min in zone 5 with 3 min in zone 1, and 10 min in zone 1
-- **THEN** it has 12 detected segments with those durations within 30 s each
+- **THEN** it has 11 detected segments within 30 s each of those durations, the last 3 min in zone 1 joined with the final 10 min
 
 #### Scenario: Short spike merged
 - **WHEN** a steady zone 2 ride has a 20 s sprint
@@ -63,8 +63,8 @@ Both sources SHALL be typed by one rule. Low means zone 1-2, work means zone 3 o
 - **THEN** every segment is steady
 
 #### Scenario: Intervals
-- **WHEN** segments are zone 1 for 10 min, five times zone 5 and zone 1, then zone 1 for 10 min
-- **THEN** the types are warmup, five times interval and rest, then cooldown
+- **WHEN** segments are zone 1 for 10 min, five times zone 5 with zone 1 between them, then zone 1 for 13 min
+- **THEN** the types are warmup, five intervals with four rests between them, then cooldown
 
 #### Scenario: Single tempo block
 - **WHEN** segments are zone 1 for 10 min, zone 3 for 20 min and zone 1 for 10 min
