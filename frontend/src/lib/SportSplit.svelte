@@ -27,9 +27,9 @@
 				<span class="name">
 					<i style:background="var({GROUPS[r.group].color})"></i>{GROUPS[r.group].label}
 				</span>
-				<span class="vals">
+				<span class="time"><Num value={formatDuration(r.moving_time_s)} /></span>
+				<span class="meta muted">
 					<Num value="{Math.round(r.pct)}%" />
-					<Num value={formatDuration(r.moving_time_s)} />
 					{#if r.distance_m !== null}<Num value={formatDistance(r.distance_m)} />{/if}
 					<Num value="{r.sessions} {r.sessions === 1 ? 'session' : 'sessions'}" />
 				</span>
@@ -50,16 +50,30 @@
 		margin-bottom: var(--space-2);
 	}
 	.row {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: var(--space-1) var(--space-2);
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: baseline;
+		gap: 0 var(--space-2);
 		padding: var(--space-1) 0;
-		font-size: var(--text-sm);
 	}
 	.name {
 		display: inline-flex;
 		align-items: center;
+		color: var(--text);
+	}
+	.time {
+		font-weight: 600;
+		text-align: right;
+	}
+	.meta {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.muted {
+		color: var(--muted);
 	}
 	i {
 		flex: none;
@@ -67,11 +81,5 @@
 		height: 8px;
 		border-radius: 50%;
 		margin-right: var(--space-1);
-	}
-	.vals {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		color: var(--muted);
 	}
 </style>

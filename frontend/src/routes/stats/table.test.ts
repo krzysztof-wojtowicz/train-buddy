@@ -108,3 +108,14 @@ test('each row carries a zone share bar for phones', () => {
 	);
 	expect(widths).toEqual([25, 75]);
 });
+
+test('numeric headers carry the num class like their cells, text headers do not', () => {
+	// spec: stats / Weekly table header alignment / Header alignment
+	show([wk('2026-12-14', [grp('all_run', 1, [3600])])]);
+	const heads = [...document.querySelectorAll<HTMLElement>('.th > span')];
+	expect(heads[0].textContent).toBe('Week');
+	expect(heads[0].classList.contains('num')).toBe(false);
+	expect(heads.slice(1).every((h) => h.classList.contains('num'))).toBe(true);
+	const cells = [...rows()[0].children];
+	expect(cells.slice(1, -1).every((c) => c.classList.contains('num'))).toBe(true);
+});

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
+vi.mock('#lib/WellnessChart.svelte', async () => ({
+	default: (await import('../ChartStub.test.svelte')).default
+}));
+
 import Page from './+page.svelte';
 
 const NO_TH = { ftp: [], eftp: [], lthr: [], threshold_pace: [] };
@@ -106,4 +110,37 @@ test('empty range says so and keeps the range control', async () => {
 	await vi.waitFor(() => expect(document.body.textContent).toContain('No training in this range'));
 	expect(document.querySelector('.trigger')).not.toBeNull();
 	expect(document.querySelector('.skeleton')).toBeNull();
+});
+
+test('a range change keeps the content and the charts, then updates them in place', async () => {
+	// spec: stats / Smooth range change on Stats / No flash on range change
+	// spec: stats / Smooth range change on Stats / Charts animate
+	routes['/api/stats/thresholds'] = () => ({ ...NO_TH, ftp: [{ date: '2026-12-01', value: 250 }] });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('[data-testid="chart"]')).not.toBeNull());
+	const chart = document.querySelector('[data-testid="chart"]')!;
+	const col = document.querySelector('.col')!;
+	const n = chart.getAttribute('data-n');
+	let release!: () => void;
+	const gate = new Promise<void>((r) => (release = r));
+	const weeksRoute = routes['/api/stats/weeks'];
+	routes['/api/stats/weeks'] = (u) =>
+		u.includes('2025-12-29')
+			? gate.then(() => [week('2026-12-21'), week('2026-12-14')])
+			: weeksRoute(u);
+	[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')]
+		.find((b) => b.textContent === '1 year')!
+		.click();
+	await vi.waitFor(() => expect(urls('/api/stats/weeks')).toHaveLength(2));
+	flushSync();
+	expect(document.querySelector('.skeleton')).toBeNull();
+	expect(document.querySelector('.sections')!.getAttribute('aria-busy')).toBe('true');
+	release();
+	await vi.waitFor(() => expect(chart.getAttribute('data-n')).not.toBe(n));
+	expect(document.querySelector('[data-testid="chart"]')).toBe(chart); // same instance: it zooms
+	expect(document.querySelectorAll('.col')).toHaveLength(2);
+	expect(document.querySelectorAll('.col')[1]).toBe(col); // keyed bar kept
+	await vi.waitFor(() =>
+		expect(document.querySelector('.sections')!.getAttribute('aria-busy')).toBe('false')
+	);
 });

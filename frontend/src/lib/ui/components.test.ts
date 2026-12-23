@@ -387,23 +387,62 @@ test.each([['SportPicker', 'ul.end', sportPicker]])(
 	}
 );
 
-test('DateRangePicker is shifted left to stay in the viewport', async () => {
-	// spec: activity-log / Sport filter picker / Popup stays in the viewport
-	stubRects({ height: 100, width: 300 }, { top: 100, bottom: 132, left: 800 });
+test('DateRangePicker right-aligns to a trigger at the right edge', async () => {
+	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
+	stubRects(
+		{ height: 100, width: 272 },
+		{ top: 100, bottom: 132, left: 800, right: 984 },
+		700,
+		1000
+	);
 	range();
 	click(document.querySelector('.trigger'));
 	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('692px')
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('712px')
+	);
+	const left = parseFloat(document.querySelector<HTMLElement>('.pop')!.style.left);
+	expect(left + 272).toBeLessThanOrEqual(1000 - 8);
+});
+
+test('DateRangePicker fits a phone viewport', async () => {
+	// spec: app-shell / Date range picker within the viewport / Phone viewport
+	stubRects(
+		{ height: 100, width: 344 },
+		{ top: 100, bottom: 132, left: 100, right: 340 },
+		700,
+		360
+	);
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('8px')
 	);
 });
 
-test('DateRangePicker closes when something outside it scrolls or the window resizes', async () => {
+test('DateRangePicker stays open and re-places itself on resize', async () => {
+	// spec: app-shell / Date range picker within the viewport / Phone viewport
+	stubRects(
+		{ height: 100, width: 272 },
+		{ top: 100, bottom: 132, left: 800, right: 984 },
+		700,
+		1000
+	);
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('712px')
+	);
+	vi.stubGlobal('innerWidth', 900);
+	dispatchEvent(new Event('resize'));
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('620px')
+	);
+});
+
+test('DateRangePicker closes when something outside it scrolls', async () => {
 	// spec: planner / Workout dialog fields (the popup is fixed, so it must not drift)
 	range();
-	for (const fire of [
-		() => document.body.dispatchEvent(new Event('scroll')),
-		() => dispatchEvent(new Event('resize'))
-	]) {
+	for (const fire of [() => document.body.dispatchEvent(new Event('scroll'))]) {
 		click(document.querySelector('.trigger'));
 		await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
 		fire();

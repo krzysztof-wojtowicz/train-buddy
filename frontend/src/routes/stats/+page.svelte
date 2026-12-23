@@ -15,6 +15,8 @@
 	let to = $state(presetRange(12, today).to);
 	let weeks = $state<StatsWeek[] | null>(null);
 	let thresholds = $state<Thresholds | null>(null);
+	let shown = $state(presetRange(12, today)); // the range `thresholds` was loaded for, so old values never sit on new dates
+	let loading = $state(true);
 	let failed = $state(false);
 	let gen = 0; // a slower, older request never overwrites a newer range
 
@@ -28,11 +30,16 @@
 
 	$effect(() => {
 		const [f, t, g] = [from, to, ++gen];
-		weeks = thresholds = null;
+		// a reload keeps the current content until the new data arrives
 		failed = false;
-		const fail = () => g === gen && (failed = true);
-		getStatsWeeks(f, t, today).then((w) => g === gen && (weeks = w), fail);
-		getThresholds(f, t).then((v) => g === gen && (thresholds = v), fail);
+		loading = true;
+		Promise.all([getStatsWeeks(f, t, today), getThresholds(f, t)]).then(
+			([w, v]) => {
+				if (g !== gen) return;
+				[weeks, thresholds, shown, loading] = [w, v, { from: f, to: t }, false];
+			},
+			() => g === gen && (failed = true)
+		);
 	});
 </script>
 
@@ -59,8 +66,8 @@
 {:else if empty}
 	<p>No training in this range</p>
 {:else}
-	<div class="sections" aria-busy={weeks === null || thresholds === null}>
-		<ThresholdCards {thresholds} {from} {to} />
+	<div class="sections" aria-busy={loading}>
+		<ThresholdCards {thresholds} from={shown.from} to={shown.to} />
 		<div class="pair">
 			<SportSplit {weeks} />
 			<WeeklyVolume {weeks} />
@@ -79,6 +86,9 @@
 	}
 	h1 {
 		margin: 0;
+	}
+	header {
+		margin-bottom: var(--space-4);
 	}
 	.range {
 		display: flex;
