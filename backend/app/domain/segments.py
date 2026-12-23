@@ -249,3 +249,18 @@ def match(
         num += pd * score
         den += pd
     return Match(round(100 * num / den), approximate)
+
+
+def lap_intensity(
+    family: str,
+    th: Thresholds,
+    channels: Channels,
+    sig: Sequence[float | None],
+    start: float,
+    end: float,
+    lap: Channels,
+) -> float | None:
+    """A lap's intensity: the signal over its stream time range, else from the lap averages."""
+    inside = [v for t, v in zip(channels.get("time", ()), sig, strict=False) if start <= t < end]
+    got = [v for v in inside if v is not None]
+    return sum(got) / len(got) if got else signal(family, lap, th, 1)[0]

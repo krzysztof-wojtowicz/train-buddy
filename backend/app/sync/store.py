@@ -3,23 +3,28 @@
 import gzip
 import json
 import logging
+import math
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db.raw import raw_dir, store_raw
-from app.domain.sports import resolve_sport
+from app.db.thresholds import thresholds
+from app.domain.segments import DETECT_VERSION, classify, detect, lap_intensity, signal
+from app.domain.sports import Sport, resolve_sport
 from app.domain.training import (
     CHANNELS,
     SOURCE,
     Activity,
     ActivityLap,
+    ActivitySegment,
     ActivityStream,
     ActivityTrackThumb,
+    SegmentCorrection,
     WellnessDay,
     activity_from_payload,
     decode_channel,
@@ -29,6 +34,7 @@ from app.domain.training import (
     track_thumb,
     wellness_from_payload,
 )
+from app.domain.workout_steps import Thresholds
 
 STREAM_CHANNELS_VERSION = 2  # raise when the requested stream channels change (design D5)
 
@@ -87,8 +93,8 @@ def store_details(
         if original[:2] == b"\x1f\x8b":
             original = gzip.decompress(original)
         store_raw(data_dir, "fit", day, activity.id, _original_ext(original), original)
-    store_streams(session, data_dir, activity, streams)
     _save_laps(session, data_dir, activity)
+    store_streams(session, data_dir, activity, streams)  # computes the segments from both
     activity.detail_status = "done" if original is not None or streams is not None else "none"
     session.flush()
 
@@ -106,6 +112,7 @@ def store_streams(
         store_raw(data_dir, "streams", day, activity.id, "json.gz", gzip.compress(raw, mtime=0))
         _save_streams(session, activity.id, streams)
     activity.streams_version = STREAM_CHANNELS_VERSION
+    save_segments(session, activity)
 
 
 def _save_streams(session: Session, activity_id: str, streams: Sequence[Mapping[str, Any]]) -> None:
@@ -148,8 +155,125 @@ def _save_laps(session: Session, data_dir: Path, activity: Activity) -> None:
     activity.laps_status = "done" if laps else "none"
 
 
+SEGMENT_TOLERANCE_S = 1  # detected boundaries moving by more than this drop their corrections
+
+
+def _segments_key(family: str, th: Thresholds) -> str:
+    return f"{DETECT_VERSION}:{family}:{th.ftp}:{th.lthr}:{th.threshold_pace}"
+
+
+def _family_thresholds(session: Session, family: str, cache: dict[str, Thresholds]) -> Thresholds:
+    if family not in cache:
+        cache[family] = thresholds(session, family, datetime.now(UTC).date())
+    return cache[family]
+
+
+def save_segments(
+    session: Session, activity: Activity, cache: dict[str, Thresholds] | None = None
+) -> None:
+    """Recompute both segment sources from laps, streams and current thresholds (design D1, D6)."""
+    session.flush()
+    family = session.get_one(Sport, activity.sport_key).family
+    th = _family_thresholds(session, family, {} if cache is None else cache)
+    st = session.get(ActivityStream, activity.id)
+    channels = {c: decode_channel(c, b) for c in CHANNELS if st and (b := getattr(st, c))}
+    sig = signal(family, channels, th, st.sample_count if st else 0)
+    laps = list(
+        session.scalars(
+            select(ActivityLap)
+            .where(ActivityLap.activity_id == activity.id)
+            .order_by(ActivityLap.idx)
+        )
+    )
+    # (start, duration, distance, speed, hr, power, intensity)
+    device = [
+        (
+            lap.start_offset_s,
+            lap.elapsed_s,
+            lap.distance_m,
+            lap.avg_speed,
+            lap.avg_hr,
+            lap.avg_power,
+            lap_intensity(
+                family,
+                th,
+                channels,
+                sig,
+                lap.start_offset_s,
+                lap.start_offset_s + lap.elapsed_s,
+                {  # the lap average of a run is read as flat ground
+                    "watts": [math.nan if lap.avg_power is None else lap.avg_power],
+                    "velocity": [math.nan if lap.avg_speed is None else lap.avg_speed],
+                    "grade": [0.0],
+                    "heartrate": [math.nan if lap.avg_hr is None else lap.avg_hr],
+                },
+            ),
+        )
+        for lap in laps
+    ]
+    detected = [
+        (s.start_s, s.duration_s, s.distance_m, s.avg_speed, s.avg_hr, s.avg_power, s.intensity)
+        for s in detect(channels, sig)
+    ]
+    if not detected and (total := activity.moving_time_s or activity.elapsed_time_s):
+        detected = [(0.0, float(total), None, None, None, None, None)]
+
+    old = list(
+        session.execute(
+            select(ActivitySegment.start_offset_s, ActivitySegment.duration_s)
+            .where(ActivitySegment.activity_id == activity.id, ActivitySegment.source == "detected")
+            .order_by(ActivitySegment.idx)
+        )
+    )
+    # no stored rows means nothing moved: corrections survive a deleted-and-recomputed table
+    moved = bool(old) and (
+        len(old) != len(detected)
+        or any(
+            abs(a - b[0]) > SEGMENT_TOLERANCE_S or abs(d - b[1]) > SEGMENT_TOLERANCE_S
+            for (a, d), b in zip(old, detected, strict=False)
+        )
+    )
+    session.execute(delete(ActivitySegment).where(ActivitySegment.activity_id == activity.id))
+    corrections = delete(SegmentCorrection).where(SegmentCorrection.activity_id == activity.id)
+    if moved:
+        session.execute(corrections.where(SegmentCorrection.source == "detected"))
+    for source, count in (("device", len(laps)), ("detected", len(detected))):
+        session.execute(
+            corrections.where(SegmentCorrection.source == source, SegmentCorrection.idx >= count)
+        )
+    for source, rows in (("device", device), ("detected", detected)):
+        types = classify([(r[1], r[6]) for r in rows])
+        session.add_all(
+            ActivitySegment(
+                activity_id=activity.id,
+                source=source,
+                idx=i,
+                start_offset_s=r[0],
+                duration_s=r[1],
+                distance_m=r[2],
+                avg_speed=r[3],
+                avg_hr=r[4],
+                avg_power=r[5],
+                intensity=r[6],
+                type=t,
+            )
+            for i, (r, t) in enumerate(zip(rows, types, strict=True))
+        )
+    activity.segments_key = _segments_key(family, th)
+
+
+def fill_segments(session: Session) -> None:
+    """Compute the segments of activities whose key is not the current one (design D1)."""
+    cache: dict[str, Thresholds] = {}
+    for a in session.scalars(select(Activity).where(Activity.detail_status != "pending")):
+        family = session.get_one(Sport, a.sport_key).family
+        if a.segments_key != _segments_key(family, _family_thresholds(session, family, cache)):
+            save_segments(session, a, cache)
+
+
 def rebuild_normalized(session: Session, data_dir: Path) -> None:
     """Rerun the normalizers over the stored raw payloads and files."""
+    cache: dict[str, Thresholds] = {}
     for a in session.scalars(select(Activity)):
         for k, v in activity_from_payload(json.loads(a.raw_json)).items():
             setattr(a, k, v)
@@ -157,6 +281,7 @@ def rebuild_normalized(session: Session, data_dir: Path) -> None:
         if path.exists():
             _save_streams(session, a.id, json.loads(gzip.decompress(path.read_bytes())))
         _save_laps(session, data_dir, a)
+        save_segments(session, a, cache)
     for w in session.scalars(select(WellnessDay)):
         for k, v in wellness_from_payload(json.loads(w.raw_json)).items():
             setattr(w, k, v)
@@ -199,3 +324,4 @@ def fill_missing(session: Session, data_dir: Path) -> None:
             decode_channel("lng", st.lng or b""),
         )
     session.flush()
+    fill_segments(session)

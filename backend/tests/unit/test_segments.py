@@ -5,6 +5,7 @@ import pytest
 from app.domain.segments import (
     classify,
     detect,
+    lap_intensity,
     match,
     plan_types,
     signal,
@@ -237,3 +238,18 @@ def test_match_overshoot_and_zero_done_clamp_to_zero():
     """spec: activity-segments / Plan match formula (min(1, ..) clamps)"""
     m = match([seg(600)], [seg(1800)], [])
     assert m is not None and m.score == 0
+
+
+def test_device_intensity_from_streams_over_the_lap_range():
+    """spec: activity-segments / Segment intensity (device lap averaged over its stream range)"""
+    ch = {"time": [0.0, 1.0, 2.0, 3.0]}
+    sig = [0.5, 0.6, 1.0, 1.2]
+    assert lap_intensity("ride", Thresholds(ftp=250), ch, sig, 1, 3, {}) == pytest.approx(0.8)
+
+
+def test_device_intensity_falls_back_to_lap_averages():
+    """spec: activity-segments / Segment intensity (no streams)"""
+    th = Thresholds(ftp=250, lthr=170)
+    assert lap_intensity("ride", th, {}, [], 0, 60, {"watts": [250.0]}) == 1.0
+    assert lap_intensity("ride", th, {}, [], 0, 60, {"heartrate": [153.0]}) == pytest.approx(0.9)
+    assert lap_intensity("ride", Thresholds(), {}, [], 0, 60, {"watts": [250.0]}) is None

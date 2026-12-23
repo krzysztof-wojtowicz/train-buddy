@@ -14,8 +14,8 @@
 
 ## 3. Storage and recomputation (spec: activity-segments / Segment sources, Segments kept as derived data, Corrections are user data)
 
-- [ ] 3.1 Alembic migration: `activity_segment` (derived), `segment_correction` (user data, cascade), `activity.segments_key` (design D1, D6, Migration Plan). Add `segment_correction` to the user data tables in `backend/app/db/README.md`. Verify with an upgrade/downgrade test on a temp database and the backend gates
-- [ ] 3.2 Compute segments in `sync/store.py` after laps and streams are saved, and in the fill loop for activities whose `segments_key` differs from the current one (detection version + family thresholds fingerprint), including after an athlete settings sync; drop detected corrections when boundaries move (design D1, D6). Write tests first: Activity with laps, Activity without laps, Nothing to detect from, Earlier activities filled, New FTP, Recomputed equals computed, Rebuild keeps corrections, New detection drops detected corrections. Verify with the backend gates
+- [x] 3.1 Alembic migration: `activity_segment` (derived), `segment_correction` (user data, cascade), `activity.segments_key` (design D1, D6, Migration Plan). Add `segment_correction` to the user data tables in `backend/app/db/README.md`. Verify with an upgrade/downgrade test on a temp database and the backend gates
+- [x] 3.2 Compute segments in `sync/store.py` after laps and streams are saved, and in the fill loop for activities whose `segments_key` differs from the current one (detection version + family thresholds fingerprint), including after an athlete settings sync; drop detected corrections when boundaries move (design D1, D6). Write tests first: Activity with laps, Activity without laps, Nothing to detect from, Earlier activities filled, New FTP, Recomputed equals computed, Rebuild keeps corrections, New detection drops detected corrections. Verify with the backend gates
 
 ## 4. Segments API (spec: activity-analysis / Laps API; activity-segments / Segment type correction, Activity profile; activity-log / Activity list API; training-plan / Activity references in the week view)
 

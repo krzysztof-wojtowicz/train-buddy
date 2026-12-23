@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
 from app.api.load import activity_rows
-from app.api.plan import WeekPlanIn, _workout_out, thresholds
+from app.api.plan import WeekPlanIn, _workout_out
+from app.db.thresholds import thresholds
 from app.domain.load import daily_series, weekly_totals
 from app.domain.plan import PlannedWorkout
 from app.domain.season import (

@@ -93,6 +93,7 @@ class Activity(Base):
     device_kind: Mapped[str] = mapped_column(default="other", server_default="other")
     streams_version: Mapped[int] = mapped_column(default=0, server_default="0")
     laps_status: Mapped[str | None]  # NULL = not parsed yet, 'done' or 'none'
+    segments_key: Mapped[str | None]  # what the segments were computed with; NULL = pending
     raw_json: Mapped[str]
     detail_status: Mapped[str] = mapped_column(default="pending")
     detail_attempts: Mapped[int] = mapped_column(default=0)
@@ -168,6 +169,37 @@ class ActivityLap(Base):
     avg_power: Mapped[float | None]
     avg_cadence: Mapped[float | None]
     ascent_m: Mapped[float | None]
+
+
+class ActivitySegment(Base):
+    """Derived from laps, streams and thresholds (design D1); `type` is the classified one."""
+
+    __tablename__ = "activity_segment"
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    source: Mapped[str] = mapped_column(primary_key=True)  # 'device' | 'detected'
+    idx: Mapped[int] = mapped_column(primary_key=True)
+    start_offset_s: Mapped[float]
+    duration_s: Mapped[float]
+    distance_m: Mapped[float | None]
+    avg_speed: Mapped[float | None]
+    avg_hr: Mapped[float | None]
+    avg_power: Mapped[float | None]
+    intensity: Mapped[float | None]
+    type: Mapped[str]
+
+
+class SegmentCorrection(Base):
+    """User-entered data (activity-segments D6). Sync, rebuild and recomputation keep it."""
+
+    __tablename__ = "segment_correction"
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activity.id", ondelete="CASCADE"), primary_key=True
+    )
+    source: Mapped[str] = mapped_column(primary_key=True)
+    idx: Mapped[int] = mapped_column(primary_key=True)
+    type: Mapped[str]
 
 
 class ActivityTrackThumb(Base):
