@@ -1,0 +1,110 @@
+import { afterEach, expect, test } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+import type { StatsGroup, StatsWeek } from '#lib/api.js';
+import WeeklyTable from '#lib/WeeklyTable.svelte';
+
+let m: object;
+afterEach(() => {
+	void unmount(m);
+	document.body.innerHTML = '';
+});
+
+const grp = (group: string, h: number, zones: number[] = []): StatsGroup => ({
+	group,
+	moving_time_s: h * 3600,
+	sessions: 1,
+	distance_m: h * 10000,
+	ascent_m: h * 100,
+	load: 0,
+	hr_zones_s: zones
+});
+const wk = (
+	week_start: string,
+	groups: StatsGroup[],
+	plan: StatsWeek['plan'] = null
+): StatsWeek => ({
+	week_start,
+	moving_time_s: groups.reduce((a, g) => a + g.moving_time_s, 0),
+	sessions: groups.length,
+	distance_m: null,
+	ascent_m: null,
+	load: 0,
+	feel: null,
+	rpe: null,
+	groups,
+	plan
+});
+const show = (weeks: StatsWeek[]) => {
+	m = mount(WeeklyTable, { target: document.body, props: { weeks } });
+	flushSync();
+};
+const rows = () => [...document.querySelectorAll<HTMLElement>('a.row')];
+const cell = (row: HTMLElement, col: string) =>
+	row.querySelector<HTMLElement>(`[data-col="${col}"]`)!;
+const txt = (e: Element) => e.textContent.replaceAll(' ', ' ').trim();
+
+const plan = (planned_s: number, done_s: number) => ({ planned: 2, done: 1, planned_s, done_s });
+
+test('picking a group shows its time, share, distance, ascent and zones', () => {
+	// spec: stats / Weekly table / Pick a group
+	show([wk('2026-12-14', [grp('all_run', 1, [0, 1800]), grp('all_ride', 3, [0, 600])])]);
+	[...document.querySelectorAll<HTMLElement>('[aria-label="Group"] button')]
+		.find((b) => b.textContent === 'All run')!
+		.click();
+	flushSync();
+	const r = rows()[0];
+	expect(txt(cell(r, 'gtime'))).toBe('1:00');
+	expect(txt(cell(r, 'share'))).toBe('25%');
+	expect(txt(cell(r, 'dist'))).toBe('10.0 km');
+	expect(txt(cell(r, 'ascent'))).toBe('100 m');
+	expect(txt(cell(r, 'z2'))).toBe('0:30');
+});
+
+test('a row opens its week in the Planner', () => {
+	// spec: stats / Weekly table / Open the week in the Planner
+	show([wk('2026-12-14', [grp('all_run', 1)])]);
+	expect(rows()[0].getAttribute('href')).toBe('/planner?week=2026-12-14');
+	expect(txt(rows()[0])).toContain('W51');
+	expect(txt(rows()[0])).toContain('14 Dec');
+});
+
+test('compliance is colored by how much of the plan was done, a dash without plan', () => {
+	// spec: stats / Weekly table / Compliance colors
+	show([
+		wk('2026-12-28', [grp('all_run', 1)], plan(100, 95)),
+		wk('2026-12-21', [grp('all_run', 1)], plan(100, 80)),
+		wk('2026-12-14', [grp('all_run', 1)], plan(100, 50)),
+		wk('2026-12-07', [grp('all_run', 1)])
+	]);
+	const c = rows().map((r) => cell(r, 'plan'));
+	expect(c.map((e) => e.style.color)).toEqual([
+		'var(--success)',
+		'var(--warning)',
+		'var(--danger)',
+		''
+	]);
+	expect(txt(c[0])).toBe('1/2 · 95%');
+	expect(txt(c[3])).toBe('–');
+});
+
+test('the strongest zone cell of the column gets the strongest tint', () => {
+	// spec: stats / Zone heat cells / Strongest cell
+	show([
+		wk('2026-12-14', [grp('all_run', 1, [0, 3600])]),
+		wk('2026-12-07', [grp('all_run', 1, [0, 1800])])
+	]);
+	const tint = (r: HTMLElement) => cell(r, 'z2').dataset.tint;
+	expect(tint(rows()[0])).toBe('60');
+	expect(tint(rows()[1])).toBe('35');
+	expect(cell(rows()[0], 'z1').dataset.tint).toBeUndefined();
+});
+
+test('each row carries a zone share bar for phones', () => {
+	// spec: stats / Zone heat cells / Phone rows
+	show([wk('2026-12-14', [grp('all_run', 1, [900, 2700])])]);
+	const widths = [...rows()[0].querySelectorAll<HTMLElement>('.zbar span')].map((s) =>
+		parseFloat(s.style.width)
+	);
+	expect(widths).toEqual([25, 75]);
+});

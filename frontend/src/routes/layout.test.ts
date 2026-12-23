@@ -36,7 +36,12 @@ test('destinations have icons and labels', () => {
 	// spec: app-shell / Top-level navigation / Destinations have icons and labels
 	render();
 	const links = [...document.querySelectorAll('nav a')];
-	expect(links.map((a) => a.textContent?.trim())).toEqual(['Dashboard', 'Planner', 'Activities']);
+	expect(links.map((a) => a.textContent?.trim())).toEqual([
+		'Dashboard',
+		'Planner',
+		'Activities',
+		'Stats'
+	]);
 	for (const a of links) expect(a.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 });
 
@@ -46,6 +51,14 @@ test('navigation marks the current section', () => {
 	const current = document.querySelectorAll('nav a[aria-current="page"]');
 	expect(current).toHaveLength(1);
 	expect(current[0].textContent).toContain('Activities');
+});
+
+test('Stats is a destination and is marked active on its route', () => {
+	// spec: app-shell / Top-level navigation / Navigate between sections
+	url.current = new URL('http://x/stats');
+	render();
+	expect(document.querySelector('nav a[aria-current="page"]')!.textContent).toContain('Stats');
+	url.current = new URL('http://x/activities');
 });
 
 test('wordmark is rendered inside the navigation', () => {
@@ -63,7 +76,8 @@ test('wordmark precedes destinations and links point to their routes', () => {
 	expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
 		'/',
 		'/planner',
-		'/activities'
+		'/activities',
+		'/stats'
 	]);
 });
 
@@ -73,7 +87,8 @@ test('destination order has no Settings entry', () => {
 	expect([...document.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
 		'Dashboard',
 		'Planner',
-		'Activities'
+		'Activities',
+		'Stats'
 	]);
 });
 

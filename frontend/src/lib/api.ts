@@ -532,3 +532,43 @@ export async function saveWeekPlan(monday: string, body: WeekPlanIn): Promise<vo
 		throw new Error(errorText(d) ?? `save week ${r.status}`);
 	}
 }
+
+export type StatsGroup = {
+	group: string;
+	moving_time_s: number;
+	sessions: number;
+	distance_m: number | null;
+	ascent_m: number | null;
+	load: number;
+	hr_zones_s: number[];
+};
+export type StatsPlan = { planned: number; done: number; planned_s: number; done_s: number };
+export type StatsWeek = {
+	week_start: string;
+	moving_time_s: number;
+	sessions: number;
+	distance_m: number | null;
+	ascent_m: number | null;
+	load: number;
+	feel: number | null;
+	rpe: number | null;
+	groups: StatsGroup[];
+	plan: StatsPlan | null;
+};
+export type StatsPoint = { date: string; value: number };
+export type Thresholds = {
+	ftp: StatsPoint[];
+	eftp: StatsPoint[];
+	lthr: StatsPoint[];
+	threshold_pace: StatsPoint[];
+};
+
+export const getStatsWeeks = async (
+	from: string,
+	to: string,
+	today: string
+): Promise<StatsWeek[]> =>
+	json(await fetch(`/api/stats/weeks?from=${from}&to=${to}&today=${today}`), 'stats weeks');
+
+export const getThresholds = async (from: string, to: string): Promise<Thresholds> =>
+	json(await fetch(`/api/stats/thresholds?from=${from}&to=${to}`), 'thresholds');

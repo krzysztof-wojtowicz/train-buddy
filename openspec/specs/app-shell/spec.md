@@ -41,7 +41,7 @@ The UI SHALL use a dark theme by default from one shared set of design tokens (c
 - **THEN** its contrast is at least 3:1
 
 ### Requirement: Top-level navigation
-The shell SHALL provide persistent navigation to Dashboard, Planner and Activities, in this order, each with its own URL and an icon next to its label. Settings SHALL keep its own URL but SHALL NOT be a navigation destination; on Settings no destination is marked active. On desktop the "train_buddy" wordmark SHALL be shown above the destinations.
+The shell SHALL provide persistent navigation to Dashboard, Planner, Activities and Stats, in this order, each with its own URL and an icon next to its label. Settings SHALL keep its own URL but SHALL NOT be a navigation destination; on Settings no destination is marked active. On desktop the "train_buddy" wordmark SHALL be shown above the destinations.
 
 #### Scenario: Navigate between sections
 - **WHEN** the user selects Activities
@@ -61,7 +61,7 @@ The shell SHALL provide persistent navigation to Dashboard, Planner and Activiti
 
 #### Scenario: Destination order
 - **WHEN** the navigation is rendered
-- **THEN** it lists Dashboard, Planner and Activities in this order and no Settings entry
+- **THEN** it lists Dashboard, Planner, Activities and Stats in this order and no Settings entry
 
 #### Scenario: Settings outside the bar
 - **WHEN** the user opens the Settings URL
