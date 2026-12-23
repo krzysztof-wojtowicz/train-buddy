@@ -36,9 +36,15 @@ export type HealthMetric = {
 	unit: string;
 	pick: (d: WellnessDay) => number | null;
 	format?: (v: number) => string;
+	/** Token name of the chart color. */
+	color: string;
+	kind: 'line' | 'bars';
 	/** Normal range drawn behind the chart. */
 	band?: (r: Recovery) => { low: number; high: number } | null;
 };
+
+const band = (mean: number | null, sd: number | null) =>
+	mean === null || sd === null ? null : { low: mean - sd, high: mean + sd };
 
 export const HEALTH_METRICS: HealthMetric[] = [
 	{
@@ -46,19 +52,44 @@ export const HEALTH_METRICS: HealthMetric[] = [
 		label: 'HRV',
 		unit: 'ms',
 		pick: (d) => d.hrv,
-		band: (r) =>
-			r.hrv_mean_60d === null || r.hrv_sd_60d === null
-				? null
-				: { low: r.hrv_mean_60d - r.hrv_sd_60d, high: r.hrv_mean_60d + r.hrv_sd_60d }
+		color: '--metric-hr',
+		kind: 'line',
+		band: (r) => band(r.hrv_mean_60d, r.hrv_sd_60d)
 	},
-	{ key: 'resting_hr', label: 'Resting HR', unit: 'bpm', pick: (d) => d.resting_hr },
+	{
+		key: 'resting_hr',
+		label: 'Resting HR',
+		unit: 'bpm',
+		pick: (d) => d.resting_hr,
+		color: '--metric-hr',
+		kind: 'line',
+		band: (r) => band(r.rhr_mean_60d, r.rhr_sd_60d)
+	},
 	{
 		key: 'sleep',
 		label: 'Sleep',
 		unit: 'h',
 		pick: (d) => (d.sleep_s == null ? null : d.sleep_s / 3600),
-		format: (h) => formatDuration(h * 3600)
+		format: (h) => formatDuration(h * 3600),
+		color: '--metric-sleep',
+		kind: 'bars'
 	},
-	{ key: 'steps', label: 'Steps', unit: '', pick: (d) => d.steps, format: num },
-	{ key: 'floors', label: 'Floors', unit: '', pick: (d) => d.floors, format: num }
+	{
+		key: 'steps',
+		label: 'Steps',
+		unit: '',
+		pick: (d) => d.steps,
+		format: num,
+		color: '--chart-2',
+		kind: 'bars'
+	},
+	{
+		key: 'floors',
+		label: 'Floors',
+		unit: '',
+		pick: (d) => d.floors,
+		format: num,
+		color: '--chart-3',
+		kind: 'bars'
+	}
 ];

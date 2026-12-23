@@ -482,6 +482,7 @@ export type Recovery = {
 	hrv_sd_60d: number | null;
 	rhr_7d: number | null;
 	rhr_mean_60d: number | null;
+	rhr_sd_60d: number | null;
 	sleep: { date: string; seconds: number; score: number | null } | null;
 };
 

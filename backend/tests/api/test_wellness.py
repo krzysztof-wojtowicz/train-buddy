@@ -33,7 +33,7 @@ def test_full_summary(client: TestClient) -> None:
         {
             i: {
                 "hrv": 60.0 if i < 7 else 40.0,
-                "restingHR": 48,
+                "restingHR": 50 if i < 7 else 48,
                 "sleepSecs": 25000,
                 "sleepScore": 80,
             }
@@ -45,7 +45,8 @@ def test_full_summary(client: TestClient) -> None:
     sd = (7 * 53 * 20**2 / 60**2) ** 0.5  # two-point distribution: p*(1-p)*d^2
     assert (b["hrv_7d"], b["hrv_mean_60d"]) == (60, pytest.approx(mean))
     assert b["hrv_sd_60d"] == pytest.approx(sd)
-    assert (b["rhr_7d"], b["rhr_mean_60d"]) == (48, 48)
+    assert (b["rhr_7d"], b["rhr_mean_60d"]) == (50, pytest.approx((7 * 50 + 53 * 48) / 60))
+    assert b["rhr_sd_60d"] == pytest.approx((7 * 53 * 2**2 / 60**2) ** 0.5)
     assert b["sleep"] == {"date": "2026-12-20", "seconds": 25000, "score": 80}
 
 

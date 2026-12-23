@@ -36,6 +36,7 @@ beforeEach(() => {
 			hrv_sd_60d: 6,
 			rhr_7d: 51.6,
 			rhr_mean_60d: 49.4,
+			rhr_sd_60d: 2,
 			sleep: { date: '2026-12-20', seconds: 23700, score: 77 }
 		}),
 		'/api/sync/status': () => ({ activity_count: 5 }),

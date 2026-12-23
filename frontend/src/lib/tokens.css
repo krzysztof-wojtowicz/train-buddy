@@ -32,6 +32,7 @@
 	--chart-load: #a0958f;
 
 	--metric-hr: #ff6b6b;
+	--metric-sleep: var(--chart-4);
 	--metric-speed: var(--accent);
 	--metric-power: #c9a0f0;
 	--metric-elevation: #7fcf9c;

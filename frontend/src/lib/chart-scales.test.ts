@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { isolated, loadRange, paddedRange } from './chart-scales';
+import { barRange, dayPad, isolated, loadRange, paddedRange } from './chart-scales';
 
 test('single or equal wellness values get a non-zero range', () => {
 	// Gaps in wellness (sparse data must not hang the chart)
@@ -21,4 +21,11 @@ test('isolated values are the ones without a non-null neighbour', () => {
 	expect(isolated([null, 5])).toEqual([1]);
 	expect(isolated([5])).toEqual([0]);
 	expect(isolated([null, null])).toEqual([]);
+});
+
+test('bar charts start at zero and pad the day axis', () => {
+	// spec: health / Steps and floors chart cards / Steps bars
+	expect(barRange(null, 0, 0)).toEqual([0, 1]);
+	expect(barRange(null, 3, 100)[0]).toBe(0);
+	expect(dayPad(null, 1000, 2000)).toEqual([1000 - 43200, 2000 + 43200]);
 });

@@ -28,6 +28,7 @@ class RecoveryOut(BaseModel):
     hrv_sd_60d: float | None
     rhr_7d: float | None
     rhr_mean_60d: float | None
+    rhr_sd_60d: float | None
     sleep: SleepOut | None
 
 
@@ -43,7 +44,7 @@ def recovery(session: SessionDep, today: date) -> RecoveryOut:
     }
     days = [today - timedelta(days=i) for i in range(WINDOW_DAYS - 1, -1, -1)]
     hrv, hrv_mean, hrv_sd = window_stats([rows[d].hrv if d in rows else None for d in days])
-    rhr, rhr_mean, _ = window_stats([rows[d].resting_hr if d in rows else None for d in days])
+    rhr, rhr_mean, rhr_sd = window_stats([rows[d].resting_hr if d in rows else None for d in days])
     s = latest_sleep({d: (w.sleep_s, w.sleep_score) for d, w in rows.items()}, today)
     return RecoveryOut(
         hrv_7d=hrv,
@@ -51,6 +52,7 @@ def recovery(session: SessionDep, today: date) -> RecoveryOut:
         hrv_sd_60d=hrv_sd,
         rhr_7d=rhr,
         rhr_mean_60d=rhr_mean,
+        rhr_sd_60d=rhr_sd,
         sleep=SleepOut(date=s[0], seconds=s[1], score=s[2]) if s else None,
     )
 

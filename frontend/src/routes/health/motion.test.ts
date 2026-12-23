@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const plots: { setData: ReturnType<typeof vi.fn>; setScale: ReturnType<typeof vi.fn> }[] = [];
+vi.mock('uplot', () => {
+	const U = vi.fn(function () {
+		const p = {
+			setSize: vi.fn(),
+			destroy: vi.fn(),
+			setData: vi.fn(),
+			setScale: vi.fn(),
+			scales: { x: { min: 1, max: 2 } },
+			data: [[1, 2]]
+		};
+		plots.push(p);
+		return p;
+	}) as unknown as { paths: object };
+	U.paths = { spline: () => () => null, bars: () => () => null };
+	return { default: U };
+});
+
+import Page from './+page.svelte';
+
+const day = (date: string) => ({
+	date,
+	hrv: 50,
+	resting_hr: 50,
+	sleep_s: 25000,
+	sleep_score: 80,
+	sleep_quality: 2,
+	steps: 5000,
+	floors: 4
+});
+const RECOVERY = {
+	hrv_7d: 52,
+	hrv_mean_60d: 52,
+	hrv_sd_60d: 6,
+	rhr_7d: 50,
+	rhr_mean_60d: 49,
+	rhr_sd_60d: 2,
+	sleep: null
+};
+
+let m: object;
+let raf: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+	plots.length = 0;
+	raf = vi.fn(() => 1);
+	vi.stubGlobal('requestAnimationFrame', raf);
+	vi.stubGlobal('cancelAnimationFrame', vi.fn());
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			disconnect() {}
+		}
+	);
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((url: string) =>
+			Promise.resolve({
+				ok: true,
+				json: () =>
+					Promise.resolve(
+						url.startsWith('/api/wellness/series')
+							? url.includes('from=2026-11-24')
+								? [day('2026-12-22'), day('2026-12-23')]
+								: [day('2025-12-25'), day('2026-12-22'), day('2026-12-23')]
+							: RECOVERY
+					)
+			})
+		)
+	);
+});
+afterEach(() => {
+	void unmount(m);
+	document.body.innerHTML = '';
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
+
+const open = async (reduced: boolean) => {
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) });
+	vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+	m = mount(Page, { target: document.body });
+	flushSync();
+	await vi.waitFor(() => expect(plots).toHaveLength(5));
+	[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')]
+		.find((b) => b.textContent === '1 year')!
+		.click();
+	await vi.waitFor(() => expect(plots[0].setData).toHaveBeenCalled());
+};
+
+test('charts zoom out to the new range', async () => {
+	// spec: health / Smooth range change on Health / Charts zoom out
+	await open(false);
+	expect(plots).toHaveLength(5); // same plots, none rebuilt
+	expect(raf).toHaveBeenCalled();
+	expect(plots[0].setData).toHaveBeenCalledWith(expect.anything(), false); // grown first, animated after
+});
+
+test('reduced motion updates the charts immediately', async () => {
+	// spec: health / Smooth range change on Health / Reduced motion on Health
+	await open(true);
+	expect(plots).toHaveLength(5);
+	expect(plots.every((p) => p.setScale.mock.calls.length === 0)).toBe(true);
+	expect(plots[0].setData).toHaveBeenCalledOnce();
+});
