@@ -100,14 +100,14 @@ test('week navigation crosses a year boundary', () => {
 });
 
 test('errorText turns a validation list into one readable line', () => {
-	// spec: planner / Dialog messages / Error message spacing
+	// spec: workout-editor / Dialog messages / Error message spacing
 	expect(errorText([{ loc: ['body', 'name'], msg: 'Field required' }])).toBe('Name: required');
 	expect(errorText('Not in the past')).toBe('Not in the past');
 	expect(errorText(undefined)).toBeNull();
 });
 
 test('getZones asks for the sport', async () => {
-	// spec: planner / Zone picker / Pick a heart-rate zone
+	// spec: workout-editor / Zone picker / Pick a heart-rate zone
 	const f = stub(200, { hr: [] });
 	await getZones('run');
 	expect(f).toHaveBeenCalledWith('/api/plan/zones?sport_key=run');

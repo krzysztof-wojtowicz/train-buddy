@@ -80,7 +80,7 @@ const settle = async () => {
 };
 
 test('estimate above the steps', async () => {
-	// spec: planner / Add and edit workouts with steps / Estimate above the steps
+	// spec: workout-editor / Add and edit workouts with steps / Estimate above the steps
 	render();
 	await settle();
 	const h3 = [...document.querySelectorAll('h3')].find((h) => h.textContent === 'Steps')!;
@@ -91,7 +91,7 @@ test('estimate above the steps', async () => {
 });
 
 test('estimate while editing steps', async () => {
-	// spec: planner / Add and edit workouts with steps / Estimate while editing steps
+	// spec: workout-editor / Add and edit workouts with steps / Estimate while editing steps
 	render();
 	await settle();
 	expect(calls()).toHaveLength(1);
@@ -106,7 +106,7 @@ test('estimate while editing steps', async () => {
 });
 
 test('save sends the expected body without manual values', async () => {
-	// spec: planner / Workout dialog fields / No manual values
+	// spec: workout-editor / Workout dialog fields / No manual values
 	render();
 	type(document.querySelector('input:not([type])')!, 'Threshold');
 	document.querySelector('form')!.requestSubmit();
@@ -124,7 +124,7 @@ test('save sends the expected body without manual values', async () => {
 });
 
 test('delete calls the API', async () => {
-	// spec: planner / Add and edit workouts with steps / Delete a workout
+	// spec: workout-editor / Add and edit workouts with steps / Delete a workout
 	render({
 		id: 5,
 		date: '2026-12-24',
@@ -144,7 +144,7 @@ test('delete calls the API', async () => {
 });
 
 test('add a workout with one 1-hour power zone 2 step', async () => {
-	// spec: planner / Add and edit workouts with steps / Add a workout
+	// spec: workout-editor / Add and edit workouts with steps / Add a workout
 	est = { duration_s: 3600, load: 42, complete: true };
 	render();
 	type(document.querySelector('input:not([type])')!, 'Threshold');
@@ -176,7 +176,7 @@ test('add a workout with one 1-hour power zone 2 step', async () => {
 });
 
 test('no manual values, date and sport in one row', () => {
-	// spec: planner / Workout dialog fields / No manual values
+	// spec: workout-editor / Workout dialog fields / No manual values
 	render();
 	expect(document.querySelector('input[type=number]')).toBeNull();
 	expect(document.body.textContent).not.toMatch(/optional/);
@@ -185,7 +185,7 @@ test('no manual values, date and sport in one row', () => {
 });
 
 test('default warm-up for a ride', () => {
-	// spec: planner / Add and edit workouts with steps / Default warm-up for a ride
+	// spec: workout-editor / Add and edit workouts with steps / Default warm-up for a ride
 	render(null, '2026-12-23', [RUN, { ...RUN, key: 'ride', name: 'Ride', family: 'ride' }]);
 	const pick = (name: string) => {
 		(document.querySelectorAll('.pick .trigger')[1] as HTMLElement).click();
@@ -210,13 +210,13 @@ test('default warm-up for a ride', () => {
 });
 
 test('default warm-up for a new workout', () => {
-	// spec: planner / Add and edit workouts with steps / Default warm-up
+	// spec: workout-editor / Add and edit workouts with steps / Default warm-up
 	render(null, '2026-12-23', [RUN]);
 	expect(document.querySelector('.summary')!.textContent.trim()).toBe('Warm up · 15 min · Z1 HR');
 });
 
 test('threshold pace missing', async () => {
-	// spec: planner / Missing threshold hint / Threshold pace missing
+	// spec: workout-editor / Missing threshold hint / Threshold pace missing
 	missing = ['threshold_pace'];
 	render(null, '2026-12-23', [RUN]);
 	await settle();
@@ -226,7 +226,7 @@ test('threshold pace missing', async () => {
 });
 
 test('average speed missing', async () => {
-	// spec: planner / Missing threshold hint / Average speed missing
+	// spec: workout-editor / Missing threshold hint / Average speed missing
 	missing = ['average_speed'];
 	render(null, '2026-12-23', [RUN]);
 	await settle();
@@ -236,7 +236,7 @@ test('average speed missing', async () => {
 });
 
 test('error message spacing', async () => {
-	// spec: planner / Dialog messages / Error message spacing
+	// spec: workout-editor / Dialog messages / Error message spacing
 	render();
 	type(document.querySelector('input:not([type])')!, 'Tempo');
 	fetchMock.mockImplementation(() =>
@@ -256,7 +256,7 @@ test('error message spacing', async () => {
 });
 
 test('no hint when nothing is missing', async () => {
-	// spec: planner / Missing threshold hint / Threshold pace missing
+	// spec: workout-editor / Missing threshold hint / Threshold pace missing
 	render();
 	await settle();
 	expect(document.querySelector('.warning')).toBeNull();
@@ -306,7 +306,7 @@ test('dialog layout: title, fields, footer order', () => {
 });
 
 test('past dates not selectable', () => {
-	// spec: planner / Workout dialog fields / Past dates not selectable
+	// spec: workout-editor / Workout dialog fields / Past dates not selectable
 	render();
 	(document.querySelector('.picker .trigger') as HTMLButtonElement).click();
 	flushSync();
@@ -315,7 +315,7 @@ test('past dates not selectable', () => {
 });
 
 test('sport picked by family', () => {
-	// spec: planner / Workout dialog fields / Sport picked by family
+	// spec: workout-editor / Workout dialog fields / Sport picked by family
 	render();
 	const pickers = document.querySelectorAll<HTMLButtonElement>('.picker .trigger');
 	pickers[1].click();
@@ -345,7 +345,7 @@ test('forward-only 422 shown as a dialog error', async () => {
 });
 
 test('open a skipped workout: read-only with Delete and Close', () => {
-	// spec: planner / Past workouts read-only / Open a skipped workout
+	// spec: workout-editor / Past workouts read-only / Open a skipped workout
 	render({ ...PLANNED, date: '2026-12-21' });
 	expect(document.querySelector('form')).toBeNull();
 	expect(document.querySelector('.note')!.textContent).toBe('Easy does it');
@@ -355,7 +355,7 @@ test('open a skipped workout: read-only with Delete and Close', () => {
 });
 
 test('delete not confirmed', async () => {
-	// spec: planner / Delete needs confirmation / Delete not confirmed
+	// spec: workout-editor / Delete needs confirmation / Delete not confirmed
 	render({ ...PLANNED, date: '2026-12-21' });
 	btn('Delete').click();
 	flushSync();
@@ -366,7 +366,7 @@ test('delete not confirmed', async () => {
 });
 
 test('delete a past workout after confirming calls the API', async () => {
-	// spec: planner / Past workouts read-only / Delete a past workout
+	// spec: workout-editor / Past workouts read-only / Delete a past workout
 	render({ ...PLANNED, date: '2026-12-21' });
 	btn('Delete').click();
 	flushSync();

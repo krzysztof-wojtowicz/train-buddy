@@ -1,6 +1,13 @@
 # train-buddy
 
-Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit). Data comes from intervals.icu: dashboard (training load, wellness, recovery), activity log and analysis (charts, zones, laps, running dynamics, feedback), a planner as a scrolling list of weeks (one active week with full day tiles and drag and drop, the others compact) with event ribbons (races, trips, camps), the week plan (focus and target) and push in the week header, and a season summary bar, plus a structured step builder and workout templates that push workouts back to intervals.icu.
+Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on top of intervals.icu:
+
+- Dashboard: training load, recovery, last activity, week totals, month calendar.
+- Activities: log and analysis (charts, zones, running dynamics, feedback) with typed laps, detected or from the device, and a workout profile per activity.
+- Planner: a scrolling list of weeks with event ribbons, week plans, plan-vs-done match and push to intervals.icu.
+- Workouts: structured step builder and templates.
+
+What each part does in detail: `openspec/specs/`.
 
 ## Development (macOS, no containers)
 
