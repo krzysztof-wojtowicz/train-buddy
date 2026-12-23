@@ -2,14 +2,14 @@
 
 ## 1. Domain (spec: stats / Weekly stats API, Zone times per week, Threshold history API)
 
-- [ ] 1.1 `domain/stats.py:group_of` with a parametrized unit test mirroring `weekGroup` (design D1). Verify with the backend gates
-- [ ] 1.2 `weekly_stats(...)` (design D2). Write unit tests first: Week with two groups, Empty week inside the range, Zones summed, Activity without zones, plus feel and RPE means ignoring activities without feedback. Verify with the backend gates
-- [ ] 1.3 `threshold_series(...)` (design D3). Write unit tests first: FTP raised, eFTP from wellness, No values, plus the last activity of a day winning. Verify with the backend gates
+- [x] 1.1 `domain/stats.py:group_of` with a parametrized unit test mirroring `weekGroup` (design D1). Verify with the backend gates
+- [x] 1.2 `weekly_stats(...)` (design D2). Write unit tests first: Week with two groups, Empty week inside the range, Zones summed, Activity without zones, plus feel and RPE means ignoring activities without feedback. Verify with the backend gates
+- [x] 1.3 `threshold_series(...)` (design D3). Write unit tests first: FTP raised, eFTP from wellness, No values, plus the last activity of a day winning. Verify with the backend gates
 
 ## 2. API (spec: stats / Weekly stats API, Plan compliance per week, Threshold history API)
 
-- [ ] 2.1 `api/stats.py` with `GET /stats/weeks` including plan compliance from `weeks()` (design D2), registered in `main.py`. Write API tests first: Week with two groups, Hidden activity, Range too long (and `to` before `from`), Week mostly done, Future workouts not counted. Verify with the backend gates
-- [ ] 2.2 `GET /stats/thresholds` (design D3). Write API tests first: FTP raised, eFTP from wellness (stored wellness from the fixture shape), No values. Verify with the backend gates
+- [x] 2.1 `api/stats.py` with `GET /stats/weeks` including plan compliance from `weeks()` (design D2), registered in `main.py`. Write API tests first: Week with two groups, Hidden activity, Range too long (and `to` before `from`), Week mostly done, Future workouts not counted. Verify with the backend gates
+- [x] 2.2 `GET /stats/thresholds` (design D3). Write API tests first: FTP raised, eFTP from wellness (stored wellness from the fixture shape), No values. Verify with the backend gates
 
 ## 3. Screen frame and navigation (spec: app-shell / Top-level navigation; stats / Stats screen range, Stats loading and empty states)
 
