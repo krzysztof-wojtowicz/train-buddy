@@ -76,7 +76,7 @@ test('wellness chart refits when its box gets narrower', async () => {
 });
 
 test('wellness chart draws the band and the average when given', async () => {
-	// spec: health / Metric chart / HRV band
+	// spec: health / Heart chart cards / HRV band
 	vi.stubGlobal('matchMedia', () => ({ matches: true }));
 	vi.stubGlobal(
 		'ResizeObserver',
@@ -105,10 +105,62 @@ test('wellness chart draws the band and the average when given', async () => {
 	];
 	expect(opts.height).toBe(240);
 	expect(opts.series).toHaveLength(3);
-	// spec: health / Metric chart / Hover a day
+	// spec: health / Heart chart cards / Hover a day
 	const hover = (i: number) =>
 		(opts.series[i] as { value: (u: null, v: number) => string }).value(null, 9812);
 	expect([hover(1), hover(2)]).toEqual(['9812 steps', '9812 steps']);
 	expect(data).toHaveLength(3);
 	expect(opts.hooks.drawClear).toHaveLength(1);
+});
+
+test.each([
+	['line', 2.25],
+	['bars', undefined]
+])('wellness chart %s takes the metric color', async (kind, width) => {
+	// spec: health / Steps and floors chart cards / Steps bars
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			disconnect() {}
+		}
+	);
+	document.documentElement.style.setProperty('--chart-2', '#7fa8e0');
+	m = mount(WellnessChart, {
+		target: document.body,
+		props: { dates: ['2026-01-01'], values: [1], label: 'Steps', color: '--chart-2', kind } as never
+	});
+	flushSync();
+	const U = (await import('uplot')).default as unknown as ReturnType<typeof vi.fn>;
+	const [opts] = U.mock.calls.at(-1)! as [
+		{ series: { stroke: string; fill?: string; width?: number }[] }
+	];
+	expect(opts.series[1].stroke).toBe('#7fa8e0');
+	expect(opts.series[1].fill).toBe(kind === 'bars' ? '#7fa8e0' : undefined);
+	expect(opts.series[1].width).toBe(width);
+	document.documentElement.removeAttribute('style');
+});
+
+test('a band arriving after the first build rebuilds the plot, a new band value does not', async () => {
+	// spec: health / Heart chart cards / HRV band
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			disconnect() {}
+		}
+	);
+	const p = $state<Record<string, unknown>>({ dates: ['2026-01-01'], values: [1], label: 'HRV' });
+	m = mount(WellnessChart, { target: document.body, props: p as never });
+	flushSync();
+	const U = (await import('uplot')).default as unknown as ReturnType<typeof vi.fn>;
+	const before = U.mock.calls.length;
+	p.band = { low: 1, high: 2 };
+	flushSync();
+	expect(U.mock.calls.length).toBe(before + 1);
+	p.band = { low: 2, high: 3 };
+	flushSync();
+	expect(U.mock.calls.length).toBe(before + 1);
 });

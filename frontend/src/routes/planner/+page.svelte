@@ -59,7 +59,7 @@
 	let failed = $state('');
 	let form = $state<{ workout: WeekWorkout | null; date: string }>();
 	let loading = false;
-	let pendingMore = $state<'earlier' | 'later' | null>(null); // where placeholder rows go
+	let busy = $state<'earlier' | 'later' | null>(null); // which end is loading
 	let sentinel = $state<HTMLElement>();
 	let list = $state<HTMLElement>();
 	// Pointer drag of a planned tile (design D10); `live` turns on after a few pixels so a click still opens it.
@@ -142,24 +142,24 @@
 	async function more(earlier: boolean) {
 		if (loading || !weeks.length) return;
 		loading = true;
-		const h = document.documentElement.scrollHeight; // before the placeholders push the list down
-		pendingMore = earlier ? 'earlier' : 'later';
+		const first = list?.querySelector('[data-week]');
+		const top = first?.getBoundingClientRect().top ?? 0;
+		busy = earlier ? 'earlier' : 'later';
 		try {
 			const from = earlier
 				? addDays(weeks[0].week_start, -7 * MORE)
 				: addDays(weeks.at(-1)!.week_start, 7);
 			const got = await listPlanWeeks(from, MORE, today);
-			pendingMore = null; // swapped for the rows in the same update, so the scroll fix below holds
 			weeks = earlier ? [...got, ...weeks] : [...weeks, ...got];
-			if (earlier) {
+			if (earlier && first) {
 				await tick();
-				window.scrollBy(0, document.documentElement.scrollHeight - h);
+				window.scrollBy(0, first.getBoundingClientRect().top - top); // the list has overflow-anchor: none
 			}
 			void loadEvents();
 		} catch {
 			failed = 'Could not load more weeks';
 		} finally {
-			pendingMore = null;
+			busy = null;
 			loading = false;
 		}
 	}
@@ -381,8 +381,9 @@
 		</div>
 	{/if}
 	{#if weeks.length}
-		<Button variant="ghost" onclick={() => more(true)}>Load earlier weeks</Button>
-		{#if pendingMore === 'earlier'}<div class="list">{@render rowSkeletons(MORE)}</div>{/if}
+		<Button variant="ghost" disabled={busy === 'earlier'} onclick={() => more(true)}>
+			Load earlier weeks
+		</Button>
 		<div class="list" bind:this={list}>
 			{#each weeks as w (w.week_start)}
 				{@const on = w.week_start === active}
@@ -409,7 +410,7 @@
 				</WeekRow>
 			{/each}
 		</div>
-		{#if pendingMore === 'later'}<div class="list">{@render rowSkeletons(MORE)}</div>{/if}
+		{#if busy === 'later'}<div class="list">{@render rowSkeletons(MORE)}</div>{/if}
 		<div bind:this={sentinel}></div>
 	{/if}
 </div>
@@ -460,6 +461,7 @@
 	.list {
 		display: grid;
 		gap: var(--space-2);
+		overflow-anchor: none; /* the scroll fix in more() is exact in every browser */
 	}
 	.days {
 		display: grid;

@@ -239,7 +239,7 @@
 	.day {
 		position: relative;
 		display: grid;
-		grid-template-columns: 4.5rem 1fr;
+		grid-template-columns: 4.5rem minmax(0, 1fr);
 		align-content: start;
 		gap: var(--space-1) var(--space-2);
 		padding: var(--space-1) var(--space-2);
@@ -294,6 +294,7 @@
 		align-items: flex-start;
 		gap: var(--space-1);
 		min-width: 0;
+		max-width: 100%;
 	}
 	.plus {
 		position: absolute;
@@ -311,6 +312,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
+		max-width: 100%;
+		overflow: hidden;
 		height: var(--ct-h);
 		padding: 0 var(--space-1);
 		box-sizing: border-box;
@@ -323,6 +326,8 @@
 		cursor: pointer;
 	}
 	.ct .m {
+		min-width: 0;
+		white-space: nowrap;
 		color: var(--text);
 	}
 	.planned {

@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
-	import { isolated, paddedRange } from './chart-scales';
+	import { barRange, dayPad, isolated, paddedRange } from './chart-scales';
 	import { axis, cursor, dateAxis, dateSeries, line, zoomTo } from './chart-style';
 
 	let {
@@ -12,6 +12,8 @@
 		height = 120,
 		average,
 		band,
+		color = '--primary',
+		kind = 'line',
 		format = (v: number) => v.toFixed(1)
 	}: {
 		dates: string[];
@@ -20,6 +22,9 @@
 		height?: number;
 		average?: (number | null)[];
 		band?: { low: number; high: number };
+		/** Token name of the series color. */
+		color?: string;
+		kind?: 'line' | 'bars';
 		format?: (v: number) => string;
 	} = $props();
 	let wrap: HTMLDivElement;
@@ -27,6 +32,9 @@
 	const token = (name: string) =>
 		getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+	// Presence only: a new array or band object zooms, but a band appearing or vanishing rebuilds.
+	const withAverage = $derived(average !== undefined);
+	const withBand = $derived(band !== undefined);
 	let plot: uPlot | undefined;
 	let primed = false;
 	const build = (): uPlot.AlignedData => [
@@ -42,12 +50,16 @@
 				width: wrap.clientWidth,
 				height,
 				cursor: cursor(),
-				scales: { y: { range: paddedRange } },
+				scales:
+					kind === 'bars'
+						? { x: { range: dayPad }, y: { range: barRange } }
+						: { y: { range: paddedRange } },
 				hooks: {
 					// The normal band sits behind everything; it is fixed, so it is not part of the data.
-					drawClear: band
+					drawClear: withBand
 						? [
 								(u) => {
+									if (!band) return;
 									const [top, bottom] = [band.high, band.low].map((v) => u.valToPos(v, 'y', true));
 									u.ctx.fillStyle = token('--surface-2');
 									u.ctx.fillRect(u.bbox.left, top, u.bbox.width, bottom - top);
@@ -58,17 +70,26 @@
 				axes: [dateAxis(), axis({ size: 45 })],
 				series: [
 					dateSeries(),
-					line(token('--primary'), {
-						label,
-						spanGaps: false,
-						points: {
-							show: true,
-							size: 5,
-							filter: (u) => isolated(u.data[1] as (number | null)[])
-						},
-						value: (_u, v) => (v == null ? '–' : format(v))
-					}),
-					...(average
+					kind === 'bars'
+						? {
+								label,
+								stroke: token(color),
+								fill: token(color),
+								paths: uPlot.paths.bars!({ size: [0.6, 100] }),
+								points: { show: false },
+								value: (_u, v) => (v == null ? '–' : format(v))
+							}
+						: line(token(color), {
+								label,
+								spanGaps: false,
+								points: {
+									show: true,
+									size: 5,
+									filter: (u) => isolated(u.data[1] as (number | null)[])
+								},
+								value: (_u, v) => (v == null ? '–' : format(v))
+							}),
+					...(withAverage
 						? [
 								line(token('--muted'), {
 									label: '7-day average',

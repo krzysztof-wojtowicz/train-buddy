@@ -226,3 +226,12 @@ test('spec: planner / Compact tiles show time and load as separate parts', () =>
 	show(withDay('2026-12-28', 1, { workouts: [wk({ date: '2026-12-29' })] }), false);
 	expect(text(day('2026-12-29').querySelector('.ct .ld')!)).toBe('25');
 });
+
+test('a long activity name truncates and keeps its full text in a title', () => {
+	// spec: planner / Activity tiles in the week / Tile of a run (design D3)
+	const name = 'Very long activity name that cannot fit a narrow tile at in-between widths';
+	show(withDay('2026-12-21', 1, { unplanned: [act({ name })] }), true);
+	const el = day('2026-12-22').querySelector<HTMLElement>('strong .name')!;
+	expect(el.textContent).toBe(name);
+	expect(el.getAttribute('title')).toBe(name);
+});

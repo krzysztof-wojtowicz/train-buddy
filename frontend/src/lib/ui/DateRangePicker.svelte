@@ -41,24 +41,29 @@
 		monthMondays(month).map((m) => Array.from({ length: 7 }, (_, i) => addDays(m, i)))
 	);
 
-	async function show() {
-		open = true;
-		if (from) month = monthStart(from);
-		maxH = 0;
-		await tick();
-		const el = root.querySelector<HTMLElement>('.pop');
-		el?.focus();
-		const r = el?.getBoundingClientRect();
+	// measured from the rendered popover, so the clamp uses its real width
+	function place() {
+		const r = root.querySelector<HTMLElement>('.pop')?.getBoundingClientRect();
 		const t = trigger.getBoundingClientRect();
 		// 8 mirrors --space-2
 		const below = innerHeight - t.bottom - 8;
 		above = below < (r?.height ?? 0) && t.top > below;
 		maxH = Math.max(above ? t.top - 8 : below, 96);
+		const w = r?.width ?? 0;
+		// aligned with the trigger's left edge, shifted left only as far as needed to stay inside
 		pos = {
-			left: Math.max(8, Math.min(t.left, innerWidth - (r?.width ?? 0) - 8)),
+			left: Math.max(8, Math.min(t.left, innerWidth - w - 8)),
 			top: t.bottom + 4,
 			bottom: innerHeight - t.top + 4
 		};
+	}
+	async function show() {
+		open = true;
+		if (from) month = monthStart(from);
+		maxH = 0;
+		await tick();
+		root.querySelector<HTMLElement>('.pop')?.focus();
+		place();
 	}
 	function close(refocus: boolean) {
 		open = false;
@@ -84,16 +89,15 @@
 	$effect(() => {
 		if (!open) return;
 		const away = (e: PointerEvent) => root.contains(e.target as Node) || close(false);
-		// the popup is fixed at the trigger's spot, so any scroll or resize outside it would leave it adrift
-		const drift = (e: Event) =>
-			(e.type === 'scroll' && root.contains(e.target as Node)) || close(false);
+		// the popup is fixed at the trigger's spot, so any scroll outside it would leave it adrift
+		const drift = (e: Event) => root.contains(e.target as Node) || close(false);
 		document.addEventListener('pointerdown', away);
 		document.addEventListener('scroll', drift, true);
-		addEventListener('resize', drift);
+		addEventListener('resize', place);
 		return () => {
 			document.removeEventListener('pointerdown', away);
 			document.removeEventListener('scroll', drift, true);
-			removeEventListener('resize', drift);
+			removeEventListener('resize', place);
 		};
 	});
 </script>
@@ -194,7 +198,7 @@
 		overflow: auto;
 		position: fixed;
 		z-index: 10;
-		width: 17rem;
+		width: min(17rem, calc(100vw - 16px));
 		box-sizing: border-box;
 		display: grid;
 		gap: var(--space-2);

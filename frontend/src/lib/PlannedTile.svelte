@@ -25,7 +25,7 @@
 			<span class="icon" style:color="var(--sport-{family})">
 				<SportIcon key={w.sport_key} size={16} />
 			</span>
-			<span class="name">{w.name}</span>
+			<span class="name" title={w.name}>{w.name}</span>
 		</strong>
 		{#if w.estimate?.segments.length}
 			<WorkoutProfile segments={w.estimate.segments} height={16} />
@@ -73,6 +73,8 @@
 	}
 	.meta {
 		display: flex;
+		flex-wrap: wrap;
+		min-width: 0;
 		align-items: center;
 		gap: var(--space-2);
 	}

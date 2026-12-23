@@ -11,8 +11,6 @@
 		segments,
 		match,
 		plan,
-		moving,
-		load,
 		family,
 		starts = $bindable([]),
 		hover = $bindable(null),
@@ -21,8 +19,6 @@
 		segments: ActivityDetail['segments'];
 		match: ActivityDetail['plan_match'];
 		plan: ActivityDetail['plan'];
-		moving: number | null;
-		load: number;
 		family: string;
 		starts?: number[]; // start offsets (s) of the shown source except the first, for the chart
 		hover?: [number, number | null] | null; // span (s) of the hovered row, for the chart
@@ -69,8 +65,6 @@
 	const total = (xs: { duration_s: number | null }[]) =>
 		xs.reduce((a, x) => a + (x.duration_s ?? 0), 0);
 	const span = $derived(Math.max(total(plan?.steps ?? []), total(laps)) || 1);
-	const hm = (s: number) =>
-		`${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
 	const grade = (sc: number) => (sc >= 90 ? 'good' : sc >= 70 ? 'warn' : 'bad');
 	const hasPower = $derived(laps.some((l) => l.avg_power !== null));
 	const run = $derived(family === 'run');
@@ -104,10 +98,6 @@
 			<div class="profile" style:width="{(total(laps) / span) * 100}%">
 				<WorkoutProfile segments={laps} />
 			</div>
-			<p class="totals">
-				<span>Planned <Num value="{hm(plan.planned_duration_s)} · {plan.planned_load}" /></span>
-				<span>Done <Num value="{moving ? hm(moving) : '-'} · {load}" /></span>
-			</p>
 			{#if plan.source}
 				<table>
 					<thead>
@@ -229,13 +219,6 @@
 	}
 	.profile {
 		margin-bottom: var(--space-1);
-	}
-	.totals {
-		display: flex;
-		gap: var(--space-3);
-		margin: var(--space-1) 0;
-		font-size: var(--text-sm);
-		color: var(--muted);
 	}
 	.note {
 		margin: 0;

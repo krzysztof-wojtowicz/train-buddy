@@ -415,3 +415,40 @@ test('placeholders give way to the error when the list fails', async () => {
 	await vi.waitFor(() => expect(document.body.textContent).toContain('Could not load activities'));
 	expect(placeholders()).toBe(0);
 });
+
+const type = async (value: string) => {
+	const input = document.querySelector<HTMLInputElement>('input[type=search]')!;
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`${BASE}&q=${value}`));
+};
+
+test('typing a search keeps the old tiles until the results replace them', async () => {
+	// spec: activity-log / Filter results replace the list / Typing a search
+	pages[BASE] = { items: [item({ id: 'a' }), item({ id: 'c' })], has_more: false };
+	const found = held({ items: [item({ id: 'b' })], has_more: false });
+	pages[`${BASE}&q=tempo`] = found.page;
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(2));
+	await type('tempo');
+	expect(entries()).toHaveLength(2);
+	expect(placeholders()).toBe(0);
+	found.release();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(entries()[0].textContent).toContain('Act b');
+});
+
+test('a filter with no results keeps the list until the empty message replaces it', async () => {
+	// spec: activity-log / Filter results replace the list / Filter with no results
+	pages[BASE] = { items: [item({ id: 'a' })], has_more: false };
+	const none = held({ items: [], has_more: false });
+	pages[`${BASE}&q=zzz`] = none.page;
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	await type('zzz');
+	expect(entries()).toHaveLength(1);
+	expect(document.body.textContent).not.toContain('No activity matches');
+	none.release();
+	await vi.waitFor(() => expect(document.body.textContent).toContain('No activity matches'));
+	expect(entries()).toHaveLength(0);
+});

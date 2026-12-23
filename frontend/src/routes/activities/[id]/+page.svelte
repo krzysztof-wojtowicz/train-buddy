@@ -76,6 +76,7 @@
 	let lapHover = $state<[number, number | null] | null>(null);
 	let retypeFailed = $state(false);
 	// Loaded on demand so maplibre-gl and uplot stay out of the list bundle (design D6).
+	let mapFailed = $state(false);
 	let MapView =
 		$state<
 			Component<{ coords: Coord[]; bounds: [Coord, Coord]; marker: Coord | null; family: string }>
@@ -155,7 +156,10 @@
 					(s) => (streams = s),
 					() => (failed = true)
 				);
-				void import('#lib/ActivityMap.svelte').then((m) => (MapView = m.default));
+				void import('#lib/ActivityMap.svelte').then(
+					(m) => (MapView = m.default),
+					() => (mapFailed = true)
+				);
 				void import('#lib/ActivityChart.svelte').then((m) => (Charts = m.default));
 				void import('#lib/MetricChart.svelte').then((m) => (MetricChart = m.default));
 			},
@@ -238,6 +242,7 @@
 					{/each}
 				</dl>
 			</div>
+			<div class="right wide"><Skeleton h="var(--map-h)" /></div>
 		</div>
 		<Skeleton h="220px" />
 		<div class="analysis">
@@ -413,8 +418,8 @@
 
 		{#if track && MapView}
 			<div class="right"><MapView coords={drawn} bounds={track.bounds} {marker} {family} /></div>
-		{:else if mapPending}
-			<div class="right" aria-busy="true"><Skeleton h="18rem" /></div>
+		{:else if (mapPending || track) && !mapFailed}
+			<div class="right" aria-busy="true"><Skeleton h="var(--map-h)" /></div>
 		{/if}
 	</div>
 
@@ -445,8 +450,6 @@
 			segments={a.segments}
 			match={a.plan_match}
 			plan={a.plan}
-			moving={a.moving_time_s}
-			load={a.load}
 			{family}
 			bind:starts={lapStarts}
 			bind:hover={lapHover}
@@ -564,9 +567,16 @@
 		}
 	}
 	.right {
+		--map-h: 18rem; /* the map and its placeholder share this height */
 		order: -1;
 	}
+	.right.wide {
+		display: none; /* the map column exists from 768 px only; the skeleton cannot know yet if there is a map */
+	}
 	@media (min-width: 768px) {
+		.right.wide {
+			display: block;
+		}
 		.cols:not(.nomap) {
 			grid-template-columns: 1fr 1fr;
 		}

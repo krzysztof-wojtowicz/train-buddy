@@ -76,11 +76,12 @@
 	{:else}
 		<div class="table" style:--cols={cols}>
 			<div class="row th">
-				<span>Week</span><span>Time</span><span class="opt">Sessions</span>
-				<span class="opt">Feel</span><span class="opt">Plan</span>
-				<span class="opt">{picked === 'all' ? 'Total' : GROUPS[picked].label}</span>
-				<span class="opt">Share</span><span class="opt">Dist</span><span class="opt">Ascent</span>
-				{#each { length: zoneCount }, i}<span class="opt">Z{i + 1}</span>{/each}
+				<span>Week</span><span class="num">Time</span><span class="opt num">Sessions</span>
+				<span class="opt num">Feel</span><span class="opt num">Plan</span>
+				<span class="opt num">{picked === 'all' ? 'Total' : GROUPS[picked].label}</span>
+				<span class="opt num">Share</span><span class="opt num">Dist</span>
+				<span class="opt num">Ascent</span>
+				{#each { length: zoneCount }, i}<span class="opt num">Z{i + 1}</span>{/each}
 			</div>
 			{#each rows as { w, g, pct } (w.week_start)}
 				{@const zoneTotal = g.hr_zones_s.reduce((a, s) => a + s, 0)}
@@ -95,32 +96,32 @@
 							</span>
 						</small>
 					</span>
-					<span data-col="time"><Num value={hm(w.moving_time_s)} /></span>
-					<span class="opt" data-col="sessions"><Num value={String(w.sessions)} /></span>
-					<span class="opt feel" data-col="feel">
+					<span class="num" data-col="time"><Num value={hm(w.moving_time_s)} /></span>
+					<span class="opt num" data-col="sessions"><Num value={String(w.sessions)} /></span>
+					<span class="opt num feel" data-col="feel">
 						{#if w.feel !== null}
 							<FeelFace value={Math.round(w.feel)} size={16} /><Num value={w.feel.toFixed(1)} />
 						{:else}–{/if}
 					</span>
 					<span
-						class="opt"
+						class="opt num"
 						data-col="plan"
 						style:color={pct !== null ? `var(${complianceTone(pct)})` : undefined}
 					>
 						<Num value={planText(w, pct)} />
 					</span>
-					<span class="opt" data-col="gtime"><Num value={hm(g.moving_time_s)} /></span>
-					<span class="opt" data-col="share"><Num value={share(g, w)} /></span>
-					<span class="opt" data-col="dist">
+					<span class="opt num" data-col="gtime"><Num value={hm(g.moving_time_s)} /></span>
+					<span class="opt num" data-col="share"><Num value={share(g, w)} /></span>
+					<span class="opt num" data-col="dist">
 						<Num value={g.distance_m === null ? '–' : formatDistance(g.distance_m)} />
 					</span>
-					<span class="opt" data-col="ascent">
+					<span class="opt num" data-col="ascent">
 						<Num value={g.ascent_m === null ? '–' : `${Math.round(g.ascent_m)} m`} />
 					</span>
 					{#each zoneMax as max, i (i)}
 						{@const s = g.hr_zones_s[i] ?? 0}
 						<span
-							class="opt heat"
+							class="opt num heat"
 							data-col="z{i + 1}"
 							data-tint={s > 0 ? heatPct(s, max) : undefined}
 							style:background={s > 0
@@ -172,7 +173,10 @@
 		color: var(--muted);
 		border-bottom-color: var(--border);
 	}
-	.row > span:not(.week) {
+	.th {
+		align-items: end;
+	}
+	.num {
 		text-align: right;
 	}
 	.week {

@@ -36,6 +36,7 @@ beforeEach(() => {
 			hrv_sd_60d: 6,
 			rhr_7d: 51.6,
 			rhr_mean_60d: 49.4,
+			rhr_sd_60d: 2,
 			sleep: { date: '2026-12-20', seconds: 23700, score: 77 }
 		}),
 		'/api/sync/status': () => ({ activity_count: 5 }),
@@ -362,6 +363,16 @@ test('gear opens Settings from the header', () => {
 	const a = document.querySelector('header a')!;
 	expect(a.getAttribute('href')).toBe('/settings');
 	expect(a.getAttribute('aria-label')).toBe('Settings');
+});
+
+test('gear is a square bordered button centered with the title', () => {
+	// spec: dashboard / Settings button on the Dashboard / Gear looks like a button
+	render();
+	const a = document.querySelector('header a[aria-label="Settings"]')!;
+	expect(a.classList.contains('btn')).toBe(true);
+	expect(a.classList.contains('icon')).toBe(true);
+	expect(a.getAttribute('href')).toBe('/settings');
+	expect(a.previousElementSibling!.tagName).toBe('H1');
 });
 
 test('gear stays in the empty state', async () => {

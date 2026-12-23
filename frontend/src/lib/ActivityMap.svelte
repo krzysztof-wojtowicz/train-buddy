@@ -90,7 +90,7 @@
 
 <style>
 	.map {
-		height: 18rem;
+		height: var(--map-h, 18rem);
 		border-radius: var(--radius);
 		overflow: hidden;
 	}

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import MonthCalendar from '#lib/MonthCalendar.svelte';
+import type { Sport } from '#lib/api.js';
+import Host from './MonthCalendarHost.test.svelte';
 
 const sports = [{ key: 'Run', family: 'run' }];
 let mounted: object[] = [];
@@ -169,4 +171,29 @@ test('spec: dashboard / Calendar day dots / Single entry shows only its dot', as
 		c.textContent.trim().startsWith('10')
 	)!;
 	expect(empty.getAttribute('href')).toBeNull();
+});
+
+test('dots take their sport color when the sports arrive after the weeks', async () => {
+	// spec: dashboard / Calendar day dots / Done and planned days
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((url: string) => {
+			const monday = url.match(/weeks\/([\d-]+)/)![1];
+			const day = {
+				date: '2026-12-21',
+				workouts: [],
+				unplanned: [{ id: 'a', name: 'Run', sport_key: 'Run' }]
+			};
+			const body = week(monday, monday === '2026-12-21' ? [day] : []);
+			return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+		})
+	);
+	const host: { set: (s: Sport[]) => void } = mount(Host, { target: document.body });
+	mounted.push(host);
+	await tick();
+	const dot = () => document.querySelector<HTMLElement>('.dots i')!;
+	expect(dot().style.getPropertyValue('--c')).toBe('var(--sport-other)');
+	host.set([{ key: 'Run', name: 'Run', family: 'run', has_gps: true, indoor: false }]);
+	flushSync();
+	expect(dot().style.getPropertyValue('--c')).toBe('var(--sport-run)');
 });

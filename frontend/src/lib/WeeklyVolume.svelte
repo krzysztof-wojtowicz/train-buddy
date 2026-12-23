@@ -85,6 +85,17 @@
 				</button>
 			{/each}
 		</div>
+		<!-- every bar keeps its label; a long range shows every other one so they never overlap -->
+		<div class="axis" aria-hidden="true">
+			{#each bars.list as b, i (b.start)}
+				<span
+					class="lab"
+					class:skip={bars.list.length > 26 && (bars.list.length - 1 - i) % 2 === 1}
+				>
+					{dayMonth(b.start)}
+				</span>
+			{/each}
+		</div>
 	{/if}
 </Card>
 
@@ -104,6 +115,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-1) var(--space-2);
+		align-items: center;
 		min-height: 2.5rem;
 		font-size: var(--text-sm);
 		color: var(--muted);
@@ -138,12 +150,35 @@
 	.col:focus-visible {
 		outline: 2px solid var(--primary);
 	}
+	.axis {
+		display: flex;
+		gap: 2px;
+		margin-top: var(--space-1);
+		font-size: var(--text-sm);
+		color: var(--muted);
+	}
+	.lab {
+		flex: 1;
+		min-width: 0;
+		writing-mode: vertical-rl;
+		transform: rotate(180deg);
+		white-space: nowrap;
+		text-align: left;
+	}
+	.skip {
+		visibility: hidden;
+	}
 	.bar {
 		display: flex;
 		flex-direction: column-reverse;
 		width: 100%;
 		border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 		overflow: hidden;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.bar {
+			transition: height 300ms;
+		}
 	}
 	.seg {
 		flex-basis: 0;
