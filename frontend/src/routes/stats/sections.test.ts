@@ -26,15 +26,22 @@ const NONE = { ftp: [], eftp: [], lthr: [], threshold_pace: [] };
 
 test('FTP card shows latest, change and a trend line', () => {
 	// spec: stats / Threshold cards / FTP card
-	show(ThresholdCards as never, { thresholds: { ...NONE, ftp: pts(255, 265) } });
+	show(ThresholdCards as never, {
+		from: '2026-10-01',
+		to: '2026-12-31',
+		thresholds: { ...NONE, ftp: pts(255, 265) }
+	});
 	expect(text()).toContain('FTP 265 W');
 	expect(text()).toContain('+10 W');
-	expect(document.querySelector('[data-testid="chart"]')).not.toBeNull();
+	// the trend line spans every day of the range (spec: stats / Threshold cards)
+	expect(document.querySelector('[data-testid="chart"]')!.getAttribute('data-n')).toBe('92');
 });
 
 test('faster threshold pace is shown in the success color', () => {
 	// spec: stats / Threshold cards / Faster threshold pace
 	show(ThresholdCards as never, {
+		from: '2026-10-01',
+		to: '2026-12-31',
 		thresholds: { ...NONE, threshold_pace: pts(1000 / 252, 1000 / 245) }
 	});
 	expect(text()).toContain('4:05 /km');
@@ -45,7 +52,11 @@ test('faster threshold pace is shown in the success color', () => {
 
 test('a series without values has no card', () => {
 	// spec: stats / Threshold cards / Series without values
-	show(ThresholdCards as never, { thresholds: { ...NONE, ftp: pts(255, 265) } });
+	show(ThresholdCards as never, {
+		from: '2026-10-01',
+		to: '2026-12-31',
+		thresholds: { ...NONE, ftp: pts(255, 265) }
+	});
 	expect(text()).not.toContain('LTHR');
 	expect(document.querySelectorAll('h2')).toHaveLength(1);
 });

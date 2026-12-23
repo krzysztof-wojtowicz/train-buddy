@@ -1,12 +1,20 @@
 <script lang="ts">
 	import type { Thresholds } from './api';
+	import { addDays } from './locale';
 	import { THRESHOLDS, thresholdView } from './stats';
 	import Card from './ui/Card.svelte';
 	import Num from './ui/Num.svelte';
 	import Skeleton from './ui/Skeleton.svelte';
 	import WellnessChart from './WellnessChart.svelte';
 
-	let { thresholds }: { thresholds: Thresholds | null } = $props();
+	let { thresholds, from, to }: { thresholds: Thresholds | null; from: string; to: string } =
+		$props();
+	// every day of the range, so the trend line spans it with gaps between values
+	const dates = $derived(
+		Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, i) =>
+			addDays(from, i)
+		)
+	);
 
 	const cards = $derived(
 		THRESHOLDS.flatMap((k) => {
@@ -32,8 +40,8 @@
 				</p>
 				<!-- pace is plotted as speed, so a rising line is a faster threshold -->
 				<WellnessChart
-					dates={c.points.map((p) => p.date)}
-					values={c.points.map((p) => p.value)}
+					{dates}
+					values={dates.map((d) => c.points.find((p) => p.date === d)?.value ?? null)}
 					label={c.view.label}
 				/>
 			</Card>

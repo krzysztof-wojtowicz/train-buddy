@@ -52,6 +52,7 @@
 		};
 	};
 	const rows = $derived((weeks ?? []).map((w) => ({ w, g: pick(w), pct: compliancePct(w) })));
+	// only --zone-1..7 tokens exist
 	const zoneCount = $derived(Math.min(Math.max(0, ...rows.map((r) => r.g.hr_zones_s.length)), 7));
 	const zoneMax = $derived(
 		Array.from({ length: zoneCount }, (_, i) =>
@@ -74,7 +75,7 @@
 		<Skeleton h="14rem" />
 	{:else}
 		<div class="table" style:--cols={cols}>
-			<div class="row th" aria-hidden="true">
+			<div class="row th">
 				<span>Week</span><span>Time</span><span class="opt">Sessions</span>
 				<span class="opt">Feel</span><span class="opt">Plan</span>
 				<span class="opt">{picked === 'all' ? 'Total' : GROUPS[picked].label}</span>
@@ -87,7 +88,7 @@
 					<span class="week">
 						<b><Num value={weekNumber(w.week_start)} /></b>
 						<small>{dayMonth(w.week_start)}</small>
-						<small class="sub" aria-hidden="true">
+						<small class="sub">
 							{#if w.feel !== null}<Num value={w.feel.toFixed(1)} />{/if}
 							<span style:color={pct !== null ? `var(${complianceTone(pct)})` : undefined}>
 								<Num value={planText(w, pct)} />

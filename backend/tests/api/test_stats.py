@@ -130,3 +130,11 @@ def test_activities_outside_the_range_are_ignored(client: TestClient) -> None:
     """spec: stats / Weekly stats API / Week with two groups (range bounds)"""
     _seed(client, _payload("n1", "Run", 84, **RUN))  # Tuesday 12-15
     assert weeks(client, **{"from": "2026-12-16"})[0]["sessions"] == 0
+
+
+def test_mid_week_start_cannot_cover_too_many_weeks(client: TestClient) -> None:
+    """spec: stats / Weekly stats API / Range too long (counted from the Monday of `from`)"""
+    r = client.get(
+        "/api/stats/weeks", params={"from": "2024-12-18", "to": "2026-12-20", "today": "2026-12-23"}
+    )  # Wednesday start: 105 Monday weeks
+    assert r.status_code == 422

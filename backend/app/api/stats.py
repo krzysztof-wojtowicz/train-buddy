@@ -1,6 +1,6 @@
 import json
 from dataclasses import asdict
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query
@@ -62,7 +62,8 @@ class ThresholdsOut(BaseModel):
 
 
 def _check(from_: date, to: date) -> None:
-    if to < from_ or (to - from_).days >= 7 * MAX_WEEKS:
+    monday = from_ - timedelta(days=from_.weekday())  # the weeks returned start there
+    if to < from_ or (to - monday).days >= 7 * MAX_WEEKS:
         raise HTTPException(status_code=422, detail=f"Range must be 1 to {MAX_WEEKS} weeks")
 
 

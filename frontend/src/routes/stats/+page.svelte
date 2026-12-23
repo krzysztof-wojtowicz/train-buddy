@@ -60,7 +60,7 @@
 	<p>No training in this range</p>
 {:else}
 	<div class="sections" aria-busy={weeks === null || thresholds === null}>
-		<ThresholdCards {thresholds} />
+		<ThresholdCards {thresholds} {from} {to} />
 		<div class="pair">
 			<SportSplit {weeks} />
 			<WeeklyVolume {weeks} />
