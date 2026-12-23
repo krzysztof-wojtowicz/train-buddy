@@ -242,7 +242,7 @@ export type Target = {
 };
 export type Step = {
 	kind: 'step';
-	type: 'warmup' | 'interval' | 'rest' | 'cooldown' | 'other';
+	type: 'warmup' | 'interval' | 'rest' | 'cooldown' | 'steady' | 'other';
 	length: { unit: 's' | 'm' | 'lap'; value: number };
 	target: Target | null;
 };

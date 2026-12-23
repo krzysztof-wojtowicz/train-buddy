@@ -258,6 +258,13 @@ def test_other_step_saved(client: TestClient) -> None:
     assert day(client, "2026-12-22")["workouts"][0]["steps"][0]["type"] == "other"
 
 
+def test_steady_step_saved(client: TestClient) -> None:
+    """spec: training-plan / Workout steps / Steady step saved"""
+    w = add(client, steps=[{**step(7200, "power", 2), "type": "steady"}])
+    assert w["steps"][0]["type"] == "steady"
+    assert [s["type"] for s in w["estimate"]["segments"]] == ["steady"]
+
+
 def test_estimate_is_effective(client: TestClient) -> None:
     """spec: training-plan / Planned values from the estimate / Estimate is effective"""
     steps = [

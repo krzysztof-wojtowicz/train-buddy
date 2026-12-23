@@ -41,7 +41,7 @@ class Target(BaseModel):
         return self
 
 
-StepType = Literal["warmup", "interval", "rest", "cooldown", "other"]
+StepType = Literal["warmup", "interval", "rest", "cooldown", "steady", "other"]
 
 
 class Step(BaseModel):
@@ -231,6 +231,7 @@ _CUE = {
     "interval": "Interval",
     "rest": "Rest",
     "cooldown": "Cool down",
+    "steady": "Steady",
     "other": "Other",
 }
 
@@ -276,8 +277,8 @@ def _line(s: Step, swim: bool, th: Thresholds) -> str:
     parts = [f"- {_CUE[s.type]} {_length(s.length)}"]
     if s.target:
         parts.append(_target(_open_zone(s.target, th), swim))
-    # "other" has no intervals.icu intensity, so it is sent untyped.
-    if s.type != "other":
+    # "steady" and "other" have no intervals.icu intensity, so they are sent untyped.
+    if s.type not in ("steady", "other"):
         parts.append(f"intensity={s.type}")
     return " ".join(parts)
 

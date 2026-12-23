@@ -364,6 +364,12 @@ def test_text_other_step_untyped() -> None:
     assert workout_text("", [s], "run") == "- Other 5m Z2 HR"
 
 
+def test_steady_step_text() -> None:
+    """spec: plan-push / Workout text from steps / Steady step"""
+    s = step("steady", ("s", 7200), ("power", "zone", 2))
+    assert workout_text("", [s], "ride") == "- Steady 2h Z2"
+
+
 def test_text_distance_in_meters() -> None:
     """spec: plan-push / Workout text from steps (distance in mtr when not whole km)"""
     assert workout_text("", [step("warmup", ("m", 1500))], "run") == (

@@ -2,8 +2,8 @@
 
 ## 1. Steady step type (spec: training-plan / Workout steps; plan-push / Workout text from steps; planner / Step rows, Workout profile)
 
-- [ ] 1.1 Backend: add `steady` to `StepType` and `_CUE` ("Steady"), written without `intensity=` like `other` (design D9). Write tests first: Steady step saved, Steady step. Existing step and push tests keep passing. Verify with the backend gates
-- [ ] 1.2 Frontend: `steady` in `api.ts` types, `steps.ts` LABEL and the StepBuilder type picker; token `--step-steady` in `tokens.css`; `WorkoutProfile` colors steady by zone like interval (design D9). Write tests first: Steady step type, Steady color by zone. Verify with the frontend gates
+- [x] 1.1 Backend: add `steady` to `StepType` and `_CUE` ("Steady"), written without `intensity=` like `other` (design D9). Write tests first: Steady step saved, Steady step. Existing step and push tests keep passing. Verify with the backend gates
+- [x] 1.2 Frontend: `steady` in `api.ts` types, `steps.ts` LABEL and the StepBuilder type picker; token `--step-steady` in `tokens.css`; `WorkoutProfile` colors steady by zone like interval (design D9). Write tests first: Steady step type, Steady color by zone. Verify with the frontend gates
 
 ## 2. Segments domain (spec: activity-segments / Segment intensity, Detected segments, Segment classification, Device laps typed from the plan, Plan match score, Plan match formula)
 

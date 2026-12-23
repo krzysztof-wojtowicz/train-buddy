@@ -389,6 +389,15 @@ test("Drag a repeat's last step out of it", () => {
 	expect((box.steps[1] as Step).type).toBe('rest');
 });
 
+test('Steady step type', () => {
+	// spec: planner / Step rows / Steady step type
+	render([st('warmup')]);
+	click(document.querySelector('.summary')!);
+	click(btn('Steady'));
+	expect((box.steps[0] as Step).type).toBe('steady');
+	expect(document.querySelector('.summary.steady .type')!.textContent).toBe('Steady');
+});
+
 test('Other step type', () => {
 	// spec: planner / Step rows / Other step type
 	render([st('warmup')]);

@@ -76,6 +76,19 @@ test('Interval color by zone', () => {
 	expect(h(z5)).toBeGreaterThan(h(z2));
 });
 
+test('Steady color by zone', () => {
+	// spec: planner / Workout profile / Steady color by zone
+	const [z2] = render([seg('steady', 60, 0.65)]);
+	expect(z2.getAttribute('fill')).toBe('var(--zone-2)');
+	expect(h(z2)).toBeCloseTo((2 / 7) * 100);
+});
+
+test('Steady without intensity is grey and minimal', () => {
+	const [r] = render([seg('steady', 60, null)]);
+	expect(r.getAttribute('fill')).toBe('var(--step-rest)');
+	expect(h(r)).toBe(10);
+});
+
 test('empty segments render no bars', () => {
 	expect(render([])).toHaveLength(0);
 });
