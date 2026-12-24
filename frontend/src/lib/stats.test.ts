@@ -13,10 +13,11 @@ import {
 
 const p = (...v: number[]) => v.map((value, i) => ({ date: `2026-12-0${i + 1}`, value }));
 
-test('default range is the 12 weeks to the end of the current one', () => {
+test('default range is the last 30 days ending today', () => {
 	// spec: stats / Stats screen range / Default range
-	expect(presetRange(12, '2026-12-23')).toEqual({ from: '2026-10-05', to: '2026-12-27' });
-	expect(presetRange(52, '2026-12-23').from).toBe('2025-12-29');
+	expect(presetRange(30, '2026-12-23')).toEqual({ from: '2026-11-24', to: '2026-12-23' });
+	expect(presetRange(90, '2026-12-23').from).toBe('2026-09-25');
+	expect(presetRange(365, '2026-12-23').from).toBe('2025-12-24');
 });
 
 test('FTP card values', () => {

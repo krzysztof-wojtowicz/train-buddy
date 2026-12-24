@@ -64,11 +64,14 @@
 			{/if}
 		</div>
 		<div class="chart" role="group" aria-label="Weekly volume">
-			{#each bars.list as b (b.start)}
+			{#each bars.list as b, i (b.start)}
 				<button
 					type="button"
 					class="col"
+					style:left="{(100 * i) / bars.list.length}%"
+					style:width="{100 / bars.list.length}%"
 					in:fade={{ duration: ms() }}
+					out:fade={{ duration: ms() }}
 					aria-label="Week of {dayMonth(b.start)}"
 					onmouseenter={() => (shown = b.start)}
 					onmouseleave={() => (shown = null)}
@@ -94,6 +97,10 @@
 				<span
 					class="lab"
 					class:skip={bars.list.length > 26 && (bars.list.length - 1 - i) % 2 === 1}
+					style:left="{(100 * i) / bars.list.length}%"
+					style:width="{100 / bars.list.length}%"
+					in:fade={{ duration: ms() }}
+					out:fade={{ duration: ms() }}
 				>
 					{dayMonth(b.start)}
 				</span>
@@ -133,19 +140,19 @@
 		border-radius: 50%;
 		margin-right: var(--space-1);
 	}
+	/* bars and labels sit at left/width of their week's slot, so a range change zooms them */
 	.chart {
-		display: flex;
-		align-items: flex-end;
-		gap: 2px;
+		position: relative;
 		height: 10rem;
 	}
 	.col {
-		flex: 1;
-		min-width: 0;
-		height: 100%;
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		box-sizing: border-box;
 		display: flex;
 		align-items: flex-end;
-		padding: 0;
+		padding: 0 1px;
 		border: 0;
 		background: transparent;
 		cursor: pointer;
@@ -154,15 +161,17 @@
 		outline: 2px solid var(--primary);
 	}
 	.axis {
-		display: flex;
-		gap: 2px;
+		position: relative;
+		height: 3.4rem;
 		margin-top: var(--space-1);
 		font-size: var(--text-sm);
 		color: var(--muted);
 	}
 	.lab {
-		flex: 1;
-		min-width: 0;
+		position: absolute;
+		top: 0;
+		box-sizing: border-box;
+		padding: 0 1px;
 		writing-mode: vertical-rl;
 		transform: rotate(180deg);
 		white-space: nowrap;
@@ -181,6 +190,12 @@
 	@media (prefers-reduced-motion: no-preference) {
 		.bar {
 			transition: height 300ms;
+		}
+		.col,
+		.lab {
+			transition:
+				left 300ms,
+				width 300ms;
 		}
 	}
 	.seg {

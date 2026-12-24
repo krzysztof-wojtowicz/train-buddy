@@ -35,6 +35,8 @@
 	// Presence only: a new array or band object zooms, but a band appearing or vanishing rebuilds.
 	const withAverage = $derived(average !== undefined);
 	const withBand = $derived(band !== undefined);
+	// a derived string, so a parent re-creating the same label does not rebuild the plot
+	const name = $derived(label);
 	let plot: uPlot | undefined;
 	let primed = false;
 	const build = (): uPlot.AlignedData => [
@@ -72,7 +74,7 @@
 					dateSeries(),
 					kind === 'bars'
 						? {
-								label,
+								label: name,
 								stroke: token(color),
 								fill: token(color),
 								paths: uPlot.paths.bars!({ size: [0.6, 100] }),
@@ -80,7 +82,7 @@
 								value: (_u, v) => (v == null ? '–' : format(v))
 							}
 						: line(token(color), {
-								label,
+								label: name,
 								spanGaps: false,
 								points: {
 									show: true,

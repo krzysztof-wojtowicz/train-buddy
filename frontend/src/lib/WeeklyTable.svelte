@@ -56,21 +56,19 @@
 		};
 	};
 	const rows = $derived((weeks ?? []).map((w) => ({ w, g: pick(w), pct: compliancePct(w) })));
-	// only --zone-1..7 tokens exist
-	const zoneCount = $derived(
-		Math.min(Math.max(0, ...rows.map((r) => r.g.hr_zones_s.findLastIndex((s) => s > 0) + 1)), 7)
-	);
+	// only --zone-1..7 tokens exist, and all seven are always shown
+	const zoneCount = 7;
 	const zoneMax = $derived(
 		Array.from({ length: zoneCount }, (_, i) =>
-			Math.max(...rows.map((r) => r.g.hr_zones_s[i] ?? 0))
+			Math.max(0, ...rows.map((r) => r.g.hr_zones_s[i] ?? 0))
 		)
 	);
 	// Each column has the width of its widest value; zone cells hold h:mm:ss and Z1 also holds the gap after Ascent.
 	const cols = $derived(
 		[
-			...['3.2rem', '2.4rem', '3.4rem', '3.2rem', '6.6rem', '3rem', '3rem', '4.4rem', '3.8rem'],
+			...['2.6rem', '2.4rem', '3.4rem', '3.2rem', '6.6rem', '3rem', '3rem', '4.4rem', '3.8rem'],
 			...Array.from({ length: zoneCount }, (_, i) =>
-				i ? '3.7rem' : 'calc(3.7rem + var(--space-3))'
+				i ? '3.4rem' : 'calc(3.4rem + var(--space-3))'
 			)
 		]
 			.map((w) => `minmax(${w}, 1fr)`)
@@ -119,7 +117,9 @@
 							</span>
 						</small>
 					</span>
-					<span class="num" data-col="time"><TweenNum value={w.moving_time_s} fmt={secs} /></span>
+					<span class="desk num" data-col="time">
+						<TweenNum value={w.moving_time_s} fmt={secs} />
+					</span>
 					<span class="opt num" data-col="sessions"><Num value={String(w.sessions)} /></span>
 					<span class="opt num feel" data-col="feel">
 						{#if w.feel !== null}
@@ -133,7 +133,7 @@
 					>
 						<Num value={planText(w, pct)} />
 					</span>
-					<span class="opt num" data-col="gtime">
+					<span class="num" data-col="gtime">
 						<TweenNum value={g.moving_time_s} fmt={secs} />
 					</span>
 					<span class="opt num" data-col="share">
@@ -246,7 +246,8 @@
 		.row {
 			grid-template-columns: 5rem 3rem 1fr;
 		}
-		.opt {
+		.opt,
+		.desk {
 			display: none;
 		}
 		.sub {

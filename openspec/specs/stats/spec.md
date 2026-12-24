@@ -63,15 +63,19 @@ Each week SHALL report its planned workouts up to and including today, how many 
 - **THEN** the LTHR series is empty
 
 ### Requirement: Stats screen range
-The Stats screen SHALL load for a page-wide range chosen in the header: 12 weeks (default), 6 months, 1 year, or a custom range from a date range picker. Changing the range SHALL reload every section.
+The Stats screen SHALL load for a page-wide range chosen in the header: 30 days (default), 90 days, 1 year, or a custom range from a date range picker, ending today for the presets. Every section SHALL cover the weeks overlapping the range. Changing the range SHALL reload every section.
 
 #### Scenario: Default range
 - **WHEN** Stats is opened on 2026-12-23
-- **THEN** the sections cover the 12 weeks from Monday 2026-10-05 to Sunday 2026-12-27
+- **THEN** the sections cover the weeks overlapping 2026-11-24 to 2026-12-23
+
+#### Scenario: Pick 90 days
+- **WHEN** the user picks 90 days on 2026-12-23
+- **THEN** all sections reload for the weeks overlapping 2026-09-25 to 2026-12-23
 
 #### Scenario: Pick one year
 - **WHEN** the user picks 1 year
-- **THEN** all sections reload for the 52 weeks up to the current week
+- **THEN** all sections reload for the weeks overlapping the last 365 days
 
 #### Scenario: Custom range
 - **WHEN** the user picks 2026-06-01 to 2026-08-31 in the range picker
@@ -108,7 +112,7 @@ A Sport split card SHALL list the sport groups with time in the range, highest f
 - **THEN** its label and time are in the primary text style, and its share, distance and sessions are smaller and muted
 
 ### Requirement: Weekly volume chart
-A Weekly volume card SHALL show one stacked bar per week in the range, oldest left, with one segment per sport group in the group colors, and each week's start date on the x axis under its bar (rotated vertical when space is short). A toggle SHALL switch the value between Time (default), Distance and Load. Hovering or tapping a bar SHALL show that week's date and per-group values in a summary strip whose text is vertically centered.
+A Weekly volume card SHALL show one stacked bar per week in the range, oldest left, with one segment per sport group in the group colors, and each week's start date on the x axis under its bar (rotated vertical when space is short). A toggle SHALL switch the value between Time (default), Distance and Load. Bar heights SHALL transition on a change, a range change SHALL zoom the bars, and hovering a bar SHALL show its week's date and values in a centered summary strip.
 
 #### Scenario: Toggle distance
 - **WHEN** the user picks Distance
@@ -126,8 +130,12 @@ A Weekly volume card SHALL show one stacked bar per week in the range, oldest le
 - **WHEN** a week is hovered
 - **THEN** the date and the per-group values in the summary strip are vertically centered in it
 
+#### Scenario: Weekly volume zooms
+- **WHEN** the range changes from 90 days to 1 year
+- **THEN** the bar of a week in both ranges keeps its element and its position and width change over the animation instead of switching
+
 ### Requirement: Weekly table
-A Weekly table SHALL list the weeks newest first with week number and start date, time, sessions, average feel, and plan compliance. A group toggle (All, then the groups with time in the range) SHALL choose the group whose time, share of the week, distance, ascent and zone times are shown. Pressing a row SHALL open the Planner at that week.
+A Weekly table SHALL list the weeks newest first with week number, start date, time, sessions, average feel and plan compliance, and always the zone columns Z1 to Z7. A group toggle (All, then the groups with time in the range) SHALL choose the group whose time, share, distance, ascent and zone times are shown, and on the phone layout the Time value. Pressing a row SHALL open the Planner at that week.
 
 #### Scenario: Pick a group
 - **WHEN** the user picks "All run"
@@ -140,6 +148,14 @@ A Weekly table SHALL list the weeks newest first with week number and start date
 #### Scenario: Compliance colors
 - **WHEN** weeks have 95%, 80% and 50% of planned time done
 - **THEN** their compliance is in the success, warning and danger color respectively, and a week without plan shows a dash
+
+#### Scenario: Always seven zones
+- **WHEN** the picked group has time only in zones 1 and 2
+- **THEN** the table still has the columns Z1 to Z7
+
+#### Scenario: Phone time of the picked group
+- **WHEN** the table is shown on a 390 px viewport with "All run" picked for a week with 1 h of running and 2 h in total
+- **THEN** the row's Time shows 1:00
 
 ### Requirement: Zone heat cells
 On viewports at least 768 px wide, each zone column SHALL show the time as h:mm:ss with a background in that zone's color whose strength grows with the value relative to the column's maximum in the range, and the gap between the Ascent column and the first zone column SHALL be larger than between other columns. Below 768 px the zone columns SHALL be replaced by one stacked bar per row of the zone shares in the zone colors.
@@ -172,18 +188,22 @@ The Stats sections SHALL show skeleton placeholders until their data first arriv
 - **THEN** "No training in this range" is shown and the range can be changed
 
 ### Requirement: Smooth range change on Stats
-After the first load, changing the Stats range SHALL keep every section showing its current content until the new data arrives, then animate every section to the new data in under 400 ms, as "Data changes animate in place" describes: threshold trend lines on both axes, sport split segments, weekly volume bars and weekly table values. No section SHALL jump when its animation ends. Under reduced motion the update SHALL be immediate.
+After the first load, changing the Stats range SHALL keep every section showing its current content until the new data arrives, then animate every section to the new data in under 400 ms, as "Data changes animate in place" describes: threshold trend lines and weekly volume bars zoom along the x axis like the Dashboard and Health charts, and sport split segments and weekly table values tween. No section SHALL jump when its animation ends. Under reduced motion the update SHALL be immediate.
 
 #### Scenario: No flash on range change
-- **WHEN** Stats shows 12 weeks and the user picks 1 year
-- **THEN** the sections keep their 12-week content, without placeholders, until the 1-year data arrives and then show it
+- **WHEN** Stats shows 30 days and the user picks 1 year
+- **THEN** the sections keep their 30-day content, without placeholders, until the 1-year data arrives and then show it
 
 #### Scenario: Charts animate
-- **WHEN** the 1-year data has arrived after a switch from 12 weeks
+- **WHEN** the 1-year data has arrived after a switch from 30 days
 - **THEN** the threshold trend lines and the weekly volume bars animate to the new range
 
+#### Scenario: Threshold charts zoom
+- **WHEN** the 1-year data has arrived after a switch from 30 days
+- **THEN** a threshold card present in both ranges keeps its chart, which zooms to the new window
+
 #### Scenario: Every section animates
-- **WHEN** the 1-year data has arrived after a switch from 12 weeks
+- **WHEN** the 1-year data has arrived after a switch from 30 days
 - **THEN** the threshold charts' y axes, the sport split bar segments and the weekly table values also move to their new values over the animation instead of switching at once
 
 #### Scenario: Reduced motion on Stats

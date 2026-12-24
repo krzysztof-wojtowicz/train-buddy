@@ -1,17 +1,17 @@
 import type { StatsPoint, StatsWeek } from './api';
-import { addDays, formatClock, mondayOf, sundayOf } from './locale';
+import { addDays, formatClock } from './locale';
 
 export const PRESETS = [
-	{ value: '12w', label: '12 weeks', weeks: 12 },
-	{ value: '6m', label: '6 months', weeks: 26 },
-	{ value: '1y', label: '1 year', weeks: 52 }
+	{ value: '30d', label: '30 days', days: 30 },
+	{ value: '90d', label: '90 days', days: 90 },
+	{ value: '1y', label: '1 year', days: 365 }
 ];
 
-/** Monday of the first week to Sunday of the current one, for a preset of `weeks` weeks. */
-export const presetRange = (weeks: number, today: string): { from: string; to: string } => {
-	const monday = mondayOf(new Date(`${today}T12:00:00`));
-	return { from: addDays(monday, -7 * (weeks - 1)), to: sundayOf(monday) };
-};
+/** The last `days` days ending today (the weeks overlapping it are loaded). */
+export const presetRange = (days: number, today: string): { from: string; to: string } => ({
+	from: addDays(today, 1 - days),
+	to: today
+});
 
 export const hasTraining = (weeks: StatsWeek[]): boolean => weeks.some((w) => w.sessions > 0);
 
