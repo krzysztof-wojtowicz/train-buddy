@@ -2,9 +2,12 @@
 
 Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on top of intervals.icu:
 
-- Dashboard: training load, recovery, last activity, week totals, month calendar.
-- Activities: log and analysis (charts, zones, running dynamics, feedback) with typed laps, detected or from the device, and a workout profile per activity.
+- Dashboard: training load, recovery, last activity, week totals, month calendar; the gear opens Settings.
 - Planner: a scrolling list of weeks with event ribbons, week plans, plan-vs-done match and push to intervals.icu.
+- Activities: log and analysis (charts, zones, running dynamics, feedback) with typed laps, detected or from the device, a workout profile per activity and a step-by-step plan-vs-actual view.
+- Stats: threshold trends (FTP, eFTP, LTHR, threshold pace), sport split, weekly volume and a weekly table with heart-rate zones and plan compliance.
+- Health: HRV, resting HR, sleep, steps and floors over time, with 7-day averages and baselines.
+- Settings: sync status and the thresholds read from intervals.icu.
 - Workouts: structured step builder and templates.
 
 What each part does in detail: `openspec/specs/`.
