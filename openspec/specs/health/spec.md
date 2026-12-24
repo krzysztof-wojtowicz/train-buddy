@@ -119,7 +119,7 @@ The Steps card SHALL chart daily steps as blue bars and the Floors card daily fl
 - **THEN** it has one green bar per day with floors and a gray 7-day average line
 
 ### Requirement: Smooth range change on Health
-After the first load, changing the Health range SHALL keep every card showing its current content until the new data arrives, then animate the charts to the new dates in under 400 ms, as the Dashboard's animated range change does. Under reduced motion the update SHALL be immediate.
+After the first load, changing the Health range SHALL keep every card showing its current content until the new data arrives, then animate every chart (HRV, Resting HR, Sleep, Steps, Floors) and headline value to the new data in under 400 ms, as "Data changes animate in place" describes, with x and y axes moving together and no jump when the animation ends. Under reduced motion the update SHALL be immediate.
 
 #### Scenario: No flash on range change
 - **WHEN** Health shows 30 days and the user picks 1 year
@@ -128,6 +128,10 @@ After the first load, changing the Health range SHALL keep every card showing it
 #### Scenario: Charts zoom out
 - **WHEN** the 1-year data has arrived after a switch from 30 days
 - **THEN** each chart animates out to the last year
+
+#### Scenario: Bar charts animate
+- **WHEN** the 1-year data has arrived after a switch from 30 days
+- **THEN** the Sleep, Steps and Floors charts animate their x and y scales together and do not change scale again after the animation
 
 #### Scenario: Reduced motion on Health
 - **WHEN** the user prefers reduced motion and picks another range

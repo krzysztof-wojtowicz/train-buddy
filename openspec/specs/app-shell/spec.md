@@ -230,11 +230,11 @@ While a screen region waits for its data, it SHALL show placeholder blocks in th
 
 #### Scenario: Activity detail loading
 - **WHEN** an activity detail is opened and its detail has not arrived
-- **THEN** the header, summary values, chart, zones and laps areas show placeholders
+- **THEN** the header, summary values, map, chart, zones and laps areas show placeholders
 
 #### Scenario: Charts load after the detail
-- **WHEN** the detail has arrived but the streams have not
-- **THEN** the header and summary show their values and the chart and map areas still show placeholders
+- **WHEN** the detail of an activity whose sport has no GPS has arrived but the streams have not
+- **THEN** the header and summary show their values and the chart area still shows placeholders
 
 #### Scenario: Planner loading
 - **WHEN** the Planner is opened and its weeks have not arrived
@@ -274,7 +274,7 @@ An action whose result has no predictable shape SHALL show its busy state on its
 - **THEN** the button is disabled while the sync runs and no placeholder or spinner is shown
 
 ### Requirement: Date range picker within the viewport
-The shared date range picker SHALL open its calendar popover fully inside the viewport, with at least 8 px to each edge, whatever the trigger's position: shifted left when the trigger is near the right edge, and above the trigger when there is not enough room below.
+The shared date range picker SHALL open its calendar popover fully inside the visible viewport, with at least 8 px to each edge, whatever the trigger's position, the page's scroll position or a vertical scrollbar: shifted left when the trigger is near the right edge, and above the trigger when there is not enough room below. No ancestor's layout SHALL clip or offset the popover.
 
 #### Scenario: Trigger at the right edge
 - **WHEN** the picker in the Stats or Health header is opened on a 1280 px viewport with its trigger ending 16 px from the right edge
@@ -283,3 +283,25 @@ The shared date range picker SHALL open its calendar popover fully inside the vi
 #### Scenario: Phone viewport
 - **WHEN** the picker is opened on a 360 px viewport
 - **THEN** the whole popover is visible without horizontal scrolling
+
+#### Scenario: Scrollbar shown
+- **WHEN** the page has a vertical scrollbar and the picker at the right edge is opened
+- **THEN** the popover's right edge is at least 8 px left of the scrollbar
+
+### Requirement: Data changes animate in place
+When the data behind a chart or table changes (a new range, a new group, new values), the shown shapes and numbers SHALL animate from their old state to the new one in about 300 ms and under 400 ms: bar heights and widths, scale windows and numbers tween, colors transition, and elements that appear or leave fade. No section SHALL swap its content abruptly or flash. Under reduced motion every change SHALL be immediate.
+
+#### Scenario: Bars grow to new values
+- **WHEN** a bar chart's data changes
+- **THEN** each bar moves from its old height to its new height within 400 ms instead of jumping
+
+#### Scenario: Reduced motion
+- **WHEN** the user prefers reduced motion and the data changes
+- **THEN** the new state is shown at once without animation
+
+### Requirement: Fixed date range trigger width
+On Stats and Health the date range picker trigger SHALL have a fixed width that fits the longest range label, so it keeps its size whatever range is picked.
+
+#### Scenario: Fixed trigger width
+- **WHEN** the Stats range changes from "12 weeks" to a custom range spanning two years
+- **THEN** the picker trigger keeps the same width
