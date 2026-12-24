@@ -154,3 +154,23 @@ test('numeric headers carry the num class like their cells, text headers do not'
 	const cells = [...rows()[0].children];
 	expect(cells.slice(1, -1).every((c) => c.classList.contains('num'))).toBe(true);
 });
+
+test('all seven zone columns are always shown', () => {
+	// spec: stats / Weekly table / Always seven zones
+	show([wk('2026-12-14', [grp('all_run', 1, [600, 1200])])]);
+	const heads = [...document.querySelectorAll('.th > span')].map((h) => txt(h));
+	expect(heads.slice(-7)).toEqual(['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7']);
+	expect(rows()[0].querySelectorAll('.heat')).toHaveLength(7);
+});
+
+test('the phone time is the picked group time, not the week total', async () => {
+	// spec: stats / Weekly table / Phone time of the picked group
+	// jsdom has no layout: the cell shown on phones is the one without the opt/desk classes
+	twoGroups();
+	pickRun();
+	const r = rows()[0];
+	await vi.waitFor(() => expect(txt(cell(r, 'gtime'))).toBe('1:00'));
+	expect(cell(r, 'gtime').matches('.opt, .desk')).toBe(false);
+	expect(cell(r, 'time').classList.contains('desk')).toBe(true);
+	expect(txt(cell(r, 'time'))).toBe('4:00');
+});
