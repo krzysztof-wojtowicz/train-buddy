@@ -26,9 +26,14 @@
 
 	let group = $state('all');
 	const groups = $derived(weeks ? splitTotals(weeks).map((r) => r.group) : []);
+	// All, All run, All ride, the other sports by time, Other last
+	const rank = (g: string) => (g === 'all_run' ? 0 : g === 'all_ride' ? 1 : g === 'other' ? 3 : 2);
 	const options = $derived([
 		{ value: 'all', label: 'All' },
-		...groups.map((g) => ({ value: g, label: GROUPS[g].label }))
+		...groups
+			.map((g, i) => ({ g, i }))
+			.sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i)
+			.map(({ g }) => ({ value: g, label: GROUPS[g].label }))
 	]);
 	// a group that left the range falls back to All
 	const picked = $derived(groups.includes(group) ? group : 'all');
@@ -96,7 +101,7 @@
 				<span class="opt num">{picked === 'all' ? 'Total' : GROUPS[picked].label}</span>
 				<span class="opt num">Share</span><span class="opt num">Dist</span>
 				<span class="opt num">Ascent</span>
-				{#each { length: zoneCount }, i}<span class="opt num" class:z1={i === 0}>
+				{#each { length: zoneCount }, i}<span class="opt num zc" class:z1={i === 0}>
 						Z{i + 1}
 					</span>{/each}
 			</div>
@@ -148,7 +153,7 @@
 					{#each zoneMax as max, i (i)}
 						{@const s = g.hr_zones_s[i] ?? 0}
 						<span
-							class="opt num heat"
+							class="opt num zc heat"
 							class:z1={i === 0}
 							data-col="z{i + 1}"
 							data-tint={s > 0 ? heatPct(s, max) : undefined}
@@ -225,6 +230,9 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: var(--space-1);
+	}
+	.zc {
+		text-align: center;
 	}
 	.heat {
 		padding: 2px;
