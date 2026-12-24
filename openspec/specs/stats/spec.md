@@ -135,11 +135,15 @@ A Weekly volume card SHALL show one stacked bar per week in the range, oldest le
 - **THEN** the bar of a week in both ranges keeps its element and its position and width change over the animation instead of switching
 
 ### Requirement: Weekly table
-A Weekly table SHALL list the weeks newest first with week number, start date, time, sessions, average feel and plan compliance, and always the zone columns Z1 to Z7. A group toggle (All, then the groups with time in the range) SHALL choose the group whose time, share, distance, ascent and zone times are shown, and on the phone layout the Time value. Pressing a row SHALL open the Planner at that week.
+A Weekly table SHALL list the weeks newest first with week number, start date, time, sessions, average feel and plan compliance, and always the zone columns Z1 to Z7. A group toggle (All, All run, All ride, the other groups with time in the range, Other last) SHALL choose the group whose time, share, distance, ascent and zone times are shown, and on the phone layout the Time value. Pressing a row SHALL open the Planner at that week.
 
 #### Scenario: Pick a group
 - **WHEN** the user picks "All run"
 - **THEN** the group columns show each week's running time, share, distance, ascent and zone times
+
+#### Scenario: Group order
+- **WHEN** the range has time in Other, Padel, All ride and All run, Other having the most
+- **THEN** the toggle reads All, All run, All ride, Padel, Other
 
 #### Scenario: Open the week in the Planner
 - **WHEN** the user presses the row of the week of 2026-12-14

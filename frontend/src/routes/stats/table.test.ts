@@ -67,6 +67,22 @@ test('picking a group shows its time, share, distance, ascent and zones', async 
 	expect(txt(cell(r, 'ascent'))).toBe('100 m');
 });
 
+test('the group toggle lists All, All run, All ride, other groups and Other last', () => {
+	// spec: stats / Weekly table / Group order
+	show([
+		wk('2026-12-14', [grp('other', 9), grp('padel', 2), grp('all_ride', 3), grp('all_run', 1)])
+	]);
+	const labels = [...document.querySelectorAll('[aria-label="Group"] button')].map((b) =>
+		b.textContent?.trim()
+	);
+	expect(labels).toEqual(['All', 'All run', 'All ride', 'Padel', 'Other']);
+});
+
+test('zone times are centered in their badge', () => {
+	show([wk('2026-12-14', [grp('all_run', 1, [0, 1800])])]);
+	expect(cell(rows()[0], 'z2').classList).toContain('zc');
+});
+
 test('picking a group tweens the values instead of swapping them', async () => {
 	// spec: stats / Smooth group change in the weekly table / Pick a group smoothly
 	twoGroups();
