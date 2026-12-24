@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-const plots: { setData: ReturnType<typeof vi.fn>; setScale: ReturnType<typeof vi.fn> }[] = [];
+const plots: {
+	setData: ReturnType<typeof vi.fn>;
+	setScale: ReturnType<typeof vi.fn>;
+}[] = [];
 vi.mock('uplot', () => {
-	const U = vi.fn(function () {
+	const U = vi.fn(function (_opts: unknown, data: unknown[]) {
 		const p = {
 			setSize: vi.fn(),
 			destroy: vi.fn(),
 			setData: vi.fn(),
 			setScale: vi.fn(),
-			scales: { x: { min: 1, max: 2 } },
+			scales: {
+				x: { min: 1, max: 2 },
+				y: { min: 0, max: 10, range: (_u: unknown, _a: number, b: number) => [0, b] }
+			},
+			series: data.map(() => ({ scale: 'y' })),
 			data: [[1, 2]]
 		};
 		plots.push(p);
@@ -105,4 +112,21 @@ test('reduced motion updates the charts immediately', async () => {
 	expect(plots).toHaveLength(5);
 	expect(plots.every((p) => p.setScale.mock.calls.length === 0)).toBe(true);
 	expect(plots[0].setData).toHaveBeenCalledOnce();
+});
+
+test('bar charts tween their y scale with x and keep it after the animation', async () => {
+	// spec: health / Smooth range change on Health / Bar charts animate
+	await open(false);
+	for (const ts of [0, 400]) {
+		const frames = raf.mock.calls.map(([cb]) => cb as (t: number) => void);
+		raf.mockClear();
+		frames.forEach((cb) => cb(ts));
+	}
+	for (const i of [2, 3, 4]) {
+		// sleep, steps and floors
+		const scales = plots[i].setScale.mock.calls.map(([k]) => k as string);
+		expect(scales).toContain('x');
+		expect(scales).toContain('y');
+	}
+	expect(raf).not.toHaveBeenCalled(); // nothing left to animate: no further scale change
 });

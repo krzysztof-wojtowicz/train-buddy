@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { fade } from 'svelte/transition';
 	import type { StatsGroup, StatsWeek } from './api';
 	import { GROUPS } from './form';
 	import { formatDistance, formatDuration } from './locale';
+	import { ms } from './motion';
 	import { dayMonth } from './stats';
 	import Card from './ui/Card.svelte';
 	import Num from './ui/Num.svelte';
@@ -66,6 +68,7 @@
 				<button
 					type="button"
 					class="col"
+					in:fade={{ duration: ms() }}
 					aria-label="Week of {dayMonth(b.start)}"
 					onmouseenter={() => (shown = b.start)}
 					onmouseleave={() => (shown = null)}

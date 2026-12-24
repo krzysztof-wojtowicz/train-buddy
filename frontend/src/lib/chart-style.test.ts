@@ -178,3 +178,44 @@ test('cursor glide and legend css rules', () => {
 	);
 	expect(css).toMatch(/\.u-legend \.u-value\s*{[^}]*min-width:\s*\d+ch/);
 });
+
+const withY = (reduced: boolean) => {
+	const s = setup(reduced, 1000, 1300, 31);
+	const u = s.u as unknown as {
+		scales: Record<string, { min: number; max: number; range?: unknown }>;
+		series: { scale?: string }[];
+	};
+	const sets: Record<string, { min: number; max: number }[]> = {};
+	u.scales.y = { min: 0, max: 10, range: (_u: unknown, a: number, b: number) => [0, b * 1.1] };
+	u.series = [{}, { scale: 'y' }];
+	s.setScale.mockImplementation((k: string, r: { min: number; max: number }) => {
+		(sets[k] ??= []).push(r);
+		return (u.scales[k] = { ...u.scales[k], ...r });
+	});
+	const next = [days(11)[0], [0, 100, 50, 20, 20, 20, 20, 20, 20, 20, 20]] as uPlot.AlignedData;
+	return { ...s, sets, next };
+};
+
+test('spec: app-shell / Data changes animate in place / Bars grow to new values', () => {
+	// zoomTo tweens the y scale to the range of the new data and keeps it after the last frame
+	const { u, run, sets, next, setData } = withY(false);
+	zoomTo(u, next);
+	run(0);
+	run(175);
+	const mid = sets.y.at(-1)!;
+	expect(mid.max).toBeGreaterThan(11);
+	expect(mid.max).toBeLessThan(110);
+	run(350);
+	expect(sets.y.at(-1)!.max).toBeCloseTo(110);
+	expect(setData).toHaveBeenCalledOnce();
+	const n = sets.y.length;
+	run(400); // nothing queued after the last frame
+	expect(sets.y.length).toBe(n);
+});
+
+test('spec: app-shell / Data changes animate in place / Reduced motion', () => {
+	const { u, setScale, setData, next } = withY(true);
+	zoomTo(u, next);
+	expect(setData).toHaveBeenCalledOnce();
+	expect(setScale).not.toHaveBeenCalled();
+});

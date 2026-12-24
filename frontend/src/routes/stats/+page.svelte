@@ -98,6 +98,7 @@
 	}
 	.sections {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);
 	}
 	.pair {
@@ -106,7 +107,7 @@
 	}
 	@media (min-width: 768px) {
 		.pair {
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 </style>

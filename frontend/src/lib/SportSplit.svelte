@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { flip } from 'svelte/animate';
+	import { fade } from 'svelte/transition';
 	import type { StatsWeek } from './api';
 	import { GROUPS } from './form';
 	import { formatDistance, formatDuration } from './locale';
+	import { ms } from './motion';
 	import { splitTotals } from './stats';
 	import Card from './ui/Card.svelte';
 	import Num from './ui/Num.svelte';
@@ -23,15 +26,21 @@
 			{/each}
 		</div>
 		{#each rows as r (r.group)}
-			<div class="row">
+			<div class="row" animate:flip={{ duration: ms() }} transition:fade={{ duration: ms() }}>
 				<span class="name">
 					<i style:background="var({GROUPS[r.group].color})"></i>{GROUPS[r.group].label}
 				</span>
 				<span class="time"><Num value={formatDuration(r.moving_time_s)} /></span>
 				<span class="meta muted">
-					<Num value="{Math.round(r.pct)}%" />
-					{#if r.distance_m !== null}<Num value={formatDistance(r.distance_m)} />{/if}
-					<Num value="{r.sessions} {r.sessions === 1 ? 'session' : 'sessions'}" />
+					<span class="grp"><Num value="{Math.round(r.pct)}%" /></span>
+					{#if r.distance_m !== null}
+						<span class="sep" aria-hidden="true">·</span>
+						<span class="grp"><Num value={formatDistance(r.distance_m)} /></span>
+					{/if}
+					<span class="sep" aria-hidden="true">·</span>
+					<span class="grp">
+						<Num value="{r.sessions} {r.sessions === 1 ? 'session' : 'sessions'}" />
+					</span>
 				</span>
 			</div>
 		{/each}
@@ -41,6 +50,9 @@
 <style>
 	h2 {
 		margin: 0 0 var(--space-2);
+	}
+	.stack span {
+		flex: none;
 	}
 	.stack {
 		display: flex;
@@ -69,11 +81,19 @@
 		grid-column: 1 / -1;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0 var(--space-2);
+		gap: 0 var(--space-3);
 		font-size: var(--text-sm);
+	}
+	.grp {
+		white-space: nowrap; /* a value stays with its unit */
 	}
 	.muted {
 		color: var(--muted);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.stack span {
+			transition: width 300ms;
+		}
 	}
 	i {
 		flex: none;

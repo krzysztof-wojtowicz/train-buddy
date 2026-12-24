@@ -5,6 +5,7 @@ import {
 	complianceTone,
 	heatPct,
 	hm,
+	hms,
 	presetRange,
 	splitTotals,
 	thresholdView
@@ -72,6 +73,11 @@ test('split shares by time, longest first', () => {
 		['all_run', 33]
 	]);
 	expect(rows[0].distance_m).toBeNull(); // spec: stats / Sport split / Group without distance
+});
+
+test('hms formats h:mm:ss', () => {
+	// spec: stats / Zone heat cells / Seconds in zone cells
+	expect([hms(3909), hms(59), hms(0)]).toEqual(['1:05:09', '0:00:59', '–']);
 });
 
 test('hm formats h:mm', () => {

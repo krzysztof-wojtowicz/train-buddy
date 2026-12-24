@@ -106,12 +106,31 @@ export const zoomTo = (u: uPlot, next: uPlot.AlignedData) => {
 	if (nx.length > u.data[0].length) u.setData(next, false);
 	const from: [number, number] = [min, max];
 	const to: [number, number] = [nx[0], nx[nx.length - 1]];
+	// every other scale tweens to the range its own range function gives the new data, so nothing snaps at the end
+	const ys = Object.keys(u.scales).flatMap((k) => {
+		const sc = u.scales[k];
+		if (k === 'x' || sc.min == null || sc.max == null || typeof sc.range !== 'function') return [];
+		const finite = u.series.flatMap((s, i) =>
+			i && s.show !== false && s.scale === k
+				? Array.from(next[i]).filter((v): v is number => v != null)
+				: []
+		);
+		if (!finite.length) return [];
+		const [a, b] = sc.range(u, Math.min(...finite), Math.max(...finite), k);
+		return a == null || b == null
+			? []
+			: [{ k, from: [sc.min, sc.max] as [number, number], to: [a, b] as [number, number] }];
+	});
 	let start: number | undefined;
 	const step = (ts: number) => {
 		start ??= ts;
 		const t = Math.min(1, (ts - start) / 350);
 		const [a, b] = lerpWindow(from, to, ease(t));
 		u.setScale('x', { min: a, max: b });
+		for (const y of ys) {
+			const [lo, hi] = lerpWindow(y.from, y.to, ease(t));
+			u.setScale(y.k, { min: lo, max: hi });
+		}
 		if (t < 1) frames.set(u, requestAnimationFrame(step));
 		else u.setData(next);
 	};

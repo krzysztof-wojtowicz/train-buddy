@@ -495,7 +495,7 @@ test('change the date in the form', async () => {
 	await settle();
 	document.querySelector<HTMLElement>('form .trigger')!.click();
 	await settle();
-	document.querySelector<HTMLElement>('form [data-date="2026-12-29"]')!.click();
+	document.querySelector<HTMLElement>('.pop [data-date="2026-12-29"]')!.click();
 	weeks['2026-12-21'] = week('2026-12-21');
 	weeks['2026-12-28'] = week('2026-12-28', {}, { 1: { workouts: [wk({ date: '2026-12-29' })] } });
 	document.querySelector('form')!.requestSubmit();

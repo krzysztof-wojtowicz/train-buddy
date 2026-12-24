@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { StatsGroup, StatsWeek } from './api';
+	import { fade } from 'svelte/transition';
 	import { GROUPS } from './form';
 	import { formatDistance } from './locale';
+	import { ms } from './motion';
 	import {
 		compliancePct,
 		complianceTone,
 		dayMonth,
 		heatPct,
 		hm,
+		hms,
 		splitTotals,
 		weekNumber
 	} from './stats';
@@ -17,6 +20,7 @@
 	import Num from './ui/Num.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import Skeleton from './ui/Skeleton.svelte';
+	import TweenNum from './ui/TweenNum.svelte';
 
 	let { weeks }: { weeks: StatsWeek[] | null } = $props();
 
@@ -53,15 +57,28 @@
 	};
 	const rows = $derived((weeks ?? []).map((w) => ({ w, g: pick(w), pct: compliancePct(w) })));
 	// only --zone-1..7 tokens exist
-	const zoneCount = $derived(Math.min(Math.max(0, ...rows.map((r) => r.g.hr_zones_s.length)), 7));
+	const zoneCount = $derived(
+		Math.min(Math.max(0, ...rows.map((r) => r.g.hr_zones_s.findLastIndex((s) => s > 0) + 1)), 7)
+	);
 	const zoneMax = $derived(
 		Array.from({ length: zoneCount }, (_, i) =>
 			Math.max(...rows.map((r) => r.g.hr_zones_s[i] ?? 0))
 		)
 	);
-	const cols = $derived(`5rem repeat(${8 + zoneCount}, minmax(2.6rem, 1fr))`);
+	// Each column has the width of its widest value; zone cells hold h:mm:ss and Z1 also holds the gap after Ascent.
+	const cols = $derived(
+		[
+			...['3.2rem', '2.4rem', '3.4rem', '3.2rem', '6.6rem', '3rem', '3rem', '4.4rem', '3.8rem'],
+			...Array.from({ length: zoneCount }, (_, i) =>
+				i ? '3.7rem' : 'calc(3.7rem + var(--space-3))'
+			)
+		]
+			.map((w) => `minmax(${w}, 1fr)`)
+			.join(' ')
+	);
 	const share = (g: StatsGroup, w: StatsWeek) =>
-		w.moving_time_s ? `${Math.round((100 * g.moving_time_s) / w.moving_time_s)}%` : '–';
+		w.moving_time_s ? (100 * g.moving_time_s) / w.moving_time_s : null;
+	const secs = (n: number) => hm(Math.round(n));
 	const planText = (w: StatsWeek, pct: number | null) =>
 		w.plan && pct !== null ? `${w.plan.done}/${w.plan.planned} · ${pct}%` : '–';
 </script>
@@ -81,11 +98,17 @@
 				<span class="opt num">{picked === 'all' ? 'Total' : GROUPS[picked].label}</span>
 				<span class="opt num">Share</span><span class="opt num">Dist</span>
 				<span class="opt num">Ascent</span>
-				{#each { length: zoneCount }, i}<span class="opt num">Z{i + 1}</span>{/each}
+				{#each { length: zoneCount }, i}<span class="opt num" class:z1={i === 0}>
+						Z{i + 1}
+					</span>{/each}
 			</div>
 			{#each rows as { w, g, pct } (w.week_start)}
 				{@const zoneTotal = g.hr_zones_s.reduce((a, s) => a + s, 0)}
-				<a class="row" href="{resolve('/planner')}?week={w.week_start}">
+				<a
+					class="row"
+					in:fade={{ duration: ms() }}
+					href="{resolve('/planner')}?week={w.week_start}"
+				>
 					<span class="week">
 						<b><Num value={weekNumber(w.week_start)} /></b>
 						<small>{dayMonth(w.week_start)}</small>
@@ -96,7 +119,7 @@
 							</span>
 						</small>
 					</span>
-					<span class="num" data-col="time"><Num value={hm(w.moving_time_s)} /></span>
+					<span class="num" data-col="time"><TweenNum value={w.moving_time_s} fmt={secs} /></span>
 					<span class="opt num" data-col="sessions"><Num value={String(w.sessions)} /></span>
 					<span class="opt num feel" data-col="feel">
 						{#if w.feel !== null}
@@ -110,25 +133,30 @@
 					>
 						<Num value={planText(w, pct)} />
 					</span>
-					<span class="opt num" data-col="gtime"><Num value={hm(g.moving_time_s)} /></span>
-					<span class="opt num" data-col="share"><Num value={share(g, w)} /></span>
+					<span class="opt num" data-col="gtime">
+						<TweenNum value={g.moving_time_s} fmt={secs} />
+					</span>
+					<span class="opt num" data-col="share">
+						<TweenNum value={share(g, w)} fmt={(n: number) => `${Math.round(n)}%`} />
+					</span>
 					<span class="opt num" data-col="dist">
-						<Num value={g.distance_m === null ? '–' : formatDistance(g.distance_m)} />
+						<TweenNum value={g.distance_m} fmt={formatDistance} />
 					</span>
 					<span class="opt num" data-col="ascent">
-						<Num value={g.ascent_m === null ? '–' : `${Math.round(g.ascent_m)} m`} />
+						<TweenNum value={g.ascent_m} fmt={(n: number) => `${Math.round(n)} m`} />
 					</span>
 					{#each zoneMax as max, i (i)}
 						{@const s = g.hr_zones_s[i] ?? 0}
 						<span
 							class="opt num heat"
+							class:z1={i === 0}
 							data-col="z{i + 1}"
 							data-tint={s > 0 ? heatPct(s, max) : undefined}
 							style:background={s > 0
 								? `color-mix(in srgb, var(--zone-${i + 1}) ${heatPct(s, max)}%, transparent)`
 								: undefined}
 						>
-							<Num value={hm(s)} />
+							<TweenNum value={s} fmt={(n: number) => hms(Math.round(n))} />
 						</span>
 					{/each}
 					<span class="zbar" aria-hidden="true">
@@ -154,6 +182,9 @@
 	}
 	h2 {
 		margin: 0;
+	}
+	.table {
+		overflow-x: auto; /* a narrow desktop scrolls the table, not the page */
 	}
 	.row {
 		display: grid;
@@ -196,8 +227,19 @@
 		gap: var(--space-1);
 	}
 	.heat {
-		padding: 2px var(--space-1);
+		padding: 2px;
 		border-radius: var(--radius-sm);
+	}
+	.z1 {
+		margin-left: var(--space-3);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.heat {
+			transition: background-color 300ms;
+		}
+		.zbar span {
+			transition: width 300ms;
+		}
 	}
 	/* a phone shows week, time and the zone share bar only */
 	@media (max-width: 767px) {

@@ -91,6 +91,12 @@ export const complianceTone = (pct: number): string =>
 export const hm = (s: number): string =>
 	s > 0 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : '–';
 
+/** h:mm:ss of seconds, a dash for none. */
+export const hms = (s: number): string =>
+	s > 0
+		? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+		: '–';
+
 /** "14 Dec" of an ISO date. */
 export const dayMonth = (iso: string): string =>
 	new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
