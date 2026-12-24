@@ -471,7 +471,7 @@ test('DateRangePicker stays left of a vertical scrollbar', async () => {
 	vi.restoreAllMocks();
 });
 
-test('DateRangePicker follows the visual viewport when the page is scrolled sideways', async () => {
+test('DateRangePicker follows the visual viewport offset when pinch-zoomed', async () => {
 	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
 	stubRects(
 		{ height: 100, width: 272 },
@@ -611,4 +611,31 @@ test('Skeleton is a hidden block with the shared shimmer class', async () => {
 	const el = document.querySelector('.skeleton') as HTMLElement;
 	expect(el.getAttribute('aria-hidden')).toBe('true');
 	expect(el.style.width).toBe('4rem');
+});
+
+test('DateRangePicker closes and refocuses the trigger when focus leaves the popover', async () => {
+	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
+	range();
+	const t = document.querySelector<HTMLElement>('.trigger')!;
+	click(t);
+	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
+	const outside = document.createElement('button');
+	document.body.appendChild(outside);
+	document
+		.querySelector('.pop')!
+		.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }));
+	await vi.waitFor(() => expect(document.querySelector('.pop')).toBeNull());
+	expect(document.activeElement).toBe(t);
+	outside.remove();
+});
+
+test('Escape in the popover does not bubble to a parent dialog', async () => {
+	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
+	range();
+	click(document.querySelector('.trigger'));
+	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
+	const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+	document.querySelector('.pop')!.dispatchEvent(e);
+	expect(e.defaultPrevented).toBe(true);
+	await vi.waitFor(() => expect(document.querySelector('.pop')).toBeNull());
 });

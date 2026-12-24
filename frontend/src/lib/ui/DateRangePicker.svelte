@@ -143,7 +143,16 @@
 			role="dialog"
 			aria-label="Date range"
 			tabindex="-1"
-			onkeydown={(e) => e.key === 'Escape' && close(true)}
+			onkeydown={(e) => {
+				if (e.key !== 'Escape') return;
+				e.preventDefault(); // a parent dialog must not close too
+				e.stopPropagation();
+				close(true);
+			}}
+			onfocusout={(e) => {
+				const to = e.relatedTarget as Node | null;
+				if (to && !pop?.contains(to) && !trigger.contains(to)) close(true);
+			}}
 		>
 			<div class="nav">
 				<Button

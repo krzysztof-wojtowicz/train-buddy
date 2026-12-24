@@ -111,7 +111,9 @@ export const zoomTo = (u: uPlot, next: uPlot.AlignedData) => {
 		const sc = u.scales[k];
 		if (k === 'x' || sc.min == null || sc.max == null || typeof sc.range !== 'function') return [];
 		const finite = u.series.flatMap((s, i) =>
-			i && s.scale === k ? Array.from(next[i]).filter((v): v is number => v != null) : []
+			i && s.show !== false && s.scale === k
+				? Array.from(next[i]).filter((v): v is number => v != null)
+				: []
 		);
 		if (!finite.length) return [];
 		const [a, b] = sc.range(u, Math.min(...finite), Math.max(...finite), k);
