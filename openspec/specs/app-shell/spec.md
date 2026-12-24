@@ -41,7 +41,7 @@ The UI SHALL use a dark theme by default from one shared set of design tokens (c
 - **THEN** its contrast is at least 3:1
 
 ### Requirement: Top-level navigation
-The shell SHALL provide persistent navigation to Dashboard, Planner, Activities, Stats and Health, in this order, each with its own URL and an icon next to its label. Settings SHALL keep its own URL but SHALL NOT be a navigation destination; on Settings no destination is marked active. On desktop the "train_buddy" wordmark SHALL be shown above the destinations.
+The shell SHALL provide persistent navigation to Dashboard, Planner, Activities, Stats and Health, in this order, each with its own URL and an icon next to its label; the Dashboard icon SHALL be a tiles glyph and differ from the Stats icon, which is a bar chart. Settings SHALL keep its own URL but SHALL NOT be a navigation destination; on Settings no destination is marked active. On desktop the "train_buddy" wordmark SHALL be shown above the destinations.
 
 #### Scenario: Navigate between sections
 - **WHEN** the user selects Activities
@@ -54,6 +54,10 @@ The shell SHALL provide persistent navigation to Dashboard, Planner, Activities,
 #### Scenario: Destinations have icons and labels
 - **WHEN** the navigation is rendered
 - **THEN** each destination shows an icon and a label, and icons are hidden from assistive technology
+
+#### Scenario: Distinct dashboard and stats icons
+- **WHEN** the navigation is rendered
+- **THEN** the Dashboard and Stats entries show different icons
 
 #### Scenario: Wordmark on desktop
 - **WHEN** the app is opened on a viewport at least 768 px wide
