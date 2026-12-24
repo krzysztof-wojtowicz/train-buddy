@@ -68,7 +68,7 @@
 		[
 			...['2.6rem', '2.4rem', '3.4rem', '3.2rem', '6.6rem', '3rem', '3rem', '4.4rem', '3.8rem'],
 			...Array.from({ length: zoneCount }, (_, i) =>
-				i ? '3.7rem' : 'calc(3.7rem + var(--space-3))'
+				i ? '3.4rem' : 'calc(3.4rem + var(--space-3))'
 			)
 		]
 			.map((w) => `minmax(${w}, 1fr)`)

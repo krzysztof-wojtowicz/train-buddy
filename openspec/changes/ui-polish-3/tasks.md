@@ -11,9 +11,9 @@
 
 ## 3. Range zoom (item 1)
 
-- [ ] 3.1 Reproduce the missing threshold-chart zoom in a browser, fix it (design D1). Test: `spec: stats / Smooth range change on Stats / Threshold charts zoom` (same chart instance receives new data, not remounted). Verify with the frontend gates
-- [ ] 3.2 Weekly volume zoom with absolutely positioned bars and labels (design D2). Tests: `spec: stats / Smooth range change on Stats / Weekly volume zooms` (persisting bar keeps its element, its left/width change), existing weekly volume tests still pass. Verify with the frontend gates
+- [x] 3.1 Reproduce the missing threshold-chart zoom in a browser, fix it (design D1). Note: root cause was `WellnessChart` rebuilding its plot whenever the parent re-created the `label` prop (ThresholdCards passes `c.view.label` from a new object each load); a derived label stops it. Test: `spec: stats / Smooth range change on Stats / Threshold charts zoom` (same chart instance receives new data, not remounted). Verify with the frontend gates
+- [x] 3.2 Weekly volume zoom with absolutely positioned bars and labels (design D2). Tests: `spec: stats / Smooth range change on Stats / Weekly volume zooms` (persisting bar keeps its element, its left/width change), existing weekly volume tests still pass. Verify with the frontend gates
 
 ## 4. Final check
 
-- [ ] 4.1 Full gates from CLAUDE.md. manual: Stats threshold charts and Weekly volume zoom when switching 30 days / 90 days / 1 year; navigation shows tiles for Dashboard and bars for Stats; Weekly table shows Z1-Z7 and the phone Time follows the picked sport
+- [x] 4.1 Full gates from CLAUDE.md. manual: Stats threshold charts and Weekly volume zoom when switching 30 days / 90 days / 1 year; navigation shows tiles for Dashboard and bars for Stats; Weekly table shows Z1-Z7 and the phone Time follows the picked sport
