@@ -2,6 +2,7 @@
 	import { getRecovery, getWellnessSeries, type Recovery, type WellnessDay } from '#lib/api.js';
 	import { hrvStatus, rhrTone, sleepTone } from '#lib/form.js';
 	import { addDays, formatDuration, isoDate } from '#lib/locale.js';
+	import { presetRange } from '#lib/stats.js';
 	import { HEALTH_METRICS, num, rolling7 } from '#lib/metrics.js';
 	import Card from '#lib/ui/Card.svelte';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
@@ -21,9 +22,8 @@
 	const QUALITY: Record<number, string> = { 1: 'Great', 2: 'Good', 3: 'Average', 4: 'Poor' };
 	const int = (n: number) => String(Math.round(n));
 	const today = isoDate(new Date());
-	const presetRange = (days: number) => ({ from: addDays(today, 1 - days), to: today });
 
-	let from = $state(presetRange(30).from);
+	let from = $state(presetRange(30, today).from);
 	let to = $state(today);
 	let series = $state<WellnessDay[] | null>(null);
 	let recovery = $state<Recovery | null>(null);
@@ -33,7 +33,7 @@
 
 	const preset = $derived(
 		PRESETS.find((p) => {
-			const r = presetRange(p.value);
+			const r = presetRange(p.value, today);
 			return r.from === from && r.to === to;
 		})?.value ?? null
 	);
@@ -90,7 +90,7 @@
 			bind:value={
 				() => preset,
 				(d) => {
-					if (d) ({ from, to } = presetRange(d));
+					if (d) ({ from, to } = presetRange(d, today));
 				}
 			}
 		/>

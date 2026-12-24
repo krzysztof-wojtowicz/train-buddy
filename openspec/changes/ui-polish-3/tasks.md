@@ -12,7 +12,7 @@
 ## 3. Range zoom (item 1)
 
 - [x] 3.1 Reproduce the missing threshold-chart zoom in a browser, fix it (design D1). Note: root cause was `WellnessChart` rebuilding its plot whenever the parent re-created the `label` prop (ThresholdCards passes `c.view.label` from a new object each load); a derived label stops it. Test: `spec: stats / Smooth range change on Stats / Threshold charts zoom` (same chart instance receives new data, not remounted). Verify with the frontend gates
-- [x] 3.2 Weekly volume zoom with absolutely positioned bars and labels (design D2). Tests: `spec: stats / Smooth range change on Stats / Weekly volume zooms` (persisting bar keeps its element, its left/width change), existing weekly volume tests still pass. Verify with the frontend gates
+- [x] 3.2 Weekly volume zoom with absolutely positioned bars and labels (design D2). Tests: `spec: stats / Weekly volume chart / Weekly volume zooms` (persisting bar keeps its element, its left/width change), existing weekly volume tests still pass. Verify with the frontend gates
 
 ## 4. Final check
 
