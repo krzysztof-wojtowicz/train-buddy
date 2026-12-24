@@ -1,8 +1,8 @@
 <script lang="ts">
 	const paths = {
-		dashboard: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
+		dashboard: 'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z',
 		activities: 'M3 12h4l3-8 4 16 3-8h4',
-		stats: 'M4 20h16M7 20v-6M12 20V6M17 20v-9',
+		stats: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
 		health: 'M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z',
 		planner: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
 		check: 'M5 12.5l4.5 4.5L19 7',

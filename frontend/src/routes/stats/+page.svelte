@@ -11,18 +11,18 @@
 	import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 	const today = isoDate(new Date());
-	let from = $state(presetRange(12, today).from);
-	let to = $state(presetRange(12, today).to);
+	let from = $state(presetRange(30, today).from);
+	let to = $state(presetRange(30, today).to);
 	let weeks = $state<StatsWeek[] | null>(null);
 	let thresholds = $state<Thresholds | null>(null);
-	let shown = $state(presetRange(12, today)); // the range `thresholds` was loaded for, so old values never sit on new dates
+	let shown = $state(presetRange(30, today)); // the range `thresholds` was loaded for, so old values never sit on new dates
 	let loading = $state(true);
 	let failed = $state(false);
 	let gen = 0; // a slower, older request never overwrites a newer range
 
 	const preset = $derived(
 		PRESETS.find((p) => {
-			const r = presetRange(p.weeks, today);
+			const r = presetRange(p.days, today);
 			return r.from === from && r.to === to;
 		})?.value ?? null
 	);
@@ -53,7 +53,7 @@
 				() => preset,
 				(k) => {
 					const p = PRESETS.find((x) => x.value === k);
-					if (p) ({ from, to } = presetRange(p.weeks, today));
+					if (p) ({ from, to } = presetRange(p.days, today));
 				}
 			}
 		/>

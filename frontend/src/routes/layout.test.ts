@@ -46,6 +46,13 @@ test('destinations have icons and labels', () => {
 	for (const a of links) expect(a.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 });
 
+test('dashboard and stats have different icons', () => {
+	// spec: app-shell / Top-level navigation / Distinct dashboard and stats icons
+	render();
+	const d = (n: string) => document.querySelector(`nav [data-icon="${n}"] path`)!.getAttribute('d');
+	expect(d('dashboard')).not.toBe(d('stats'));
+});
+
 test('navigation marks the current section', () => {
 	// spec: app-shell / Top-level navigation / Navigate between sections
 	render();

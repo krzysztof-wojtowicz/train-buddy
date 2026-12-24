@@ -57,7 +57,7 @@ test('default range', async () => {
 	// spec: stats / Stats screen range / Default range
 	render();
 	await vi.waitFor(() => expect(urls('/api/stats/thresholds')).toHaveLength(1));
-	const q = 'from=2026-10-05&to=2026-12-27';
+	const q = 'from=2026-11-24&to=2026-12-23';
 	expect(urls('/api/stats/weeks')).toEqual([`/api/stats/weeks?${q}&today=2026-12-23`]);
 	expect(urls('/api/stats/thresholds')).toEqual([`/api/stats/thresholds?${q}`]);
 });
@@ -70,8 +70,19 @@ test('pick one year reloads every section', async () => {
 		.find((b) => b.textContent === '1 year')!
 		.click();
 	await vi.waitFor(() => expect(urls('/api/stats/weeks')).toHaveLength(2));
-	expect(urls('/api/stats/weeks')[1]).toContain('from=2025-12-29&to=2026-12-27');
-	expect(urls('/api/stats/thresholds')[1]).toContain('from=2025-12-29&to=2026-12-27');
+	expect(urls('/api/stats/weeks')[1]).toContain('from=2025-12-24&to=2026-12-23');
+	expect(urls('/api/stats/thresholds')[1]).toContain('from=2025-12-24&to=2026-12-23');
+});
+
+test('pick 90 days reloads every section', async () => {
+	// spec: stats / Stats screen range / Pick 90 days
+	render();
+	await vi.waitFor(() => expect(urls('/api/stats/weeks')).toHaveLength(1));
+	[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')]
+		.find((b) => b.textContent === '90 days')!
+		.click();
+	await vi.waitFor(() => expect(urls('/api/stats/weeks')).toHaveLength(2));
+	expect(urls('/api/stats/weeks')[1]).toContain('from=2026-09-25&to=2026-12-23');
 });
 
 test('custom range deselects the presets', async () => {
@@ -81,7 +92,7 @@ test('custom range deselects the presets', async () => {
 	document.querySelector<HTMLElement>('.trigger')!.click();
 	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
 	const day = (iso: string) => document.querySelector<HTMLElement>(`[data-date="${iso}"]`)!;
-	for (let i = 0; i < 4; i++)
+	for (let i = 0; i < 5; i++)
 		document.querySelector<HTMLElement>('[aria-label="Previous month"]')!.click();
 	await vi.waitFor(() => expect(day('2026-06-01')).not.toBeNull());
 	day('2026-06-01').click();
@@ -125,7 +136,7 @@ test('a range change keeps the content and the charts, then updates them in plac
 	const gate = new Promise<void>((r) => (release = r));
 	const weeksRoute = routes['/api/stats/weeks'];
 	routes['/api/stats/weeks'] = (u) =>
-		u.includes('2025-12-29')
+		u.includes('2025-12-24')
 			? gate.then(() => [week('2026-12-21'), week('2026-12-14')])
 			: weeksRoute(u);
 	[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')]
