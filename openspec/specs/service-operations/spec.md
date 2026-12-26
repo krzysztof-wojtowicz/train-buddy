@@ -40,7 +40,7 @@ The service SHALL log to stdout: single-line JSON (timestamp, level, logger name
 - **THEN** each log line on stdout is valid JSON with timestamp, level and message
 
 ### Requirement: Single-process serving
-One process SHALL serve the JSON API under `/api` and the built frontend; any non-API path not matching a static file SHALL return the frontend entry page.
+One process SHALL serve the JSON API under `/api`, the MCP server at `/mcp` and the built frontend; any other path not matching a static file SHALL return the frontend entry page.
 
 #### Scenario: Deep link to a frontend route
 - **WHEN** a browser requests a non-API path such as `/activities`
@@ -49,6 +49,10 @@ One process SHALL serve the JSON API under `/api` and the built frontend; any no
 #### Scenario: Unknown API route
 - **WHEN** a client requests an undefined path under `/api`
 - **THEN** the service answers 404 with a JSON error, not the frontend page
+
+#### Scenario: MCP path is not a frontend route
+- **WHEN** a browser opens `/mcp`
+- **THEN** the MCP server answers, not the frontend entry page
 
 ### Requirement: Containerized deployment
 The project SHALL provide an x86_64 Linux container image and a Compose definition that mount the data directory as a persistent volume.
