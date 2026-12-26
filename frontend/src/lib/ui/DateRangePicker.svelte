@@ -10,8 +10,16 @@
 		to = $bindable(''),
 		single = false,
 		min = '',
-		clearable = true
-	}: { from?: string; to?: string; single?: boolean; min?: string; clearable?: boolean } = $props();
+		clearable = true,
+		empty = 'Any date'
+	}: {
+		from?: string;
+		to?: string;
+		single?: boolean;
+		min?: string;
+		clearable?: boolean;
+		empty?: string; // trigger text without a date
+	} = $props();
 
 	let open = $state(false);
 	let above = $state(false);
@@ -31,7 +39,7 @@
 			year: year ? 'numeric' : undefined
 		});
 	const label = $derived.by(() => {
-		if (!from) return 'Any date';
+		if (!from) return empty;
 		if (from === to) return fmt(from, true);
 		const sameYear = from.slice(0, 4) === to.slice(0, 4);
 		return `${fmt(from, !sameYear)} – ${fmt(to, true)}`;

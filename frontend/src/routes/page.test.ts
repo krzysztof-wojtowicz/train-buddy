@@ -29,6 +29,11 @@ const fetchMock = vi.fn((url: string) => {
 let mounted: object[] = [];
 beforeEach(() => {
 	routes = {
+		'/api/goals': () => ({
+			current: { ftp: null, run_pace: null, swim_pace: null, fitness: null, weekly_time_s: null },
+			goals: []
+		}),
+		'/api/season/events': () => [],
 		'/api/plan/weeks': (url) => ({ week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] }),
 		'/api/wellness/recovery': () => ({
 			hrv_7d: 52.2,
@@ -257,6 +262,8 @@ test('widgets keep phone order Recovery, Last activity, week card, calendar', as
 	expect(left.children[2].classList).toContain('dash-week');
 	expect(document.querySelector('.widgets')!.children[0].classList).toContain('left');
 	expect(document.querySelector('.widgets')!.children[1].classList).toContain('right');
+	// spec: dashboard / Dashboard widget layout (Goals after the calendar, over the full width)
+	expect(document.querySelector('.widgets')!.children[2].classList).toContain('goals');
 });
 
 const bySeg = () =>
@@ -691,4 +698,13 @@ test('a failed first week shows the error and no placeholder lines', async () =>
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Could not load this week'));
 	expect(document.querySelector('.dash-week .skeleton')).toBeNull();
+});
+
+test('goals that cannot load leave the rest of the Dashboard working', async () => {
+	// spec: goals / Goals card / Goals unavailable
+	delete routes['/api/goals'];
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Could not load goals'));
+	await vi.waitFor(() => expect(text()).toContain('Balanced'));
+	expect(text()).toContain('Fitness 49');
 });

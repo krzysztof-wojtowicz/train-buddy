@@ -144,10 +144,10 @@ class Stored:
         return match_out(m, name)
 
     def compare(
-        self, m: Match, est: Estimate, steps: Sequence[Step], swim: bool, name: str
+        self, m: Match | None, est: Estimate, steps: Sequence[Step], swim: bool, name: str
     ) -> PlanCompareOut:
         scores: list[int | None] | None = None
-        if m.steps is not None:
+        if m and m.steps is not None:
             by_index = dict(zip(m.kept, m.steps, strict=True))
             scores = [by_index.get(i) for i in range(len(est.segments))]
         return PlanCompareOut(
@@ -164,6 +164,6 @@ class Stored:
                 )
                 for st, g in zip(flat_steps(steps), est.segments, strict=True)
             ],
-            source=m.source,
+            source=m.source if m else None,  # None: nothing recorded to compare
             step_scores=scores,
         )

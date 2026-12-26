@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
@@ -39,7 +39,12 @@ from app.domain.workout_steps import (
     estimate,
     zones,
 )
-from app.integrations.intervals import EventNotFound, IntervalsAuthError, IntervalsError
+from app.integrations.intervals import (
+    EventNotFound,
+    IntervalsAuthError,
+    IntervalsClient,
+    IntervalsError,
+)
 
 router = APIRouter()
 
@@ -507,12 +512,15 @@ def _week_rows(s: Session, monday: date) -> list[PlannedWorkout]:
 
 @router.post("/plan/weeks/{monday}/push", response_model=PushOut)
 def push_week(monday: date, request: Request) -> PushOut:
+    return push(request.app.state.engine, request.app.state.intervals, monday)
+
+
+def push(engine: Engine, client: IntervalsClient | None, monday: date) -> PushOut:
+    """Send a week to intervals.icu; shared by the route and the MCP tool."""
     if monday.weekday() != 0:
         raise HTTPException(status_code=422, detail="Week must start on a Monday")
-    client = request.app.state.intervals
     if client is None:
         raise HTTPException(status_code=409, detail="Sync is not configured")
-    engine = request.app.state.engine
     with Session(engine) as s:
         ops = push_ops(_week_rows(s, monday), monday)
     failed: list[FailedOp] = []
@@ -524,6 +532,7 @@ def push_week(monday: date, request: Request) -> PushOut:
                 continue
             try:
                 if op.kind == "delete":
+                    assert w.event_id  # push_ops: a delete or an update has an event
                     try:
                         client.delete_event(w.event_id)
                     except EventNotFound:
@@ -535,6 +544,7 @@ def push_week(monday: date, request: Request) -> PushOut:
                     cache[sport.family] = thresholds(s, sport.family, datetime.now(UTC).date())
                 body = event_body(w, sport, cache[sport.family])
                 if op.kind == "update":
+                    assert w.event_id
                     try:
                         client.update_event(w.event_id, body)
                     except EventNotFound:

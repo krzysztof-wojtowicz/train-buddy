@@ -1,25 +1,44 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from starlette.routing import Route
 
-from app.api import activities, health, load, plan, season, sports, stats, sync, wellness
+from app.api import (
+    activities,
+    athlete_notes,
+    goals,
+    health,
+    load,
+    plan,
+    season,
+    sports,
+    stats,
+    sync,
+    wellness,
+)
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
 from app.integrations.intervals import IntervalsClient
+from app.mcp.server import McpEndpoint, create_mcp, local_now
 from app.sync.service import SyncService
 from app.sync.store import fill_missing
 from app.sync.worker import SyncWorker
 
 
-def create_app(settings: Settings | None = None, client: IntervalsClient | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    client: IntervalsClient | None = None,
+    clock: Callable[[], datetime] = local_now,
+) -> FastAPI:
     if settings is None:
         try:
             settings = Settings()
@@ -49,7 +68,10 @@ def create_app(settings: Settings | None = None, client: IntervalsClient | None 
             worker.start()
         app.state.worker = worker
         app.state.intervals = api_client
-        yield
+        # A session manager runs only once, so each startup builds a new one.
+        mcp.streamable_http_app(stateless_http=True, json_response=True)
+        async with mcp.session_manager.run():
+            yield
         if worker:
             worker.stop()
         engine.dispose()
@@ -63,6 +85,8 @@ def create_app(settings: Settings | None = None, client: IntervalsClient | None 
     api.include_router(sports.router)
     api.include_router(sync.router)
     api.include_router(activities.router)
+    api.include_router(athlete_notes.router)
+    api.include_router(goals.router)
     api.include_router(load.router)
     api.include_router(plan.router)
     api.include_router(season.router)
@@ -75,6 +99,11 @@ def create_app(settings: Settings | None = None, client: IntervalsClient | None 
         raise HTTPException(status_code=404, detail="Not found")
 
     app.include_router(api)
+
+    # A plain route: a mount would match only "/mcp/" and leave "/mcp" to the frontend catch-all
+    # (design D1).
+    mcp = create_mcp(app.state, clock)
+    app.router.routes.append(Route("/mcp", McpEndpoint(mcp)))
 
     static = settings.static_dir.resolve()
     if static.is_dir():

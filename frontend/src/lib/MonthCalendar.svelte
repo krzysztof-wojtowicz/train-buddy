@@ -106,6 +106,7 @@
 	}
 	.head {
 		display: flex;
+		flex-wrap: wrap; /* "Today" moves under the month when the column is narrow */
 		justify-content: space-between;
 		align-items: center;
 		padding-bottom: var(--space-1);

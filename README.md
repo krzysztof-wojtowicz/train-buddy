@@ -2,13 +2,14 @@
 
 Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on top of intervals.icu:
 
-- Dashboard: training load, recovery, last activity, week totals, month calendar; the gear opens Settings.
+- Dashboard: training load, recovery, goals with progress, last activity, week totals, month calendar; the gear opens Settings.
 - Planner: a scrolling list of weeks with event ribbons, week plans, plan-vs-done match and push to intervals.icu.
 - Activities: log and analysis (charts, zones, running dynamics, feedback) with typed laps, detected or from the device, a workout profile per activity and a step-by-step plan-vs-actual view.
 - Stats: threshold trends (FTP, eFTP, LTHR, threshold pace), sport split, weekly volume and a weekly table with heart-rate zones and plan compliance.
 - Health: HRV, resting HR, sleep, steps and floors over time, with 7-day averages and baselines.
-- Settings: sync status and the thresholds read from intervals.icu.
+- Settings: sync status, the thresholds read from intervals.icu and athlete notes.
 - Workouts: structured step builder and templates.
+- MCP server: Claude reads training data and saves plans, goals and notes (see [Connect Claude](#connect-claude)).
 
 What each part does in detail: `openspec/specs/`.
 
@@ -31,6 +32,16 @@ npm run dev
 Open http://localhost:5420; `/api` is proxied to port 8420 (e.g. `/api/health`). Settings: `.env.example`.
 
 Recording intervals.icu fixtures: set `TB_INTERVALS_ATHLETE_ID` and `TB_INTERVALS_API_KEY` in `backend/.env`, then from `backend/` run `PYTHONPATH=. uv run python scripts/record_intervals_fixtures.py [--dynamics]`. It writes anonymized samples to `backend/tests/fixtures/intervals/` (see its README). Review them for personal data before committing.
+
+## Connect Claude
+
+The backend offers an MCP server at `/mcp`, on localhost only. With it running, add it to Claude Code:
+
+```
+claude mcp add --transport http --scope user train-buddy http://localhost:8420/mcp
+```
+
+When Claude Code asks for permission, allow only the read tools (`get_training_context`, `get_weeks`, `get_season`, `list_activities`, `get_activity`, `get_zones`) for good, so it still asks before any change.
 
 ## Deployment (Ubuntu server, Docker)
 
