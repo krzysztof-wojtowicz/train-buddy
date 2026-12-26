@@ -945,3 +945,288 @@ test('earlier weeks load without placeholders above and a busy button', async ()
 	expect(rows()).toHaveLength(10);
 	expect(btn('Load earlier weeks').disabled).toBe(false);
 });
+
+// Coming back to the window; faked timers skip the merge delay of onReturn.
+const tock = async () => {
+	await vi.advanceTimersByTimeAsync(100);
+	flushSync();
+};
+const comeBack = async () => {
+	vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+	window.dispatchEvent(new Event('focus'));
+	await tock();
+};
+const planCalls = () =>
+	fetchMock.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/api/plan/weeks'));
+const planned = () => ({
+	'2026-12-28': week('2026-12-28', {}, { 0: { workouts: [wk({ date: '2026-12-28' })] } })
+});
+// The workout in the week of Dec 28: a labelled tile while compact, its name while active.
+const inNextWeek = () => {
+	const row = document.querySelector('[data-week="2026-12-28"]')!;
+	return !!row.querySelector('[aria-label="Easy run"]') || row.textContent.includes('Easy run');
+};
+
+test('Week planned by Claude', async () => {
+	// spec: planner / Planner refresh on return / Week planned by Claude
+	await render();
+	header('2026-12-28').click();
+	await settle();
+	expect(inNextWeek()).toBe(false);
+	weeks = planned();
+	const scroll = vi.spyOn(window, 'scrollBy');
+	fetchMock.mockClear();
+	await comeBack();
+	expect(inNextWeek()).toBe(true);
+	expect(document.querySelector('.row.active')!.getAttribute('data-week')).toBe('2026-12-28');
+	expect(document.querySelector('.skeleton')).toBeNull();
+	expect(scroll).not.toHaveBeenCalled();
+	// every loaded week is read again, with events and the season summary
+	expect(planCalls()).toEqual([
+		'/api/plan/weeks/2026-12-14?today=2026-12-23',
+		'/api/plan/weeks?from=2026-12-21&count=5&today=2026-12-23'
+	]);
+	expect(fetchMock.mock.calls.some((c) => c[0].startsWith('/api/season/events?'))).toBe(true);
+	expect(fetchMock.mock.calls.some((c) => c[0].startsWith('/api/season/summary'))).toBe(true);
+});
+
+test('Dialog open', async () => {
+	// spec: planner / Planner refresh on return / Dialog open
+	await render();
+	btn('Add workout').click();
+	flushSync();
+	const name = document.querySelector<HTMLInputElement>('form input:not([type])')!;
+	name.value = 'Typed by me';
+	name.dispatchEvent(new Event('input', { bubbles: true }));
+	weeks = planned();
+	fetchMock.mockClear();
+	await comeBack();
+	expect(planCalls()).toEqual([]);
+	expect(name.value).toBe('Typed by me');
+	btn('Cancel').click();
+	await tock();
+	expect(document.querySelector('dialog')).toBeNull();
+	expect(inNextWeek()).toBe(true);
+});
+
+test('a return during a drag refreshes after the drop is saved', async () => {
+	// spec: planner / Planner refresh on return (waits while a workout is being dragged)
+	layout();
+	hold = { fail: false };
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 100);
+	fetchMock.mockClear();
+	await comeBack();
+	expect(planCalls()).toEqual([]);
+	ptr(window, 'pointerup', 510, 100);
+	await tock();
+	// still held while saving, so the tile does not jump back to its old day
+	expect(planCalls()).toEqual([]);
+	expect(dateOf('2026-12-26').querySelector('.open')).not.toBeNull();
+	release();
+	await tock();
+	expect(planCalls()).toContain('/api/plan/weeks/2026-12-14?today=2026-12-23');
+});
+
+test('Refresh fails', async () => {
+	// spec: planner / Planner refresh on return / Refresh fails
+	weeks = planned();
+	await render();
+	fetchMock.mockImplementationOnce(() => Promise.reject(new Error('down')));
+	await comeBack();
+	expect(inNextWeek()).toBe(true);
+	expect(text()).toContain('Could not load the week');
+});
+
+test('the event dialog holds the refresh back as well', async () => {
+	// spec: planner / Planner refresh on return / Dialog open (event dialog)
+	await render();
+	btn('Add event 2026-12-23').click();
+	flushSync();
+	expect(document.querySelector('dialog')).not.toBeNull();
+	fetchMock.mockClear();
+	await comeBack();
+	expect(planCalls()).toEqual([]);
+	btn('Cancel').click();
+	await tock();
+	expect(planCalls()).toHaveLength(2);
+});
+
+test('a return during a cancelled drag refreshes once, after it', async () => {
+	// spec: planner / Planner refresh on return (waits while a workout is being dragged)
+	layout();
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	lift(310, 60);
+	fetchMock.mockClear();
+	await comeBack();
+	await comeBack();
+	expect(planCalls()).toEqual([]);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	await tock();
+	expect(planCalls()).toHaveLength(2); // the first week, then the rest
+});
+
+test('a failed move stays reported when a held refresh runs after it', async () => {
+	// spec: planner / Planner refresh on return (the held refresh runs after the save)
+	layout();
+	hold = { fail: true };
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 100);
+	await comeBack();
+	ptr(window, 'pointerup', 510, 100);
+	await tock();
+	fetchMock.mockClear();
+	release();
+	await tock();
+	expect(planCalls()).toHaveLength(2);
+	expect(text()).toContain('Could not move the workout');
+});
+
+test('a refresh answer older than a drop does not move the tile back', async () => {
+	// spec: planner / Planner refresh on return (the stored state, not an outdated one)
+	layout();
+	hold = { fail: false };
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	const answer = fetchMock.getMockImplementation()!;
+	let late: () => void = () => {};
+	fetchMock.mockImplementationOnce(answer).mockImplementationOnce((u, init) => {
+		const old = answer(u, init); // as stored when asked
+		return new Promise((res) => (late = () => res(old)));
+	});
+	await comeBack();
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 100);
+	ptr(window, 'pointerup', 510, 100);
+	await tock();
+	late();
+	await tock(); // the save is still in flight
+	expect(dateOf('2026-12-26').querySelector('.open')).not.toBeNull();
+	release();
+	await tock();
+});
+
+test('a picker open on return stays open and still saves', async () => {
+	// spec: planner / Planner refresh on return (in place)
+	await render();
+	document.querySelector<HTMLElement>('.row.active [aria-label="Focus week 51"]')!.click();
+	await settle();
+	const listbox = () => document.querySelector('[role=listbox]');
+	const focused = document.activeElement;
+	expect(listbox()).not.toBeNull();
+	await comeBack();
+	expect(listbox()).not.toBeNull();
+	expect(document.activeElement).toBe(focused); // the refresh takes no focus
+	[...listbox()!.querySelectorAll<HTMLElement>('[role=option]')]
+		.find((o) => o.textContent.trim() === 'Build')!
+		.click();
+	await tock();
+	expect(calls('PUT').map((c) => c[0])).toEqual(['/api/season/weeks/2026-12-21']);
+});
+
+test('leaving the Planner stops the refresh on return', async () => {
+	// spec: planner / Planner refresh on return (only the Planner's window)
+	await render();
+	await unmount(mounted.pop()!);
+	fetchMock.mockClear();
+	await comeBack();
+	expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('a focus save during a return refresh is not undone by the older answer', async () => {
+	// spec: planner / Planner refresh on return (the stored state, not an outdated one)
+	const stored = (focus: string) => week('2026-12-21', { plan: { focus, target_time_s: null } });
+	weeks['2026-12-21'] = stored('Base');
+	await render();
+	const answer = fetchMock.getMockImplementation()!;
+	let late: () => void = () => {};
+	// the second read holds the active week; the first is the week before
+	fetchMock.mockImplementationOnce(answer).mockImplementationOnce((u, init) => {
+		weeks['2026-12-21'] = stored('Base'); // a new object, as a real answer is
+		const old = answer(u, init); // as stored when asked
+		return new Promise((res) => (late = () => res(old)));
+	});
+	await comeBack();
+	const focus = () => document.querySelector('.row.active [aria-label="Focus week 51"]')!;
+	(focus() as HTMLElement).click();
+	flushSync();
+	weeks['2026-12-21'] = stored('Build');
+	[...document.querySelectorAll<HTMLElement>('[role=option]')]
+		.find((o) => o.textContent.trim() === 'Build')!
+		.click();
+	await tock();
+	fetchMock.mockClear();
+	late();
+	await tock();
+	expect(focus().textContent.trim()).toBe('Build');
+});
+
+// The second plan read (the one holding the active week) answers late, with what was stored then.
+const holdRefresh = () => {
+	const answer = fetchMock.getMockImplementation()!;
+	let late: () => void = () => {};
+	fetchMock.mockImplementationOnce(answer).mockImplementationOnce((u, init) => {
+		const old = answer(u, init);
+		return new Promise((res) => (late = () => res(old)));
+	});
+	return () => late();
+};
+
+const saveNewWorkout = async () => {
+	btn('Add workout').click();
+	flushSync();
+	const name = document.querySelector<HTMLInputElement>('form input:not([type])')!;
+	name.value = 'New';
+	name.dispatchEvent(new Event('input', { bubbles: true }));
+	btn('Save').click();
+	await tock();
+	expect(calls('POST')).toHaveLength(1);
+};
+
+test.each([
+	['a form save', saveNewWorkout],
+	['a push', () => Promise.resolve(btn('Push').click())]
+])('%s during a return refresh is not undone by the older answer', async (_, write) => {
+	// spec: planner / Planner refresh on return (the stored state, not an outdated one)
+	weeks['2026-12-21'] = week('2026-12-21', { push_state: 'not_pushed' });
+	await render();
+	const late = holdRefresh();
+	await comeBack();
+	weeks['2026-12-21'] = week('2026-12-21', { push_state: 'pushed' });
+	await write();
+	await tock();
+	late();
+	await tock();
+	expect(document.querySelector('.head.active .chip')!.textContent).toBe('Pushed');
+});
+
+test('weeks loading while a workout is moved do not keep the state from before it', async () => {
+	// spec: planner / Planner refresh on return (the stored state, not an outdated one)
+	layout();
+	stubObserver();
+	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
+	await render();
+	const answer = fetchMock.getMockImplementation()!;
+	let late: () => void = () => {};
+	fetchMock.mockImplementationOnce((u, init) => {
+		const old = answer(u, init); // asked before the move
+		return new Promise((res) => (late = () => res(old)));
+	});
+	observers.at(-1)!([{ isIntersecting: true }]);
+	lift(310, 60);
+	ptr(window, 'pointermove', 510, 100);
+	ptr(window, 'pointerup', 510, 100);
+	// the move changes the projection of the weeks still loading
+	const days = week('2026-12-21').days.map((_, i) => [i, { ctl: 77 }]);
+	weeks['2027-01-25'] = week('2027-01-25', {}, Object.fromEntries(days) as Record<number, object>);
+	await tock();
+	expect(calls('PUT')).toHaveLength(1);
+	late();
+	await tock();
+	expect(document.querySelector('[data-week="2027-01-25"]')!.textContent).toContain('77');
+});

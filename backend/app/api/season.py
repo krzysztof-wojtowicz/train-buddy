@@ -129,8 +129,10 @@ def save_week_plan(monday: date, body: WeekPlanIn, session: SessionDep) -> WeekP
     return WeekPlanOut(week_start=monday, **body.model_dump())
 
 
-def _planned_by_week(session: Session, start: date, end: date, today: date) -> dict[date, float]:
-    """Summed effective load of the live workouts of each Monday-Sunday week."""
+def _planned_by_week(
+    session: Session, start: date, end: date, today: date
+) -> defaultdict[date, tuple[int, float]]:
+    """Summed (planned time s, effective load) of the live workouts of each Monday-Sunday week."""
     rows = session.scalars(
         select(PlannedWorkout).where(
             PlannedWorkout.deleted.is_(False),
@@ -140,11 +142,12 @@ def _planned_by_week(session: Session, start: date, end: date, today: date) -> d
     ).all()
     family = {s.key: s.family for s in session.scalars(select(Sport))}
     th = {f: thresholds(session, f, today) for f in {family[w.sport_key] for w in rows}}
-    out: defaultdict[date, float] = defaultdict(float)
+    out: defaultdict[date, tuple[int, float]] = defaultdict(lambda: (0, 0.0))
     for w in rows:
-        out[w.date - timedelta(days=w.date.weekday())] += (
-            _workout_out(w, th[family[w.sport_key]]).load or 0
-        )
+        o = _workout_out(w, th[family[w.sport_key]])
+        monday = w.date - timedelta(days=w.date.weekday())
+        time_s, load = out[monday]
+        out[monday] = (time_s + (o.duration_s or 0), load + (o.load or 0))
     return out
 
 
@@ -200,9 +203,9 @@ def season_summary(today: date, session: SessionDep) -> SummaryOut:
             ctl_change=round(now.ctl - before.ctl, 2),
             tsb_change=round(now.tsb - before.tsb, 2),
         ),
-        week=WeekLoad(planned_load=round(planned[monday], 2), done_load=round(done[monday], 2)),
+        week=WeekLoad(planned_load=round(planned[monday][1], 2), done_load=round(done[monday], 2)),
         completion_pct=completion(
-            [(planned[m], done[m]) for m in (monday - timedelta(weeks=i) for i in range(1, 5))]
+            [(planned[m][1], done[m]) for m in (monday - timedelta(weeks=i) for i in range(1, 5))]
         ),
         upcoming=[_event_out(e) for e in upcoming(events, today)],
     )

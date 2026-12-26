@@ -12,12 +12,16 @@ ZONE_IF = {1: 0.50, 2: 0.65, 3: 0.80, 4: 0.95, 5: 1.10, 6: 1.30, 7: 1.50}
 
 class TimedLength(BaseModel):
     unit: Literal["s", "m"]
-    value: int = Field(gt=0)
+    value: int = Field(gt=0, description="Seconds for unit s, meters for unit m")
 
 
 class LapLength(BaseModel):
     unit: Literal["lap"]
-    value: int = Field(default=600, gt=0)  # planned time in seconds
+    value: int = Field(
+        default=600,
+        gt=0,
+        description="Planned time in seconds (default 600); the step ends on the lap button",
+    )
 
 
 Length = Annotated[TimedLength | LapLength, Field(discriminator="unit")]
@@ -26,8 +30,17 @@ Length = Annotated[TimedLength | LapLength, Field(discriminator="unit")]
 class Target(BaseModel):
     kind: Literal["hr", "pace", "power"]
     mode: Literal["zone", "absolute"]
-    low: float = Field(allow_inf_nan=False)
-    high: float | None = Field(default=None, allow_inf_nan=False)
+    low: float = Field(
+        allow_inf_nan=False,
+        description="Mode zone: the zone number 1-7. Mode absolute: bpm (hr), watts (power) or "
+        "speed in m/s (pace); the slower end of a range",
+    )
+    high: float | None = Field(
+        default=None,
+        allow_inf_nan=False,
+        description="Upper end of an absolute range, in the unit of low; null for one value "
+        "and for zones",
+    )
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -249,7 +262,8 @@ def _length(length: TimedLength | LapLength) -> str:
     return f"{text} press lap" if length.unit == "lap" else text
 
 
-def _pace(speed: float, swim: bool) -> str:
+def min_s(speed: float, swim: bool) -> str:
+    """A speed as min:s per km, or per 100 m for swimming."""
     secs = round((100 if swim else 1000) / speed)
     return f"{secs // 60}:{secs % 60:02d}"
 
@@ -259,8 +273,8 @@ def target_text(t: Target, swim: bool) -> str:
     if t.mode == "zone":
         return {"hr": f"Z{rng} HR", "pace": f"Z{rng} Pace", "power": f"Z{rng}"}[t.kind]
     if t.kind == "pace":
-        slow = _pace(t.low, swim)
-        rng = slow if t.high is None else f"{slow}-{_pace(t.high, swim)}"
+        slow = min_s(t.low, swim)
+        rng = slow if t.high is None else f"{slow}-{min_s(t.high, swim)}"
         return f"{rng}/{'100m' if swim else 'km'} Pace"
     return f"{rng}bpm HR" if t.kind == "hr" else f"{rng}w"
 

@@ -6,6 +6,7 @@
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
 	import Message from '#lib/ui/Message.svelte';
+	import NotesCard from '#lib/NotesCard.svelte';
 	import {
 		getSyncStatus,
 		getZones,
@@ -95,89 +96,98 @@
 
 <h1>Settings</h1>
 <div class="cards">
-	<Card class="sc" aria-busy={!status && !failed}>
-		<h2>Sync</h2>
-		{#if failed}<Message kind="error">Backend unreachable</Message>{/if}
-		{#if triggerFailed}<Message kind="error">Could not start sync</Message>{/if}
-		{#if status && summary}
-			{@const [label, color] = STATES[summary.state]}
-			<p class="state"><i style:background="var({color})"></i>{label}</p>
-			{#if summary.state === 'unconfigured'}
-				<p class="muted">
-					Set TB_INTERVALS_ATHLETE_ID and TB_INTERVALS_API_KEY in backend/.env and restart the
-					backend.
-				</p>
-			{:else}
-				<dl>
-					<dt>Last sync</dt>
-					<dd>
-						{#if summary.lastSync}<Num value={fmt(summary.lastSync)} />{:else}–{/if}
-					</dd>
-					{#if summary.backfill}
-						<dt>Backfill</dt>
-						<dd>
-							<Num
-								value={`oldest ${summary.backfill.oldest ?? 'none yet'}, ${summary.backfill.pending} pending`}
-							/>
-						</dd>
-					{/if}
-					<dt>Stored</dt>
-					<dd>
-						<Num value={`${summary.activities} activities, ${summary.wellness} wellness days`} />
-					</dd>
-				</dl>
-				{#if summary.error}
-					<Message kind="error">
-						{summary.error.text}{summary.error.at ? ` (${fmt(summary.error.at)})` : ''}
-					</Message>
-				{/if}
-				{#if summary.authFailed}<Message kind="error">
-						Authentication failed: check the API key
-					</Message>{/if}
-			{/if}
-			<Button onclick={syncNow} disabled={!status.configured || status.running}>Sync now</Button>
-		{:else if !failed}
-			<div class="skeletons">
-				<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="6rem" h="2rem" />
-			</div>
-		{/if}
-	</Card>
-
-	<Card class="sc" aria-busy={!zones && !zonesFailed}>
-		<h2>Thresholds</h2>
-		{#if zonesFailed}
-			<Message kind="error">Could not load thresholds</Message>
-		{:else if zones}
-			{#each rows as r (r.key)}
-				<div class="family">
-					<strong style:color="var(--sport-{r.key})"><SportIcon key={r.key} />{r.name}</strong>
+	<!-- Two column wrappers, so a tall Thresholds card leaves no gap under Sync (design D11). -->
+	<div class="column">
+		<Card class="sc" aria-busy={!status && !failed}>
+			<h2>Sync</h2>
+			{#if failed}<Message kind="error">Backend unreachable</Message>{/if}
+			{#if triggerFailed}<Message kind="error">Could not start sync</Message>{/if}
+			{#if status && summary}
+				{@const [label, color] = STATES[summary.state]}
+				<p class="state"><i style:background="var({color})"></i>{label}</p>
+				{#if summary.state === 'unconfigured'}
+					<p class="muted">
+						Set TB_INTERVALS_ATHLETE_ID and TB_INTERVALS_API_KEY in backend/.env and restart the
+						backend.
+					</p>
+				{:else}
 					<dl>
-						{#each r.values as [k, v] (k)}
-							<dt>{k}</dt>
-							<dd><Num value={v} /></dd>
-						{/each}
+						<dt>Last sync</dt>
+						<dd>
+							{#if summary.lastSync}<Num value={fmt(summary.lastSync)} />{:else}–{/if}
+						</dd>
+						{#if summary.backfill}
+							<dt>Backfill</dt>
+							<dd>
+								<Num
+									value={`oldest ${summary.backfill.oldest ?? 'none yet'}, ${summary.backfill.pending} pending`}
+								/>
+							</dd>
+						{/if}
+						<dt>Stored</dt>
+						<dd>
+							<Num value={`${summary.activities} activities, ${summary.wellness} wellness days`} />
+						</dd>
 					</dl>
-					<ul>
-						{#each r.chips as c, i (c)}<li style:--z="var(--zone-{i + 1})">
-								<Num value={c} />
-							</li>{/each}
-					</ul>
+					{#if summary.error}
+						<Message kind="error">
+							{summary.error.text}{summary.error.at ? ` (${fmt(summary.error.at)})` : ''}
+						</Message>
+					{/if}
+					{#if summary.authFailed}<Message kind="error">
+							Authentication failed: check the API key
+						</Message>{/if}
+				{/if}
+				<Button onclick={syncNow} disabled={!status.configured || status.running}>Sync now</Button>
+			{:else if !failed}
+				<div class="skeletons">
+					<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="6rem" h="2rem" />
 				</div>
-			{/each}
-			<p class="muted">From intervals.icu. Edit thresholds there.</p>
-		{:else}
-			<div class="skeletons">
-				<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="12rem" />
-			</div>
-		{/if}
-	</Card>
+			{/if}
+		</Card>
+		<NotesCard />
+	</div>
+
+	<div class="column">
+		<Card class="sc" aria-busy={!zones && !zonesFailed}>
+			<h2>Thresholds</h2>
+			{#if zonesFailed}
+				<Message kind="error">Could not load thresholds</Message>
+			{:else if zones}
+				{#each rows as r (r.key)}
+					<div class="family">
+						<strong style:color="var(--sport-{r.key})"><SportIcon key={r.key} />{r.name}</strong>
+						<dl>
+							{#each r.values as [k, v] (k)}
+								<dt>{k}</dt>
+								<dd><Num value={v} /></dd>
+							{/each}
+						</dl>
+						<ul>
+							{#each r.chips as c, i (c)}<li style:--z="var(--zone-{i + 1})">
+									<Num value={c} />
+								</li>{/each}
+						</ul>
+					</div>
+				{/each}
+				<p class="muted">From intervals.icu. Edit thresholds there.</p>
+			{:else}
+				<div class="skeletons">
+					<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="12rem" />
+				</div>
+			{/if}
+		</Card>
+	</div>
 </div>
 
 <style>
-	.cards {
+	.cards,
+	.column {
 		display: grid;
 		gap: var(--space-4);
+		align-content: start;
 		align-items: start;
+		min-width: 0;
 	}
 	@media (min-width: 768px) {
 		.cards {

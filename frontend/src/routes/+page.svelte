@@ -21,6 +21,7 @@
 	import LastActivity from '#lib/LastActivity.svelte';
 	import MonthCalendar from '#lib/MonthCalendar.svelte';
 	import FitnessChart from '#lib/FitnessChart.svelte';
+	import GoalsCard from '#lib/GoalsCard.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
@@ -281,6 +282,7 @@
 			</Card>
 		</div>
 		<div class="right"><MonthCalendar {sports} /></div>
+		<div class="goals"><GoalsCard /></div>
 	</div>
 {/if}
 
@@ -350,6 +352,9 @@
 		}
 		.widgets {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.goals {
+			grid-column: 1 / -1; /* below both columns, which stay level */
 		}
 	}
 	i {

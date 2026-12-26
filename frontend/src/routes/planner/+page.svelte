@@ -26,6 +26,7 @@
 	import SummaryBar from '#lib/SummaryBar.svelte';
 	import WeekRow from '#lib/WeekRow.svelte';
 	import { keepInPlace } from '#lib/anchor.js';
+	import { onReturn } from '#lib/on-return.js';
 	import { trackPointer } from '#lib/pointer-drag.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -82,6 +83,7 @@
 	let swallow = false;
 	let pushing = $state(false);
 	let pushError = $state('');
+	let moveError = $state(''); // its own state: a later refresh clears `failed`
 	let pushFailed = $state<PushResult['failed']>([]);
 
 	// Replace loaded weeks in place by their Monday.
@@ -129,6 +131,18 @@
 			(s) => (configured = s.configured),
 			() => {}
 		);
+		return onReturn(() => (stale = true));
+	});
+	// A return to the window reads the loaded weeks again; a dialog, a drag or the save of a
+	// drop holds it back (design D12).
+	let stale = $state(false);
+	let dropping = $state(0);
+	$effect(() => {
+		if (!stale || form || eventForm || drag || dropping) return;
+		stale = false;
+		untrack(() => {
+			if (weeks.length) void refresh(weeks[0].week_start);
+		});
 	});
 	// shortcut: a ?week= outside the loaded weeks restarts the list; weeks load only from the URL week on.
 	$effect(() => {
@@ -149,8 +163,10 @@
 			const from = earlier
 				? addDays(weeks[0].week_start, -7 * MORE)
 				: addDays(weeks.at(-1)!.week_start, 7);
+			const asked = writes;
 			const got = await listPlanWeeks(from, MORE, today);
 			weeks = earlier ? [...got, ...weeks] : [...weeks, ...got];
+			if (asked !== writes) stale = true; // appended with the projection from before the write
 			if (earlier && first) {
 				await tick();
 				window.scrollBy(0, first.getBoundingClientRect().top - top); // the list has overflow-anchor: none
@@ -189,18 +205,36 @@
 		void (header ? keepInPlace(header, change) : change());
 	}
 
+	// A read asked before a write may hold the state from before it: it is dropped, and the
+	// loaded weeks are read again.
+	let writes = 0;
+	let reading = 0;
+	function wrote() {
+		writes++;
+		if (reading) stale = true;
+	}
+
 	// An edit moves the active week and the projection of every later week.
 	// `from` is the earliest Monday the edit can touch (the active week, or an earlier week's workout).
 	async function refresh(from = active) {
 		const a = from < active ? from : active;
+		const asked = writes;
+		reading++;
 		try {
-			put([await getPlanWeek(a, today)]);
+			const first = await getPlanWeek(a, today);
+			if (asked !== writes) return;
+			put([first]);
 			const later = weeks.map((w) => w.week_start).filter((m) => m > a);
-			for (let i = 0; i < later.length; i += BATCH)
-				put(await listPlanWeeks(later[i], Math.min(BATCH, later.length - i), today));
+			for (let i = 0; i < later.length; i += BATCH) {
+				const got = await listPlanWeeks(later[i], Math.min(BATCH, later.length - i), today);
+				if (asked !== writes) return;
+				put(got);
+			}
 			failed = '';
 		} catch {
-			failed = 'Could not load the week';
+			if (asked === writes) failed = 'Could not load the week';
+		} finally {
+			reading--;
 		}
 		void loadEvents();
 		void loadSummary();
@@ -225,6 +259,8 @@
 		if (w.date === date && before.days.find((d) => d.date === date)?.workouts[position]?.id === id)
 			return;
 		const mine = ++dropSeq;
+		wrote();
+		moveError = '';
 		// Optimistic: place the tile at once so it never shows in its old spot while saving.
 		put([
 			{
@@ -236,6 +272,7 @@
 				})
 			}
 		]);
+		dropping++;
 		try {
 			await updateWorkout(
 				w.id,
@@ -247,7 +284,9 @@
 		} catch {
 			// A newer drop owns the view now; restoring would clobber it.
 			if (mine === dropSeq) put([before]);
-			failed = 'Could not move the workout';
+			moveError = 'Could not move the workout';
+		} finally {
+			dropping--;
 		}
 	}
 
@@ -316,6 +355,7 @@
 		pushError = '';
 		try {
 			pushFailed = (await pushWeek(active)).failed;
+			wrote();
 			await refresh();
 		} catch (e) {
 			pushError = e instanceof Error ? e.message : 'Push failed';
@@ -327,6 +367,7 @@
 	function saved(date: string) {
 		const old = form?.workout?.date ?? date;
 		form = undefined;
+		wrote();
 		void refresh(mondayOf(new Date(`${old < date ? old : date}T00:00:00`)));
 	}
 	const lifted = $derived(
@@ -365,6 +406,7 @@
 	{#if !configured}
 		<p>Sync is not configured. See <a href={resolve('/settings')}>Settings</a>.</p>
 	{/if}
+	{#if moveError}<Message kind="error">{moveError}</Message>{/if}
 	{#if pushError}<Message kind="error">{pushError}</Message>{/if}
 	{#if pushFailed.length}
 		<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
@@ -395,7 +437,10 @@
 					{family}
 					{events}
 					onactivate={() => activate(w.week_start)}
-					onchanged={() => void loadSummary()}
+					onchanged={() => {
+						wrote();
+						void loadSummary();
+					}}
 					onopen={(x: WeekWorkout) =>
 						swallow ? (swallow = false) : (form = { workout: x, date: x.date })}
 					onadd={(date: string) => (form = { workout: null, date })}

@@ -587,3 +587,57 @@ export type WellnessDay = {
 
 export const getWellnessSeries = async (from: string, to: string): Promise<WellnessDay[]> =>
 	json(await fetch(`/api/wellness/series?from=${from}&to=${to}`), 'wellness series');
+
+export type AthleteNotes = { text: string; updated_at: string | null };
+
+export const getAthleteNotes = async (): Promise<AthleteNotes> =>
+	json(await fetch('/api/athlete-notes'), 'athlete notes');
+
+export const saveAthleteNotes = async (text: string): Promise<AthleteNotes> =>
+	json(await put('/api/athlete-notes', { text }), 'save athlete notes');
+
+export type GoalType = 'ftp' | 'threshold_pace' | 'fitness' | 'weekly_time' | 'other';
+export type GoalFamily = 'run' | 'swim';
+export type GoalStatus = 'active' | 'achieved' | 'dropped';
+// Values are SI: W, m/s, CTL points, seconds. A PUT replaces all of these.
+export type GoalIn = {
+	type: GoalType;
+	name: string;
+	family: GoalFamily | null;
+	target_value: number | null;
+	deadline: string | null;
+	event_id: number | null;
+	status: GoalStatus;
+};
+export type Goal = GoalIn & {
+	id: number;
+	start_value: number | null;
+	current: number | null;
+	progress: number | null;
+};
+export type CurrentValues = {
+	ftp: number | null;
+	run_pace: number | null;
+	swim_pace: number | null;
+	fitness: number | null;
+	weekly_time_s: number | null;
+};
+export type Goals = { current: CurrentValues; goals: Goal[] };
+
+export const getGoals = async (today: string): Promise<Goals> =>
+	json(await fetch(`/api/goals?today=${today}`), 'goals');
+
+export const createGoal = async (body: GoalIn, today: string): Promise<Goal> =>
+	jsonDetail(await send('POST', `/api/goals?today=${today}`, body), 'create goal');
+
+export const updateGoal = async (id: number, body: GoalIn, today: string): Promise<Goal> =>
+	jsonDetail(await send('PUT', `/api/goals/${id}?today=${today}`, body), 'update goal');
+
+export async function deleteGoal(id: number): Promise<void> {
+	const r = await send('DELETE', `/api/goals/${id}`);
+	if (!r.ok) throw new Error(`delete goal ${r.status}`);
+}
+
+// Every event, past ones included: a goal may link to one that is over.
+export const listAllSeasonEvents = async (): Promise<SeasonEvent[]> =>
+	json(await fetch('/api/season/events'), 'events');

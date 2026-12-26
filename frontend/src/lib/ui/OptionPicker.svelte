@@ -20,6 +20,7 @@
 	let pos = $state({ left: 0, top: 0, bottom: 0, above: false, maxH: 0 });
 	let root: HTMLElement;
 	let trigger: HTMLButtonElement;
+	let list = $state<HTMLElement>();
 	const current = $derived(options.find((o) => o.value === value) ?? options[0]);
 	const items = () => [...root.querySelectorAll<HTMLElement>('[role=option]')];
 
@@ -37,6 +38,8 @@
 		};
 		open = true;
 		await tick();
+		// shifted left only as far as needed to stay inside the window; 8 mirrors --space-2
+		pos.left = Math.max(8, Math.min(t.left, innerWidth - (list?.offsetWidth ?? 0) - 8));
 		(items().find((o) => o.getAttribute('aria-selected') === 'true') ?? items()[0])?.focus({
 			preventScroll: true
 		});
@@ -56,8 +59,10 @@
 		if (e.key === 'ArrowDown') o[Math.min(i + 1, o.length - 1)].focus();
 		else if (e.key === 'ArrowUp') o[Math.max(i - 1, 0)].focus();
 		else if (e.key === 'Enter' || e.key === ' ') pick(v);
-		else if (e.key === 'Escape') close();
-		else return;
+		else if (e.key === 'Escape') {
+			e.stopPropagation(); // a parent dialog must not close too
+			close();
+		} else return;
 		e.preventDefault();
 	}
 	$effect(() => {
@@ -94,6 +99,7 @@
 	</button>
 	{#if open}
 		<ul
+			bind:this={list}
 			role="listbox"
 			aria-label={label}
 			style:left="{pos.left}px"
@@ -143,7 +149,9 @@
 	ul {
 		position: fixed;
 		z-index: 10;
+		width: max-content;
 		min-width: 7rem;
+		max-width: min(20rem, calc(100vw - 2 * var(--space-2)));
 		max-height: 14rem;
 		overflow: auto;
 		box-sizing: border-box;
@@ -158,7 +166,7 @@
 		padding: var(--space-1) var(--space-2);
 		border-radius: var(--radius-sm);
 		font-size: var(--text-sm);
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 		cursor: pointer;
 	}
 	li:hover,
