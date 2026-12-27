@@ -10,3 +10,17 @@ if (animate)
 		a.finished.catch(() => {});
 		return a;
 	};
+
+// happy-dom has no Popover API: showing and hiding only fire `toggle`, as light dismiss would.
+if (typeof HTMLElement === 'function' && !('showPopover' in HTMLElement.prototype)) {
+	const toggle = (el: HTMLElement, newState: 'open' | 'closed') =>
+		el.dispatchEvent(Object.assign(new Event('toggle'), { newState }));
+	Object.assign(HTMLElement.prototype, {
+		showPopover(this: HTMLElement) {
+			toggle(this, 'open');
+		},
+		hidePopover(this: HTMLElement) {
+			toggle(this, 'closed');
+		}
+	});
+}

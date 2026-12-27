@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { tick } from 'svelte';
 	import type { Sport } from '../api.js';
 	import { FAMILIES, FAMILY_NAMES } from '../form.js';
+	import Popover from './Popover.svelte';
 	import SportIcon from './SportIcon.svelte';
 
 	type Choice = { kind: 'sport' | 'family'; key: string } | null;
@@ -32,25 +32,12 @@
 	const isSelected = (r: Row) => r === current;
 
 	let open = $state(false);
-	let above = $state(false);
-	let end = $state(false); // right-aligned when it would leave the viewport
-	let maxH = $state(0);
-	let root: HTMLElement;
-	let trigger: HTMLButtonElement;
+	let keyboard = $state(false);
+	let trigger = $state<HTMLButtonElement>()!;
 
-	const items = () => [...root.querySelectorAll<HTMLElement>('[role=option]')];
-	async function show() {
+	function show(byKey: boolean) {
+		keyboard = byKey;
 		open = true;
-		maxH = 0;
-		await tick();
-		const r = root.querySelector('ul')?.getBoundingClientRect();
-		const t = trigger.getBoundingClientRect();
-		// 8 mirrors --space-2: keep the list inside the viewport, scrolling when neither side fits
-		const below = innerHeight - t.bottom - 8;
-		above = below < (r?.height ?? 0) && t.top > below;
-		maxH = Math.max(above ? t.top - 8 : below, 96);
-		end = t.left + (r?.width ?? 0) > innerWidth;
-		(items().find((o) => o.getAttribute('aria-selected') === 'true') ?? items()[0])?.focus();
 	}
 	function close(refocus: boolean) {
 		open = false;
@@ -61,26 +48,15 @@
 		close(true);
 	}
 	function key(e: KeyboardEvent, r: Row) {
-		const o = items();
-		const i = o.indexOf(e.currentTarget as HTMLElement);
-		if (e.key === 'ArrowDown') o[Math.min(i + 1, o.length - 1)].focus();
-		else if (e.key === 'ArrowUp') o[Math.max(i - 1, 0)].focus();
-		else if (e.key === 'Enter' || e.key === ' ') pick(r);
-		else if (e.key === 'Escape') close(true);
-		else return;
+		if (e.key !== 'Enter' && e.key !== ' ') return;
 		e.preventDefault();
+		pick(r);
 	}
 	function triggerKey(e: KeyboardEvent) {
 		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
 		e.preventDefault();
-		if (!open) void show();
+		if (!open) show(true);
 	}
-	$effect(() => {
-		if (!open) return;
-		const away = (e: PointerEvent) => root.contains(e.target as Node) || close(false);
-		document.addEventListener('pointerdown', away);
-		return () => document.removeEventListener('pointerdown', away);
-	});
 </script>
 
 {#snippet label(r: Row)}
@@ -93,44 +69,39 @@
 	<span>{r.name}</span>
 {/snippet}
 
-<div class="picker" bind:this={root}>
+<div class="picker">
 	<button
 		type="button"
 		class="trigger"
 		bind:this={trigger}
 		aria-haspopup="listbox"
 		aria-expanded={open}
-		onclick={() => (open ? close(false) : void show())}
+		onclick={(e) => (open ? close(false) : show(e.detail === 0))}
 		onkeydown={triggerKey}
 	>
 		{#if current}{@render label(current)}{:else}<span>Sport</span>{/if}
 	</button>
 	{#if open}
-		<ul
-			role="listbox"
-			aria-label="Sport"
-			class:above
-			class:end
-			style:max-height={maxH ? `${maxH}px` : undefined}
-			onfocusout={(e) => root.contains(e.relatedTarget as Node | null) || close(false)}
-		>
-			{#each rows as r (r.kind + r.key)}
-				{#if selectable(r)}
-					<li
-						role="option"
-						tabindex="-1"
-						class={r.kind}
-						aria-selected={isSelected(r)}
-						onclick={() => pick(r)}
-						onkeydown={(e) => key(e, r)}
-					>
-						{@render label(r)}
-					</li>
-				{:else}
-					<li role="presentation" class="family">{@render label(r)}</li>
-				{/if}
-			{/each}
-		</ul>
+		<Popover {trigger} {keyboard} title="Sport" onclose={close}>
+			<ul role="listbox" aria-label="Sport">
+				{#each rows as r (r.kind + r.key)}
+					{#if selectable(r)}
+						<li
+							role="option"
+							tabindex="-1"
+							class={r.kind}
+							aria-selected={isSelected(r)}
+							onclick={() => pick(r)}
+							onkeydown={(e) => key(e, r)}
+						>
+							{@render label(r)}
+						</li>
+					{:else}
+						<li role="presentation" class="family">{@render label(r)}</li>
+					{/if}
+				{/each}
+			</ul>
+		</Popover>
 	{/if}
 </div>
 
@@ -162,29 +133,9 @@
 		outline-offset: 2px;
 	}
 	ul {
-		position: absolute;
-		top: 100%;
-		left: 0;
-		z-index: 10;
-		width: 100%;
-		box-sizing: border-box;
-		max-height: 60vh;
-		overflow: auto;
-		margin: var(--space-1) 0 0;
-		padding: var(--space-1);
+		margin: 0;
+		padding: 0;
 		list-style: none;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-	}
-	ul.above {
-		top: auto;
-		bottom: 100%;
-		margin: 0 0 var(--space-1);
-	}
-	ul.end {
-		left: auto;
-		right: 0;
 	}
 	li {
 		display: flex;

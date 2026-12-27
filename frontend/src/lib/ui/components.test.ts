@@ -233,17 +233,6 @@ test('SportPicker closes when focus leaves the list', async () => {
 	expect(document.querySelector('[role=listbox]')).toBeNull();
 });
 
-test('SportPicker opens above near the bottom edge', async () => {
-	// spec: activity-log / Sport filter picker (list stays on screen)
-	vi.stubGlobal('innerHeight', 700);
-	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-		return (this.matches('ul') ? { height: 300 } : { top: 568, bottom: 600 }) as unknown as DOMRect;
-	});
-	sportPicker(null);
-	click(trigger());
-	await vi.waitFor(() => expect(document.querySelector('ul.above')).not.toBeNull());
-});
-
 // DateRangePicker
 const range = (from = '', to = '') => {
 	const p = {
@@ -289,7 +278,7 @@ test('DateRangePicker focuses the popup so Escape closes it', async () => {
 	// spec: activity-log / Date range and name filters on screen (keyboard)
 	range();
 	click(document.querySelector('.trigger'));
-	await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('.pop')));
+	await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('[popover]')));
 	press(document.activeElement!, 'Escape');
 	expect(document.querySelector('.pop')).toBeNull();
 	click(document.querySelector('.trigger'));
@@ -353,166 +342,33 @@ test('each feel value has its own mouth', () => {
 	expect(new Set(mouths).size).toBe(5);
 });
 
-test('the sport list stays inside the viewport', async () => {
-	// spec: activity-log / Sport filter picker / Popup stays in the viewport
-	const rect = (o: Partial<DOMRect>) => () =>
-		({ top: 0, bottom: 0, left: 0, width: 0, height: 0, ...o }) as DOMRect;
+test('DateRangePicker is placed from its trigger and follows a resize', async () => {
+	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
+	vi.stubGlobal('innerWidth', 1000);
 	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
 		this: HTMLElement
 	) {
-		return this.tagName === 'UL'
-			? rect({ height: 900, width: 224 })()
-			: rect({ top: 500, bottom: 532, left: 40 })();
+		return (this.hasAttribute('popover')
+			? { height: 100, width: 272 }
+			: { top: 100, bottom: 132, left: 800 }) as unknown as DOMRect;
 	});
-	sportPicker(null);
-	click(trigger());
-	await vi.waitFor(() => expect(document.querySelector('ul.above')).not.toBeNull());
-	expect(document.querySelector<HTMLElement>('ul')!.style.maxHeight).toBe(`${500 - 8}px`);
-	vi.restoreAllMocks();
-});
-
-const stubRects = (ul: Partial<DOMRect>, trig: Partial<DOMRect>, h = 700, w = 1000) => {
-	vi.stubGlobal('innerHeight', h);
-	vi.stubGlobal('innerWidth', w);
-	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-		this: HTMLElement
-	) {
-		return (this.tagName === 'UL' || this.classList.contains('pop') ? ul : trig) as DOMRect;
-	});
-};
-
-test.each([
-	['room below', { top: 100, bottom: 132 }, false, 700 - 132 - 8],
-	['no room either side picks the larger one', { top: 300, bottom: 332 }, false, 700 - 332 - 8],
-	['tiny space has a floor', { top: 4, bottom: 690 }, true, 96]
-])('SportPicker placement: %s', async (_n, t, above, max) => {
-	// spec: activity-log / Sport filter picker / Popup stays in the viewport
-	stubRects({ height: 900, width: 224 }, { ...t, left: 10 });
-	sportPicker(null);
-	click(trigger());
-	await vi.waitFor(() => expect(document.querySelector('ul')!.style.maxHeight).toBe(`${max}px`));
-	expect(document.querySelector('ul')!.classList.contains('above')).toBe(above);
-});
-
-test.each([['SportPicker', 'ul.end', sportPicker]])(
-	'%s right-aligns when it would leave the viewport sideways',
-	async (_n, sel, mountIt) => {
-		// spec: activity-log / Sport filter picker / Popup stays in the viewport
-		stubRects({ height: 100, width: 300 }, { top: 100, bottom: 132, left: 800 });
-		mountIt(null);
-		click(document.querySelector('.trigger'));
-		await vi.waitFor(() => expect(document.querySelector(sel)).not.toBeNull());
-	}
-);
-
-test('DateRangePicker shifts left only as far as needed at the right edge', async () => {
-	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
-	stubRects(
-		{ height: 100, width: 272 },
-		{ top: 100, bottom: 132, left: 800, right: 984 },
-		700,
-		1000
-	);
-	range();
-	click(document.querySelector('.trigger'));
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('720px')
-	);
-	const left = parseFloat(document.querySelector<HTMLElement>('.pop')!.style.left);
-	expect(left + 272).toBeLessThanOrEqual(1000 - 8);
-});
-
-test('DateRangePicker aligns with the left edge of its trigger by default', async () => {
-	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
-	stubRects(
-		{ height: 100, width: 272 },
-		{ top: 100, bottom: 132, left: 40, right: 232 },
-		700,
-		1000
-	);
-	range();
-	click(document.querySelector('.trigger'));
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('40px')
-	);
-});
-
-test('DateRangePicker fits a phone viewport', async () => {
-	// spec: app-shell / Date range picker within the viewport / Phone viewport
-	stubRects(
-		{ height: 100, width: 344 },
-		{ top: 100, bottom: 132, left: 100, right: 340 },
-		700,
-		360
-	);
-	range();
-	click(document.querySelector('.trigger'));
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('8px')
-	);
-});
-
-test('DateRangePicker stays open and re-places itself on resize', async () => {
-	// spec: app-shell / Date range picker within the viewport / Phone viewport
-	stubRects(
-		{ height: 100, width: 272 },
-		{ top: 100, bottom: 132, left: 800, right: 984 },
-		700,
-		1000
-	);
-	range();
-	click(document.querySelector('.trigger'));
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('720px')
-	);
-	vi.stubGlobal('innerWidth', 900);
-	dispatchEvent(new Event('resize'));
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('620px')
-	);
-});
-
-test('DateRangePicker stays left of a vertical scrollbar', async () => {
-	// spec: app-shell / Date range picker within the viewport / Scrollbar shown
-	stubRects(
-		{ height: 100, width: 272 },
-		{ top: 100, bottom: 132, left: 800, right: 984 },
-		700,
-		1000
-	);
-	vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(985);
-	range();
-	click(document.querySelector('.trigger'));
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('705px')
-	);
-	vi.restoreAllMocks();
-});
-
-test('DateRangePicker follows the visual viewport offset when pinch-zoomed', async () => {
-	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
-	stubRects(
-		{ height: 100, width: 272 },
-		{ top: 100, bottom: 132, left: 1600, right: 1784 },
-		700,
-		1000
-	);
-	vi.stubGlobal('visualViewport', { width: 400, offsetLeft: 1400 });
-	range();
-	click(document.querySelector('.trigger'));
-	// visible window is 1400..1800: right edge 1800 - 8 - 272
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.left).toBe('1520px')
-	);
+	const width = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
 	vi.stubGlobal('visualViewport', undefined);
+	range();
+	click(document.querySelector('.trigger'));
+	const pop = () => document.querySelector<HTMLElement>('[popover]');
+	await vi.waitFor(() => expect(pop()?.style.left).toBe('720px'));
+	width.mockReturnValue(900);
+	dispatchEvent(new Event('resize'));
+	await vi.waitFor(() => expect(pop()?.style.left).toBe('620px'));
 });
 
-test('DateRangePicker popover lives on the body, outside any clipping ancestor', async () => {
+test('DateRangePicker popover is in the top layer, uncut by any container', async () => {
 	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
 	range();
 	click(document.querySelector('.trigger'));
 	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
-	expect(document.querySelector('.pop')!.parentElement).toBe(document.body);
+	expect(document.querySelector('[popover=auto] .pop')).not.toBeNull();
 	click(document.querySelector('.pop .day'));
 	expect(document.querySelector('.pop')).not.toBeNull(); // a click inside is not "away"
 });
@@ -537,20 +393,6 @@ test('DateRangePicker closes when something outside it scrolls', async () => {
 	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
 	document.querySelector('.pop')!.dispatchEvent(new Event('scroll'));
 	expect(document.querySelector('.pop')).not.toBeNull();
-});
-
-test.each([
-	['more room above', { top: 568, bottom: 600 }, true],
-	['more room below', { top: 100, bottom: 132 }, false]
-])('DateRangePicker opens %s', async (_n, t, above) => {
-	// spec: activity-log / Sport filter picker / Popup stays in the viewport
-	stubRects({ height: 300, width: 200 }, { ...t, left: 10 });
-	range();
-	click(document.querySelector('.trigger'));
-	await vi.waitFor(() =>
-		expect(document.querySelector<HTMLElement>('.pop')?.style.maxHeight).toBeTruthy()
-	);
-	expect(document.querySelector('.pop')?.classList.contains('above')).toBe(above);
 });
 
 test('the metric chip keeps a value slot while the cursor is away', () => {
@@ -631,7 +473,7 @@ test('Skeleton is a hidden block with the shared shimmer class', async () => {
 	expect(el.style.width).toBe('4rem');
 });
 
-test('DateRangePicker closes and refocuses the trigger when focus leaves the popover', async () => {
+test('DateRangePicker closes when focus leaves the popover', async () => {
 	// spec: app-shell / Date range picker within the viewport / Trigger at the right edge
 	range();
 	const t = document.querySelector<HTMLElement>('.trigger')!;
@@ -643,7 +485,7 @@ test('DateRangePicker closes and refocuses the trigger when focus leaves the pop
 		.querySelector('.pop')!
 		.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }));
 	await vi.waitFor(() => expect(document.querySelector('.pop')).toBeNull());
-	expect(document.activeElement).toBe(t);
+	expect(document.activeElement).not.toBe(t); // focus goes where the user put it
 	outside.remove();
 });
 

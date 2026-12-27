@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import Popover from './Popover.svelte';
 
 	let {
 		options,
@@ -9,14 +9,12 @@
 
 	const current = $derived(options.find((o) => o.n === value) ?? { n: value, text: `Z${value}` });
 	let open = $state(false);
-	let root: HTMLElement;
-	let trigger: HTMLButtonElement;
-	const items = () => [...root.querySelectorAll<HTMLElement>('[role=option]')];
+	let keyboard = $state(false);
+	let trigger = $state<HTMLButtonElement>()!;
 
-	async function show() {
+	function show(byKey: boolean) {
+		keyboard = byKey;
 		open = true;
-		await tick();
-		(items().find((o) => o.getAttribute('aria-selected') === 'true') ?? items()[0])?.focus();
 	}
 	function close(refocus: boolean) {
 		open = false;
@@ -27,30 +25,19 @@
 		close(true);
 	}
 	function key(e: KeyboardEvent, n: number) {
-		const o = items();
-		const i = o.indexOf(e.currentTarget as HTMLElement);
-		if (e.key === 'ArrowDown') o[Math.min(i + 1, o.length - 1)].focus();
-		else if (e.key === 'ArrowUp') o[Math.max(i - 1, 0)].focus();
-		else if (e.key === 'Enter' || e.key === ' ') pick(n);
-		else if (e.key === 'Escape') close(true);
-		else return;
+		if (e.key !== 'Enter' && e.key !== ' ') return;
 		e.preventDefault();
 		e.stopPropagation();
+		pick(n);
 	}
 	function triggerKey(e: KeyboardEvent) {
 		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
 		e.preventDefault();
-		if (!open) void show();
+		if (!open) show(true);
 	}
-	$effect(() => {
-		if (!open) return;
-		const away = (e: PointerEvent) => root.contains(e.target as Node) || close(false);
-		document.addEventListener('pointerdown', away);
-		return () => document.removeEventListener('pointerdown', away);
-	});
 </script>
 
-<div class="picker" bind:this={root}>
+<div class="picker">
 	<button
 		type="button"
 		class="trigger"
@@ -58,29 +45,27 @@
 		aria-label={label}
 		aria-haspopup="listbox"
 		aria-expanded={open}
-		onclick={() => (open ? close(false) : void show())}
+		onclick={(e) => (open ? close(false) : show(e.detail === 0))}
 		onkeydown={triggerKey}
 	>
 		{#if current}<i style:background="var(--zone-{current.n})"></i><span>{current.text}</span>{/if}
 	</button>
 	{#if open}
-		<ul
-			role="listbox"
-			aria-label={label}
-			onfocusout={(e) => root.contains(e.relatedTarget as Node | null) || close(false)}
-		>
-			{#each options as o (o.n)}
-				<li
-					role="option"
-					tabindex="-1"
-					aria-selected={o.n === value}
-					onclick={() => pick(o.n)}
-					onkeydown={(e) => key(e, o.n)}
-				>
-					<i style:background="var(--zone-{o.n})"></i><span>{o.text}</span>
-				</li>
-			{/each}
-		</ul>
+		<Popover {trigger} {keyboard} title={label} onclose={close}>
+			<ul role="listbox" aria-label={label}>
+				{#each options as o (o.n)}
+					<li
+						role="option"
+						tabindex="-1"
+						aria-selected={o.n === value}
+						onclick={() => pick(o.n)}
+						onkeydown={(e) => key(e, o.n)}
+					>
+						<i style:background="var(--zone-{o.n})"></i><span>{o.text}</span>
+					</li>
+				{/each}
+			</ul>
+		</Popover>
 	{/if}
 </div>
 
@@ -111,18 +96,9 @@
 		outline-offset: 2px;
 	}
 	ul {
-		position: absolute;
-		top: 100%;
-		left: 0;
-		z-index: 10;
-		min-width: 100%;
-		box-sizing: border-box;
-		margin: var(--space-1) 0 0;
-		padding: var(--space-1);
+		margin: 0;
+		padding: 0;
 		list-style: none;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
 	}
 	li {
 		display: flex;

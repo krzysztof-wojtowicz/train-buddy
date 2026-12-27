@@ -476,19 +476,15 @@ test('every surface is opaque on a plain page', () => {
 
 test.each(
 	Object.entries(
-		import.meta.glob<string>(
-			[
-				'../lib/ui/{WeekPicker,OptionPicker,ZonePicker,SportPicker,DateRangePicker}.svelte',
-				'../lib/WorkoutForm.svelte'
-			],
-			{ query: '?raw', import: 'default', eager: true }
-		)
+		import.meta.glob<string>(['../lib/ui/Popover.svelte'], {
+			query: '?raw',
+			import: 'default',
+			eager: true
+		})
 	)
 )('popover stays opaque: %s', (_, source) => {
 	// spec: app-shell / Shared cards (popovers stay opaque)
-	expect(source).toMatch(
-		/(ul|\.pop) {[^}]*position:\s*(fixed|absolute)[^}]*background:\s*var\(--surface-2\);/
-	);
+	expect(source).toMatch(/\.sheet {[^}]*position:\s*fixed[^}]*background:\s*var\(--surface-2\);/);
 });
 
 test.each([

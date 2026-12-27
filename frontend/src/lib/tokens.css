@@ -118,6 +118,20 @@ html:has(dialog[open]) {
 	overflow: hidden;
 }
 
+/* ...and behind a phone sheet (lib/ui/Popover.svelte). */
+@media (max-width: 767px), (max-height: 480px) {
+	html:has(.sheet:popover-open) {
+		overflow: hidden;
+	}
+	/* a popover is not modal: without this a press outside the sheet also reaches what is under it */
+	html:has(.sheet:popover-open) body {
+		pointer-events: none;
+	}
+	.sheet {
+		pointer-events: auto;
+	}
+}
+
 @media (min-width: 768px) {
 	html {
 		scrollbar-gutter: stable;

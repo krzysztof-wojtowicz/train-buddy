@@ -250,7 +250,7 @@ test('Click outside closes the list', async () => {
 	picker(CUR);
 	trigger().click();
 	await vi.waitFor(() => expect(opts()).toHaveLength(5));
-	document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+	document.querySelector<HTMLElement>('[popover]')!.hidePopover(); // light dismiss
 	flushSync();
 	expect(document.querySelector('[role=listbox]')).toBeNull();
 });
@@ -258,24 +258,31 @@ test('Click outside closes the list', async () => {
 test('List stays on screen', async () => {
 	// spec: dashboard / Week picker controls / List stays on screen
 	vi.stubGlobal('innerHeight', 700);
-	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-		return (this.matches('ul') ? { height: 300 } : { bottom: 600 }) as unknown as DOMRect;
-	});
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+		height: 300,
+		top: 568,
+		bottom: 600
+	} as DOMRect);
 	picker(CUR);
 	trigger().click();
-	await vi.waitFor(() => expect(document.querySelector('ul.above')).not.toBeNull());
+	await vi.waitFor(() =>
+		expect(document.querySelector<HTMLElement>('[popover]')?.style.bottom).toBe('136px')
+	);
 });
 
 test('List opens below when there is room', async () => {
 	// spec: dashboard / Week picker controls / List stays on screen (edge: room below)
 	vi.stubGlobal('innerHeight', 1000);
-	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-		return (this.matches('ul') ? { height: 300 } : { bottom: 200 }) as unknown as DOMRect;
-	});
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+		height: 300,
+		top: 168,
+		bottom: 200
+	} as DOMRect);
 	picker(CUR);
 	trigger().click();
 	await vi.waitFor(() => expect(opts()).toHaveLength(5));
-	expect(document.querySelector('ul.above')).toBeNull();
+	const list = document.querySelector<HTMLElement>('[popover]')!;
+	expect([list.style.top, list.style.bottom]).toEqual(['204px', '']);
 });
 
 test('spec: app-shell / Sport icons / Sport without icon', () => {
@@ -474,12 +481,10 @@ test('page behind an open dialog is locked without a sideways shift', () => {
 test('the dialog itself takes focus on opening, not a control', () => {
 	// spec: app-shell / No field is focused on opening / Open a dialog on a phone
 	// spec: app-shell / No field is focused on opening / Tab after opening (Tab itself is the browser's)
-	const opener = stubOpener();
 	render(Dialog, { title: 'T', children: text('<input />'), actions: actionsSnippet });
 	expect(document.activeElement).toBe(dlg());
 	expect(dlg().getAttribute('tabindex')).toBe('-1');
 	expect(dlg().autofocus).toBe(true); // Svelte sets the property
-	expect(opener).not.toBe(document.activeElement);
 });
 
 test('a Dialog removed by its parent unlocks the page and returns focus', () => {

@@ -22,6 +22,7 @@
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Message from '#lib/ui/Message.svelte';
+	import Popover from '#lib/ui/Popover.svelte';
 	import StepBuilder from '#lib/StepBuilder.svelte';
 	import { warmup, type Entry } from '#lib/steps.js';
 	import WorkoutProfile from '#lib/ui/WorkoutProfile.svelte';
@@ -122,6 +123,12 @@
 
 	let templates = $state<Template[]>([]);
 	let menu = $state(false);
+	let menuTrigger = $state<HTMLButtonElement>()!;
+	let byKey = $state(false);
+	function closeMenu(refocus: boolean) {
+		menu = false;
+		if (refocus) menuTrigger.focus();
+	}
 	let confirmTpl = $state<number | null>(null);
 	let saved = $state(false);
 	const groups = $derived(
@@ -151,7 +158,7 @@
 		f.steps = structuredClone($state.snapshot(t.steps));
 		f.sport_key = t.sport_key;
 		sport = { kind: 'sport', key: t.sport_key };
-		menu = false;
+		closeMenu(true);
 	}
 
 	async function saveTemplate() {
@@ -218,39 +225,46 @@
 
 {#snippet tplMenu()}
 	{#if !workout}
-		<div
-			class="tpl"
-			role="presentation"
-			onkeydown={(e) =>
-				e.key === 'Escape' && menu && ((menu = false), e.preventDefault(), e.stopPropagation())}
-		>
-			<Button aria-expanded={menu} disabled={!templates.length} onclick={() => (menu = !menu)}>
+		<div class="tpl">
+			<Button
+				aria-expanded={menu}
+				disabled={!templates.length}
+				onclick={(e: MouseEvent) => {
+					menuTrigger = e.currentTarget as HTMLButtonElement;
+					byKey = e.detail === 0;
+					menu = !menu;
+				}}
+			>
 				From template
 			</Button>
 			{#if menu}
-				<ul aria-label="Templates">
-					{#each groups as g (g.fam)}
-						<li role="presentation" class="fam">{FAMILY_NAMES[g.fam]}</li>
-						{#each g.items as t (t.id)}
-							<li class="row">
-								<button type="button" onclick={() => fill(t)}>
-									<span class="ico" style:color="var(--sport-{familyOf(t.sport_key, sports)})">
-										<SportIcon key={t.sport_key} size={16} />
-									</span>
-									{t.name}
-								</button>
-								<button
-									type="button"
-									class="x"
-									aria-label="{confirmTpl === t.id ? 'Confirm delete' : 'Delete'} template {t.name}"
-									onclick={() => removeTemplate(t.id)}
-								>
-									{confirmTpl === t.id ? 'Confirm' : '×'}
-								</button>
-							</li>
+				<Popover trigger={menuTrigger} keyboard={byKey} title="Templates" onclose={closeMenu}>
+					<ul aria-label="Templates">
+						{#each groups as g (g.fam)}
+							<li role="presentation" class="fam">{FAMILY_NAMES[g.fam]}</li>
+							{#each g.items as t (t.id)}
+								<li class="row">
+									<button type="button" data-item onclick={() => fill(t)}>
+										<span class="ico" style:color="var(--sport-{familyOf(t.sport_key, sports)})">
+											<SportIcon key={t.sport_key} size={16} />
+										</span>
+										{t.name}
+									</button>
+									<button
+										type="button"
+										class="x"
+										aria-label="{confirmTpl === t.id
+											? 'Confirm delete'
+											: 'Delete'} template {t.name}"
+										onclick={() => removeTemplate(t.id)}
+									>
+										{confirmTpl === t.id ? 'Confirm' : '×'}
+									</button>
+								</li>
+							{/each}
 						{/each}
-					{/each}
-				</ul>
+					</ul>
+				</Popover>
 			{/if}
 		</div>
 	{/if}
@@ -359,19 +373,10 @@
 		background: color-mix(in srgb, var(--warning) 12%, transparent);
 		border-radius: var(--radius);
 	}
-	.tpl {
-		position: relative;
-	}
 	.tpl ul {
-		right: 0;
-		position: absolute;
-		z-index: 10;
-		margin: var(--space-1) 0 0;
-		padding: var(--space-1);
+		margin: 0;
+		padding: 0;
 		list-style: none;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
 		min-width: 14rem;
 	}
 	.fam {

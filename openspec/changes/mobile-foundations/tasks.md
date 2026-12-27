@@ -21,9 +21,9 @@ Groups of one wave overlap only in `lib/tokens.css`. Running all groups in numer
 
 ## 2. One layer for option lists (implementer: sonnet, reviewer: opus) (D3, D4)
 
-- [ ] 2.1 `lib/ui/Popover.svelte` with desktop placement and the phone sheet; Popover API stand-in in the test setup. Tests first for the placement function: below, above, both clamps. Tests: app-shell / Option lists in one layer. Verify with the new test file
-- [ ] 2.2 `SportPicker`, `OptionPicker`, `ZonePicker` on it, own positioning code deleted. Tests: activity-log / Sport filter picker; app-shell / No field is focused on opening. Verify with FE gates
-- [ ] 2.3 `DateRangePicker`, `WeekPicker` and the templates menu on it, `portal` deleted when unused. Tests: app-shell / Date range picker within the viewport; workout-library / Fill from a template (still green). Verify: `grep -rn "innerHeight\|use:portal" frontend/src/lib` finds no second positioning code, and FE gates
+- [x] 2.1 `lib/ui/Popover.svelte` with desktop placement and the phone sheet; Popover API stand-in in the test setup. Tests first for the placement function: below, above, both clamps. Tests: app-shell / Option lists in one layer. Verify with the new test file
+- [x] 2.2 `SportPicker`, `OptionPicker`, `ZonePicker` on it, own positioning code deleted. Tests: activity-log / Sport filter picker; app-shell / No field is focused on opening. Verify with FE gates
+- [x] 2.3 `DateRangePicker`, `WeekPicker` and the templates menu on it, `portal` deleted when unused. Tests: app-shell / Date range picker within the viewport; workout-library / Fill from a template (still green). Verify: `grep -rn "innerHeight\|use:portal" frontend/src/lib` finds no second positioning code, and FE gates
 
 ## 3. Phone navigation and hover (implementer: sonnet, reviewer: sonnet) (D5, D6)
 

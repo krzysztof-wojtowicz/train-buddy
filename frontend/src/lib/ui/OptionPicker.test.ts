@@ -96,26 +96,7 @@ test('picking the current value does not call onpick; ArrowDown on the trigger o
 test('a click outside closes the list', async () => {
 	show('a');
 	await open();
-	document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+	document.querySelector<HTMLElement>('[popover]')!.hidePopover(); // light dismiss
 	flushSync();
 	expect(opts()).toHaveLength(0);
-});
-
-test.each([
-	['fits, so it stays under the trigger', 100, 100],
-	['would pass the right edge, so it shifts left', 900, 1000 - 200 - 8],
-	['is at the left edge, so it keeps a margin', 0, 8]
-])('the list %s', async (_, left, expected) => {
-	// spec: goals / Goal dialog (design D10: pickers not clipped)
-	vi.stubGlobal('innerWidth', 1000); // happy-dom has no layout
-	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
-	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-		new DOMRect(left, 0, 80, 28)
-	);
-	show();
-	await open();
-	const list = document.querySelector<HTMLElement>('[role=listbox]')!;
-	await vi.waitFor(() => expect(list.style.left).toBe(`${expected}px`));
-	vi.restoreAllMocks();
-	vi.unstubAllGlobals();
 });

@@ -486,6 +486,10 @@ test('new workout defaults to Run when the catalog has it', async () => {
 	expect((JSON.parse(init.body as string) as { sport_key: string }).sport_key).toBe('run');
 });
 
+const press = (el: Element, key: string) => {
+	el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+	flushSync();
+};
 const T1 = {
 	id: 1,
 	sport_key: 'run',
@@ -594,6 +598,21 @@ test('delete from the list needs a second press', async () => {
 	await flush();
 	expect(bodies()[0]).toEqual(['/api/plan/templates/1', 'DELETE', undefined]);
 	expect(document.body.textContent).not.toContain('Intervals 10x1km');
+});
+
+test('the templates menu is a layer of its own inside the dialog', async () => {
+	// spec: app-shell / Option lists in one layer / Escape closes the list first
+	templates = [T1];
+	render(null, '2026-12-23', SPORTS2);
+	await openMenu(); // a click with detail 0: by keyboard
+	expect(document.querySelector('dialog [popover=auto] [aria-label=Templates]')).not.toBeNull();
+	press(document.querySelector('[popover]')!, 'ArrowDown');
+	expect(document.activeElement!.textContent).toContain(T1.name);
+	press(document.activeElement!, 'Escape');
+	expect(document.querySelector('[popover]')).toBeNull();
+	expect(document.querySelector('dialog')).not.toBeNull();
+	expect(oncancel).not.toHaveBeenCalled();
+	expect(document.activeElement).toBe(btn('From template'));
 });
 
 test('no templates disables From template', async () => {
