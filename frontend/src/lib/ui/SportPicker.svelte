@@ -157,9 +157,13 @@
 	li[role='presentation'] {
 		color: var(--muted);
 	}
-	li:hover:not([role='presentation']),
 	li[aria-selected='true'] {
 		background: var(--border);
+	}
+	@media (hover: hover) {
+		li:hover:not([role='presentation']) {
+			background: var(--border);
+		}
 	}
 	i {
 		flex: none;

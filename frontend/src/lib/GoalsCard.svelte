@@ -195,11 +195,15 @@
 		padding: var(--space-2);
 		border-radius: var(--radius);
 	}
-	li:hover {
-		background: var(--surface-2);
+	@media (hover: hover) {
+		li:hover {
+			background: var(--surface-2);
+		}
 	}
-	li:hover .bar {
-		background: var(--border);
+	@media (hover: hover) {
+		li:hover .bar {
+			background: var(--border);
+		}
 	}
 	.goal {
 		display: grid;

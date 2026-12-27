@@ -174,8 +174,10 @@
 		grid-template-rows: auto 4px; /* the ribbon lane is kept in weeks without events */
 		border-radius: var(--radius-sm);
 	}
-	.week:hover {
-		background: var(--surface-2);
+	@media (hover: hover) {
+		.week:hover {
+			background: var(--surface-2);
+		}
 	}
 	.cell {
 		display: grid;

@@ -48,29 +48,37 @@
 		background: var(--primary);
 		color: var(--on-primary);
 	}
-	.primary:hover:not(:disabled) {
-		filter: brightness(1.08);
+	@media (hover: hover) {
+		.primary:hover:not(:disabled) {
+			filter: brightness(1.08);
+		}
 	}
 	.secondary {
 		background: var(--surface-2);
 		color: var(--text);
 	}
-	.secondary:hover:not(:disabled) {
-		background: var(--border);
+	@media (hover: hover) {
+		.secondary:hover:not(:disabled) {
+			background: var(--border);
+		}
 	}
 	.ghost {
 		background: transparent;
 		color: var(--muted);
 	}
-	.ghost:hover:not(:disabled) {
-		background: var(--surface-2);
-		color: var(--text);
+	@media (hover: hover) {
+		.ghost:hover:not(:disabled) {
+			background: var(--surface-2);
+			color: var(--text);
+		}
 	}
 	.danger {
 		background: color-mix(in srgb, var(--danger) 14%, transparent);
 		color: var(--danger);
 	}
-	.danger:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--danger) 22%, transparent);
+	@media (hover: hover) {
+		.danger:hover:not(:disabled) {
+			background: color-mix(in srgb, var(--danger) 22%, transparent);
+		}
 	}
 </style>

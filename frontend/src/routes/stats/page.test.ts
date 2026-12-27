@@ -220,7 +220,7 @@ test('daily bars have the weekly toggle, colors and hover summary', async () => 
 	await vi.waitFor(() => expect(document.querySelectorAll('.col')).toHaveLength(7));
 	button('Volume', 'Distance').click();
 	const col = document.querySelectorAll<HTMLElement>('.col')[2];
-	col.dispatchEvent(new MouseEvent('mouseenter'));
+	col.dispatchEvent(new PointerEvent('pointerenter'));
 	flushSync();
 	expect(col.getAttribute('aria-label')!.replaceAll('\u00a0', ' ')).toBe('Sat 19 Dec');
 	expect(col.querySelector<HTMLElement>('.seg')!.getAttribute('style')).toContain('--sport-');

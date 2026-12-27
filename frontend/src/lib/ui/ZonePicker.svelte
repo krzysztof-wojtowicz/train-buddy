@@ -110,9 +110,13 @@
 		white-space: nowrap;
 		cursor: pointer;
 	}
-	li:hover,
 	li[aria-selected='true'] {
 		background: var(--border);
+	}
+	@media (hover: hover) {
+		li:hover {
+			background: var(--border);
+		}
 	}
 	i {
 		flex: none;

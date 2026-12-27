@@ -46,14 +46,15 @@
 
 <style>
 	main {
-		padding: var(--space-3) calc(var(--space-3) + env(safe-area-inset-right))
-			calc(var(--bar-height) + var(--space-2) + env(safe-area-inset-bottom) + var(--space-4));
+		padding: calc(var(--space-3) + env(safe-area-inset-top))
+			calc(var(--space-3) + env(safe-area-inset-right)) calc(var(--bar-height) + var(--space-4));
 	}
 	@media (min-width: 768px) {
 		main {
 			margin-left: calc(var(--nav-width) + var(--space-2) + env(safe-area-inset-left));
-			padding: var(--space-3) calc(var(--space-3) + env(safe-area-inset-right)) var(--space-3)
-				var(--space-3);
+			padding: calc(var(--space-3) + env(safe-area-inset-top))
+				calc(var(--space-3) + env(safe-area-inset-right))
+				calc(var(--space-3) + env(safe-area-inset-bottom)) var(--space-3);
 		}
 	}
 </style>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, tick } from 'svelte';
 import { readFileSync } from 'node:fs';
 
 const params = vi.hoisted(() => ({ id: 'a1' }));
@@ -693,9 +693,13 @@ test('hovering a lap row shades that lap on the chart', async () => {
 	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(5));
 	const charts = () => document.querySelector<HTMLElement>('[data-testid="charts"]')!;
 	const row = document.querySelectorAll('tbody tr')[2];
-	row.dispatchEvent(new MouseEvent('mouseenter'));
+	// spec: activity-analysis / Lap rows on a touch screen (scrolling over rows)
+	row.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+	await tick();
+	expect(charts().dataset.hover).toBe('');
+	row.dispatchEvent(new PointerEvent('pointerenter'));
 	await vi.waitFor(() => expect(charts().dataset.hover).toBe('600,900'));
-	row.dispatchEvent(new MouseEvent('mouseleave'));
+	row.dispatchEvent(new PointerEvent('pointerleave'));
 	await vi.waitFor(() => expect(charts().dataset.hover).toBe(''));
 });
 
@@ -1194,7 +1198,11 @@ test('hovering a step row shades its segment on the chart', async () => {
 	});
 	render();
 	await vi.waitFor(() => expect(rows()).toHaveLength(3));
-	rows()[1].dispatchEvent(new MouseEvent('mouseenter'));
+	// spec: activity-analysis / Lap rows on a touch screen (scrolling over step rows)
+	rows()[1].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+	await tick();
+	expect(document.querySelector<HTMLElement>('[data-testid="charts"]')!.dataset.hover).toBe('');
+	rows()[1].dispatchEvent(new PointerEvent('pointerenter'));
 	await vi.waitFor(() =>
 		expect(document.querySelector<HTMLElement>('[data-testid="charts"]')!.dataset.hover).toBe(
 			'300,600'

@@ -27,9 +27,9 @@ Groups of one wave overlap only in `lib/tokens.css`. Running all groups in numer
 
 ## 3. Phone navigation and hover (implementer: sonnet, reviewer: sonnet) (D5, D6)
 
-- [ ] 3.1 `lib/Nav.svelte`, `--bar-height` and `main` padding: attached bar, safe areas, menu out of the bar. Tests: app-shell / Responsive layout, Phone menu. Verify with FE gates
-- [ ] 3.2 All `:hover` rules inside `@media (hover: hover)`, `mouseenter` handlers ignore touch, and the test that guards it. Tests: app-shell / No hover effects on touch screens, Shared cards. Verify with that test and FE gates
-- [ ] 3.3 `docs/design.md`: rules for hover, focus on opening, dialogs, option lists and the two reference devices. Verify: it agrees with D1-D6
+- [x] 3.1 `lib/Nav.svelte`, `--bar-height` and `main` padding: attached bar, safe areas, menu out of the bar. Tests: app-shell / Responsive layout, Phone menu. Verify with FE gates
+- [x] 3.2 All `:hover` rules inside `@media (hover: hover)`, `mouseenter` handlers ignore touch, and the test that guards it. Tests: app-shell / No hover effects on touch screens, Shared cards. Verify with that test and FE gates
+- [x] 3.3 `docs/design.md`: rules for hover, focus on opening, dialogs, option lists and the two reference devices. Verify: it agrees with D1-D6
 
 ## 4. Charts under a finger (implementer: sonnet, reviewer: opus) (D7)
 

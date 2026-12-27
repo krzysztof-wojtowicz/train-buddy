@@ -50,8 +50,10 @@
 		color: var(--muted);
 		font-style: italic;
 	}
-	.link:hover {
-		background: var(--surface-2);
-		border-color: var(--muted);
+	@media (hover: hover) {
+		.link:hover {
+			background: var(--surface-2);
+			border-color: var(--muted);
+		}
 	}
 </style>

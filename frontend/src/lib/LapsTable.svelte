@@ -122,10 +122,11 @@
 							{@const sc = plan.step_scores?.[i] ?? null}
 							{@const len = st.lap ? 'Lap' : dash(st.duration_s, formatClock)}
 							<tr
-								onmouseenter={() =>
+								onpointerenter={(e) =>
+									e.pointerType !== 'touch' &&
 									l &&
 									(hover = [l.start_offset_s, laps[laps.indexOf(l) + 1]?.start_offset_s ?? null])}
-								onmouseleave={() => (hover = null)}
+								onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
 							>
 								<td class="type">
 									<span class="chip" style:--c="var(--step-{st.type})">{name(st.type)}</span>
@@ -171,8 +172,10 @@
 				<tbody>
 					{#each laps as l, i (l.idx)}
 						<tr
-							onmouseenter={() => (hover = [l.start_offset_s, laps[i + 1]?.start_offset_s ?? null])}
-							onmouseleave={() => (hover = null)}
+							onpointerenter={(e) =>
+								e.pointerType !== 'touch' &&
+								(hover = [l.start_offset_s, laps[i + 1]?.start_offset_s ?? null])}
+							onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
 						>
 							<td><Num value={String(l.idx + 1)} /></td>
 							<td class="type">
@@ -228,8 +231,10 @@
 	thead {
 		border-bottom: 1px solid var(--border);
 	}
-	tbody tr:hover {
-		background: var(--surface-2);
+	@media (hover: hover) {
+		tbody tr:hover {
+			background: var(--surface-2);
+		}
 	}
 	.head {
 		display: flex;

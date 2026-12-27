@@ -190,8 +190,10 @@
 		font-size: var(--text-sm);
 		border-bottom: 1px solid var(--border);
 	}
-	a.row:hover {
-		background: var(--surface-2);
+	@media (hover: hover) {
+		a.row:hover {
+			background: var(--surface-2);
+		}
 	}
 	.th {
 		color: var(--muted);

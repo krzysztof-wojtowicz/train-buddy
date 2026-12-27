@@ -510,3 +510,32 @@ test('back to a main page', () => {
 	expect(menuIcon()).toBe('menu');
 	expect(menu().getAttribute('aria-label')).toBe('Menu');
 });
+
+const between = (from: string, to: string) =>
+	navSource.slice(navSource.indexOf(from), navSource.indexOf(to));
+
+test('bar at the bottom edge', () => {
+	// spec: app-shell / Responsive layout / Bar at the bottom edge
+	const bar = between('@media (max-width: 767px)', '.box {\n\t\t\tdisplay: grid');
+	expect(bar).toMatch(/left: 0;\s*right: 0;\s*bottom: 0;/);
+	expect(bar).toMatch(/border-width: 1px 0 0;\s*border-radius: 0;/);
+	// the items clear the home indicator
+	expect(bar).toContain('max(0px, env(safe-area-inset-bottom) - 0.75rem)');
+});
+
+test('end of the page stays above the bar', () => {
+	// spec: app-shell / Responsive layout / End of the page
+	expect(css).toContain(
+		'--bar-height: calc(3rem + 1px + max(0px, env(safe-area-inset-bottom) - 0.75rem));'
+	);
+	expect(layoutSource).toContain('calc(var(--bar-height) + var(--space-4))');
+});
+
+test('phone on its side keeps clear of the safe areas', () => {
+	// spec: app-shell / Responsive layout / Phone on its side
+	const side = between('@media (min-width: 768px)', '/* the edge in the direction');
+	for (const edge of ['top', 'bottom', 'left'])
+		expect(side).toContain(`env(safe-area-inset-${edge})`);
+	for (const edge of ['top', 'right', 'bottom', 'left'])
+		expect(layoutSource).toContain(`env(safe-area-inset-${edge})`);
+});

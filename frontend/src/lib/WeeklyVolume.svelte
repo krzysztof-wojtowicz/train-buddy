@@ -74,8 +74,8 @@
 					in:fade={{ duration: ms() }}
 					out:fade={{ duration: ms() }}
 					aria-label={daily ? b.label : `Week of ${b.label}`}
-					onmouseenter={() => (shown = b.start)}
-					onmouseleave={() => (shown = null)}
+					onpointerenter={(e) => e.pointerType !== 'touch' && (shown = b.start)}
+					onpointerleave={(e) => e.pointerType !== 'touch' && (shown = null)}
 					onfocus={() => (shown = b.start)}
 					onblur={() => (shown = null)}
 					onclick={() => (shown = b.start)}

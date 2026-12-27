@@ -65,7 +65,7 @@
 	{:else}
 		<div class="scroll" bind:this={scroller}>
 			<!-- svelte-ignore a11y_no_static_element_interactions (hover only repeats the totals line) -->
-			<div class="grid" onmouseleave={() => (hovered = null)}>
+			<div class="grid" onpointerleave={(e) => e.pointerType !== 'touch' && (hovered = null)}>
 				<div class="days" aria-hidden="true">
 					<span></span>
 					{#each ['Mon', '', 'Wed', '', 'Fri', '', ''] as d, i (i)}<span>{d}</span>{/each}
@@ -85,7 +85,7 @@
 								class="square l{heatLevel(at(d))}"
 								data-date={d}
 								data-level={heatLevel(at(d))}
-								onmouseenter={() => (hovered = d)}
+								onpointerenter={(e) => e.pointerType !== 'touch' && (hovered = d)}
 							></span>
 						{/each}
 					</a>

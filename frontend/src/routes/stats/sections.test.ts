@@ -90,7 +90,7 @@ test('toggle distance drops groups without distance', () => {
 test('hovering a bar shows the week and each group value', () => {
 	// spec: stats / Weekly volume chart / Week details on hover
 	show(WeeklyVolume as never, { bars: weekBars([...volume].reverse()) });
-	document.querySelectorAll<HTMLElement>('.col')[1].dispatchEvent(new MouseEvent('mouseenter'));
+	document.querySelectorAll<HTMLElement>('.col')[1].dispatchEvent(new PointerEvent('pointerenter'));
 	flushSync();
 	const tip = document.querySelector('[role="tooltip"]')!.textContent.replaceAll('\u00a0', ' ');
 	expect(tip).toContain('14 Dec');
@@ -120,7 +120,7 @@ test('a year of bars labels every other week and keeps the rest empty', () => {
 test('the hover strip is one centered row with the date and the values', () => {
 	// spec: stats / Weekly volume chart / Centered hover summary
 	show(WeeklyVolume as never, { bars: weekBars([...volume].reverse()) });
-	document.querySelectorAll<HTMLElement>('.col')[1].dispatchEvent(new MouseEvent('mouseenter'));
+	document.querySelectorAll<HTMLElement>('.col')[1].dispatchEvent(new PointerEvent('pointerenter'));
 	flushSync();
 	const tip = document.querySelector('.tip')!;
 	expect(tip.querySelector('strong')!.textContent).toBe('14 Dec');
@@ -138,4 +138,14 @@ test('sport split rows show label and time as primary, the rest muted', () => {
 	const meta = row.querySelector('.meta')!;
 	expect(meta.classList.contains('muted')).toBe(true);
 	expect(meta.textContent.replaceAll('\u00a0', ' ')).toContain('100%');
+});
+
+test('a finger passing over a bar opens no hover strip', () => {
+	// spec: app-shell / No hover effects on touch screens / Scroll over cards (hover handlers)
+	show(WeeklyVolume as never, { bars: weekBars([...volume].reverse()) });
+	document
+		.querySelector('.col')!
+		.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+	flushSync();
+	expect(document.querySelector('[role="tooltip"]')!.textContent.trim()).toBe('');
 });

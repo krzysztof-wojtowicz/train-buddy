@@ -70,8 +70,10 @@
 		font: inherit;
 		cursor: pointer;
 	}
-	button:hover:not(:disabled) {
-		background: var(--surface);
+	@media (hover: hover) {
+		button:hover:not(:disabled) {
+			background: var(--surface);
+		}
 	}
 	button:disabled {
 		color: var(--muted);

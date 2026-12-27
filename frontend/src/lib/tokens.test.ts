@@ -161,3 +161,32 @@ test('chart legends show no value while the plot is not hovered', () => {
 		/\.uplot:not\(:has\(\.u-over:hover\)\) \.u-legend \.u-value \{\s*visibility: hidden;/
 	);
 });
+
+// selectors with :hover that no `@media (hover: hover)` block encloses
+function unguardedHover(style: string) {
+	const found: string[] = [];
+	const open: string[] = [];
+	for (const [, head, brace] of style
+		.replace(/\/\*[\s\S]*?\*\//g, '')
+		.matchAll(/([^{};]*)([{};])/g)) {
+		if (brace === '}') open.pop();
+		if (brace !== '{') continue;
+		if (head.includes(':hover') && !open.some((h) => /@media[^{]*\(hover: hover\)/.test(h)))
+			found.push(head.trim());
+		open.push(head);
+	}
+	return found;
+}
+
+test('no unguarded hover style', () => {
+	// spec: app-shell / No hover effects on touch screens / No unguarded hover style, Scroll over cards
+	// spec: app-shell / Shared cards / Clickable card hover
+	expect(unguardedHover('a { x: 1; } a:hover { x: 2; }')).toEqual(['a:hover']);
+	expect(unguardedHover('@media (hover: hover) { a:hover { x: 2; } } b:hover {}')).toEqual([
+		'b:hover'
+	]);
+	for (const [file, text] of components()) {
+		const style = file.endsWith('.css') ? text : (text.split('<style>')[1] ?? '');
+		expect(unguardedHover(style), file).toEqual([]);
+	}
+});

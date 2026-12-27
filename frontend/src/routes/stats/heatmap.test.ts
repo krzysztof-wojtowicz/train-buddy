@@ -80,7 +80,7 @@ test('a square counts the total moving time of its day', async () => {
 	// the daily series already sums the activities of a day (training-load / Moving time per day)
 	await render();
 	expect(square('2026-12-22').dataset.level).toBe('3');
-	square('2026-12-22').dispatchEvent(new MouseEvent('mouseenter'));
+	square('2026-12-22').dispatchEvent(new PointerEvent('pointerenter'));
 	flushSync();
 	expect(summary()).toContain('1 h 40 min');
 });
@@ -90,7 +90,7 @@ test('hovering a square shows its date and time instead of the totals', async ()
 	await render();
 	expect(summary()).toContain('2 active days');
 	expect(summary()).toContain('3 h 0 min');
-	square('2026-12-16').dispatchEvent(new MouseEvent('mouseenter'));
+	square('2026-12-16').dispatchEvent(new PointerEvent('pointerenter'));
 	flushSync();
 	expect(summary()).toContain('Wed 16 Dec');
 	expect(summary()).toContain('1 h 20 min');
@@ -155,10 +155,10 @@ test('an empty day reads zero and leaving the grid brings the totals back', asyn
 	// spec: stats / Heatmap details and links / Hover a day
 	days = [day('2026-12-16', 80)];
 	await render();
-	square('2026-12-15').dispatchEvent(new MouseEvent('mouseenter'));
+	square('2026-12-15').dispatchEvent(new PointerEvent('pointerenter'));
 	flushSync();
 	expect(summary()).toContain('Tue 15 Dec · 0 s');
-	document.querySelector('.heatmap .grid')!.dispatchEvent(new MouseEvent('mouseleave'));
+	document.querySelector('.heatmap .grid')!.dispatchEvent(new PointerEvent('pointerleave'));
 	flushSync();
 	expect(summary().trim()).toBe('1 active day · 1 h 20 min');
 });
@@ -179,4 +179,13 @@ test('only the numbers of the totals line are monospaced', async () => {
 	const line = document.querySelector('.summary')!;
 	expect(line.classList.contains('num')).toBe(false);
 	expect([...line.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['2', '3', '0']);
+});
+
+test('a finger passing over a square leaves the totals', async () => {
+	// spec: app-shell / No hover effects on touch screens / Scroll over cards (hover handlers)
+	await render();
+	const totals = summary();
+	square('2026-12-16').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+	flushSync();
+	expect(summary()).toBe(totals);
 });

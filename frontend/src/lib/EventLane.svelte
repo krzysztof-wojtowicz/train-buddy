@@ -116,15 +116,21 @@
 	.cell {
 		z-index: 1;
 	}
-	.cell:hover {
-		background: var(--border);
+	@media (hover: hover) {
+		.cell:hover {
+			background: var(--border);
+		}
 	}
 	.cell.free {
 		background: var(--surface-2);
 	}
-	.cell.free:hover,
 	.cell.sel {
 		background: var(--border);
+	}
+	@media (hover: hover) {
+		.cell.free:hover {
+			background: var(--border);
+		}
 	}
 	.range {
 		grid-row: 1;

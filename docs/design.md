@@ -10,3 +10,8 @@ Read before any UI work. Tokens and shared controls: the Frontend section of [`e
 6. Copy is short and concrete. No sentence that explains what the user already sees.
 7. Motion explains a change (drawing, sliding, crossfading) once, under 1.3 s, and never loops.
 8. Icons only where they are faster to read than the word.
+9. Design for two devices: a MacBook Pro 14" (1512x982 CSS px) and an iPhone 18 Pro (402x874 and 874x402, touch). "Phone" means `(max-width: 767px), (max-height: 480px)`; the navigation is a bottom bar below 768 px and a sidebar from there.
+10. Hover only where it exists: every `:hover` rule sits in `@media (hover: hover)` (a test checks it), hover handlers use `pointerenter` and ignore touch. Pressed feedback uses `:active`.
+11. Opening a dialog or list by pointer or touch focuses no field, button or option in it, so no keyboard pops up: the container takes focus. Tab and the arrow keys still reach everything.
+12. Modal dialogs use `ui/Dialog`: fixed header and footer, only the body scrolls, the page behind is locked. On a phone it is a full-width sheet at the bottom. Content never changes its width or scrolls it sideways (grids are `minmax(0, 1fr)`).
+13. Option lists, menus and calendars use `ui/Popover`: top layer, placed by the trigger on desktop, a bottom sheet with 44 px options on a phone. Escape closes the list before the dialog.

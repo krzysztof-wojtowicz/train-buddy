@@ -129,8 +129,12 @@
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	li:hover,
 	li[aria-selected='true'] {
 		background: var(--border);
+	}
+	@media (hover: hover) {
+		li:hover {
+			background: var(--border);
+		}
 	}
 </style>

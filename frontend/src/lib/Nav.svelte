@@ -180,9 +180,14 @@
 
 	@media (max-width: 767px) {
 		:global(nav.card.nav) {
-			left: var(--space-2);
-			right: var(--space-2);
-			bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+			left: 0;
+			right: 0;
+			bottom: 0;
+			border-width: 1px 0 0;
+			border-radius: 0;
+			/* the home indicator needs less room than iOS reserves */
+			padding: var(--space-1) max(var(--space-1), env(safe-area-inset-right))
+				max(0px, env(safe-area-inset-bottom) - 0.75rem);
 			background: var(--surface); /* content scrolls under it */
 		}
 		.box {
@@ -221,8 +226,8 @@
 		:global(nav.card.nav) {
 			display: flex;
 			flex-direction: column;
-			top: var(--space-2);
-			bottom: var(--space-2);
+			top: calc(var(--space-2) + env(safe-area-inset-top));
+			bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
 			left: calc(var(--space-2) + env(safe-area-inset-left));
 			width: var(--nav-width);
 		}

@@ -104,7 +104,8 @@
 	--radius: 8px;
 	--radius-lg: 12px;
 	--nav-width: 3.5rem;
-	--bar-height: 3.5rem;
+	/* the phone bar: top padding, a 2.75rem item, the border, room for the home indicator */
+	--bar-height: calc(3rem + 1px + max(0px, env(safe-area-inset-bottom) - 0.75rem));
 }
 
 *,
@@ -193,7 +194,7 @@ textarea {
 }
 
 /* Cursor glide (design D10): only while hovering, so the dots do not slide away on leave. */
-@media (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
 	.u-over:hover .u-cursor-x,
 	.u-over:hover .u-cursor-pt {
 		transition: transform 70ms ease-out;
@@ -247,8 +248,10 @@ textarea {
 	content: none;
 }
 /* no "–" placeholders while idle; hidden, not removed, so nothing moves on hover */
-.uplot:not(:has(.u-over:hover)) .u-legend .u-value {
-	visibility: hidden;
+@media (hover: hover) {
+	.uplot:not(:has(.u-over:hover)) .u-legend .u-value {
+		visibility: hidden;
+	}
 }
 .u-legend .u-value {
 	contain: inline-size; /* a value never sizes its entry, so no entry ever moves */
