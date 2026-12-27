@@ -103,14 +103,14 @@
 	{#if load}<span class="ld"><Num value={String(Math.round(load))} /></span>{/if}
 {/snippet}
 
-{#snippet label(d: string, text: string)}
+{#snippet label(d: string, text: string, weekday?: string)}
 	<button
 		type="button"
 		class="dl"
 		aria-label={dayLabel(d)}
 		onclick={() => onevent?.({ from: d, to: d })}
 	>
-		{text}
+		{#if weekday}<span class="wd">{weekday}&nbsp;</span>{/if}{text}
 	</button>
 {/snippet}
 
@@ -190,7 +190,9 @@
 						</Button>
 					{/if}
 				{:else}
-					<h2>{@render label(d.date, String(Number(d.date.slice(8))))}</h2>
+					<h2>
+						{@render label(d.date, String(Number(d.date.slice(8))), dayLabel(d.date).slice(0, 3))}
+					</h2>
 					{@const c = compact(d)}
 					{#if c.extra}<span class="plus" aria-label="{c.extra} more">+{c.extra}</span>{/if}
 					<div class="tiles">
@@ -252,6 +254,7 @@
 		position: absolute;
 		inset: 0 auto 0 0;
 		display: flex;
+		max-width: var(--space-2); /* overlapping events get thinner, not over the text */
 	}
 	.bar {
 		width: 4px;
@@ -282,20 +285,13 @@
 	.day {
 		position: relative;
 		display: grid;
-		grid-template-columns: 4.5rem minmax(0, 1fr);
+		grid-template-columns: 4rem minmax(0, 1fr);
 		align-content: start;
 		gap: var(--space-1) var(--space-2);
 		padding: var(--space-1) var(--space-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		min-width: 0;
-	}
-	/* every compact day fits two stacked tiles; on a phone a ribbon name may add a line */
-	.row:not(.active) .day {
-		min-height: calc(2 * var(--ct-h) + 3 * var(--space-1));
-	}
-	.row:not(.active) .day.two {
-		padding-bottom: var(--space-2);
 	}
 	.active .day {
 		grid-template-columns: minmax(0, 1fr);
@@ -331,9 +327,10 @@
 		min-width: 0;
 		max-width: 100%;
 	}
+	/* side by side below the wide layout: a compact day is one line */
 	.tiles {
 		display: flex;
-		flex-direction: column;
+		flex-wrap: wrap;
 		align-items: flex-start;
 		gap: var(--space-1);
 		min-width: 0;
@@ -380,13 +377,32 @@
 		opacity: 0.6;
 		font-style: italic;
 	}
+	/* the +N marker keeps its own room beside the tiles and a ribbon name */
+	@media (max-width: 1099.98px) {
+		.day:has(.plus) {
+			padding-right: 1.25rem;
+		}
+		.day:has(.plus) .plus {
+			right: var(--space-1);
+		}
+		/* two three-digit tiles still share the line at 360 px */
+		.day:has(.plus) .ct {
+			gap: 2px;
+			padding: 0 2px;
+		}
+	}
 	@media (min-width: 1100px) {
 		.lane {
 			min-height: 1.25rem;
 		}
 		.bars,
-		.rname {
+		.rname,
+		.wd {
 			display: none;
+		}
+		.tiles {
+			flex-direction: column;
+			flex-wrap: nowrap;
 		}
 		.dl {
 			pointer-events: none;
@@ -416,6 +432,9 @@
 		.row:not(.active) .day {
 			height: calc(var(--ct-h) * 2 + var(--space-1) * 4 + 1.75rem);
 			overflow: hidden;
+		}
+		.row:not(.active) .day.two {
+			padding-bottom: var(--space-2);
 		}
 		.days {
 			grid-template-columns: subgrid;

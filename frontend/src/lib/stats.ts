@@ -107,3 +107,7 @@ export const weekNumber = (monday: string): string => {
 	const jan1 = Date.UTC(thursday.getUTCFullYear(), 0, 1);
 	return `W${Math.floor((thursday.getTime() - jan1) / (7 * 86400000)) + 1}`;
 };
+
+/** Every how many bars the axis takes a label so that neighbours never overlap. */
+export const labelStep = (bars: number, labelWidth: number, width: number) =>
+	width > 0 ? Math.max(1, Math.ceil((bars * labelWidth) / width)) : 1;

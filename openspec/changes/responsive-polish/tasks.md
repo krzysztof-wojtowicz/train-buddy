@@ -50,9 +50,10 @@ Running all groups in numeric order is always correct.
 
 ## 6. Stats and Planner (implementer: sonnet, reviewer: sonnet) (D8, D9)
 
-- [ ] 6.1 Group choice as an option list in a narrow card. Tests: stats / Weekly table. Verify with `WeeklyTable` tests
-- [ ] 6.2 Volume labels by measured width. Tests: stats / Weekly volume chart, with the label step as a pure function. Verify with FE gates
-- [ ] 6.3 Compact days without empty space below 1100 px, placeholder included. Tests: planner / Week list on a phone, Compact weeks. Verify with FE gates
+- [x] 6.1 Group choice as an option list in a narrow card. Tests: stats / Weekly table. Verify with `WeeklyTable` tests
+- [x] 6.2 Volume labels by measured width. Tests: stats / Weekly volume chart, with the label step as a pure function. Verify with FE gates
+- [x] 6.3 Compact days without empty space below 1100 px, placeholder included. Tests: planner / Week list on a phone, Compact weeks. Verify with FE gates
+  - Measured, compact days at 360, 402 and 874 px: 34 px high (one line, empty or with tiles), placeholder 34 px; at 1512 px 92 px, placeholder 92 px.
 
 ## 7. Review of the whole app and final check (implementer: sonnet, reviewer: opus) (D10)
 

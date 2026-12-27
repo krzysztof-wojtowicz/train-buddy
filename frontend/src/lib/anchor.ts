@@ -20,6 +20,7 @@ export async function keepInPlace(header: Element, change: () => Promise<void>) 
 	const top = header.getBoundingClientRect().top;
 	await change();
 	const fix = () => {
+		if (!header.isConnected) return; // the page was left: its rect would read as 0
 		const d = header.getBoundingClientRect().top - top;
 		if (d) window.scrollBy(0, d);
 	};
@@ -33,7 +34,7 @@ export async function keepInPlace(header: Element, change: () => Promise<void>) 
 		addEventListener('touchmove', stop, { once: true });
 		await new Promise<void>((done) => {
 			const step = () => {
-				if (stopped) return done();
+				if (stopped || !header.isConnected) return done();
 				fix();
 				// until the sizes stop, not for a fixed time: a slow first frame outlasts any clock
 				if (sizing()) requestAnimationFrame(step);
@@ -43,7 +44,7 @@ export async function keepInPlace(header: Element, change: () => Promise<void>) 
 		});
 		removeEventListener('wheel', stop);
 		removeEventListener('touchmove', stop);
-		if (stopped) return;
+		if (stopped || !header.isConnected) return;
 	}
 	// bring the expanded week into view; its scroll margins keep the header off the top edge
 	const row = header.closest('[data-week]');

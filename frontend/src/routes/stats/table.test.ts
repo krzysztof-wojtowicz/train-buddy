@@ -7,6 +7,7 @@ import WeeklyTable from '#lib/WeeklyTable.svelte';
 let m: object;
 afterEach(() => {
 	void unmount(m);
+	Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
 	document.body.innerHTML = '';
 });
 
@@ -208,4 +209,55 @@ test('Z1 to Z7 share one track definition wide enough for the longest time', () 
 	const cols = document.querySelector<HTMLElement>('.table')!.style.getPropertyValue('--cols');
 	expect(cols.endsWith(' 0.75rem repeat(7, minmax(4.6rem, 1.4fr))')).toBe(true);
 	expect(txt(cell(rows()[0], 'z2'))).toBe('12:34:56');
+});
+
+// happy-dom lays nothing out: the card's width is stubbed
+const cardWidth = (px: number) =>
+	Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+		configurable: true,
+		get: () => px
+	});
+const eight = () =>
+	show([
+		wk(
+			'2026-12-14',
+			['all_run', 'all_ride', 'orienteering', 'padel', 'disc_golf', 'winter', 'other'].map((g) =>
+				grp(g, 1)
+			)
+		)
+	]);
+
+test('Many groups on a phone: the group is chosen from an option list', async () => {
+	// spec: stats / Weekly table / Many groups on a phone
+	cardWidth(370);
+	eight();
+	expect(document.querySelector('[role="group"][aria-label="Group"]')).toBeNull();
+	const trigger = document.querySelector<HTMLButtonElement>('button[aria-label="Group"]')!;
+	expect(txt(trigger)).toBe('All');
+	trigger.click();
+	flushSync();
+	const opts = [...document.querySelectorAll<HTMLElement>('[role=option]')];
+	expect(opts).toHaveLength(8);
+	opts.find((o) => txt(o) === 'All run')!.click();
+	flushSync();
+	expect(txt(trigger)).toBe('All run');
+	await vi.waitFor(() => expect(txt(cell(rows()[0], 'time'))).toBe('1:00'));
+});
+
+test('Many groups on a desktop: the groups are a toggle', () => {
+	// spec: stats / Weekly table / Many groups on a desktop
+	cardWidth(1200);
+	eight();
+	expect(document.querySelectorAll('[role="group"][aria-label="Group"] button')).toHaveLength(8);
+	expect(document.querySelector('button[aria-haspopup="listbox"]')).toBeNull();
+});
+
+test.each([
+	[699, true],
+	[700, false]
+])('a card %i px wide offers an option list: %s', (px, list) => {
+	// spec: stats / Weekly table / Many groups on a phone
+	cardWidth(px);
+	eight();
+	expect(document.querySelector('button[aria-haspopup="listbox"]') !== null).toBe(list);
 });

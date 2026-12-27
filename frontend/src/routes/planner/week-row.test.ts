@@ -80,7 +80,7 @@ test('spec: planner / Compact weeks / Compact day', () => {
 	expect(tiles[0].classList.contains('planned')).toBe(true);
 	expect(tiles[1].classList.contains('planned')).toBe(false);
 	expect(d.textContent).not.toContain('Easy run');
-	expect(text(d.querySelector('h2')!)).toBe('29');
+	expect(text(d.querySelector('h2')!)).toBe('Tue 29'); // the weekday hides from 1100 px
 });
 
 test('spec: planner / Compact weeks / Open from a compact week', () => {
@@ -234,4 +234,13 @@ test('a long activity name truncates and keeps its full text in a title', () => 
 	const el = day('2026-12-22').querySelector<HTMLElement>('strong .name')!;
 	expect(el.textContent).toBe(name);
 	expect(el.getAttribute('title')).toBe(name);
+});
+
+test('Phone viewport: a compact day names its weekday and date', () => {
+	// spec: planner / Week list on a phone / Phone viewport
+	show(planWeek('2026-12-21'), false);
+	const h = day('2026-12-22').querySelector('h2')!;
+	expect(text(h)).toBe('Tue 22');
+	// from 1100 px the column shows the number alone: the weekday is its own, hideable part
+	expect(h.querySelector('.wd')!.textContent.trim()).toBe('Tue');
 });

@@ -5,7 +5,7 @@
 	import { GROUPS } from './form';
 	import { formatDistance, formatDuration } from './locale';
 	import { ms } from './motion';
-	import type { Bar } from './stats';
+	import { labelStep, type Bar } from './stats';
 	import Card from './ui/Card.svelte';
 	import Num from './ui/Num.svelte';
 	import Segmented from './ui/Segmented.svelte';
@@ -29,6 +29,8 @@
 	};
 	let metric = $state<keyof typeof METRICS>('time');
 	let shown = $state<string | null>(null);
+	let width = $state(0); // of the axis
+	const LABEL_WIDTH = 18; // one rotated line of --text-sm
 
 	const chart = $derived.by(() => {
 		const { pick, fmt } = METRICS[metric];
@@ -39,6 +41,8 @@
 		const max = Math.max(...list.map((b) => b.total), 0);
 		return { list, max, fmt };
 	});
+	// days are labelled upright, and there are at most seven
+	const step = $derived(daily ? 1 : labelStep(chart.list.length, LABEL_WIDTH, width));
 	const tip = $derived(chart.list.find((b) => b.start === shown));
 
 	// the bars share the width equally, so the finger's x names one
@@ -105,13 +109,13 @@
 				</button>
 			{/each}
 		</div>
-		<!-- every bar keeps its label; a long range shows every other one so they never overlap -->
-		<div class="axis" aria-hidden="true">
+		<!-- every bar keeps its label element; only every step-th shows, counted from the newest -->
+		<div class="axis" aria-hidden="true" bind:clientWidth={width}>
 			{#each chart.list as b, i (b.start)}
 				<span
 					class="lab"
 					class:daily
-					class:skip={chart.list.length > 26 && (chart.list.length - 1 - i) % 2 === 1}
+					class:skip={(chart.list.length - 1 - i) % step !== 0}
 					style:left="{(100 * i) / chart.list.length}%"
 					style:width="{100 / chart.list.length}%"
 					in:fade={{ duration: ms() }}
@@ -199,6 +203,11 @@
 		transform: rotate(180deg);
 		white-space: nowrap;
 		text-align: left;
+	}
+	/* centred on its bar, also where the bar is narrower than the text */
+	.lab:not(.daily) {
+		display: flex;
+		align-items: center;
 	}
 	/* a week of days has room for upright labels */
 	.daily {

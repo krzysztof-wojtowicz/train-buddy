@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { keepInPlace } from '#lib/anchor.js';
 
 afterEach(() => {
+	document.body.innerHTML = '';
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	Reflect.deleteProperty(document, 'getAnimations');
@@ -28,6 +29,7 @@ function setup(reduced: boolean, wide = true) {
 	const row = document.createElement('section');
 	row.dataset.week = '2026-12-28';
 	const header = row.appendChild(document.createElement('div'));
+	document.body.append(row);
 	const into = vi.fn();
 	row.scrollIntoView = into;
 	header.getBoundingClientRect = () => ({ top, bottom: top + 10 }) as DOMRect;
@@ -72,10 +74,8 @@ test.each([
 	row.style.scrollMarginTop = '16px';
 	row.style.scrollMarginBottom = '16px';
 	row.getBoundingClientRect = () => ({ height }) as DOMRect;
-	document.body.append(row);
 	await keepInPlace(header, () => Promise.resolve());
 	expect(into).toHaveBeenCalledWith({ block, behavior: 'smooth' });
-	row.remove();
 });
 
 test('Header stays in place: a first frame slower than the animation still corrects', async () => {
@@ -119,4 +119,22 @@ test('Header stays in place: a wheel event stops the correction', async () => {
 	expect(scrollBy).toHaveBeenCalledTimes(1);
 	expect(off).toHaveBeenCalledWith('wheel', expect.any(Function));
 	expect(off).toHaveBeenCalledWith('touchmove', expect.any(Function));
+});
+
+test('Header stays in place: leaving the page during the animation stops the correction', async () => {
+	/** spec: planner / Switching animation / Header stays in place */
+	const { row, header, scrollBy, into, move } = setup(false);
+	animating();
+	const queue: (() => void)[] = [];
+	vi.stubGlobal('requestAnimationFrame', (f: () => void) => queue.push(f));
+	const p = keepInPlace(header, () => Promise.resolve());
+	await Promise.resolve();
+	await Promise.resolve();
+	row.remove(); // the Planner is gone, a detached header reads as top 0
+	move(0);
+	queue.shift()!();
+	await p;
+	expect(queue).toHaveLength(0);
+	expect(scrollBy).not.toHaveBeenCalled();
+	expect(into).not.toHaveBeenCalled();
 });

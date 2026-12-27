@@ -18,6 +18,7 @@
 	import Card from './ui/Card.svelte';
 	import FeelFace from './ui/FeelFace.svelte';
 	import Num from './ui/Num.svelte';
+	import OptionPicker from './ui/OptionPicker.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import Skeleton from './ui/Skeleton.svelte';
 	import TweenNum from './ui/TweenNum.svelte';
@@ -25,6 +26,7 @@
 	let { weeks }: { weeks: StatsWeek[] | null } = $props();
 
 	let group = $state('all');
+	let width = $state(0); // of the card; 0 until laid out
 	const groups = $derived(weeks ? splitTotals(weeks).map((r) => r.group) : []);
 	// All, All run, All ride, the other sports by time, Other last
 	const rank = (g: string) => (g === 'all_run' ? 0 : g === 'all_ride' ? 1 : g === 'other' ? 3 : 2);
@@ -79,90 +81,97 @@
 		w.plan && pct !== null ? `${w.plan.done}/${w.plan.planned}` : '–';
 </script>
 
-<Card>
-	<div class="head">
-		<h2>Weekly table</h2>
-		<Segmented label="Group" {options} bind:value={() => picked, (v) => v && (group = v)} />
-	</div>
-	{#if weeks === null}
-		<Skeleton h="14rem" />
-	{:else}
-		<div class="table" style:--cols={cols}>
-			<div class="row th">
-				<span>Week</span><span class="opt num">Units</span>
-				<span class="opt num">Feel</span><span class="opt num">Plan</span>
-				<span class="num">Time</span><span class="opt num">Share</span>
-				<span class="opt num">Dist</span><span class="opt num">Ascent</span>
-				<span class="opt spacer"></span>
-				{#each { length: zoneCount }, i}<span class="opt num zc">Z{i + 1}</span>{/each}
-			</div>
-			{#each rows as { w, g, pct } (w.week_start)}
-				{@const zoneTotal = g.hr_zones_s.reduce((a, s) => a + s, 0)}
-				<a
-					class="row"
-					in:fade={{ duration: ms() }}
-					href="{resolve('/planner')}?week={w.week_start}"
-				>
-					<span class="week">
-						<b><Num value={weekNumber(w.week_start)} /></b>
-						<small>{dayMonth(w.week_start)}</small>
-						<small class="sub">
-							{#if w.feel !== null}<Num value={w.feel.toFixed(1)} />{/if}
-							<span style:color={pct !== null ? `var(${complianceTone(pct)})` : undefined}>
-								<Num value={planText(w, pct)} />
-							</span>
-						</small>
-					</span>
-					<span class="opt num" data-col="sessions"><Num value={String(w.sessions)} /></span>
-					<span class="opt num feel" data-col="feel">
-						{#if w.feel !== null}
-							<FeelFace value={Math.round(w.feel)} size={16} /><Num value={w.feel.toFixed(1)} />
-						{:else}–{/if}
-					</span>
-					<span
-						class="opt num"
-						data-col="plan"
-						style:color={pct !== null ? `var(${complianceTone(pct)})` : undefined}
-					>
-						<Num value={planText(w, pct)} />
-					</span>
-					<span class="num" data-col="time">
-						<TweenNum value={g.moving_time_s} fmt={secs} />
-					</span>
-					<span class="opt num" data-col="share">
-						<TweenNum value={share(g, w)} fmt={(n: number) => `${Math.round(n)}%`} />
-					</span>
-					<span class="opt num" data-col="dist">
-						<TweenNum value={g.distance_m} fmt={formatDistance} />
-					</span>
-					<span class="opt num" data-col="ascent">
-						<TweenNum value={g.ascent_m} fmt={(n: number) => `${Math.round(n)} m`} />
-					</span>
-					<span class="opt spacer"></span>
-					{#each zoneMax as max, i (i)}
-						{@const s = g.hr_zones_s[i] ?? 0}
-						<span
-							class="opt num zc heat"
-							data-col="z{i + 1}"
-							data-tint={s > 0 ? heatPct(s, max) : undefined}
-							style:background={s > 0
-								? `color-mix(in srgb, var(--zone-${i + 1}) ${heatPct(s, max)}%, transparent)`
-								: undefined}
-						>
-							<TweenNum value={s} fmt={(n: number) => hms(Math.round(n))} />
-						</span>
-					{/each}
-					<span class="zbar" aria-hidden="true">
-						{#each zoneTotal ? g.hr_zones_s : [] as s, i (i)}
-							<span style:width="{(100 * s) / zoneTotal}%" style:background="var(--zone-{i + 1})"
-							></span>
-						{/each}
-					</span>
-				</a>
-			{/each}
+<div bind:clientWidth={width}>
+	<Card>
+		<div class="head">
+			<h2>Weekly table</h2>
+			<!-- eight parts of a toggle would be taller than a table row on a phone -->
+			{#if width && width < 700}
+				<OptionPicker label="Group" {options} value={picked} onpick={(v: string) => (group = v)} />
+			{:else}
+				<Segmented label="Group" {options} bind:value={() => picked, (v) => v && (group = v)} />
+			{/if}
 		</div>
-	{/if}
-</Card>
+		{#if weeks === null}
+			<Skeleton h="14rem" />
+		{:else}
+			<div class="table" style:--cols={cols}>
+				<div class="row th">
+					<span>Week</span><span class="opt num">Units</span>
+					<span class="opt num">Feel</span><span class="opt num">Plan</span>
+					<span class="num">Time</span><span class="opt num">Share</span>
+					<span class="opt num">Dist</span><span class="opt num">Ascent</span>
+					<span class="opt spacer"></span>
+					{#each { length: zoneCount }, i}<span class="opt num zc">Z{i + 1}</span>{/each}
+				</div>
+				{#each rows as { w, g, pct } (w.week_start)}
+					{@const zoneTotal = g.hr_zones_s.reduce((a, s) => a + s, 0)}
+					<a
+						class="row"
+						in:fade={{ duration: ms() }}
+						href="{resolve('/planner')}?week={w.week_start}"
+					>
+						<span class="week">
+							<b><Num value={weekNumber(w.week_start)} /></b>
+							<small>{dayMonth(w.week_start)}</small>
+							<small class="sub">
+								{#if w.feel !== null}<Num value={w.feel.toFixed(1)} />{/if}
+								<span style:color={pct !== null ? `var(${complianceTone(pct)})` : undefined}>
+									<Num value={planText(w, pct)} />
+								</span>
+							</small>
+						</span>
+						<span class="opt num" data-col="sessions"><Num value={String(w.sessions)} /></span>
+						<span class="opt num feel" data-col="feel">
+							{#if w.feel !== null}
+								<FeelFace value={Math.round(w.feel)} size={16} /><Num value={w.feel.toFixed(1)} />
+							{:else}–{/if}
+						</span>
+						<span
+							class="opt num"
+							data-col="plan"
+							style:color={pct !== null ? `var(${complianceTone(pct)})` : undefined}
+						>
+							<Num value={planText(w, pct)} />
+						</span>
+						<span class="num" data-col="time">
+							<TweenNum value={g.moving_time_s} fmt={secs} />
+						</span>
+						<span class="opt num" data-col="share">
+							<TweenNum value={share(g, w)} fmt={(n: number) => `${Math.round(n)}%`} />
+						</span>
+						<span class="opt num" data-col="dist">
+							<TweenNum value={g.distance_m} fmt={formatDistance} />
+						</span>
+						<span class="opt num" data-col="ascent">
+							<TweenNum value={g.ascent_m} fmt={(n: number) => `${Math.round(n)} m`} />
+						</span>
+						<span class="opt spacer"></span>
+						{#each zoneMax as max, i (i)}
+							{@const s = g.hr_zones_s[i] ?? 0}
+							<span
+								class="opt num zc heat"
+								data-col="z{i + 1}"
+								data-tint={s > 0 ? heatPct(s, max) : undefined}
+								style:background={s > 0
+									? `color-mix(in srgb, var(--zone-${i + 1}) ${heatPct(s, max)}%, transparent)`
+									: undefined}
+							>
+								<TweenNum value={s} fmt={(n: number) => hms(Math.round(n))} />
+							</span>
+						{/each}
+						<span class="zbar" aria-hidden="true">
+							{#each zoneTotal ? g.hr_zones_s : [] as s, i (i)}
+								<span style:width="{(100 * s) / zoneTotal}%" style:background="var(--zone-{i + 1})"
+								></span>
+							{/each}
+						</span>
+					</a>
+				{/each}
+			</div>
+		{/if}
+	</Card>
+</div>
 
 <style>
 	.head {

@@ -3,12 +3,13 @@ import { flushSync, mount, unmount } from 'svelte';
 
 import type { StatsGroup, StatsWeek } from '#lib/api.js';
 import SportSplit from '#lib/SportSplit.svelte';
-import { weekBars } from '#lib/stats.js';
+import { labelStep, weekBars } from '#lib/stats.js';
 import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 let m: object;
 afterEach(() => {
 	void unmount(m);
+	Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
 	document.body.innerHTML = '';
 });
 const show = (C: never, props: Record<string, unknown>) => {
@@ -105,16 +106,30 @@ test('every bar has its week date on the axis', () => {
 	expect(labs).toEqual(['7 Dec', '14 Dec']);
 });
 
-test('a year of bars labels every other week and keeps the rest empty', () => {
+test('the label step is how many bars one label needs', () => {
 	// spec: stats / Weekly volume chart / Dates on the axis
+	expect(labelStep(12, 18, 340)).toBe(1);
+	expect(labelStep(52, 18, 340)).toBe(3);
+	expect(labelStep(52, 18, 1000)).toBe(1);
+	expect(labelStep(52, 18, 936)).toBe(1); // exactly one label wide each
+	expect(labelStep(52, 18, 935)).toBe(2); // a pixel short of it
+	expect(labelStep(52, 18, 0)).toBe(1); // not laid out yet
+});
+
+test('a year of bars on a phone labels every third week, counted from the newest', () => {
+	// spec: stats / Weekly volume chart / Dates on the axis
+	Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+		configurable: true,
+		get: () => 340
+	});
 	const many = Array.from({ length: 52 }, (_, i) =>
 		wk(new Date(Date.UTC(2026, 0, 5 + 7 * i)).toISOString().slice(0, 10), [grp('all_run', 1)])
 	).reverse();
 	show(WeeklyVolume as never, { bars: weekBars(many) });
 	const labs = [...document.querySelectorAll('.axis .lab')];
 	expect(labs).toHaveLength(52);
-	expect(labs.filter((l) => !l.classList.contains('skip'))).toHaveLength(26);
-	expect(labs.at(-1)!.classList.contains('skip')).toBe(false); // the newest week is always shown
+	const shown = labs.map((l, i) => (l.classList.contains('skip') ? -1 : i)).filter((i) => i >= 0);
+	expect(shown).toEqual(Array.from({ length: 18 }, (_, k) => 3 * k));
 });
 
 test('the hover strip is one centered row with the date and the values', () => {
