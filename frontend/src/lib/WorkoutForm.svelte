@@ -273,6 +273,7 @@
 <Dialog
 	title={readonly ? 'Workout' : workout ? 'Edit workout' : 'Add workout'}
 	onclose={oncancel}
+	tall={!readonly}
 	header={readonly ? undefined : tplMenu}
 >
 	{#if readonly && workout}
@@ -308,9 +309,9 @@
 			<StepBuilder bind:steps={f.steps} {family} {zones} />
 		</form>
 	{/if}
-	{#if error}<Message kind="error">{error}</Message>{/if}
-	{#if saved}<Message kind="success">Template saved</Message>{/if}
 	{#snippet actions()}
+		{#if error}<Message kind="error">{error}</Message>{/if}
+		{#if saved}<Message kind="success">Template saved</Message>{/if}
 		<span class="del">{@render del()}</span>
 		{#if readonly}
 			<Button onclick={oncancel}>Close</Button>
@@ -325,6 +326,7 @@
 <style>
 	form {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-2);
 	}
 	label {
@@ -336,14 +338,22 @@
 	}
 	.pick {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-2);
 	}
 	.pick :global(.picker),
 	.pick :global(.trigger) {
 		display: flex;
 		width: 100%;
+		min-width: 0;
 		box-sizing: border-box;
+	}
+	/* a long sport name is cut, its dot and icon stay */
+	.pick :global(.trigger > span:last-child) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.estimate {
 		display: flex;

@@ -82,8 +82,8 @@
 		<label>Name <input name="name" bind:value={f.name} required maxlength="200" /></label>
 		<label>Note <textarea bind:value={f.note} rows="3" maxlength="4000"></textarea></label>
 	</form>
-	{#if error}<Message kind="error">{error}</Message>{/if}
 	{#snippet actions()}
+		{#if error}<Message kind="error">{error}</Message>{/if}
 		{#if event}
 			<Button
 				variant="danger"

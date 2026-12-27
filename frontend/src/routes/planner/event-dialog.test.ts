@@ -164,3 +164,13 @@ test.each([
 	open(event);
 	expect(document.activeElement).toBe(q('dialog'));
 });
+
+test('a save error sits by the footer, outside the scrolling body', async () => {
+	// spec: app-shell / Dialogs on a phone (edge: a message after Save stays in view)
+	fetchMock.mockRejectedValueOnce(new Error('offline'));
+	open(bieszczady);
+	btn('Save').click();
+	await tick();
+	expect(q('.actions .error')).not.toBeNull();
+	expect(document.querySelector('.body .error')).toBeNull();
+});

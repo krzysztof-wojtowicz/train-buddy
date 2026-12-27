@@ -10,6 +10,7 @@ afterEach(() => {
 	if (m) void unmount(m);
 	m = null;
 	document.body.innerHTML = '';
+	delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
 
 const st = (type: Step['type'], value = 600, target: Step['target'] = null): Step => ({
@@ -484,4 +485,65 @@ test('spec: workout-editor / Step rows (repeat header is separate from its steps
 	expect(rem[0].closest('.head')).not.toBeNull();
 	expect(rem[1].closest('.head')).toBeNull();
 	expect(rem[1].closest('.body')).not.toBeNull();
+});
+
+// The blocks the builder scrolls to; `afterEach` removes the stub.
+function watchScroll() {
+	const seen: Element[] = [];
+	Element.prototype.scrollIntoView = function (this: Element, o) {
+		expect(o).toEqual({ block: 'nearest' });
+		seen.push(this);
+	};
+	return seen;
+}
+const settled = async () => {
+	await Promise.resolve();
+	await Promise.resolve();
+};
+
+test('Move a step into a repeat', async () => {
+	// spec: workout-editor / Workout dialog on a phone / Move a step into a repeat
+	const seen = watchScroll();
+	render([st('warmup'), rep(3, st('interval'))]);
+	click(btn('Move down'));
+	await settled();
+	expect(seen.at(-1)!.closest('.repeat')).not.toBeNull();
+	expect(seen.at(-1)!.textContent).toContain('Warm up');
+	click(document.querySelectorAll<HTMLElement>('.summary')[1]);
+	await settled();
+	expect(seen.at(-1)!.querySelector('.editor')).not.toBeNull();
+});
+
+test('the block scrolled to is the moved one, and closing a step scrolls nothing', async () => {
+	// spec: workout-editor / Workout dialog on a phone (edges: out of a repeat, a repeat itself)
+	const seen = watchScroll();
+	render([rep(3, st('interval'), st('rest')), st('cooldown')]);
+	click(document.querySelectorAll<HTMLElement>('[aria-label="Move down"]')[2]); // Rest leaves
+	await settled();
+	expect(seen.at(-1)).toBe(document.querySelectorAll('.builder > .item')[1]);
+	expect(seen.at(-1)!.textContent).toContain('Rest');
+	click(btn('Move down')); // the repeat's own button
+	await settled();
+	expect(seen.at(-1)!.querySelector('.repeat')).not.toBeNull();
+	click(document.querySelector<HTMLElement>('.summary')!);
+	await settled();
+	const n = seen.length;
+	click(document.querySelector<HTMLElement>('.summary')!);
+	await settled();
+	expect(seen).toHaveLength(n);
+});
+
+test.each([
+	[false, 1], // the desktop indent is 26 px: 20 px leaves the repeat
+	[true, 0] // the phone indent is narrower: 20 px stays inside
+])('a drag 20 px in below a repeat, phone layout %s', (matches, outside) => {
+	// spec: workout-editor / Reordering steps (past the edge of a repeat, on a phone)
+	layout();
+	vi.spyOn(window, 'matchMedia').mockReturnValue({ matches } as MediaQueryList);
+	render([rep(2, st('interval'), st('rest')), st('cooldown')]);
+	grab(3, 350);
+	dragTo(260, 20);
+	pointer(window, 'pointerup', 260, 20);
+	flushSync();
+	expect(box.steps).toHaveLength(1 + outside);
 });

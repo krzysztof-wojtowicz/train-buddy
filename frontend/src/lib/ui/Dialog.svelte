@@ -81,6 +81,11 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 	}
+	/* a message after Save stays in view: it takes its own line above the buttons */
+	.actions :global(.msg) {
+		flex-basis: 100%;
+		margin: 0;
+	}
 	/* only when open: a bare `display` would also show a closed dialog */
 	dialog[open] {
 		display: flex;

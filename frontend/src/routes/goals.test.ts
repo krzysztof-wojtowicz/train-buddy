@@ -752,3 +752,14 @@ test('the goal dialog opens with no control focused', async () => {
 	await press('Add goal');
 	expect(document.activeElement).toBe(dialog());
 });
+
+test('a save error sits by the footer, outside the scrolling body', async () => {
+	// spec: app-shell / Dialogs on a phone (edge: a message after Save stays in view)
+	await render();
+	await press('Add goal');
+	await type('target', '280');
+	failing = true;
+	await press('Save');
+	await vi.waitFor(() => expect(document.querySelector('.actions .error')).not.toBeNull());
+	expect(document.querySelector('dialog .body > .msg')).toBeNull();
+});

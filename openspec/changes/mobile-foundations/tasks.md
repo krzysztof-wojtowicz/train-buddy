@@ -46,9 +46,20 @@ Groups of one wave overlap only in `lib/tokens.css`. Running all groups in numer
 
 ## 6. Workout dialog on a phone (implementer: sonnet, reviewer: sonnet) (D10)
 
-- [ ] 6.1 `Segmented` with equal shrinking parts that may wrap, marker in both directions. Tests: app-shell / Shared single-choice toggle (still green), Toggle fits its container. Verify with `lib/ui` tests
-- [ ] 6.2 `WorkoutForm` and `StepBuilder`: shrinking grids, stacked step editor, 44 px row buttons, opened or moved step kept in view, `tall`. Tests: workout-editor / Workout dialog on a phone. Verify with FE gates
-- [ ] 6.3 Measure the workout, event, goal and delete dialogs and the activity edit mode at 402x874 and 874x402: `scrollWidth <= clientWidth` for the dialog and its body while adding, opening and moving steps into and out of a repeat, with every target kind. Fix what overflows. Verify: the numbers are listed here
+- [x] 6.1 `Segmented` with equal shrinking parts that may wrap, marker in both directions. Tests: app-shell / Shared single-choice toggle (still green), Toggle fits its container. Verify with `lib/ui` tests
+- [x] 6.2 `WorkoutForm` and `StepBuilder`: shrinking grids, stacked step editor, 44 px row buttons, opened or moved step kept in view, `tall`. Tests: workout-editor / Workout dialog on a phone. Verify with FE gates
+- [x] 6.3 Measure the workout, event, goal and delete dialogs and the activity edit mode at 402x874 and 874x402: `scrollWidth <= clientWidth` for the dialog and its body while adding, opening and moving steps into and out of a repeat, with every target kind. Fix what overflows. Verify: the numbers are listed here
+
+  Measured in headless Chromium, 58 checks per viewport, 0 problems (`scrollWidth <= clientWidth`, no control past the right edge, no cut toggle label, marker on the chosen part, open step in view):
+
+  | Box | 402x874 | 874x402 | 1512x982 |
+  |---|---|---|---|
+  | workout (add, edit), event, goal dialog and body | 402 <= 402 | 874 <= 874 | 478 <= 478 |
+  | activity edit: page / main / form | 402 / 402 / 370, none wider | 874 / 810 / 778, none wider | 1512 / 1448 / 1416, none wider |
+  | workout dialog size across all steps | 402x866 | 874x394 | varies with content (not a phone) |
+  | move and remove buttons | 44 px | 44 px | 32 px |
+
+  Found and fixed: at 402 px absolute heart-rate or pace fields inside a repeat made the body 424 px wide. The longest sport name of the demo ("Orienteering") fits without an ellipsis, so the cut itself was not seen. The delete confirmation is the armed button inside each dialog.
 
 ## 7. Final check (implementer: sonnet, reviewer: sonnet)
 

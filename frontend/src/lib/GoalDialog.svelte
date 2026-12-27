@@ -239,8 +239,8 @@
 			</div>
 		{/if}
 	</form>
-	{#if error}<Message kind="error">{error}</Message>{/if}
 	{#snippet actions()}
+		{#if error}<Message kind="error">{error}</Message>{/if}
 		{#if goal}
 			<Button
 				variant="danger"

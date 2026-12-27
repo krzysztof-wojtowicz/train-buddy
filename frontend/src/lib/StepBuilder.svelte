@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import type { Repeat, Step, Target, Zones } from './api.js';
 	import {
@@ -28,6 +29,7 @@
 		zones = null
 	}: { steps: Entry[]; family: string; zones?: Zones | null } = $props();
 
+	const PHONE = '(max-width: 767px), (max-height: 480px)';
 	const swim = $derived(family === 'swim');
 	let open = $state<Path | null>(null);
 	const same = (a: Path | null, b: Path) => !!a && a.join() === b.join();
@@ -99,6 +101,17 @@
 	function move(r: { items: Entry[]; path: Path }) {
 		steps = r.items;
 		if (open) open = r.path;
+		void keep(r.path);
+	}
+	async function keep(p: Path) {
+		await tick();
+		let el: Element | undefined = root.querySelectorAll(':scope > .item')[p[0]];
+		if (p.length === 2) el = el?.querySelectorAll('.body > .item')[p[1]];
+		el?.scrollIntoView?.({ block: 'nearest' }); // missing in happy-dom
+	}
+	function toggle(p: Path) {
+		open = same(open, p) ? null : p;
+		if (open) void keep(p);
 	}
 	function remove(p: Path) {
 		const list = p.length === 2 ? (steps[p[0]] as Repeat).steps : steps;
@@ -190,7 +203,9 @@
 		// Below a repeat's last step, the pointer's indent decides between staying in and leaving it.
 		if (!rep && prev?.length === 2 && slots[k].length === 1) {
 			const left = els[k - 1].closest('.repeat')!.getBoundingClientRect().left;
-			if (d.x > left + 26) return [prev[0], prev[1] + 1];
+			// 26 px on the desktop, less where the phone layout narrows the indent
+			const narrow = window.matchMedia?.(PHONE).matches;
+			if (d.x > left + (narrow ? 14 : 26)) return [prev[0], prev[1] + 1];
 		}
 		return slots[k];
 	}
@@ -283,7 +298,7 @@
 			type="button"
 			class="summary {s.type}"
 			aria-expanded={same(open, p)}
-			onclick={() => (open = same(open, p) ? null : p)}
+			onclick={() => toggle(p)}
 		>
 			<span class="type">{typeLabel(s)}</span><span class="detail">
 				{` · ${detail(s, family)}`}
@@ -293,8 +308,8 @@
 	</div>
 	{#if same(open, p)}
 		<div class="editor">
-			<Segmented label="Step type" options={[...TYPES]} bind:value={s.type} />
-			<div class="line">
+			<Segmented label="Step type" options={[...TYPES]} columns={3} bind:value={s.type} />
+			<div class="line len">
 				<Segmented
 					label="Length unit"
 					options={[...UNITS]}
@@ -384,8 +399,11 @@
 
 <style>
 	.builder,
-	.editor {
+	.editor,
+	.repeat,
+	.body {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr); /* or a wide field widens the dialog */
 		gap: var(--space-1);
 	}
 	.editor {
@@ -394,8 +412,6 @@
 		border-radius: var(--radius);
 	}
 	.repeat {
-		display: grid;
-		gap: var(--space-1);
 		padding: var(--space-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
@@ -406,8 +422,6 @@
 		border-radius: var(--radius-sm);
 	}
 	.body {
-		display: grid;
-		gap: var(--space-1);
 		margin-left: var(--space-3);
 		padding-left: var(--space-2);
 		border-left: 2px solid var(--border);
@@ -539,5 +553,24 @@
 	input[type='number']:not(.in input),
 	input[type='text']:not(.in input) {
 		width: 6em;
+	}
+	@media (max-width: 767px), (max-height: 480px) {
+		.body {
+			margin-left: 0;
+		}
+		/* the toggle keeps its labels in one row, the field takes the rest */
+		.len > :global(.track) {
+			flex: 1 0 auto;
+		}
+		.len .in {
+			flex: 1 1 5em;
+		}
+		.len .in input {
+			width: 100%;
+		}
+		.row :global(.btn),
+		.head :global(.btn) {
+			height: 44px;
+		}
 	}
 </style>

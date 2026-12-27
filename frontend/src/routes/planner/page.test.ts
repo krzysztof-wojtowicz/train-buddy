@@ -1278,6 +1278,7 @@ test('a failed season summary leaves no placeholder once the weeks are in', asyn
 	await settle();
 	expect(rows()).toHaveLength(6);
 	expect(document.querySelector('header [aria-busy=true]')).toBeNull();
+	expect(document.body.textContent).toContain('Could not load the season summary');
 });
 
 test('later weeks load behind compact placeholders', async () => {

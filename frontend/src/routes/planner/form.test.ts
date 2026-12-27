@@ -628,3 +628,21 @@ test('the workout dialog opens with no control focused', () => {
 	flushSync();
 	expect(document.activeElement).toBe(document.querySelector('dialog'));
 });
+
+test('messages sit by the footer, outside the scrolling body', async () => {
+	// spec: app-shell / Dialogs on a phone (edge: a message after Save stays in view)
+	render();
+	await flush();
+	expect(document.querySelector('dialog')!.classList.contains('tall')).toBe(true);
+	btn('Save as template').click();
+	await flush();
+	expect(document.querySelector('.actions .error')).not.toBeNull();
+	expect(document.querySelector('dialog .body .error')).toBeNull();
+});
+
+test('a past workout opens in a dialog of its own height', () => {
+	// spec: workout-editor / Workout dialog on a phone (edge: only the editor keeps the full height)
+	render({ id: 1, date: '2026-12-01', sport_key: 'ride', name: 'Old', note: '', steps: [WARMUP] });
+	flushSync();
+	expect(document.querySelector('dialog')!.classList.contains('tall')).toBe(false);
+});

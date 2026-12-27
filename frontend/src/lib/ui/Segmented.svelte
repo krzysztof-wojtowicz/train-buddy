@@ -8,7 +8,8 @@
 		clearable = false,
 		disabled = false,
 		label,
-		content
+		content,
+		columns
 	}: {
 		options: Option[];
 		value: T | null;
@@ -16,11 +17,14 @@
 		disabled?: boolean;
 		label: string;
 		content?: Snippet<[Option]>; // replaces the text label, e.g. with a face
+		columns?: number; // a fixed grid of equal parts instead of one row
 	} = $props();
 
 	let track: HTMLElement;
 	let l = $state(0);
 	let r = $state(0);
+	let t = $state(0);
+	let u = $state(0);
 	let ready = $state(false);
 	let dir = $state<'fwd' | 'back'>('fwd');
 	let snap = $state(false);
@@ -32,6 +36,8 @@
 		if (!b) return;
 		l = b.offsetLeft;
 		r = track.clientWidth - b.offsetLeft - b.offsetWidth;
+		t = b.offsetTop;
+		u = track.clientHeight - b.offsetTop - b.offsetHeight;
 	}
 	$effect(() => {
 		dir = idx < prev ? 'back' : 'fwd';
@@ -53,13 +59,22 @@
 	const pick = (v: T) => (value = v === value && clearable ? null : v);
 </script>
 
-<div class="track" role="group" aria-label={label} bind:this={track}>
+<div
+	class="track"
+	class:grid={columns}
+	style:--cols={columns}
+	role="group"
+	aria-label={label}
+	bind:this={track}
+>
 	<span
 		class="thumb {dir}"
 		class:ready={ready && !snap}
 		class:off={idx < 0}
 		style:--l="{l}px"
 		style:--r="{r}px"
+		style:--t="{t}px"
+		style:--b="{u}px"
 		data-testid="thumb"
 	></span>
 	{#each options as o (o.value)}
@@ -79,17 +94,25 @@
 
 <style>
 	.track {
+		/* parts share the width evenly and wrap before a label would be cut */
 		display: inline-flex;
+		flex-wrap: wrap;
+		max-width: 100%;
+		box-sizing: border-box;
 		gap: 2px;
 		padding: 2px;
 		background: var(--surface-2);
 		border-radius: var(--radius);
 		position: relative;
 	}
+	.track.grid {
+		display: grid;
+		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+	}
 	.thumb {
 		position: absolute;
-		top: 2px;
-		bottom: 2px;
+		top: var(--t);
+		bottom: var(--b);
 		left: var(--l);
 		right: var(--r);
 		background: var(--surface);
@@ -103,12 +126,16 @@
 		.thumb.ready.fwd {
 			transition:
 				left 160ms 80ms,
-				right 160ms;
+				right 160ms,
+				top 160ms,
+				bottom 160ms;
 		}
 		.thumb.ready.back {
 			transition:
 				left 160ms,
-				right 160ms 80ms;
+				right 160ms 80ms,
+				top 160ms,
+				bottom 160ms;
 		}
 	}
 	button {
@@ -123,6 +150,9 @@
 		cursor: pointer;
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
+		flex: 1 1 0;
+		min-width: max-content;
 	}
 	button.on {
 		color: var(--text);

@@ -525,3 +525,25 @@ test('WeekPicker lists weeks ahead and leaves the arrows open with after and lim
 	expect(labels[8]).toBe('This week');
 	expect(labels.at(-1)).toBe('23–29 Nov');
 });
+
+test('Step types on a phone', () => {
+	// spec: app-shell / Toggle fits its container / Step types on a phone
+	const at = (top: number, left: number) => ({ top, left, height: 24, width: 100 });
+	const boxes = [at(2, 2), at(28, 104)];
+	const spy = (k: 'offsetTop' | 'offsetLeft' | 'offsetHeight' | 'offsetWidth' | 'clientHeight') =>
+		vi.spyOn(HTMLElement.prototype, k, 'get').mockImplementation(function (this: HTMLElement) {
+			if (k === 'clientHeight') return 54;
+			const i = [...this.parentElement!.querySelectorAll('button')].indexOf(this as never);
+			const key = k.slice(6).toLowerCase() as 'top' | 'left' | 'height' | 'width';
+			return boxes[i]?.[key] ?? 0;
+		});
+	const spies = (
+		['offsetTop', 'offsetLeft', 'offsetHeight', 'offsetWidth', 'clientHeight'] as const
+	).map(spy);
+	render(Segmented, { options, value: '1y', label: 'Range', columns: 3 });
+	const thumb = document.querySelector<HTMLElement>('[data-testid=thumb]')!;
+	expect(thumb.style.getPropertyValue('--t')).toBe('28px');
+	expect(thumb.style.getPropertyValue('--b')).toBe('2px');
+	expect(thumb.parentElement!.style.getPropertyValue('--cols')).toBe('3');
+	spies.forEach((s) => s.mockRestore());
+});
