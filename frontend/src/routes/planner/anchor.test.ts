@@ -1,7 +1,21 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { keepInPlace } from '#lib/anchor.js';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	Reflect.deleteProperty(document, 'getAnimations');
+});
+
+// happy-dom animates nothing: `on` says whether the week's height is still in transition
+function animating() {
+	const state = { on: true };
+	document.getAnimations = () =>
+		state.on
+			? [{ transitionProperty: 'grid-template-rows', playState: 'running' } as CSSTransition]
+			: [];
+	return state;
+}
 
 function setup(reduced: boolean, wide = true) {
 	vi.stubGlobal('matchMedia', (q: string) => ({
@@ -64,9 +78,30 @@ test.each([
 	row.remove();
 });
 
+test('Header stays in place: a first frame slower than the animation still corrects', async () => {
+	/** spec: planner / Switching animation / Header stays in place */
+	const { header, scrollBy, move } = setup(false);
+	const size = animating();
+	const queue: (() => void)[] = [];
+	vi.stubGlobal('requestAnimationFrame', (f: () => void) => queue.push(f));
+	let now = 0;
+	vi.spyOn(performance, 'now').mockImplementation(() => now);
+	const p = keepInPlace(header, () => Promise.resolve());
+	await Promise.resolve();
+	await Promise.resolve();
+	now = 1000; // the first frame comes late, the transition has hardly started
+	queue.shift()!();
+	move(140);
+	size.on = false;
+	queue.shift()?.();
+	await p;
+	expect(scrollBy).toHaveBeenCalledWith(0, 40);
+});
+
 test('Header stays in place: a wheel event stops the correction', async () => {
 	/** spec: planner / Switching animation / Header stays in place */
 	const { header, scrollBy, move } = setup(false);
+	animating();
 	const queue: (() => void)[] = [];
 	vi.stubGlobal('requestAnimationFrame', (f: () => void) => queue.push(f));
 	const off = vi.spyOn(window, 'removeEventListener');

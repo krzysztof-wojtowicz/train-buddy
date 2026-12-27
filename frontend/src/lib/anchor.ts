@@ -1,4 +1,12 @@
-const MS = 220; // a little over the 200 ms grid-rows transition
+// the week's height transition (WeekHeader); happy-dom has no getAnimations
+const sizing = () =>
+	document
+		.getAnimations?.()
+		.some(
+			(a) =>
+				(a as CSSTransition).transitionProperty === 'grid-template-rows' &&
+				a.playState !== 'finished'
+		);
 
 let cancel = () => {};
 
@@ -23,12 +31,13 @@ export async function keepInPlace(header: Element, change: () => Promise<void>) 
 		cancel = stop;
 		addEventListener('wheel', stop, { once: true });
 		addEventListener('touchmove', stop, { once: true });
-		const t0 = performance.now();
 		await new Promise<void>((done) => {
 			const step = () => {
-				if (stopped || performance.now() - t0 > MS) return done();
+				if (stopped) return done();
 				fix();
-				requestAnimationFrame(step);
+				// until the sizes stop, not for a fixed time: a slow first frame outlasts any clock
+				if (sizing()) requestAnimationFrame(step);
+				else done();
 			};
 			requestAnimationFrame(step);
 		});
