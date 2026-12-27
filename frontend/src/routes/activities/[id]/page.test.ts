@@ -626,26 +626,36 @@ test('laps table lists the laps, also while the recording is pending', async () 
 	expect(byText('.toggle button', 'Device').getAttribute('aria-pressed')).toBe('true');
 });
 
-test('a phone laps table moves distance and power under the chip and names the unit once', async () => {
+test('a lap row has one cell per value and keeps its table roles', async () => {
 	// spec: activity-analysis / Laps card on the detail screen / Laps shown (no sideways scroll)
+	// spec: activity-analysis / Lap rows fit their card / Wide card, Narrow card (measured in a browser)
 	routes['GET /api/activities/a1'] = () =>
 		detail({ segments: { device: [{ ...segs(1)[0], avg_power: 250 }], detected: [] } });
 	render();
 	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(1));
-	const sub = [...document.querySelectorAll('tbody .type .sub > span')];
-	expect(sub.map((c) => c.textContent.replace(/\s/g, ' ').trim())).toEqual([
-		expect.stringMatching(/^[\d.]+ k?m$/),
-		'250 W'
+	expect(document.querySelector('table')!.getAttribute('role')).toBe('table');
+	expect(document.querySelectorAll('[role=rowgroup]')).toHaveLength(2);
+	expect(document.querySelectorAll('tr[role=row]')).toHaveLength(2);
+	expect(document.querySelectorAll('th[role=columnheader]')).toHaveLength(7);
+	const cells = [...document.querySelectorAll('tbody td[role=cell]')];
+	expect(cells.map((c) => c.className.split(' ')[0])).toEqual([
+		'n',
+		'type',
+		'time',
+		'dist',
+		'pace',
+		'hr',
+		'power'
 	]);
-	const wide = [...document.querySelectorAll('thead th.wide')].map((c) => c.textContent.trim());
-	expect(wide).toEqual(['Distance', 'Avg power']);
-	expect(document.querySelector('thead th[data-unit="/km"]')!.textContent.trim()).toBe('Pace');
-	// a non-breaking space: a value never wraps away from its unit
-	expect(document.querySelector('tbody .unit')!.textContent).toBe('\u00a0min/km');
+	expect(cells[4].textContent.replace(/\s/g, ' ').trim()).toMatch(/min\/km$/);
 	const css = readFileSync('src/lib/LapsTable.svelte', 'utf8');
-	const phone = css.slice(css.indexOf('max-width: 480px'));
-	expect(phone).toMatch(/\.unit {\s*display: none/);
-	expect(phone).toMatch(/th\[data-unit\]::after {\s*content: ' ' attr\(data-unit\)/);
+	expect(css).toMatch(/section {[^}]*container-type: inline-size/);
+	const narrow = css.slice(css.indexOf('@container not (min-width: 34rem)'));
+	expect(narrow).toMatch(/\.laps tr {\s*display: grid/);
+	expect(narrow).toMatch(
+		/\.pace,\s*\.laps \.hr,\s*\.laps \.power {[^}]*grid-row: 2;[^}]*color: var\(--muted\)/
+	);
+	expect(css).not.toMatch(/@media \(max-width: 480px\)/);
 });
 
 test('a single lap is still shown, with the toggle when detected segments exist', async () => {
@@ -745,6 +755,14 @@ test('chips of an interval run show type and zone in step colors', async () => {
 		});
 	render();
 	await vi.waitFor(() => expect(chips()).toEqual(['Warm up', 'Interval Z5']));
+	expect(document.querySelectorAll('tbody .chip')[1].querySelector('.zone')!.textContent).toBe(
+		' Z5'
+	);
+	const css = readFileSync('src/lib/LapsTable.svelte', 'utf8');
+	const chip = css.match(/\.chip {[^}]*}/)![0];
+	expect(chip).toContain('color-mix(in oklab, var(--c) 22%, transparent)');
+	expect(chip).toContain('white-space: nowrap');
+	expect(chip).not.toContain('border:');
 	const style = document.querySelectorAll<HTMLElement>('tbody .chip')[1].getAttribute('style');
 	expect(style).toContain('--step-interval');
 });
@@ -901,7 +919,7 @@ test('zones and laps are separate blocks with their own headings', async () => {
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Laps'));
 	const heads = [...document.querySelectorAll('.analysis h3')].map((h) => h.textContent);
-	expect(heads).toEqual(['Heart rate zones', 'Laps']);
+	expect(heads).toEqual(['Laps', 'Heart rate zones']);
 	expect(document.querySelectorAll('.analysis section')).toHaveLength(2);
 });
 
@@ -1051,15 +1069,54 @@ test('without distance moving time is the main figure', async () => {
 	expect(document.querySelectorAll('dl.main > *')).toHaveLength(1); // no empty place
 });
 
-test('zones take one third and laps two thirds from 768 px, stacked below', () => {
+test('zones take one third and laps two thirds from 60rem of content, stacked below', () => {
 	// spec: activity-analysis / Zones beside wider laps / Desktop
 	// spec: activity-analysis / Zones beside wider laps / Plan view on a phone
 	const css = source(PAGE);
+	expect(css).toMatch(/\.stage {[^}]*container-type: inline-size/);
 	expect(css).toMatch(/\.analysis {[^}]*grid-template-columns: minmax\(0, 1fr\)/);
 	expect(css).toMatch(
-		/min-width: 768px\)[\s\S]*\.analysis {\s*grid-template-columns: minmax\(16rem, 1fr\) minmax\(0, 2fr\)/
+		/@container \(min-width: 60rem\)[\s\S]*\.analysis {\s*grid-template-columns: minmax\(0, 2fr\) minmax\(16rem, 1fr\)/
 	);
-	expect(source('lib/ZoneBars.svelte')).toMatch(/@container \(max-width: 22rem\)/);
+	expect(css).not.toContain('@media (min-width: 768px)');
+});
+
+test('zone rows share their columns and drop the bar to its own line in a narrow card', () => {
+	// spec: activity-analysis / Lap rows fit their card / Narrow zone card (measured in a browser)
+	const css = source('lib/ZoneBars.svelte');
+	expect(css).toMatch(/\.row {[^}]*grid-template-columns: subgrid;[^}]*white-space: nowrap/);
+	expect(css).toMatch(/\.row {[^}]*row-gap: var\(--space-1\)/);
+	expect(css).toMatch(/@container \(max-width: 24rem\)[\s\S]*\.bar {\s*grid-column: 1 \/ -1/);
+});
+
+test('without laps the laps slot is empty, so the zones take its place', async () => {
+	// spec: activity-analysis / Zones beside wider laps (no laps)
+	routes['GET /api/activities/a1'] = () =>
+		detail({ zones: { hr: [{ zone: 1, low: 0, high: 120, secs: 60 }] } });
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.content .zones section')).not.toBeNull());
+	// Svelte leaves a whitespace text node, so the rule must look at elements only
+	expect(document.querySelector('.content .laps')!.childElementCount).toBe(0);
+	expect(source(PAGE)).toMatch(/\.laps:not\(:has\(\*\)\) {\s*display: none/);
+});
+
+test('the laps come right after the combined chart and before the zones', async () => {
+	// spec: activity-analysis / Laps under the chart / Phone on its side, Order on a desktop
+	routes['GET /api/activities/a1'] = () =>
+		detail({
+			has_streams: true,
+			sport_key: 'indoor_ride',
+			mapped_sport_key: 'indoor_ride',
+			zones: { hr: [{ zone: 1, low: 0, high: 120, secs: 60 }] },
+			segments: { device: segs(2), detected: [] }
+		});
+	routes['GET /api/activities/a1/streams'] = () => STREAMS;
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.content:not(.hold)')).not.toBeNull());
+	const chart = document.querySelector('[data-testid="charts"]')!;
+	const analysis = document.querySelector('.content .analysis')!;
+	expect(chart.compareDocumentPosition(analysis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	expect([...analysis.children].map((c) => c.className.split(' ')[0])).toEqual(['laps', 'zones']);
 });
 
 test('a phone step row has length and target under the chip and no power', async () => {
@@ -1070,7 +1127,7 @@ test('a phone step row has length and target under the chip and no power', async
 	const sub = rows()[1].querySelector('.type .sub')!;
 	expect([...sub.children].map((c) => c.textContent.trim())).toEqual(['5:00', '250-265w']);
 	const css = source('lib/LapsTable.svelte');
-	const phone = css.slice(css.indexOf('max-width: 480px'));
+	const phone = css.slice(css.indexOf('@container not (min-width: 42rem)'));
 	expect(phone).toMatch(/\.wide {\s*display: none/);
 	expect(phone).toMatch(/\.sub {\s*display: flex/);
 	const head = [...document.querySelectorAll('thead th:not(.wide)')].map((c) => c.textContent);

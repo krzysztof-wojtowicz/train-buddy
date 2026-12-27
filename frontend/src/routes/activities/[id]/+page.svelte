@@ -89,6 +89,7 @@
 			heartrate: (number | null)[];
 			shown: boolean;
 			onready: () => void;
+			onfail: () => void;
 		}>
 	>();
 	let sportsLoaded = $state(false);
@@ -294,8 +295,8 @@
 			<Skeleton h="220px" />
 		</div>
 		<div class="analysis">
+			<div class="laps"><Skeleton h="14rem" /></div>
 			<div class="zones"><Skeleton h="10rem" /></div>
-			<Skeleton h="14rem" />
 		</div>
 	</div>
 {/snippet}
@@ -329,7 +330,7 @@
 				{/if}
 			</header>
 
-			<div class="cols" class:nomap={!track}>
+			<div class="cols" class:nomap={!track || mapFailed}>
 				<div class="left">
 					<dl class="main">
 						{#if a.distance_m}
@@ -467,7 +468,7 @@
 					{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
 				</div>
 
-				{#if track && MapView}
+				{#if track && MapView && !mapFailed}
 					<div class="right">
 						<MapView
 							coords={drawn}
@@ -478,6 +479,7 @@
 							{heartrate}
 							shown={revealed}
 							onready={() => (mapReady = true)}
+							onfail={() => (mapFailed = true)}
 						/>
 					</div>
 				{:else if track && !mapFailed}
@@ -503,19 +505,21 @@
 			{/if}
 
 			<div class="analysis">
+				<div class="laps">
+					<LapsTable
+						segments={a.segments}
+						match={a.plan_match}
+						plan={a.plan}
+						{family}
+						bind:starts={lapStarts}
+						bind:hover={lapHover}
+						onretype={(s: SegmentSource, i: number, t: SegmentType | null) => void retype(s, i, t)}
+					/>
+					{#if retypeFailed}<Message kind="error">Could not save the segment type</Message>{/if}
+				</div>
 				<div class="zones">
 					{#each zoneKinds as k (k)}<ZoneBars kind={k} zones={a.zones[k] ?? []} />{/each}
 				</div>
-				<LapsTable
-					segments={a.segments}
-					match={a.plan_match}
-					plan={a.plan}
-					{family}
-					bind:starts={lapStarts}
-					bind:hover={lapHover}
-					onretype={(s: SegmentSource, i: number, t: SegmentType | null) => void retype(s, i, t)}
-				/>
-				{#if retypeFailed}<Message kind="error">Could not save the segment type</Message>{/if}
 			</div>
 
 			{#if MetricChart && metrics.length}
@@ -536,9 +540,11 @@
 </div>
 
 <style>
-	/* under the skeleton until everything is ready: laid out at full size, but not seen */
+	/* under the skeleton until everything is ready: laid out at full size, but not seen.
+	   Columns follow the width of the content, not of the screen (design D1). */
 	.stage {
 		position: relative;
+		container-type: inline-size;
 	}
 	.hold {
 		position: absolute;
@@ -622,6 +628,11 @@
 	.zones {
 		display: grid;
 		gap: var(--space-4);
+		align-content: start;
+	}
+	/* no laps: the zones take their place */
+	.laps:not(:has(*)) {
+		display: none;
 	}
 	/* at least 26rem per chart, at most three columns */
 	.metrics {
@@ -633,16 +644,15 @@
 		gap: var(--space-4);
 		margin-top: var(--space-4);
 	}
-	@media (min-width: 768px) {
-		.analysis {
-			grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
-		}
-	}
 	.right {
 		--map-h: 18rem; /* the map and its placeholder share this height */
 		order: -1;
 	}
-	@media (min-width: 768px) {
+	@container (min-width: 60rem) {
+		.analysis {
+			grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+			align-items: start;
+		}
 		.cols:not(.nomap) {
 			grid-template-columns: 1fr 1fr;
 		}

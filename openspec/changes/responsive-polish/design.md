@@ -18,7 +18,7 @@ The page content and each card that changes layout get `container-type: inline-s
 ### D2. Activity page
 Order in the document: summary and map, combined chart, laps, zones, per-metric charts. From 60rem laps and zones share a row, `minmax(0, 2fr) minmax(16rem, 1fr)`. On an iPhone on its side this is one column.
 
-`LapsTable`: the card is the container. From 34rem one line per lap in aligned columns (number, chip, time, distance, pace or speed, heart rate, power). Below that a two-line grid per lap: the second line holds pace, heart rate and power, muted. Still one `<table>` for screen readers, with `display: grid` on its rows and explicit roles. The same applies to plan steps, whose phone rule moves from the viewport to the card.
+`LapsTable`: the card is the container. From 34rem one line per lap in aligned columns (number, chip, time, distance, pace or speed, heart rate, power). Below that a two-line grid per lap: the second line holds pace, heart rate and power, muted. Still one `<table>` for screen readers, with `display: grid` on its rows and explicit roles. The same applies to plan steps, whose phone rule moves from the viewport to the card, at 42rem because long pace targets overflow one line at 34rem.
 
 Chip: tint `color-mix(in oklab, <step color> 22%, transparent)`, `--radius-sm`, one line, the zone as muted text inside it, equal width within a table. No side bar. The same look goes to the threshold chips (D7), as the heat cells on Stats have it.
 

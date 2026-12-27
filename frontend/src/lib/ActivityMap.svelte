@@ -26,7 +26,8 @@
 		speed,
 		heartrate,
 		shown,
-		onready
+		onready,
+		onfail
 	}: {
 		coords: Coord[];
 		bounds: [Coord, Coord];
@@ -36,6 +37,7 @@
 		heartrate: (number | null)[]; // bpm, one per point of `coords`
 		shown: boolean; // the page is revealed; the track draws itself from then on
 		onready?: () => void;
+		onfail?: () => void; // the map cannot start, e.g. without WebGL2
 	} = $props();
 
 	let el: HTMLDivElement;
@@ -125,13 +127,19 @@
 	});
 
 	$effect(() => {
-		const m = new Map({
-			container: el,
-			style: STYLE,
-			bounds,
-			fitBoundsOptions: { padding: 24 },
-			attributionControl: false // the quiet credit below replaces it
-		});
+		let m: Map;
+		try {
+			m = new Map({
+				container: el,
+				style: STYLE,
+				bounds,
+				fitBoundsOptions: { padding: 24 },
+				attributionControl: false // the quiet credit below replaces it
+			});
+		} catch {
+			onfail?.();
+			return;
+		}
 		m.on('movestart', (e) => {
 			if (!e.originalEvent) return; // only the user's own moves
 			collapsed = true;

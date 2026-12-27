@@ -36,15 +36,17 @@
 
 <section>
 	<h3>{META[kind].title}</h3>
-	{#each zones as z, i (z.zone)}
-		<div class="row">
-			<span>Z{z.zone}</span>
-			<span class="muted"><Num value="{bounds(z)} {unit}" /></span>
-			<span class="bar"><span style:width="{share(z)}%" style:background={fill(i)}></span></span>
-			<span class="pct"><Num value="{share(z)} %" /></span>
-			<span class="time"><Num value={formatClock(z.secs)} /></span>
-		</div>
-	{/each}
+	<div class="rows">
+		{#each zones as z, i (z.zone)}
+			<div class="row">
+				<span>Z{z.zone}</span>
+				<span class="muted"><Num value="{bounds(z)} {unit}" /></span>
+				<span class="bar"><span style:width="{share(z)}%" style:background={fill(i)}></span></span>
+				<span class="pct"><Num value="{share(z)} %" /></span>
+				<span class="time"><Num value={formatClock(z.secs)} /></span>
+			</div>
+		{/each}
+	</div>
 </section>
 
 <style>
@@ -61,12 +63,20 @@
 		font-weight: normal;
 		color: var(--text);
 	}
+	/* one set of columns for all rows, each as wide as its longest value */
+	.rows {
+		display: grid;
+		grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+		column-gap: var(--space-1);
+		font-size: var(--text-sm);
+	}
 	.row {
 		display: grid;
-		grid-template-columns: 2rem 8rem 1fr 3rem 4rem;
-		gap: var(--space-1);
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		row-gap: var(--space-1);
 		align-items: center;
-		font-size: var(--text-sm);
+		white-space: nowrap;
 	}
 	.muted {
 		color: var(--muted);
@@ -89,9 +99,10 @@
 		color: var(--muted);
 	}
 	/* a narrow card (phone, the one-third column) puts the bar on its own line */
-	@container (max-width: 22rem) {
-		.row {
-			grid-template-columns: 2rem minmax(0, 1fr) 3rem 4rem;
+	@container (max-width: 24rem) {
+		.rows {
+			grid-template-columns: auto minmax(max-content, 1fr) auto auto;
+			row-gap: var(--space-2); /* more than inside a row, so a bar reads with its own */
 		}
 		.bar {
 			grid-column: 1 / -1;

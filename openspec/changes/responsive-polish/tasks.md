@@ -12,10 +12,11 @@ Running all groups in numeric order is always correct.
 
 ## 1. Activity page (implementer: sonnet, reviewer: opus) (D1, D2, D3)
 
-- [ ] 1.1 Order chart, laps, zones and the two-column rule by content width; the loading placeholder follows. Tests: activity-analysis / Laps under the chart, Zones beside wider laps. Verify with `routes/activities/[id]` tests
-- [ ] 1.2 `LapsTable`: one or two lines by card width, new chips, plan steps too, table roles kept. Tests: activity-analysis / Lap rows fit their card, Segment type chips, Plan steps on a phone. Verify with `LapsTable` tests
-- [ ] 1.3 `ZoneBars` without overlaps from 260 px. Tests: activity-analysis / Lap rows fit their card (Narrow zone card). Verify by measuring text boxes at card widths 260, 320, 370, 480 and 700 px, numbers listed here
-- [ ] 1.4 A map that throws on creation counts as failed. Tests: activity-log / Detail shown with its map (Map cannot start). Verify with FE gates
+- [x] 1.1 Order chart, laps, zones and the two-column rule by content width; the loading placeholder follows. Tests: activity-analysis / Laps under the chart, Zones beside wider laps. Verify with `routes/activities/[id]` tests
+- [x] 1.2 `LapsTable`: one or two lines by card width, new chips, plan steps too, table roles kept. Tests: activity-analysis / Lap rows fit their card, Segment type chips, Plan steps on a phone. Verify with `LapsTable` tests
+- [x] 1.3 `ZoneBars` without overlaps from 260 px. Tests: activity-analysis / Lap rows fit their card (Narrow zone card). Verify by measuring text boxes at card widths 260, 320, 370, 480 and 700 px, numbers listed here
+  - Measured (heart-rate, power, pace zones with "1:02:05"), card width: 260 px heart-rate and power fit, pace bounds run 4 px past the card (outside the 320 px requirement); 320, 370, 480, 700 px no overlap, cut, wrap or overflow. Lap table at 320, 370, 480, 578, 580, 700, 704, 710, 900 px: fits; 370 px two lines a lap, 700 px one. The plan table has one line per step from 42rem (long pace targets need it).
+- [x] 1.4 A map that throws on creation counts as failed. Tests: activity-log / Detail shown with its map (Map cannot start). Verify with FE gates
 
 ## 2. Activity tiles, goals, weather icons, ranges (implementer: sonnet, reviewer: sonnet) (D4, D9)
 

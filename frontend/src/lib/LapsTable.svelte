@@ -87,7 +87,7 @@
 	const paceUnit = $derived(run ? '/km' : 'km/h'); // in the heading on a phone
 </script>
 
-<!-- the unit is hidden on a phone, where the heading or the column says it once -->
+<!-- narrow plan table: the heading says the unit once -->
 {#snippet measure(text: string)}
 	{@const [n, ...unit] = text.split(' ')}
 	<Num value={n} />{#if unit.length}<span class="unit">{`\u00a0${unit.join(' ')}`}</span>{/if}
@@ -121,22 +121,28 @@
 				<WorkoutProfile segments={laps} />
 			</div>
 			{#if plan.source}
-				<table>
-					<thead>
-						<tr>
-							<th>Step</th><th class="wide">Length</th><th class="wide">Target</th><th>Time</th><th>
-								Avg HR
-							</th>
-							{#if hasPower}<th class="wide">Avg power</th>{/if}
-							<th data-unit={paceUnit}>{run ? 'Pace' : 'Speed'}</th><th>Score</th>
+				<!-- explicit roles: a grid or hidden cells must not drop the table from a screen reader -->
+				<!-- svelte-ignore a11y_no_redundant_roles -->
+				<table class="steps" role="table">
+					<thead role="rowgroup">
+						<tr role="row">
+							<th role="columnheader">Step</th>
+							<th role="columnheader" class="wide">Length</th>
+							<th role="columnheader" class="wide">Target</th>
+							<th role="columnheader">Time</th>
+							<th role="columnheader">Avg HR</th>
+							{#if hasPower}<th role="columnheader" class="wide">Avg power</th>{/if}
+							<th role="columnheader" data-unit={paceUnit}>{run ? 'Pace' : 'Speed'}</th>
+							<th role="columnheader">Score</th>
 						</tr>
 					</thead>
-					<tbody>
+					<tbody role="rowgroup">
 						{#each plan.steps as st, i (i)}
 							{@const l = pair[i]}
 							{@const sc = plan.step_scores?.[i] ?? null}
 							{@const len = st.lap ? 'Lap' : dash(st.duration_s, formatClock)}
 							<tr
+								role="row"
 								class:picked={!!l && picked === l.start_offset_s}
 								onpointerdown={down}
 								onclick={(e) => press(e, l, l ? laps[laps.indexOf(l) + 1] : undefined)}
@@ -146,25 +152,27 @@
 									(hover = [l.start_offset_s, laps[laps.indexOf(l) + 1]?.start_offset_s ?? null])}
 								onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
 							>
-								<td class="type">
+								<td role="cell" class="type">
 									<span class="chip" style:--c="var(--step-{st.type})">{name(st.type)}</span>
-									<!-- phone: instead of the Length and Target columns -->
+									<!-- narrow card: instead of the Length and Target columns -->
 									<span class="sub">
 										<span><Num value={len} /></span>
 										{#if st.target}<span><Num value={st.target} /></span>{/if}
 									</span>
 								</td>
-								<td class="wide"><Num value={len} /></td>
-								<td class="wide target"><Num value={st.target ?? '-'} /></td>
-								<td><Num value={l ? formatClock(l.duration_s) : '-'} /></td>
-								<td>{@render measure(dash(l?.avg_hr ?? null, (n) => `${Math.round(n)} bpm`))}</td>
-								{#if hasPower}<td class="wide">
+								<td role="cell" class="wide"><Num value={len} /></td>
+								<td role="cell" class="wide target"><Num value={st.target ?? '-'} /></td>
+								<td role="cell"><Num value={l ? formatClock(l.duration_s) : '-'} /></td>
+								<td role="cell">
+									{@render measure(dash(l?.avg_hr ?? null, (n) => `${Math.round(n)} bpm`))}
+								</td>
+								{#if hasPower}<td role="cell" class="wide">
 										<Num value={dash(l?.avg_power ?? null, (n) => `${Math.round(n)} W`)} />
 									</td>{/if}
-								<td>
+								<td role="cell">
 									{@render measure(dash(l?.avg_speed ?? null, run ? formatPace : formatSpeed))}
 								</td>
-								<td class="score {sc === null ? '' : grade(sc)}">
+								<td role="cell" class="score {sc === null ? '' : grade(sc)}">
 									<Num value={sc === null ? '-' : String(sc)} />
 								</td>
 							</tr>
@@ -176,20 +184,23 @@
 			{/if}
 		{:else}
 			<WorkoutProfile segments={laps} />
-			<table>
-				<thead>
-					<tr>
-						<th>#</th><th>Type</th><th>Time</th><th class="wide">Distance</th><th
-							data-unit={paceUnit}
-						>
-							{run ? 'Pace' : 'Speed'}
-						</th><th> Avg HR </th>
-						{#if hasPower}<th class="wide">Avg power</th>{/if}
+			<!-- svelte-ignore a11y_no_redundant_roles -->
+			<table class="laps" role="table">
+				<thead role="rowgroup">
+					<tr role="row">
+						<th role="columnheader" class="n">#</th>
+						<th role="columnheader" class="type">Type</th>
+						<th role="columnheader">Time</th>
+						<th role="columnheader">Distance</th>
+						<th role="columnheader">{run ? 'Pace' : 'Speed'}</th>
+						<th role="columnheader">Avg HR</th>
+						{#if hasPower}<th role="columnheader">Avg power</th>{/if}
 					</tr>
 				</thead>
-				<tbody>
+				<tbody role="rowgroup">
 					{#each laps as l, i (l.idx)}
 						<tr
+							role="row"
 							class:picked={picked === l.start_offset_s}
 							onpointerdown={down}
 							onclick={(e) => press(e, l, laps[i + 1])}
@@ -198,8 +209,8 @@
 								(hover = [l.start_offset_s, laps[i + 1]?.start_offset_s ?? null])}
 							onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
 						>
-							<td><Num value={String(l.idx + 1)} /></td>
-							<td class="type">
+							<td role="cell" class="n"><Num value={String(l.idx + 1)} /></td>
+							<td role="cell" class="type">
 								<OptionPicker
 									label="Type of segment {l.idx + 1}: {name(l.type)}{l.corrected
 										? ' (corrected)'
@@ -215,23 +226,22 @@
 											style:--c="var(--step-{l.type})"
 										>
 											{#if l.corrected}<Icon name="edit" />{/if}
-											{name(l.type)}{l.zone ? ` Z${l.zone}` : ''}
+											{name(l.type)}{#if l.zone}<span class="zone">{` Z${l.zone}`}</span>{/if}
 										</span>
 									{/snippet}
 								</OptionPicker>
-								<!-- phone: instead of the Distance and Avg power columns -->
-								<span class="sub">
-									<span><Num value={dash(l.distance_m, formatDistance)} /></span>
-									{#if hasPower}
-										<span><Num value={dash(l.avg_power, (n) => `${Math.round(n)} W`)} /></span>
-									{/if}
-								</span>
 							</td>
-							<td><Num value={formatClock(l.duration_s)} /></td>
-							<td class="wide"><Num value={dash(l.distance_m, formatDistance)} /></td>
-							<td>{@render measure(dash(l.avg_speed, run ? formatPace : formatSpeed))}</td>
-							<td>{@render measure(dash(l.avg_hr, (n) => `${Math.round(n)} bpm`))}</td>
-							{#if hasPower}<td class="wide">
+							<td role="cell" class="time"><Num value={formatClock(l.duration_s)} /></td>
+							<td role="cell" class="dist">
+								<Num value={dash(l.distance_m, formatDistance)} />
+							</td>
+							<td role="cell" class="pace">
+								<Num value={dash(l.avg_speed, run ? formatPace : formatSpeed)} />
+							</td>
+							<td role="cell" class="hr">
+								<Num value={dash(l.avg_hr, (n) => `${Math.round(n)} bpm`)} />
+							</td>
+							{#if hasPower}<td role="cell" class="power">
 									<Num value={dash(l.avg_power, (n) => `${Math.round(n)} W`)} />
 								</td>{/if}
 						</tr>
@@ -248,6 +258,7 @@
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
+		container-type: inline-size;
 	}
 	thead {
 		border-bottom: 1px solid var(--border);
@@ -311,14 +322,23 @@
 		padding: 0;
 		background: none;
 	}
+	/* one width within a table, so the chips line up */
 	.chip {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
+		width: 7.5rem;
 		padding: 1px var(--space-1);
 		border-radius: var(--radius-sm);
-		background: color-mix(in oklab, var(--c) 25%, transparent);
-		border: 1px solid var(--c);
+		background: color-mix(in oklab, var(--c) 22%, transparent);
+		white-space: nowrap;
+	}
+	.steps .chip {
+		width: 6rem;
+	}
+	/* muted, lifted a little to stay readable on the tint */
+	.zone {
+		color: color-mix(in oklab, var(--text) 35%, var(--muted));
 	}
 	.chip.corrected {
 		font-weight: bold;
@@ -346,32 +366,95 @@
 	td {
 		text-align: right;
 		padding: 2px var(--space-1);
+		white-space: nowrap;
 	}
 	th:first-child,
 	td:first-child,
-	th:nth-child(2) {
+	.laps .type {
 		text-align: left;
 	}
-	/* last, to win over the cell rules above */
-	@media (max-width: 480px) {
-		section {
-			padding: var(--space-2);
-		}
-		th,
-		td {
+	/* a narrow card, last to win over the cell rules above; the plan table has more columns,
+	   so it needs more width for one line */
+	@container not (min-width: 42rem) {
+		.steps th,
+		.steps td {
 			padding: 2px;
+			vertical-align: top;
+		}
+		.steps th {
+			white-space: normal;
 		}
 		.wide {
 			display: none;
 		}
 		.sub {
 			display: flex;
+			/* does not widen its column: it runs on under the other cells, which are one line */
+			width: 0;
+			align-items: flex-start;
 		}
-		.unit {
+		.steps .chip {
+			width: 5.25rem;
+		}
+		.steps .unit {
 			display: none;
 		}
 		th[data-unit]::after {
 			content: ' ' attr(data-unit);
+		}
+	}
+	@container not (min-width: 34rem) {
+		/* two lines a lap: the values name their units, so the headings are only read out */
+		.laps,
+		.laps tbody {
+			display: block;
+		}
+		.laps thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		.laps tr {
+			display: grid;
+			grid-template-columns: 1.5rem repeat(12, minmax(0, 1fr));
+			align-items: center;
+			padding: var(--space-1) 0;
+		}
+		.laps tbody tr + tr {
+			border-top: 1px solid var(--border);
+		}
+		.laps td {
+			grid-row: 1;
+		}
+		.laps .n {
+			grid-column: 1;
+		}
+		.laps .type {
+			grid-column: 2 / 8;
+		}
+		.laps .time {
+			grid-column: 8 / 11;
+		}
+		.laps .dist {
+			grid-column: 11 / -1;
+		}
+		.laps .pace,
+		.laps .hr,
+		.laps .power {
+			grid-row: 2;
+			text-align: left;
+			color: var(--muted);
+		}
+		.laps .pace {
+			grid-column: 2 / 7;
+		}
+		.laps .hr {
+			grid-column: 7 / 10;
+		}
+		.laps .power {
+			grid-column: 10 / -1;
 		}
 	}
 </style>
