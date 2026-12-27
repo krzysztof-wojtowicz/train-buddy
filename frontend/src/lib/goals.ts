@@ -1,6 +1,7 @@
 // Goal values as text (mcp-server design D9, D10). Stored values are SI.
 import type { CurrentValues, GoalFamily, GoalStatus, GoalType } from './api.js';
 import { addDays } from './locale.js';
+import { hms } from './stats.js';
 import { paceToSpeed, speedToPace } from './steps.js';
 
 export const TYPE_LABELS: Record<GoalType, string> = {
@@ -29,6 +30,7 @@ export function formatValue(type: GoalType, family: GoalFamily | null, v: number
 	if (v === null) return '–';
 	if (type === 'threshold_pace') return speedToPace(v, family === 'swim');
 	if (type === 'weekly_time') return String(Math.round(v / 36) / 100);
+	if (type === 'race') return hms(v);
 	return String(Math.round(v));
 }
 
@@ -40,7 +42,9 @@ export const valueText = (
 ): string =>
 	target === null
 		? ''
-		: `${formatValue(type, family, current)} / ${formatValue(type, family, target)} ${unit(type, family)}`;
+		: type === 'race'
+			? formatValue(type, family, target) // no current value
+			: `${formatValue(type, family, current)} / ${formatValue(type, family, target)} ${unit(type, family)}`;
 
 export const currentOf = (
 	values: CurrentValues,
@@ -63,6 +67,11 @@ export function parseTarget(
 	text: string
 ): number | null {
 	if (type === 'threshold_pace') return paceToSpeed(text, family === 'swim');
+	if (type === 'race') {
+		// all three parts, so "1:45" is never read as 105 seconds
+		const m = /^(\d{1,2}):([0-5]\d):([0-5]\d)$/.exec(text.trim());
+		return (m && +m[1] * 3600 + +m[2] * 60 + +m[3]) || null;
+	}
 	const n = Number(text);
 	if (!(n > 0 && Number.isFinite(n))) return null;
 	return type === 'weekly_time' ? Math.round(n * 3600) : n;

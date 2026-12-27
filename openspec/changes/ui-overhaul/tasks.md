@@ -35,9 +35,9 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 6. Goals (D8, D9)
 
-- [ ] 6.1 `lib/goals.ts`: race parse, format, value text and name. Tests first in `lib/goals.test.ts`: goals / Goal dialog / Enter a finish time, Invalid finish time. Verify with that file
-- [ ] 6.2 `GoalsCard`: one column, equal rows, race countdown. Tests in `routes/goals.test.ts`: goals / Race goals (Race with a finish time, Race countdown), Equal goal rows (both: same line structure in every row, `title` on the name). Verify with that file
-- [ ] 6.3 `GoalDialog`: paired rows, unit in the field, race target, event sets the deadline. Tests: goals / Goal dialog (Paired fields, Enter a finish time, Invalid finish time, Race without target), Event sets the deadline (all). Verify with FE gates
+- [x] 6.1 `lib/goals.ts`: race parse, format, value text and name. Tests first in `lib/goals.test.ts`: goals / Goal dialog / Enter a finish time, Invalid finish time. Verify with that file
+- [x] 6.2 `GoalsCard`: one column, equal rows, race countdown. Tests in `routes/goals.test.ts`: goals / Race goals (Race with a finish time, Race countdown), Equal goal rows (both: same line structure in every row, `title` on the name). Verify with that file
+- [x] 6.3 `GoalDialog`: paired rows, unit in the field, race target, event sets the deadline. Tests: goals / Goal dialog (Paired fields, Enter a finish time, Invalid finish time, Race without target), Event sets the deadline (all). Verify with FE gates
 
 ## 7. Weekly table (D10)
 

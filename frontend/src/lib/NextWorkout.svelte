@@ -24,7 +24,7 @@
 		date={when(workout.date)}
 		profile={workout.estimate?.segments ?? []}
 	>
-		<ActivityMeta time={workout.duration_s || null} load={workout.load} minutes />
+		<ActivityMeta time={workout.duration_s || null} load={workout.load || null} minutes />
 	</SportTile>
 {:else}
 	<Card class="next-none" href={resolve('/planner')}>

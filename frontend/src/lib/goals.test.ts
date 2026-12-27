@@ -65,3 +65,20 @@ test('a shown pace reads back as the same pace, run and swim', () => {
 			expect(valueText('threshold_pace', family, null, speed)).toContain(`/ ${pace} /`);
 		}
 });
+
+test('a finish time is entered and shown as h:mm:ss', () => {
+	// spec: goals / Goal dialog / Enter a finish time
+	expect(parseTarget('race', null, '1:45:00')).toBe(6300);
+	expect(parseTarget('race', null, ' 12:05:09 ')).toBe(43509);
+	expect(valueText('race', null, null, 6300)).toBe('1:45:00');
+	expect(valueText('race', null, null, null)).toBe('');
+	expect(autoName('race', null, '1:45:00')).toBe('Race 1:45:00');
+	// under an hour keeps the hours part, so what is shown can be entered again
+	expect(valueText('race', null, null, parseTarget('race', null, '0:19:59'))).toBe('0:19:59');
+});
+
+test('a time that is not h:mm:ss is refused', () => {
+	// spec: goals / Goal dialog / Invalid finish time
+	for (const bad of ['1:45', '105', '1:75:00', '1:45:60', '0:00:00', '100:00:00', ''])
+		expect(parseTarget('race', null, bad)).toBeNull();
+});

@@ -471,3 +471,202 @@ test('a linked event that is not loaded is not shown as None', async () => {
 	await save();
 	expect(sent[0].body!.event_id).toBe(7);
 });
+
+const race = (over: Record<string, unknown> = {}) =>
+	goal({
+		type: 'race',
+		name: 'City Half',
+		target_value: 6300,
+		start_value: null,
+		current: null,
+		progress: null,
+		...over
+	});
+
+test('a race shows its finish time and no progress bar', async () => {
+	// spec: goals / Race goals / Race with a finish time
+	goals = [race({ deadline: '2027-05-16' })];
+	await render();
+	expect(rows()[0].querySelector('.value')!.textContent.trim()).toBe('1:45:00');
+	expect(bar(rows()[0])).toBeNull();
+});
+
+test('a race counts down in place of the bar', async () => {
+	// spec: goals / Race goals / Race countdown
+	events = [event(7, 'Mazury Cup', '2027-03-23')];
+	goals = [race({ target_value: null, event_id: 7 })];
+	await render(() => expect(text()).toContain('Mazury Cup'));
+	expect(rows()[0].querySelector('.slot')!.textContent.trim()).toBe('12 weeks left');
+	expect(rows()[0].querySelector('.meta')!.textContent.replace(/\s+/g, ' ').trim()).toBe(
+		'23 Mar 2027 · Mazury Cup'
+	);
+});
+
+test('an overdue race says so in place of the bar, a finished one says nothing', async () => {
+	// spec: goals / Race goals / Race countdown (edges: passed, finished, no deadline)
+	goals = [
+		race({ deadline: '2026-12-28' }),
+		race({ id: 2, deadline: null }),
+		race({ id: 3, status: 'achieved' })
+	];
+	await render();
+	await press('Show finished (1)');
+	expect(rows().map((r) => r.querySelector('.slot')!.textContent.trim())).toEqual([
+		'Overdue',
+		'',
+		''
+	]);
+});
+
+test('every row has the same lines, whatever is missing', async () => {
+	// spec: goals / Equal goal rows / Mixed goals
+	goals = [
+		goal(),
+		goal({
+			id: 2,
+			type: 'other',
+			name: 'Mobility',
+			target_value: null,
+			deadline: null,
+			progress: null
+		}),
+		race({ id: 3 })
+	];
+	await render();
+	const lines = rows().map((r) =>
+		[...r.querySelectorAll('.line, .value, .meta, .slot')].map((e) => e.className.split(' ')[0])
+	);
+	expect(lines).toEqual(Array(3).fill(['line', 'value', 'meta', 'slot']));
+});
+
+test('a long name is one cut line with the full name as a tooltip', async () => {
+	// spec: goals / Equal goal rows / Long name
+	const name = 'x'.repeat(120);
+	events = [event(7, 'Mazury Cup', '2027-03-23')];
+	goals = [goal({ name, event_id: 7 })];
+	await render(() => expect(text()).toContain('Mazury Cup'));
+	expect(rows()[0].querySelector('.name')!.getAttribute('title')).toBe(name);
+	expect(rows()[0].querySelector('.meta')!.getAttribute('title')).toBe(
+		'23 Mar 2027 · 12 weeks left · Mazury Cup'
+	);
+});
+
+test('type and target share a row, as do deadline and event, with the unit in the field', async () => {
+	// spec: goals / Goal dialog / Paired fields (layout itself checked in a browser)
+	await render();
+	await press('Add goal');
+	const cells = [...document.querySelector('#goal-form')!.children];
+	expect(cells.map((c) => c.firstElementChild!.textContent.trim() || c.textContent.trim())).toEqual(
+		['Type', 'Target', 'Name', 'Deadline', 'Linked event']
+	);
+	expect(cells.map((c) => c.classList.contains('wide'))).toEqual([
+		false,
+		false,
+		true,
+		false,
+		false
+	]);
+	expect(input('target').parentElement!.textContent.trim()).toBe('W');
+});
+
+test('a finish time is stored in seconds', async () => {
+	// spec: goals / Goal dialog / Enter a finish time
+	await render();
+	await press('Add goal');
+	await pick('Type', 'Race');
+	expect(dialog()!.textContent).not.toContain('Now');
+	await type('target', '1:45:00');
+	await save();
+	expect(sent[0].body).toMatchObject({ type: 'race', family: null, target_value: 6300 });
+});
+
+test('a finish time without hours is refused', async () => {
+	// spec: goals / Goal dialog / Invalid finish time
+	await render();
+	await press('Add goal');
+	await pick('Type', 'Race');
+	await type('target', '1:45');
+	await type('name', 'City Half');
+	await press('Save');
+	const described = input('target').getAttribute('aria-describedby')!;
+	expect(document.getElementById(described)!.textContent).toBe('Enter a time as h:mm:ss');
+	expect(dialog()).not.toBeNull();
+	expect(sent).toEqual([]);
+});
+
+test('a race is stored without a target', async () => {
+	// spec: goals / Goal dialog / Race without target
+	await render();
+	await press('Add goal');
+	await pick('Type', 'Race');
+	await type('name', 'City Half');
+	await save();
+	expect(sent[0].body).toMatchObject({ type: 'race', name: 'City Half', target_value: null });
+});
+
+test('a picked event sets the deadline, which stays editable', async () => {
+	// spec: goals / Event sets the deadline / Pick an event, Change the deadline afterwards
+	events = [{ ...event(8, 'City Half', '2027-05-16'), end_date: '2027-05-17' }];
+	await render();
+	await press('Add goal');
+	await type('target', '280');
+	await pick('Linked event', 'City Half');
+	const deadline = () => dialog()!.querySelector<HTMLButtonElement>('.picker .fixed')!;
+	expect(deadline().textContent.trim()).toBe('16 May 2027');
+	expect(input('name').value).toBe('FTP 280'); // only a race is named after its event
+	deadline().click();
+	await tick();
+	document.querySelector<HTMLButtonElement>('[data-date="2027-05-10"]')!.click();
+	await tick();
+	await save();
+	expect(sent[0].body).toMatchObject({ event_id: 8, deadline: '2027-05-10' });
+});
+
+test('removing the event keeps the deadline', async () => {
+	// spec: goals / Event sets the deadline / Remove the event
+	events = [event(7, 'Spring race', '2027-04-01')];
+	goals = [goal({ event_id: 7 })];
+	await render(() => expect(text()).toContain('Spring race'));
+	await open('FTP 280');
+	await pick('Linked event', 'None');
+	await save();
+	expect(sent[0].body).toMatchObject({ event_id: null, deadline: '2027-03-23' });
+});
+
+test('an unnamed race takes the name of its event', async () => {
+	// spec: goals / Event sets the deadline / Race named after its event
+	events = [event(8, 'City Half', '2027-05-16')];
+	await render();
+	await press('Add goal');
+	await pick('Type', 'Race');
+	await pick('Linked event', 'City Half');
+	expect(input('name').value).toBe('City Half');
+	await save();
+	expect(sent[0].body).toMatchObject({ name: 'City Half', deadline: '2027-05-16' });
+});
+
+test('a typed name stays when an event is picked', async () => {
+	// spec: goals / Event sets the deadline / Race named after its event (only an unedited name)
+	events = [event(8, 'City Half', '2027-05-16'), event(9, 'Trail 10k', '2027-06-06')];
+	await render();
+	await press('Add goal');
+	await pick('Type', 'Race');
+	await pick('Linked event', 'City Half');
+	await pick('Linked event', 'Trail 10k');
+	expect(input('name').value).toBe('Trail 10k'); // follows while unedited
+	await type('name', 'Sub 50');
+	await pick('Linked event', 'City Half');
+	await save();
+	expect(sent[0].body).toMatchObject({ name: 'Sub 50', event_id: 8, deadline: '2027-05-16' });
+});
+
+test('clearing the finish time of a race removes its target', async () => {
+	// spec: goals / Goal dialog / Race without target (editing)
+	goals = [race()];
+	await render();
+	await open('City Half');
+	expect(input('target').value).toBe('1:45:00');
+	await type('target', '   ');
+	await save();
+	expect(sent[0].body).toMatchObject({ type: 'race', target_value: null });
+});

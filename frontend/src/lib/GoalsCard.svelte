@@ -48,10 +48,12 @@
 		return onReturn(load);
 	});
 
+	const countdown = (g: Goal) =>
+		g.deadline && g.status === 'active' ? timeLeft(g.deadline, today) : '';
 	const meta = (g: Goal) =>
 		[
 			g.deadline ? deadlineText(g.deadline, today) : '',
-			g.deadline && g.status === 'active' ? timeLeft(g.deadline, today) : '',
+			g.type !== 'race' ? countdown(g) : '',
 			events.find((e) => e.id === g.event_id)?.name ?? ''
 		].filter(Boolean);
 </script>
@@ -65,39 +67,45 @@
 		{#if !data.goals.length}<p class="none">No goals yet</p>{/if}
 		<ul>
 			{#each shown as g (g.id)}
+				{@const parts = meta(g)}
+				{@const left = g.type === 'race' ? countdown(g) : ''}
 				<li>
 					<button type="button" class="goal" onclick={() => (editing = { goal: g })}>
 						<span class="line">
-							<span class="name">{g.name}</span>
+							<span class="name" title={g.name}>{g.name}</span>
 							{#if g.status !== 'active'}
 								<span class="status {g.status}">{STATUS_LABELS[g.status]}</span>
 							{/if}
+						</span>
+						<span class="value">
 							{#if g.target_value !== null}
-								<span class="value">
-									<Num value={valueText(g.type, g.family, g.current, g.target_value)} />
-								</span>
+								<Num value={valueText(g.type, g.family, g.current, g.target_value)} />
 							{/if}
 						</span>
-						<span class="meta">
-							{#each meta(g) as part, i (i)}
+						<span class="meta" title={parts.join(' · ')}>
+							{#each parts as part, i (i)}
 								{i ? ' · ' : ''}<span class:overdue={part === 'Overdue'}>{part}</span>
 							{/each}
 						</span>
 					</button>
 					<!-- outside the button, which would hide the progressbar role -->
-					{#if g.progress !== null}
-						<span
-							class="bar"
-							role="progressbar"
-							aria-label="{g.name} progress"
-							aria-valuemin="0"
-							aria-valuemax="100"
-							aria-valuenow={g.progress}
-							aria-valuetext="{g.progress}%"
-						>
-							<span class:done={g.progress === 100} style:width="{g.progress}%"></span>
-						</span>
-					{/if}
+					<span class="slot">
+						{#if g.progress !== null}
+							<span
+								class="bar"
+								role="progressbar"
+								aria-label="{g.name} progress"
+								aria-valuemin="0"
+								aria-valuemax="100"
+								aria-valuenow={g.progress}
+								aria-valuetext="{g.progress}%"
+							>
+								<span class:done={g.progress === 100} style:width="{g.progress}%"></span>
+							</span>
+						{:else if left}
+							<span class:overdue={left === 'Overdue'}>{left}</span>
+						{/if}
+					</span>
 				</li>
 			{/each}
 		</ul>
@@ -115,7 +123,11 @@
 	{:else}
 		<div class="skeletons">
 			{#each [0, 1] as i (i)}
-				<div><Skeleton w="60%" /><Skeleton w="40%" h="0.9rem" /><Skeleton h="8px" /></div>
+				<div>
+					<Skeleton w="60%" /><Skeleton w="30%" /><Skeleton w="40%" h="0.9rem" /><Skeleton
+						h="8px"
+					/>
+				</div>
 			{/each}
 		</div>
 	{/if}
@@ -200,23 +212,37 @@
 	}
 	.line {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 0 var(--space-2);
+		gap: var(--space-2);
+	}
+	/* every row is the same four lines, empty or not */
+	.line,
+	.value,
+	.meta,
+	.slot {
+		height: 1lh;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.name,
+	.value,
+	.meta {
+		text-overflow: ellipsis;
 	}
 	.name {
 		min-width: 0;
-		overflow-wrap: anywhere;
+		overflow: hidden;
 	}
-	.value {
-		margin-left: auto;
-		white-space: nowrap;
-	}
-	.meta {
-		min-width: 0;
-		overflow-wrap: anywhere;
+	.meta,
+	.slot {
 		color: var(--muted);
 		font-size: var(--text-sm);
+	}
+	.slot {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: center;
 	}
 	.overdue {
 		color: var(--warning);

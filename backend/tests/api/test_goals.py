@@ -228,6 +228,14 @@ def test_race_with_a_family(client: TestClient) -> None:
     assert listed(client)["goals"] == []
 
 
+@pytest.mark.parametrize("target", [0, -1])
+def test_race_target_must_be_above_zero(client: TestClient, target: int) -> None:
+    """spec: goals / Goal records (optional for a race, but above zero when given)"""
+    r = client.post(URL, params=TODAY, json={**RACE, "target_value": target})
+    assert r.status_code == 422
+    assert listed(client)["goals"] == []
+
+
 def test_race_finish_time_can_be_cleared(client: TestClient) -> None:
     """spec: goals / Race goals / Race without a finish time"""
     g = create(client, **RACE, target_value=6300)

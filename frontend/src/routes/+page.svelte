@@ -73,7 +73,7 @@
 	const next = $derived(
 		planDays
 			.filter((d) => d.date >= todayIso)
-			.flatMap((d) => d.workouts ?? [])
+			.flatMap((d) => d.workouts)
 			.find((w) => w.status === 'planned') ?? null
 	);
 	const familyOf = (key: string) => familyOfKey(key, sports);

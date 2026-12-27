@@ -707,7 +707,7 @@ const planDays = (over: Record<string, Record<string, unknown>> = {}) => {
 			week_start: isoDay(21 + 7 * w),
 			days: Array.from({ length: 7 }, (_, i) => {
 				const date = isoDay(21 + 7 * w + i);
-				return { date, load: 0, ctl: 40, atl: 30, tsb: 10, ...over[date] };
+				return { date, load: 0, ctl: 40, atl: 30, tsb: 10, workouts: [], ...over[date] };
 			})
 		}));
 };
@@ -970,6 +970,13 @@ test('workout without steps', async () => {
 	expect(nextText()).toContain('Today');
 	expect(nextText()).not.toMatch(/min|70/);
 	expect(nextCard().querySelector('svg[aria-label="Workout profile"]')).toBeNull();
+});
+
+test('a workout of unknown intensity shows no load', async () => {
+	// spec: dashboard / Next workout card (load shown when known)
+	await withPlan({ '2026-12-27': [workout('2026-12-27', { load: 0 })] });
+	expect(nextText()).toContain('60 min');
+	expect(nextCard().querySelector('.ld')).toBeNull();
 });
 
 test('nothing planned', async () => {

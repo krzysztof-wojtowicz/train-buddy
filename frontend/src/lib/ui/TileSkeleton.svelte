@@ -3,7 +3,7 @@
 	import Skeleton from './Skeleton.svelte';
 </script>
 
-<!-- Same box as ActivityTile: padding, and a text column of name, date and meta lines. -->
+<!-- Same box as SportTile: padding, and a text column of name, date and meta lines. -->
 <Card class="tile-skeleton" aria-busy="true">
 	<Skeleton w="60%" h="1.1rem" />
 	<Skeleton w="35%" h="0.9rem" />

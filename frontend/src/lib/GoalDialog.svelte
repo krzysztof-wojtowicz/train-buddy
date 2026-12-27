@@ -73,7 +73,12 @@
 	let busy = $state(false);
 
 	const family = $derived(f.type === 'threshold_pace' ? f.family : null);
-	const name = $derived(f.named ? f.name : autoName(f.type, family, f.target));
+	const picked = $derived(events.find((e) => String(e.id) === f.event));
+	const name = $derived(
+		f.named ? f.name : (f.type === 'race' && picked?.name) || autoName(f.type, family, f.target)
+	);
+	const targetUnit = $derived(unit(f.type, family));
+	const asText = $derived(f.type === 'threshold_pace' || f.type === 'race');
 	const now = $derived(currentOf(current, f.type, family));
 	const linked = $derived(goal?.event_id ?? null);
 	const eventOptions = $derived([
@@ -109,14 +114,17 @@
 				: goal && f.target === stored
 					? goal.target_value
 					: parseTarget(f.type, family, f.target);
+		const optional = f.type === 'other' || (f.type === 'race' && !f.target.trim());
 		errors = {
 			name: name.trim() ? '' : 'Enter a name',
 			target:
-				f.type === 'other' || target !== null
+				optional || target !== null
 					? ''
-					: f.type === 'threshold_pace'
-						? 'Enter a pace as m:ss'
-						: 'Enter a number above zero'
+					: f.type === 'race'
+						? 'Enter a time as h:mm:ss'
+						: f.type === 'threshold_pace'
+							? 'Enter a pace as m:ss'
+							: 'Enter a number above zero'
 		};
 		if (errors.name || errors.target) return;
 		const body: GoalIn = {
@@ -153,44 +161,46 @@
 				/>
 			{/if}
 		</div>
-		{#if !goal && f.type === 'threshold_pace'}
-			<Segmented
-				label="Family"
-				options={FAMILIES}
-				bind:value={() => f.family, (v) => v && (f.family = v)}
-			/>
-		{/if}
 		{#if f.type !== 'other'}
 			<div class="field">
 				<label for="goal-target">Target</label>
-				<div class="target">
-					<span class="value">
-						<input
-							id="goal-target"
-							name="target"
-							type={f.type === 'threshold_pace' ? 'text' : 'number'}
-							inputmode={f.type === 'threshold_pace' ? 'text' : 'decimal'}
-							step={f.type === 'weekly_time' ? '0.5' : 'any'}
-							min="0"
-							placeholder={f.type === 'threshold_pace' ? 'm:ss' : ''}
-							value={f.target}
-							oninput={(e) => (f.target = e.currentTarget.value)}
-							aria-invalid={errors.target ? 'true' : undefined}
-							aria-describedby={errors.target ? 'goal-target-error' : undefined}
-						/>
-						<span>{unit(f.type, family)}</span>
-					</span>
+				<div class="input" style:--unit="{targetUnit.length}ch">
+					<input
+						id="goal-target"
+						name="target"
+						type={asText ? 'text' : 'number'}
+						inputmode={asText ? 'text' : 'decimal'}
+						step={f.type === 'weekly_time' ? '0.5' : 'any'}
+						min="0"
+						placeholder={f.type === 'race' ? 'h:mm:ss' : asText ? 'm:ss' : ''}
+						value={f.target}
+						oninput={(e) => (f.target = e.currentTarget.value)}
+						aria-invalid={errors.target ? 'true' : undefined}
+						aria-describedby={errors.target ? 'goal-target-error' : undefined}
+					/>
+					{#if targetUnit}<span class="unit">{targetUnit}</span>{/if}
+				</div>
+				{#if f.type !== 'race'}
 					<span class="now">
 						Now <Num value={formatValue(f.type, family, now)} />
-						{now === null ? '' : unit(f.type, family)}
+						{now === null ? '' : targetUnit}
 					</span>
-				</div>
+				{/if}
 				{#if errors.target}
 					<span class="error" id="goal-target-error" role="alert">{errors.target}</span>
 				{/if}
 			</div>
 		{/if}
-		<label class="field">
+		{#if !goal && f.type === 'threshold_pace'}
+			<div class="wide">
+				<Segmented
+					label="Family"
+					options={FAMILIES}
+					bind:value={() => f.family, (v) => v && (f.family = v)}
+				/>
+			</div>
+		{/if}
+		<label class="field wide">
 			Name
 			<input
 				name="name"
@@ -228,15 +238,21 @@
 				label="Linked event"
 				options={eventOptions}
 				value={f.event}
-				onpick={(v: string) => (f.event = v)}
+				onpick={(v: string) => {
+					f.event = v;
+					const e = events.find((x) => String(x.id) === v);
+					if (e) f.deadline = f.until = e.start_date;
+				}}
 			/>
 		</div>
 		{#if goal}
-			<Segmented
-				label="Status"
-				options={options(STATUS_LABELS)}
-				bind:value={() => f.status, (v) => v && (f.status = v)}
-			/>
+			<div class="wide">
+				<Segmented
+					label="Status"
+					options={options(STATUS_LABELS)}
+					bind:value={() => f.status, (v) => v && (f.status = v)}
+				/>
+			</div>
 		{/if}
 	</form>
 	{#if error}<Message kind="error">{error}</Message>{/if}
@@ -261,6 +277,15 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-2);
 		justify-items: start;
+		align-items: start;
+	}
+	@media (min-width: 480px) {
+		form {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.wide {
+			grid-column: 1 / -1;
+		}
 	}
 	.field {
 		display: grid;
@@ -273,20 +298,33 @@
 	label.field {
 		justify-items: stretch;
 	}
-	.target {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-1) var(--space-3);
-	}
-	.value,
 	.row {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 	}
-	.value input {
-		width: 8rem;
+	.input {
+		position: relative;
+		justify-self: stretch;
+	}
+	.input input {
+		width: 100%;
+		padding-right: calc(var(--unit) + var(--space-3));
+		appearance: textfield;
+	}
+	.input input::-webkit-inner-spin-button,
+	.input input::-webkit-outer-spin-button {
+		appearance: none;
+		margin: 0;
+	}
+	.unit {
+		position: absolute;
+		top: 50%;
+		right: var(--space-2);
+		transform: translateY(-50%);
+		color: var(--muted);
+		font-size: var(--text-sm);
+		pointer-events: none;
 	}
 	.now {
 		color: var(--muted);
