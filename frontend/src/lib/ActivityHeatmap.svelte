@@ -6,6 +6,7 @@
 	import { dayMonth, heatLevel } from './stats';
 	import Card from './ui/Card.svelte';
 	import Message from './ui/Message.svelte';
+	import Num from './ui/Num.svelte';
 	import Skeleton from './ui/Skeleton.svelte';
 
 	const now = new Date();
@@ -48,12 +49,12 @@
 	<div class="head">
 		<h2>Training days</h2>
 		{#if seconds}
-			<span class="summary num">
-				{#if hovered}
-					{dayName(hovered)} {dayMonth(hovered)} · {formatDuration(at(hovered))}
-				{:else}
-					{active.length} active {active.length === 1 ? 'day' : 'days'} · {formatDuration(total)}
-				{/if}
+			<span class="summary">
+				<Num
+					value={hovered
+						? `${dayName(hovered)} ${dayMonth(hovered)} · ${formatDuration(at(hovered))}`
+						: `${active.length} active ${active.length === 1 ? 'day' : 'days'} · ${formatDuration(total)}`}
+				/>
 			</span>
 		{/if}
 	</div>

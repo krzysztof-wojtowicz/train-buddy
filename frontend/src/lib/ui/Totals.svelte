@@ -32,7 +32,7 @@
 	}
 	.aligned {
 		display: grid;
-		grid-template-columns: 6rem 5rem 3rem;
+		grid-template-columns: 6rem 6rem 3rem;
 		gap: 0;
 	}
 	.aligned .g {
@@ -41,5 +41,12 @@
 	}
 	.aligned .g:last-child {
 		padding-right: 0;
+	}
+	/* narrow phones: leave the sport name its room */
+	@media (max-width: 400px) {
+		.aligned {
+			grid-template-columns: 5.5rem 5.25rem 2.75rem;
+			font-size: var(--text-sm);
+		}
 	}
 </style>

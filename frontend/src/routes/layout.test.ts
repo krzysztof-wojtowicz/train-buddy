@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { SvelteURL } from 'svelte/reactivity';
 
 const url = vi.hoisted(() => ({ current: new URL('http://x/activities') }));
@@ -178,6 +178,37 @@ test('Escape closes the menu and focuses Menu', () => {
 	expect(document.activeElement).toBe(menu());
 });
 
+test('opening the menu from the keyboard focuses its first link', async () => {
+	// spec: app-shell / Phone menu / Open the menu (edge: keyboard)
+	phone();
+	render();
+	menu().focus();
+	press(menu()); // click() has detail 0, as Enter and Space do
+	await vi.waitFor(() => expect(document.activeElement).toBe(link('Stats')));
+});
+
+test('opening the menu with a pointer leaves focus on Menu', async () => {
+	// spec: app-shell / Phone menu / Open the menu (edge: pointer)
+	phone();
+	render();
+	menu().focus();
+	menu().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+	flushSync();
+	await tick();
+	expect(document.activeElement).toBe(menu());
+});
+
+test('navigating, Back included, closes the menu', () => {
+	// spec: app-shell / Phone menu / Pick from the menu (edge: any navigation)
+	phone();
+	at('/planner');
+	render();
+	press(menu());
+	url.current.pathname = '/activities'; // no press on the menu: Back, or a link in the page
+	flushSync();
+	expect(menu().getAttribute('aria-expanded')).toBe('false');
+});
+
 test('a press outside closes the menu, a press inside does not', () => {
 	// spec: app-shell / Phone menu / Press outside
 	phone();
@@ -298,4 +329,13 @@ test('the marker and the menu move only without reduced motion', () => {
 	const moving = style.slice(style.indexOf('@media (prefers-reduced-motion: no-preference)'));
 	expect(style.match(/transition/g)!.length).toBeGreaterThan(0);
 	expect(moving.match(/transition/g)).toHaveLength(style.match(/transition/g)!.length);
+});
+
+test('the phone navigation stays opaque', () => {
+	// spec: app-shell / Shared cards (the phone bar over scrolling content)
+	const phoneStyle = navSource.slice(
+		navSource.indexOf('@media (max-width: 767px)'),
+		navSource.indexOf('@media (min-width: 768px)')
+	);
+	expect(phoneStyle).toMatch(/nav\.card\.nav\)\s*{[^}]*background:\s*var\(--surface\);/);
 });

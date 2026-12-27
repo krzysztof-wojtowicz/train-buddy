@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import Card from '#lib/ui/Card.svelte';
@@ -64,6 +64,17 @@
 		};
 	});
 
+	$effect(() => {
+		void page.url.href; // any navigation, browser Back included
+		open = false;
+	});
+
+	async function toggle(e: MouseEvent) {
+		open = !open;
+		if (!open || e.detail) return; // detail is 0 for a keyboard activation
+		await tick(); // the row is inert until then
+		box.querySelector<HTMLElement>('.more a')?.focus({ preventScroll: true });
+	}
 	function onkeydown(e: KeyboardEvent) {
 		if (!open || e.key !== 'Escape') return;
 		open = false;
@@ -115,7 +126,7 @@
 			aria-expanded={open}
 			aria-controls="nav-more"
 			bind:this={menu}
-			onclick={() => (open = !open)}
+			onclick={toggle}
 		>
 			<Icon name="menu" size={22} />
 		</button>
@@ -171,6 +182,7 @@
 			left: var(--space-2);
 			right: var(--space-2);
 			bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+			background: var(--surface); /* content scrolls under it, even on the Dashboard */
 		}
 		.box {
 			display: grid;
@@ -210,7 +222,7 @@
 			flex-direction: column;
 			top: var(--space-2);
 			bottom: var(--space-2);
-			left: var(--space-2);
+			left: calc(var(--space-2) + env(safe-area-inset-left));
 			width: var(--nav-width);
 		}
 		.box {

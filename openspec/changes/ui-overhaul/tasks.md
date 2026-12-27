@@ -51,8 +51,8 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 9. Backdrop and final check (D12)
 
-- [ ] 9.1 Backdrop on the Dashboard, `--card-bg` in `Card` and `tokens.css`, exception in `docs/engineering.md`. Tests: dashboard / Animated backdrop (Backdrop on the Dashboard, Other pages, Reduced motion backdrop as a check of the CSS, Contrast on the backdrop in `lib/tokens.test.ts`). Verify with FE gates
-- [ ] 9.2 All gates from CLAUDE.md, then in a browser at 1280, 800, 390 and 360 px, against the local backend without saving anything: every page has no horizontal scroll; sidebar and phone menu animate and cover nothing; tiles do not move on chart hover and the dashed lines join; calendar, columns and goal rows match the layout scenarios; the weekly table fits at 1280 px with equal zone cells; the heatmap starts at the newest week on a phone. Fix what differs and list the `manual` scenarios checked
+- [x] 9.1 Backdrop on the Dashboard, `--card-bg` in `Card` and `tokens.css`, exception in `docs/engineering.md`. Tests: dashboard / Animated backdrop (Backdrop on the Dashboard, Other pages, Reduced motion backdrop as a check of the CSS, Contrast on the backdrop in `lib/tokens.test.ts`). Verify with FE gates
+- [x] 9.2 All gates from CLAUDE.md, then in a browser at 1280, 800, 390 and 360 px, against the local backend without saving anything: every page has no horizontal scroll; sidebar and phone menu animate and cover nothing; tiles do not move on chart hover and the dashed lines join; calendar, columns and goal rows match the layout scenarios; the weekly table fits at 1280 px with equal zone cells; the heatmap starts at the newest week on a phone. Fix what differs and list the `manual` scenarios checked. Checked with synthetic data: dashboard / Dashboard column layout (Calendar beside the form widget, Goals in the right column, Tablet viewport), app-shell / Responsive layout (all), stats (Phone heatmap, Table fits). Not checked: safe-area insets on a real phone in landscape
 
 ## Workflow follow-up
 

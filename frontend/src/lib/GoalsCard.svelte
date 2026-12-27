@@ -159,7 +159,7 @@
 	.skeletons {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-2) var(--space-3);
+		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -176,6 +176,7 @@
 		gap: var(--space-1);
 		min-width: 0;
 		padding: var(--space-2);
+		border: 1px solid var(--border);
 		border-radius: var(--radius);
 	}
 	li:hover {

@@ -53,7 +53,7 @@
 			.replace(',', '');
 </script>
 
-<Card compact class="form-widget" aria-busy={!ready}>
+<Card class="form-widget" aria-busy={!ready}>
 	<dl class="tiles">
 		{#if day}
 			{#each tiles as t (t.label)}

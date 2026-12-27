@@ -300,8 +300,10 @@
 	}
 	.row {
 		display: flex;
+		justify-self: stretch;
 		align-items: center;
 		gap: var(--space-2);
+		min-width: 0;
 	}
 	.input {
 		position: relative;
@@ -331,11 +333,18 @@
 		font-size: var(--text-sm);
 	}
 	/* pickers as tall as the inputs beside them; a long event name is cut, not overflowing */
-	form :global(.picker) {
-		max-width: 100%;
+	form :global(.field > .picker) {
+		justify-self: stretch;
+		min-width: 0;
 	}
-	form :global(.picker .trigger:not(.fixed)) {
-		max-width: 100%;
+	/* the date picker leaves "×" its room */
+	.row :global(.picker) {
+		flex: 1;
+		min-width: 0;
+	}
+	form :global(.picker .trigger) {
+		width: 100%;
+		min-width: 0;
 		height: 32px;
 		overflow: hidden;
 		text-overflow: ellipsis;

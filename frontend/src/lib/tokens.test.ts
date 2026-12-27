@@ -120,3 +120,43 @@ test('placeholders shimmer, and are static with reduced motion', () => {
 		/prefers-reduced-motion:\s*reduce\)\s*{\s*\.skeleton\s*{[^}]*animation:\s*none/
 	);
 });
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('other pages have a plain background and opaque cards', () => {
+	// spec: dashboard / Animated backdrop / Other pages
+	expect(read('./ui/Card.svelte')).toContain('background: var(--card-bg, var(--surface))');
+	expect(css.match(/--card-bg:/g)).toHaveLength(1);
+	expect(css).toMatch(/:root:has\(\.backdrop\)\s*{\s*--card-bg:/);
+	const root = new URL('../routes/', import.meta.url);
+	const withBackdrop = (readdirSync(root, { recursive: true }) as string[]).filter(
+		(f) => f.endsWith('.svelte') && read(`../routes/${f}`).includes('class="backdrop"')
+	);
+	expect(withBackdrop).toEqual(['+page.svelte']);
+});
+
+test('contrast on the backdrop', () => {
+	// spec: dashboard / Animated backdrop / Contrast on the backdrop
+	const opacity = Number(css.match(/--card-bg:[^;]*var\(--surface\) (\d+)%/)![1]) / 100;
+	const glows = [
+		...read('../routes/+page.svelte').matchAll(/var\(--([\w-]+)\) (\d+)%, transparent\)/g)
+	];
+	expect(glows).toHaveLength(3);
+	const mix = (top: string, under: string, a: number) =>
+		[0, 2, 4]
+			.map((i) => {
+				const [t, u] = [top, under].map((c) => parseInt(c.slice(i, i + 2), 16));
+				return Math.round(a * t + (1 - a) * u)
+					.toString(16)
+					.padStart(2, '0');
+			})
+			.join('');
+	// brightest: all three gradients at their centres on top of each other
+	const behind = glows.reduce(
+		(under, [, name, pct]) => mix(token(name), under, Number(pct) / 100),
+		token('bg')
+	);
+	const card = mix(token('surface'), behind, opacity);
+	for (const name of ['text', 'muted', 'primary', 'accent', 'success', 'danger', 'warning'])
+		expect(contrast(token(name), card), name).toBeGreaterThanOrEqual(4.5);
+});

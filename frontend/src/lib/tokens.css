@@ -105,6 +105,11 @@
 	--bar-height: 3.5rem;
 }
 
+/* Cards and the navigation let the Dashboard backdrop through (design D12). */
+:root:has(.backdrop) {
+	--card-bg: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
 *,
 *::before,
 *::after {

@@ -170,3 +170,11 @@ test('a scrolling heatmap starts at the newest week', async () => {
 	width.mockRestore();
 	set.mockRestore();
 });
+
+test('only the numbers of the totals line are monospaced', async () => {
+	// spec: app-shell / Typography / Numbers align in columns
+	await render();
+	const line = document.querySelector('.summary')!;
+	expect(line.classList.contains('num')).toBe(false);
+	expect([...line.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['2', '3', '0']);
+});

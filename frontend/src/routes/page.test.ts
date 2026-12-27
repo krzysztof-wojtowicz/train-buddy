@@ -6,6 +6,7 @@ vi.mock('#lib/FitnessChart.svelte', async () => ({
 }));
 
 import Page from './+page.svelte';
+import pageSource from './+page.svelte?raw';
 
 const day = (date: string, over: Record<string, unknown> = {}) => ({
 	date,
@@ -310,6 +311,8 @@ test('sport rows carry group color', async () => {
 	expect(document.querySelector<HTMLElement>('.sport i')!.style.background).toBe(
 		'var(--sport-orienteering)'
 	);
+	// a name cut by the ellipsis stays readable
+	expect(document.querySelector('.sport .name span')!.getAttribute('title')).toBe('Orienteering');
 });
 
 test('week without load has no segments', async () => {
@@ -996,4 +999,26 @@ test('a failed plan shows no next workout card', async () => {
 	await flush();
 	expect(document.querySelector('.pair')!.children).toHaveLength(1);
 	expect(text()).not.toContain('Nothing planned');
+});
+
+test('backdrop on the Dashboard', () => {
+	// spec: dashboard / Animated backdrop / Backdrop on the Dashboard
+	render();
+	const backdrop = document.querySelector('.backdrop')!;
+	expect(backdrop.getAttribute('aria-hidden')).toBe('true');
+	expect(backdrop.children).toHaveLength(3);
+	const style = pageSource.slice(pageSource.indexOf('<style>'));
+	expect(style).toMatch(
+		/\.backdrop\s*{[^}]*position:\s*fixed[^}]*z-index:\s*-1[^}]*overflow:\s*hidden[^}]*pointer-events:\s*none/
+	);
+	expect(style).not.toContain('filter');
+});
+
+test('reduced motion backdrop', () => {
+	// spec: dashboard / Animated backdrop / Reduced motion backdrop
+	const style = pageSource.slice(pageSource.indexOf('<style>'));
+	const from = style.indexOf('@media (prefers-reduced-motion: no-preference)');
+	const moving = style.slice(from, style.indexOf('\n\t}', from)); // that block only
+	expect(style.match(/animation/g)!.length).toBeGreaterThan(0);
+	expect(moving.match(/animation/g)).toHaveLength(style.match(/animation/g)!.length);
 });

@@ -150,6 +150,8 @@
 	});
 </script>
 
+<div class="backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
+
 <header>
 	<h1>Dashboard</h1>
 	{#if ready && !empty && !failed}
@@ -226,7 +228,8 @@
 					{#each groups as g (g.group)}
 						<div class="row sport">
 							<span class="name">
-								<i style:background="var({GROUPS[g.group].color})"></i>{GROUPS[g.group].label}
+								<i style:background="var({GROUPS[g.group].color})"></i>
+								<span title={GROUPS[g.group].label}>{GROUPS[g.group].label}</span>
 							</span>
 							<Totals
 								aligned
@@ -249,6 +252,65 @@
 {/if}
 
 <style>
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.backdrop span {
+		position: absolute;
+		width: 100vmax;
+		height: 100vmax;
+	}
+	.backdrop span:nth-child(1) {
+		top: -50vmax;
+		left: -40vmax;
+		background: radial-gradient(
+			closest-side,
+			color-mix(in srgb, var(--primary) 14%, transparent),
+			transparent
+		);
+	}
+	.backdrop span:nth-child(2) {
+		top: -20vmax;
+		right: -50vmax;
+		background: radial-gradient(
+			closest-side,
+			color-mix(in srgb, var(--accent) 14%, transparent),
+			transparent
+		);
+	}
+	.backdrop span:nth-child(3) {
+		bottom: -50vmax;
+		left: -10vmax;
+		background: radial-gradient(
+			closest-side,
+			color-mix(in srgb, var(--chart-4) 14%, transparent),
+			transparent
+		);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.backdrop span {
+			animation: drift 40s ease-in-out infinite alternate;
+		}
+		.backdrop span:nth-child(2) {
+			animation-duration: 50s;
+			--x: -30vmax;
+			--y: 20vmax;
+		}
+		.backdrop span:nth-child(3) {
+			animation-duration: 60s;
+			--x: 20vmax;
+			--y: -30vmax;
+		}
+		@keyframes drift {
+			to {
+				transform: translate(var(--x, 30vmax), var(--y, 25vmax));
+			}
+		}
+	}
 	header {
 		display: flex;
 		flex-wrap: wrap;
@@ -301,6 +363,12 @@
 	.name {
 		display: flex;
 		align-items: center;
+		min-width: 0;
+	}
+	.name span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.row {
 		display: grid;

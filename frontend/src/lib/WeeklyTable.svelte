@@ -70,7 +70,7 @@
 	);
 	// Week, Units, Feel, Plan, Time, Share, Dist, Ascent, spacer before the zones, Z1-Z7 (h:mm:ss)
 	const cols =
-		'2.6rem 2.4rem minmax(3rem, 1fr) 2.9rem minmax(3.2rem, 1fr) minmax(3rem, 1fr) ' +
+		'2.9rem 2.4rem minmax(3rem, 1fr) 2.9rem minmax(3.2rem, 1fr) minmax(3rem, 1fr) ' +
 		'minmax(4.4rem, 1fr) minmax(3.8rem, 1fr) 0.75rem repeat(7, minmax(4.6rem, 1.4fr))';
 	const share = (g: StatsGroup, w: StatsWeek) =>
 		w.moving_time_s ? (100 * g.moving_time_s) / w.moving_time_s : null;
@@ -205,6 +205,7 @@
 	}
 	.week {
 		display: grid;
+		white-space: nowrap;
 	}
 	small {
 		color: var(--muted);

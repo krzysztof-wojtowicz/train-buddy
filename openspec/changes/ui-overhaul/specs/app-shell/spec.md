@@ -100,7 +100,7 @@ Every chart SHALL have, except the Dashboard form chart whose tiles show the val
 - **THEN** no legend entry moves
 
 ### Requirement: Shared cards
-Every card on the Dashboard and the Planner (form widget, Recovery, Last activity, Next workout, week card, calendar, Goals, day tiles), the navigation and every activity tile SHALL use one shared card surface: surface background, border, large radius and padding from the design tokens. While the Dashboard is shown its surface SHALL be slightly translucent (dashboard / Animated backdrop). A clickable card SHALL show one shared hover state.
+Every card on the Dashboard and the Planner, the navigation and every activity tile SHALL use one shared card surface: surface background, border, large radius and padding from the design tokens. While the Dashboard is shown its surface SHALL be slightly translucent (dashboard / Animated backdrop), except the phone navigation below 768 px, which stays opaque. A clickable card SHALL show one shared hover state.
 
 #### Scenario: Same card on every screen
 - **WHEN** the Dashboard week card, a Planner day tile and an Activities tile are rendered

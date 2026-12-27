@@ -59,7 +59,7 @@
 				legend: { show: false },
 				hooks: { setCursor: [report], setData: [report] },
 				scales: { x: {}, y: {}, load: { range: loadRange } },
-				axes: [dateAxis(), axis({ size: 45 }), { show: false, scale: 'load' }],
+				axes: [dateAxis({ size: 28 }), axis({ size: 45 }), { show: false, scale: 'load' }],
 				series: [
 					dateSeries(),
 					line('Fitness', '--chart-fitness'),
