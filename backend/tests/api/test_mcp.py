@@ -718,15 +718,16 @@ def test_ill_athlete(mcp: TestClient) -> None:
     with Session(_engine(mcp)) as s, s.begin():
         upsert_wellness(s, {"id": "2026-12-29", "sleepScore": 90, "sleepSecs": 28000}, NOW)
         upsert_wellness(s, {"id": "2026-12-20", "vo2max": 51}, NOW)
-    body = {"unwell": True, "note": "Fever"}
-    assert mcp.put("/api/check-in/2026-12-29", json=body).status_code == 200
+    assert mcp.put("/api/check-in/2026-12-29", json={"note": "Fever"}).status_code == 200
+    event(mcp, "Flu", "2026-12-29", type="illness", priority=None)
     mcp.put("/api/check-in/2026-12-23", json={"energy": 4})
     mcp.put("/api/check-in/2026-12-22", json={"energy": 1})  # 8 days back
 
     c = ok(mcp, "get_training_context")
 
     assert [x["date"] for x in c["check_ins"]] == ["2026-12-23", "2026-12-29"]
-    assert (c["check_ins"][-1]["unwell"], c["check_ins"][-1]["note"]) == (True, "Fever")
+    assert c["check_ins"][-1]["note"] == "Fever" and "unwell" not in c["check_ins"][-1]
+    assert [(e["type"], e["name"]) for e in c["events"]] == [("illness", "Flu")]
     ready = c["readiness"]
     assert (ready["score"], ready["level"], ready["provisional"]) == (24, "Very low", True)
     assert ready["parts"]["sleep"] == 90
@@ -753,7 +754,23 @@ def test_instructions_delivered(mcp: TestClient) -> None:
     assert "one step with a time and an intensity" in text_
     assert "Push to intervals.icu only when the user asks" in text_
     assert "after saving, say when a week is not pushed" in text_
-    assert "Respect illness or injury" in text_
+    assert "Respect an illness event, or a check-in note that reports illness or injury" in text_
+
+
+def test_step_types_explained(mcp: TestClient) -> None:
+    """spec: mcp-server / Working guidance / Step types explained"""
+    params = {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    }
+    text_ = rpc(mcp, "initialize", params)["instructions"]
+    assert "an easy continuous session is one warm-up step" in text_
+    assert "any other continuous session one interval step" in text_
+    assert "steady" not in text_.lower()
+    tools = {t["name"]: t for t in rpc(mcp, "tools/list")["tools"]}
+    assert "steady" not in tools["change_workouts"]["description"]
+    assert "unwell" not in str(tools["get_training_context"])
 
 
 def test_read_only_marks(mcp: TestClient) -> None:
@@ -854,6 +871,14 @@ def test_one_invalid_change(mcp: TestClient) -> None:
     changes = [new("2027-01-04"), new("2027-01-05", sport_key="xyz"), new("2027-01-06")]
     message = error(mcp, "change_workouts", changes=changes, save=True)
     assert "Change 2 (add): Unknown sport: xyz" in message
+    assert names(planned_week(mcp)) == [[]] * 7
+
+
+def test_removed_step_type_names_the_allowed_ones(mcp: TestClient) -> None:
+    """spec: training-plan / Workout steps / Steady is unknown (through MCP, design D5)"""
+    change = new("2027-01-04", steps=[{**EASY[0], "type": "steady"}])
+    message = error(mcp, "change_workouts", changes=[change], save=True)
+    assert all(t in message for t in ("warmup", "interval", "rest", "cooldown", "other"))
     assert names(planned_week(mcp)) == [[]] * 7
 
 

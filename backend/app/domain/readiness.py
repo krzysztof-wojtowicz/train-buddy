@@ -6,7 +6,7 @@ from typing import Literal
 Level = Literal["Ready", "Moderate", "Low", "Very low"]
 
 WEIGHTS = {"hrv": 30, "sleep": 30, "load": 20, "rhr": 10, "check_in": 10}
-UNWELL_MAX = 24
+ILL_MAX = 24
 
 
 @dataclass(frozen=True)
@@ -60,12 +60,12 @@ def check_in_part(
     return sum(scores) / len(scores) if scores else None
 
 
-def total(parts: Parts, unwell: bool) -> int | None:
+def total(parts: Parts, ill: bool) -> int | None:
     if parts.hrv is None and parts.sleep is None:
         return None
     have = {k: v for k, v in asdict(parts).items() if v is not None}
     score = round(sum(WEIGHTS[k] * v for k, v in have.items()) / sum(WEIGHTS[k] for k in have))
-    return min(score, UNWELL_MAX) if unwell else score
+    return min(score, ILL_MAX) if ill else score
 
 
 def provisional(parts: Parts) -> bool:

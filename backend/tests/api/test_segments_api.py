@@ -63,7 +63,7 @@ def test_plan_match_in_the_detail(client: TestClient) -> None:
     """spec: activity-analysis / Laps API / Plan match in the detail"""
     add(client, steps=[step(3600, "power", 2, "warmup"), step(600, "power", 4)])
     _seed(client, _payload("r1", "Ride", -84, moving_time=4200))
-    put_segments(client, "r1", "device", [(3600, 0.65, "warmup"), (480, 0.95, "warmup")])
+    put_segments(client, "r1", "device", [(3600, 0.65, "other"), (480, 0.95, "warmup")])
     body = client.get("/api/activities/r1").json()
     assert body["plan_match"] == {"score": 97, "approximate": False, "workout_name": "Sweet spot"}
     assert body["segments"]["device"][0]["type"] == "warmup"  # plan layer over classified

@@ -10,19 +10,19 @@ ALL = Parts(hrv=90, sleep=80, load=70, rhr=60, check_in=50)
 
 def test_all_parts() -> None:
     """spec: readiness / Readiness score / All parts"""
-    assert total(ALL, unwell=False) == 76
+    assert total(ALL, ill=False) == 76
 
 
 def test_missing_part() -> None:
     """spec: readiness / Readiness score / Missing part"""
-    assert total(Parts(hrv=90, sleep=80, load=70, rhr=60), unwell=False) == 79
+    assert total(Parts(hrv=90, sleep=80, load=70, rhr=60), ill=False) == 79
 
 
 def test_nothing_to_go_by() -> None:
     """spec: readiness / Readiness score / Nothing to go by"""
-    assert total(Parts(load=70, rhr=60, check_in=50), unwell=True) is None
-    assert total(Parts(hrv=90), unwell=False) == 90
-    assert total(Parts(sleep=80), unwell=False) == 80
+    assert total(Parts(load=70, rhr=60, check_in=50), ill=True) is None
+    assert total(Parts(hrv=90), ill=False) == 90
+    assert total(Parts(sleep=80), ill=False) == 80
 
 
 @pytest.mark.parametrize(
@@ -34,7 +34,7 @@ def test_nothing_to_go_by() -> None:
 )
 def test_reweighting(parts: Parts, score: int) -> None:
     """spec: readiness / Readiness score / Missing part (other combinations)"""
-    assert total(parts, unwell=False) == score
+    assert total(parts, ill=False) == score
 
 
 def test_good_sleep() -> None:
@@ -136,10 +136,10 @@ def test_morning_before_the_check_in() -> None:
 def test_illness_limits_readiness() -> None:
     """spec: readiness / Illness or injury limits readiness / Ill with good values"""
     parts = Parts(hrv=82, sleep=82, load=82, rhr=82)
-    assert total(parts, unwell=False) == 82
-    assert total(parts, unwell=True) == 24
+    assert total(parts, ill=False) == 82
+    assert total(parts, ill=True) == 24
     assert level(24) == "Very low"
-    assert total(Parts(hrv=10), unwell=True) == 10  # a cap, not a fixed value
+    assert total(Parts(hrv=10), ill=True) == 10  # a cap, not a fixed value
 
 
 def test_level_limits() -> None:

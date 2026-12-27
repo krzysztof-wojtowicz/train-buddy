@@ -56,13 +56,48 @@ def test_training_today_leaves_the_load_part(client: TestClient) -> None:
     assert get(client)["parts"]["load"] == before and before < 100
 
 
+def illness(c: TestClient, first: int, last: int, type_: str = "illness") -> None:
+    """An event, illness by default, from `first` to `last` days from today."""
+    body = {
+        "type": type_,
+        "name": "Flu",
+        "start_date": str(TODAY + timedelta(days=first)),
+        "end_date": str(TODAY + timedelta(days=last)),
+    }
+    assert c.post("/api/season/events", json=body).status_code == 201
+
+
 def test_report_illness(client: TestClient) -> None:
     """spec: check-in / Check-in updates readiness / Report illness"""
     good_days(client)
-    r = client.put(f"/api/check-in/{TODAY}", json={"unwell": True, "energy": 5})
-    assert r.status_code == 200, r.text
+    assert client.put(f"/api/check-in/{TODAY}", json={"energy": 5}).status_code == 200
+    illness(client, 0, 0)
     b = get(client)
     assert (b["score"], b["level"], b["parts"]["check_in"]) == (24, "Very low", 100)
+
+
+@pytest.mark.parametrize(("first", "last"), [(0, 3), (-3, 0)], ids=["first-day", "last-day"])
+def test_illness_edge_days(client: TestClient, first: int, last: int) -> None:
+    """spec: readiness / Illness or injury limits readiness / Ill with good values (edge days)"""
+    good_days(client)
+    illness(client, first, last)
+    assert get(client)["score"] == 24
+
+
+@pytest.mark.parametrize(("first", "last"), [(-3, -1), (1, 3)], ids=["day-after", "day-before"])
+def test_illness_over(client: TestClient, first: int, last: int) -> None:
+    """spec: readiness / Illness or injury limits readiness / Illness over"""
+    good_days(client)
+    illness(client, first, last)
+    assert get(client)["score"] > 24
+
+
+@pytest.mark.parametrize("type_", ["trip", "camp", "other"])
+def test_other_events_do_not_limit(client: TestClient, type_: str) -> None:
+    """spec: readiness / Illness or injury limits readiness (illness events only)"""
+    good_days(client)
+    illness(client, 0, 0, type_)
+    assert get(client)["score"] > 24
 
 
 def test_load_part_is_yesterdays_form(client: TestClient) -> None:
@@ -99,9 +134,8 @@ def test_sleep_of_today_or_yesterday(client: TestClient, ago: int, part: int | N
 
 
 def test_yesterdays_check_in_does_not_count(client: TestClient) -> None:
-    """spec: readiness / Illness or injury limits readiness (today's check-in only)"""
+    """spec: readiness / Part scores (only today's check-in counts)"""
     good_days(client)
     day = TODAY - timedelta(days=1)
-    assert client.put(f"/api/check-in/{day}", json={"unwell": True}).status_code == 200
-    b = get(client)
-    assert b["score"] > 24 and b["parts"]["check_in"] is None
+    assert client.put(f"/api/check-in/{day}", json={"energy": 1}).status_code == 200
+    assert get(client)["parts"]["check_in"] is None

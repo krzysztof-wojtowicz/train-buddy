@@ -26,15 +26,15 @@ def test_save_and_read(c: TestClient) -> None:
     assert r.status_code == 200, r.text
     b = c.get(URL).json()
     assert (b["energy"], b["soreness"], b["note"]) == (4, 2, "Slept badly")
-    assert b["stress"] is None and b["mood"] is None and b["unwell"] is False
+    assert b["stress"] is None and b["mood"] is None
 
 
 def test_saving_replaces_the_day(c: TestClient) -> None:
     """spec: check-in / Daily check-in record / Save and read (PUT replaces the day)"""
-    c.put(URL, json={"energy": 4, "note": "a", "unwell": True})
+    c.put(URL, json={"energy": 4, "note": "a"})
     c.put(URL, json={"mood": 3})
     b = c.get(URL).json()
-    assert (b["energy"], b["mood"], b["note"], b["unwell"]) == (None, 3, "", False)
+    assert (b["energy"], b["mood"], b["note"]) == (None, 3, "")
 
 
 def test_nothing_saved(c: TestClient) -> None:
@@ -44,7 +44,6 @@ def test_nothing_saved(c: TestClient) -> None:
     assert r.json() == {
         "date": str(TODAY),
         **EMPTY,
-        "unwell": False,
         "note": "",
         "updated_at": None,
     }

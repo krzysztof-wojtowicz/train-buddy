@@ -169,9 +169,9 @@ def detect(channels: Channels, sig: Sequence[float | None]) -> list[Span]:
     return out
 
 
-def classify(segments: Sequence[tuple[float | None, float | None]]) -> list[StepType]:
-    """Types from (duration_s, intensity) pairs (design D2)."""
-    zones = [None if i is None else zone_of(i) for _, i in segments]
+def classify(intensities: Sequence[float | None]) -> list[StepType]:
+    """Types of consecutive segments from their intensity alone (design D2)."""
+    zones = [None if i is None else zone_of(i) for i in intensities]
     work = [k for k, z in enumerate(zones) if z is not None and z >= 3]
     first, last = (work[0], work[-1]) if work else (len(zones), len(zones))
 

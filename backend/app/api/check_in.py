@@ -18,7 +18,6 @@ class CheckInIn(BaseModel):
     soreness: int | None = Field(default=None, ge=1, le=5)
     stress: int | None = Field(default=None, ge=1, le=5)
     mood: int | None = Field(default=None, ge=1, le=5)
-    unwell: bool = False
     note: str = Field(default="", max_length=MAX_NOTE)
 
 
@@ -30,7 +29,6 @@ class CheckInOut(BaseModel):
     soreness: int | None
     stress: int | None
     mood: int | None
-    unwell: bool
     note: str
     updated_at: datetime | None
 

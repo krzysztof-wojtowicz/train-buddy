@@ -121,7 +121,7 @@ def test_no_signal_is_one_segment_without_intensity():
 
 
 def _types(zones: list[tuple[int, int | None]]) -> list[str]:
-    return classify([(d, None if z is None else Z[z]) for d, z in zones])
+    return classify([None if z is None else Z[z] for _, z in zones])
 
 
 def test_steady_run():
@@ -165,7 +165,7 @@ def test_unknown_intensity():
 )
 def test_classification_edges(segments: list[tuple[float, float | None]], types: list[str]):
     """spec: activity-segments / Segment classification (edges)"""
-    assert classify(segments) == types
+    assert classify([i for _, i in segments]) == types
 
 
 PLAN = (

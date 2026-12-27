@@ -27,11 +27,12 @@ READ = ToolAnnotations(
 INSTRUCTIONS = """\
 train-buddy holds the athlete's training plan, season and completed activities.
 - Call get_training_context first, before answering about training or proposing changes.
-- Respect illness or injury in the check-ins: while it is reported, plan rest or only very \
-easy training.
+- Respect an illness event, or a check-in note that reports illness or injury: while it \
+applies, plan rest or only very easy training.
 - Preview workout changes and show the proposal. Save only after the user agrees.
 - Give sports without structure one step with a time and an intensity, so they carry load. \
-Example: padel is one steady step of 90 minutes at heart-rate zone 3.
+In steps, an easy continuous session is one warm-up step and any other continuous session one \
+interval step. Example: padel is one interval step of 90 minutes at heart-rate zone 3.
 - Push to intervals.icu only when the user asks; after saving, say when a week is not pushed.
 - Answer in the user's language.
 """
@@ -150,7 +151,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
         """Add, update or delete planned workouts, all or none, today or later. Without
         save=true nothing is saved: the answer shows the touched weeks as they would become.
         A workout's steps give its time and load. Each entry needs its kind, for example
-        {"kind": "step", "type": "steady", "length": {"unit": "s", "value": 5400}, "target":
+        {"kind": "step", "type": "interval", "length": {"unit": "s", "value": 5400}, "target":
         {"kind": "hr", "mode": "zone", "low": 3}} or {"kind": "repeat", "count": 5, "steps":
         [...]}. Length units: s (seconds), m (meters), lap (ends on the lap button)."""
         today = clock().date()

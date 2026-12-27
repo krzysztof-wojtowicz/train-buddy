@@ -9,12 +9,12 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 2. Check-in, illness and MCP (implementer: sonnet, reviewer: sonnet) (D4, D5)
 
-- [ ] 2.1 `unwell` out of the check-in model and API; readiness limited by an illness event. Tests: check-in / Daily check-in record; readiness / Illness or injury limits readiness (first day, last day, day after). Verify with their test files
-- [ ] 2.2 Instructions, tool description and training context. Tests: mcp-server / Working guidance, Daily state in the training context. Verify with the MCP tests
+- [x] 2.1 `unwell` out of the check-in model and API; readiness limited by an illness event. Tests: check-in / Daily check-in record; readiness / Illness or injury limits readiness (first day, last day, day after). Verify with their test files
+- [x] 2.2 Instructions, tool description and training context. Tests: mcp-server / Working guidance, Daily state in the training context. Verify with the MCP tests
 
 ## 3. Migration (implementer: sonnet, reviewer: opus) (D3)
 
-- [ ] 3.1 Migration `0023` for steps, templates, segments, corrections and check-ins. Tests on a database at `0022` with rows of every kind: training-plan / Stored steady steps are converted; activity-segments / Stored steady segments are converted; check-in / Former illness reports are kept in the note; the converted segment type equals `classify` for a lone segment of every zone. Verify with the migration tests and BE gates
+- [ ] 3.1 Migration `0023` for steps, templates, segments, corrections and check-ins; delete the placeholder `unwell` line in `domain/check_in.py` with it. Tests on a database at `0022` with rows of every kind: training-plan / Stored steady steps are converted; activity-segments / Stored steady segments are converted; check-in / Former illness reports are kept in the note; the converted segment type equals `classify` for a lone segment of every zone. Verify with the migration tests and BE gates
 - [ ] 3.2 `docs` and `README.md`: no mention of the removed type or flag. Verify: `grep -rni "steady\|unwell" backend/app frontend/src docs README.md` finds only migrations and unrelated words, listed here (the frontend part after group 4)
 
 ## 4. Frontend (implementer: sonnet, reviewer: sonnet) (D1)

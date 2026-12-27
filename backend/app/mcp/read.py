@@ -556,7 +556,7 @@ class TrainingContext(BaseModel):
     readiness: ReadinessOut = Field(description="Today's score 0-100 and its parts")
     check_ins: list[check_in.CheckInOut] = Field(
         description="The athlete's own reports of the last 7 days. Answers 1-5: energy and mood "
-        "5 is best, soreness and stress 1 is best; unwell: ill or injured"
+        "5 is best, soreness and stress 1 is best"
     )
     vo2max_run: performance.Vo2maxOut | None
     vo2max_ride: performance.Vo2maxOut | None

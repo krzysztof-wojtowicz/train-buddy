@@ -242,7 +242,7 @@ def save_segments(
             corrections.where(SegmentCorrection.source == source, SegmentCorrection.idx >= count)
         )
     for source, rows in (("device", device), ("detected", detected)):
-        types = classify([(r[1], r[6]) for r in rows])
+        types = classify([r[6] for r in rows])
         session.add_all(
             ActivitySegment(
                 activity_id=activity.id,

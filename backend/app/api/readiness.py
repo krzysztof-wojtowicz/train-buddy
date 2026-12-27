@@ -52,7 +52,8 @@ def get_readiness(session: SessionDep, today: date) -> ReadinessOut:
         else readiness.rhr_part(r.rhr_7d - r.rhr_mean_60d),
         check_in=readiness.check_in_part(c.energy, c.soreness, c.stress, c.mood) if c else None,
     )
-    score = readiness.total(parts, unwell=c is not None and c.unwell)
+    ill = any(e.type == "illness" for e in season.list_events(session, today, today))
+    score = readiness.total(parts, ill=ill)
     return ReadinessOut(
         date=today,
         score=score,
