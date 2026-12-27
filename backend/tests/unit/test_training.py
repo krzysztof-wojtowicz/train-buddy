@@ -229,6 +229,6 @@ def test_run_with_running_dynamics_streams() -> None:
 
 
 def test_channels_the_source_lacks() -> None:
-    """spec: training-data / Activity streams / Channels the source lacks"""
+    """spec: intervals-sync / Extended stream channels / Channels the source lacks"""
     s = streams_from_payload(_load("streams_indoor.json"))
     assert set(s) == {"time", "heartrate"}

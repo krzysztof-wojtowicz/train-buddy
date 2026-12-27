@@ -162,7 +162,7 @@ test('each row carries a zone share bar for phones', () => {
 });
 
 test('numeric headers carry the num class like their cells, text headers do not', () => {
-	// spec: stats / Weekly table header alignment / Header alignment
+	// spec: stats / Weekly table layout / Header alignment
 	show([wk('2026-12-14', [grp('all_run', 1, [3600])])]);
 	const heads = [...document.querySelectorAll<HTMLElement>('.th > span:not(.spacer)')];
 	expect(heads[0].textContent).toBe('Week');
@@ -201,8 +201,8 @@ test('there is one Time column, the week total for All', () => {
 });
 
 test('Z1 to Z7 share one track definition wide enough for the longest time', () => {
-	// spec: stats / Equal zone cells / Same badge size
-	// spec: stats / Equal zone cells / Longest time fits
+	// spec: stats / Weekly table layout / Same badge size
+	// spec: stats / Weekly table layout / Longest time fits
 	// jsdom has no layout: rendered sizes are checked in a browser (task 9.2)
 	show([wk('2026-12-14', [grp('all_run', 13, [0, 45296])])]);
 	const cols = document.querySelector<HTMLElement>('.table')!.style.getPropertyValue('--cols');

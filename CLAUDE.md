@@ -1,6 +1,6 @@
 # train-buddy
 
-Single-user training companion: FastAPI + SQLite (`backend/`, Python 3.12, uv, SQLAlchemy 2 + Alembic) and a SvelteKit static SPA (`frontend/`) served by the backend. Data comes from intervals.icu; runs on a home Ubuntu server behind Tailscale. Dev and deploy commands: `README.md`.
+Single-user training companion: FastAPI + SQLite (`backend/`, Python 3.12, uv, SQLAlchemy 2 + Alembic) and a SvelteKit static SPA (`frontend/`) served by the backend. Data comes from intervals.icu, optionally Garmin (HRV range, VO2 max) and Open-Meteo (weather); runs on a home Ubuntu server behind Tailscale. Dev and deploy commands: `README.md`.
 
 Specs live in `openspec/specs/`; work is planned as changes in `openspec/changes/<change>/` (proposal, design, specs, tasks: the source of truth for what to build). Active changes: `openspec list`; past ones are in `openspec/changes/archive/`.
 

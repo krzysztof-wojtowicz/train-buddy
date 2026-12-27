@@ -32,7 +32,7 @@ A client SHALL be able to replace every field of an event and delete it, whateve
 - **THEN** the service answers 404 with a JSON error
 
 ### Requirement: Week plans
-The service SHALL store at most one plan per Monday-Sunday week with a focus of at most 60 characters, an optional target time in whole seconds above zero. A former note is no longer accepted or returned, though its column stays. Saving a plan with every field empty SHALL remove it. Plans of past weeks SHALL stay editable.
+The service SHALL store at most one plan per Monday-Sunday week with a focus of at most 60 characters and an optional target time in whole seconds above zero. Saving a plan with every field empty SHALL remove it. Plans of past weeks SHALL stay editable.
 
 #### Scenario: Save a week plan
 - **WHEN** a client saves for the week of 2027-06-21 focus "taper and race", and target 21600 s

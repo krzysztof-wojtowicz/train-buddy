@@ -245,7 +245,7 @@ def test_preview_invalid_steps(client: TestClient) -> None:
 
 
 def test_preview_unknown_sport(client: TestClient) -> None:
-    """spec: training-plan / Unknown sport rejected (estimate preview)"""
+    """spec: training-plan / Planned workout records / Unknown sport rejected (estimate preview)"""
     r = client.post("/api/plan/estimate", json={"sport_key": "nope", "steps": HOUR_Z2})
     assert r.status_code == 422
 
@@ -638,7 +638,8 @@ def test_deleted_workout_removes_event_and_tombstone(
     push(client)
     client.delete(f"/api/plan/workouts/{w['id']}")
     assert count(client) == 1  # tombstone
-    assert week(client)["push_state"] == "not_pushed"  # spec: Deletion pending
+    # spec: plan-push / Push state of a week / Deletion pending
+    assert week(client)["push_state"] == "not_pushed"
     push(client)
     assert fake.calls[-1] == ("delete", "ev1")
     assert count(client) == 0
@@ -839,7 +840,9 @@ def test_push_workout_without_steps(client: TestClient, fake: FakeIntervals) -> 
 
 
 def test_save_template_with_default_warmup_as_the_dialog_sends_it(client: TestClient) -> None:
-    """spec: workout-library / Save the current workout as a template (frontend body, high null)"""
+    """spec: workout-library / Save as template in the dialog /
+    Save the current workout as a template (frontend body, high null)
+    """
     warmup = {
         "kind": "step",
         "type": "warmup",

@@ -380,7 +380,7 @@ test('reorder within a day sends the slot as position', async () => {
 const dateOf = (d: string) => document.querySelector(`.row.active [data-date="${d}"]`)!;
 
 test('a drop is placed in the target day before the request resolves', async () => {
-	// spec: planner / Move workouts between days / on release the tile settles there
+	// spec: planner / Move workouts between days (on release the tile settles there)
 	layout();
 	hold = { fail: false };
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
@@ -396,7 +396,7 @@ test('a drop is placed in the target day before the request resolves', async () 
 });
 
 test('a failed move restores the tile and shows the error', async () => {
-	// spec: planner / Move workouts between days / on release the tile settles there
+	// spec: planner / Move workouts between days (on release the tile settles there)
 	layout();
 	hold = { fail: true };
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
@@ -413,7 +413,7 @@ test('a failed move restores the tile and shows the error', async () => {
 });
 
 test('a failed move is rolled back after the week changed', async () => {
-	// spec: planner / Move workouts between days / on release the tile settles there
+	// spec: planner / Move workouts between days (on release the tile settles there)
 	layout();
 	hold = { fail: true };
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
@@ -611,12 +611,12 @@ test('nothing planned shows seven empty days and no hint', async () => {
 	expect(text()).not.toContain('Nothing planned');
 });
 
-test('spec: planner / Push is disabled when there is nothing to push', async () => {
+test('spec: planner / Push from the Planner / Push is disabled when there is nothing to push', async () => {
 	await render();
 	expect(btn('Push').disabled).toBe(true);
 });
 
-test('spec: planner / Push shows a busy state while the request runs', async () => {
+test('spec: planner / Push from the Planner / Push shows a busy state while the request runs', async () => {
 	weeks['2026-12-21'] = week('2026-12-21', { push_state: 'not_pushed' });
 	await render();
 	btn('Push').click();

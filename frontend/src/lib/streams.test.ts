@@ -255,7 +255,7 @@ test.each([
 	['vertical_ratio', [6.0, 7.4, 8.6, 10.1, 10.2], ['excellent', 'good', 'average', 'fair', 'poor']],
 	['stance_balance', [50.0, 48.5, 53.0], ['average', 'fair', 'poor']]
 ])('bands of %s', (key, values, expected) => {
-	// spec: activity-analysis / Running dynamics quality bands / Ground contact time bands; Vertical oscillation and ratio bands / Band limits, Vertical ratio bands; Ground contact balance bands / Balance bands
+	// spec: activity-analysis / Running dynamics quality bands / Ground contact time bands, Band limits, Vertical ratio bands; Ground contact balance bands / Balance bands
 	expect(values.map((v) => band(key, v))).toEqual(expected);
 });
 
@@ -271,7 +271,7 @@ test.each([
 ])(
 	'exact band edges of %s: lower edge belongs to the worse band, upper fair limit is inclusive',
 	(key, v) => {
-		// spec: activity-analysis / Running dynamics quality bands; Vertical oscillation and ratio bands (edge)
+		// spec: activity-analysis / Running dynamics quality bands (edge)
 		expect(v.map((x) => band(key, x))).toEqual([
 			'excellent',
 			'good',

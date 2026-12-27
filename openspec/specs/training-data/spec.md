@@ -107,7 +107,7 @@ The normalized activity SHALL hold the intervals.icu training load and which of 
 - **THEN** each holds the source load from its stored raw payload, without contacting the source
 
 ### Requirement: Recovery summary API
-The service SHALL return, for the client's current date, a recovery summary from wellness: HRV 7-day average and 60-day baseline (mean, standard deviation), resting HR 7-day average and 60-day baseline (mean, standard deviation), and the newest sleep (duration, score) of the current date or the day before. Windows SHALL end on the current date. An average SHALL be null with fewer than 3 values in 7 days, a baseline with fewer than 14 in 60 days.
+The service SHALL return, for the client's current date, a recovery summary from wellness: for HRV and resting HR the newest value, the 7-day average and the 60-day baseline (mean, standard deviation); for sleep the newest duration and score and the 7-day average duration. Newest values SHALL be of the current date or the day before, and windows SHALL end on the current date. An average SHALL be null with fewer than 3 values in 7 days, a baseline with fewer than 14 in 60 days.
 
 #### Scenario: Full summary
 - **WHEN** every day of the last 60 has HRV, resting HR and sleep
@@ -124,6 +124,14 @@ The service SHALL return, for the client's current date, a recovery summary from
 #### Scenario: No recent sleep
 - **WHEN** neither today nor yesterday has sleep
 - **THEN** the sleep is null
+
+#### Scenario: Last night
+- **WHEN** today has HRV 55 and resting HR 50
+- **THEN** the summary holds both next to the 7-day averages
+
+#### Scenario: Few nights
+- **WHEN** only 2 of the last 7 days have sleep
+- **THEN** the average sleep duration is null
 
 ### Requirement: Recording device
 The normalized activity SHALL hold the recording device name and a kind derived only from the source payload: `zwift` for Zwift, `bike_computer` for Garmin Edge, `watch` for other Garmin devices, `other` otherwise or when unknown. (The UI shows only the name.)
@@ -191,3 +199,18 @@ A name override SHALL be user data that import, poll and rebuild never change, r
 #### Scenario: Rebuild keeps the name override
 - **WHEN** normalized records are rebuilt from raw data
 - **THEN** every name override is unchanged
+
+### Requirement: HRV range
+The recovery summary SHALL hold the normal HRV range with its source: the newest balanced range Garmin reported within the last 7 days, else the 60-day mean ± one standard deviation, else none.
+
+#### Scenario: Garmin range preferred
+- **WHEN** Garmin reports a balanced range of 48 to 62 ms and there are only 9 days with HRV
+- **THEN** the range is 48 to 62 with source Garmin and the 60-day baseline is null
+
+#### Scenario: Range from the baseline
+- **WHEN** there is no Garmin range and the 60-day mean is 52 with SD 6
+- **THEN** the range is 46 to 58
+
+#### Scenario: No range
+- **WHEN** there is neither a Garmin range nor a baseline
+- **THEN** the range is null

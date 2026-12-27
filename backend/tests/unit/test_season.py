@@ -39,7 +39,7 @@ def test_season_tables_exist_then_dropped_on_downgrade(tmp_path: Path) -> None:
 
 
 def test_next_races() -> None:
-    """spec: season-plan / Next races"""
+    """spec: season-plan / Season summary / Next races"""
     c, a = ev(1, D(2027, 6, 12)), ev(2, D(2027, 6, 25), pri="A")
     today = D(2027, 6, 7)
     assert next_race([a, c], today) is c
@@ -48,14 +48,16 @@ def test_next_races() -> None:
 
 
 def test_race_today_and_ending_today_still_next() -> None:
-    """spec: season-plan / Race today; an event ending today is still the next race"""
+    """spec: season-plan / Season summary / Race today
+    (an event ending today is still the next race)
+    """
     today = D(2027, 6, 7)
     assert next_race([ev(1, today)], today).id == 1  # type: ignore[union-attr]
     assert next_race([ev(2, D(2027, 6, 5), today)], today).id == 2  # type: ignore[union-attr]
 
 
 def test_no_races_ahead() -> None:
-    """spec: season-plan / No races ahead"""
+    """spec: season-plan / Season summary / No races ahead"""
     today = D(2027, 6, 7)
     assert next_race([ev(1, D(2027, 6, 1)), ev(2, D(2027, 7, 1), type="trip")], today) is None
 
@@ -70,12 +72,12 @@ def test_upcoming_includes_ongoing_and_28_day_edge() -> None:
 
 
 def test_completion_of_four_weeks() -> None:
-    """spec: season-plan / Completion of four weeks"""
+    """spec: season-plan / Plan completion / Completion of four weeks"""
     assert completion([(400, 360), (0, 150), (380, 390), (420, 330)]) == 90
 
 
 def test_completion_nothing_planned() -> None:
-    """spec: season-plan / Nothing planned"""
+    """spec: season-plan / Plan completion / Nothing planned"""
     assert completion([(0, 100), (0, 0)]) is None
 
 

@@ -40,7 +40,7 @@ def _wait_idle(c: TestClient) -> dict[str, object]:
 
 
 def test_credentials_missing_no_worker(client: TestClient) -> None:
-    """spec: intervals-sync / Credentials missing"""
+    """spec: intervals-sync / Credentials from local configuration / Credentials missing"""
     body = client.get("/api/sync/status").json()
     assert body["configured"] is False
     assert client.post("/api/sync").status_code == 409
@@ -50,7 +50,7 @@ def test_credentials_missing_no_worker(client: TestClient) -> None:
 def test_credentials_configured_first_sync_starts(
     synced: tuple[TestClient, FakeIntervals],
 ) -> None:
-    """spec: intervals-sync / Credentials configured"""
+    """spec: intervals-sync / Credentials from local configuration / Credentials configured"""
     c, _ = synced
     body = _wait_idle(c)
     assert body["configured"] is True
@@ -58,14 +58,14 @@ def test_credentials_configured_first_sync_starts(
 
 
 def test_status_does_not_reveal_key(synced: tuple[TestClient, FakeIntervals]) -> None:
-    """spec: intervals-sync / Status does not reveal the key"""
+    """spec: intervals-sync / API key is never exposed / Status does not reveal the key"""
     c, _ = synced
     _wait_idle(c)
     assert "sekret-key" not in c.get("/api/sync/status").text
 
 
 def test_manual_trigger(synced: tuple[TestClient, FakeIntervals]) -> None:
-    """spec: intervals-sync / Manual trigger"""
+    """spec: intervals-sync / Periodic polling / Manual trigger"""
     c, _ = synced
     _wait_idle(c)
     r = c.post("/api/sync")

@@ -52,7 +52,7 @@ const bieszczady: SeasonEvent = {
 	note: ''
 };
 
-test('spec: season-plan / Create on one day (dialog side)', async () => {
+test('spec: planner / Adding and editing events / Create on one day (dialog side)', async () => {
 	open(null);
 	btn('Race').click();
 	flushSync();
@@ -73,7 +73,7 @@ test('spec: season-plan / Create on one day (dialog side)', async () => {
 	expect(onsaved).toHaveBeenCalled();
 });
 
-test('spec: season-plan / Editing events: priority is shown only for races', () => {
+test('spec: planner / Adding and editing events (priority is shown only for races)', () => {
 	// priority is always laid out (no resize) and inert unless the kind is a race
 	const prio = () => document.querySelector('.prio')!.hasAttribute('inert');
 	open(null);
@@ -88,7 +88,7 @@ test('spec: season-plan / Editing events: priority is shown only for races', () 
 	expect(prio()).toBe(true);
 });
 
-test('spec: season-plan / Edit and delete (dialog side): delete needs a confirming press', async () => {
+test('spec: planner / Adding and editing events / Edit and delete (dialog side): delete needs a confirming press', async () => {
 	open(bieszczady, { from: '2027-08-02', to: '2027-08-08' });
 	expect(q<HTMLInputElement>('input[name=name]').value).toBe('Bieszczady');
 	btn('Delete').click();
@@ -101,7 +101,7 @@ test('spec: season-plan / Edit and delete (dialog side): delete needs a confirmi
 	expect(onsaved).toHaveBeenCalled();
 });
 
-test('spec: season-plan / Editing events: editing saves with PUT', async () => {
+test('spec: planner / Adding and editing events (editing saves with PUT)', async () => {
 	open(bieszczady);
 	type(q('input[name=name]'), 'Tatry');
 	btn('Save').click();
@@ -111,7 +111,7 @@ test('spec: season-plan / Editing events: editing saves with PUT', async () => {
 	expect(body()).toMatchObject({ name: 'Tatry', priority: null });
 });
 
-test('spec: season-plan / Escape closes without saving', () => {
+test('spec: planner / Adding and editing events (Escape closes without saving)', () => {
 	open(null);
 	q('dialog').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 	flushSync();

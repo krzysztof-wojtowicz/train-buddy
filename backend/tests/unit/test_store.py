@@ -79,7 +79,9 @@ def test_unknown_type_on_import(engine: Engine, ride: dict[str, Any]) -> None:
 
 
 def test_mapping_change_applies_to_stored_activities(engine: Engine, ride: dict[str, Any]) -> None:
-    """spec: training-data / Sport resolved through the mapping / Mapping change"""
+    """spec: training-data / Sport resolved through the mapping /
+    Mapping change applies to stored activities
+    """
     with Session(engine) as s, s.begin():
         upsert_activity(s, ride, NOW)
     with Session(engine) as s, s.begin():
@@ -214,7 +216,9 @@ def test_failed_commit_keeps_raw_files(
 
 
 def test_deleting_activity_removes_annotation(engine: Engine, ride: dict[str, Any]) -> None:
-    """spec: activity-feedback / Feedback survives source updates / Activity deleted (schema)"""
+    """spec: activity-feedback / Feedback survives source updates /
+    Activity deleted at the source (schema)
+    """
     with Session(engine) as s, s.begin():
         upsert_activity(s, ride, NOW)
         s.add(ActivityAnnotation(activity_id=ride["id"], rpe=5))

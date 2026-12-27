@@ -102,7 +102,7 @@ def test_min_gap_between_requests() -> None:
 
 
 def test_rate_limited() -> None:
-    """spec: intervals-sync / Rate limiting and errors / Rate limited"""
+    """spec: intervals-sync / Polite and resilient requests / Rate limited"""
     clock = FakeClock()
     replies = iter(
         [
@@ -138,7 +138,7 @@ def test_retry_after_capped() -> None:
 
 
 def test_invalid_credentials() -> None:
-    """spec: intervals-sync / Rate limiting and errors / Invalid credentials"""
+    """spec: intervals-sync / Polite and resilient requests / Invalid credentials"""
     for status in (401, 403):
         c = make(lambda r, s=status: httpx.Response(s), FakeClock())
         with pytest.raises(IntervalsAuthError):
@@ -158,7 +158,7 @@ def test_no_recording_and_other_errors() -> None:
 
 
 def test_failed_request_logged_without_key(caplog: pytest.LogCaptureFixture) -> None:
-    """spec: intervals-sync / Credentials / Failed request is logged without the key"""
+    """spec: intervals-sync / API key is never exposed / Failed request is logged without the key"""
     c = make(lambda r: httpx.Response(401), FakeClock())
     with caplog.at_level(logging.DEBUG), pytest.raises(IntervalsAuthError) as e:
         c.activities(D, D)
@@ -181,7 +181,9 @@ def test_retry_after_not_a_number_falls_back_to_backoff() -> None:
 
 
 def test_retried_failures_logged_without_key(caplog: pytest.LogCaptureFixture) -> None:
-    """spec: intervals-sync / Credentials / Failed request is logged without the key (retry path)"""
+    """spec: intervals-sync / API key is never exposed / Failed request is logged without the key
+    (retry path)
+    """
     replies = iter([httpx.Response(503), httpx.Response(200, json=[])])
     c = make(lambda r: next(replies), FakeClock())
     with caplog.at_level(logging.DEBUG):
@@ -191,7 +193,7 @@ def test_retried_failures_logged_without_key(caplog: pytest.LogCaptureFixture) -
 
 
 def test_persistent_server_error_gives_up() -> None:
-    """spec: intervals-sync / Rate limiting and errors / One activity fails"""
+    """spec: intervals-sync / Polite and resilient requests / One activity fails"""
     clock = FakeClock()
     c = make(lambda r: httpx.Response(503), clock)
     with pytest.raises(RetriesExhausted):

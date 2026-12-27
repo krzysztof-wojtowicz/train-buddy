@@ -182,7 +182,9 @@ def test_rebuild_keeps_corrections(engine: Engine, tmp_path: Path, run: dict[str
 def test_new_detection_drops_detected_corrections(
     engine: Engine, tmp_path: Path, run: dict[str, Any]
 ) -> None:
-    """spec: activity-segments / Corrections are user data / New detection drops detected"""
+    """spec: activity-segments / Corrections are user data /
+    New detection drops detected corrections
+    """
     _import(engine, tmp_path, run, make_fit(3, lap_s=40))
     with Session(engine) as s, s.begin():
         s.add_all(

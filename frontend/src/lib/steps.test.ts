@@ -119,7 +119,7 @@ test('Edge cases: invalid pace, no-op moves, long durations, ranges', () => {
 });
 
 test('Moving the only step of a repeat into another repeat is a no-op', () => {
-	// spec: planner / Reordering steps (an empty repeat is invalid)
+	// spec: workout-editor / Reordering steps (an empty repeat is invalid)
 	const l = [rep(st('rest')), rep(st('interval'))];
 	expect(moveTo(l, [0, 0], [1, 0]).items).toBe(l);
 });

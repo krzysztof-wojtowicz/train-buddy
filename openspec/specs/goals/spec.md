@@ -7,7 +7,7 @@ The athlete's training goals with a target and a deadline, and the progress the 
 ## Requirements
 
 ### Requirement: Goal records
-The service SHALL store goals with a type (`ftp`, `threshold_pace`, `fitness`, `weekly_time`, `race`, `other`), a name of 1-120 characters, a status (`active`, `achieved`, `dropped`), an optional deadline and an optional linked season event. Every type but `race` and `other` SHALL need a target above zero; for `race` it is optional, and `other` SHALL have none. `threshold_pace` SHALL name the family run or swim, other types none.
+The service SHALL store goals with a type (`ftp`, `threshold_pace`, `fitness`, `weekly_time`, `race`, `other`), a name of 1-120 characters, a status (`active`, `achieved`, `dropped`), an optional deadline and an optional linked season event. Every type but `race` and `other` SHALL need a target above zero; for `race` it is optional, and `other` SHALL have none. `threshold_pace` SHALL be for the family run, other types name none.
 
 #### Scenario: Create an FTP goal
 - **WHEN** a client creates an `ftp` goal "FTP 280" with target 280 W and deadline 2027-06-01
@@ -18,7 +18,7 @@ The service SHALL store goals with a type (`ftp`, `threshold_pace`, `fitness`, `
 - **THEN** it is stored
 
 #### Scenario: Invalid goal rejected
-- **WHEN** a client sends an `ftp` goal without a target, an `other` goal with one, or a `threshold_pace` goal without a family
+- **WHEN** a client sends an `ftp` goal without a target, an `other` goal with one, or a new `threshold_pace` goal for swim
 - **THEN** the service answers with a validation error and nothing is stored
 
 ### Requirement: Edit and delete goals
@@ -74,11 +74,11 @@ The goal list SHALL hold the active goals first, by deadline with undated ones l
 - **THEN** the order is March, June, undated, achieved
 
 ### Requirement: Goals card
-The Dashboard SHALL show a Goals card with an "Add goal" button and a row per active goal: name, deadline with the time left, linked event, current and target value with units, and a progress bar with a text equivalent. A goal without progress SHALL show no bar but keep its space.
+The Dashboard SHALL show a Goals card with an "Add goal" button and a row per active goal: name, deadline with the time left, linked event, current and target value with units, and a progress bar with a text equivalent. A goal without progress SHALL show no bar.
 
 #### Scenario: Goal with progress
 - **WHEN** an FTP goal from 255 to 280 W is at 265 W and due in 12 weeks
-- **THEN** its row shows "265 / 280 W", the date with "12 weeks left" and a bar at 40%
+- **THEN** its row shows 280 W with the current 265, the date with "12 weeks left" and a bar at 40%
 
 #### Scenario: Pace goal
 - **WHEN** a run threshold pace goal targets 4.35 m/s
@@ -97,14 +97,14 @@ The Dashboard SHALL show a Goals card with an "Add goal" button and a row per ac
 - **THEN** the card shows "Could not load goals" and the rest of the Dashboard works
 
 ### Requirement: Finished goals
-Achieved and dropped goals SHALL be hidden behind a control naming their number, and SHALL be told apart by a text label as well as color.
+Achieved and dropped goals SHALL be hidden behind a button as wide as the card, in the style of "Load earlier weeks" in the Planner, that names their number, and SHALL be told apart by a text label as well as color.
 
 #### Scenario: Show finished goals
 - **WHEN** two goals are achieved and one dropped and the user presses "Show finished (3)"
 - **THEN** the three are listed below the active ones, labelled "Achieved" or "Dropped"
 
 ### Requirement: Goal dialog
-"Add goal" and each goal row SHALL open the shared dialog. It SHALL ask only for the fields of the chosen type, show that type's unit inside the target field, and show the current value at the target. Type and target SHALL share one row, and deadline and linked event another; below 480 px they SHALL stack. In editing, the type SHALL be fixed, the status changeable and deletion confirmed by a second press.
+"Add goal" and each goal row SHALL open the shared dialog. It SHALL ask only for the fields of the chosen type, show that type's unit inside the target field, and show the current value at the target. Type and target SHALL share one row, and deadline and linked event another; below 480 px they SHALL stack. In editing, the type SHALL be fixed, the status changeable in three equal parts across the dialog, and deletion confirmed by a second press.
 
 #### Scenario: Add an FTP goal
 - **WHEN** the user picks FTP with a current FTP of 264 W, enters 280 and saves
@@ -138,6 +138,10 @@ Achieved and dropped goals SHALL be hidden behind a control naming their number,
 - **WHEN** the user picks Race, enters a name only and saves
 - **THEN** the goal is stored without a target
 
+#### Scenario: Edit a goal
+- **WHEN** the user opens a goal
+- **THEN** the three choices have equal widths and together fill the dialog body
+
 ### Requirement: Goals refresh on return
 When the user returns to the window, the Goals card SHALL load the current goals without showing placeholders again and without disturbing an open dialog.
 
@@ -146,7 +150,7 @@ When the user returns to the window, the Goals card SHALL load the current goals
 - **THEN** the card shows it without a reload
 
 ### Requirement: Race goals
-A goal of type `race` SHALL have an optional target finish time in seconds and no family, start value, current value or progress. Its row SHALL show the target time as h:mm:ss, when set, and in place of the progress bar the time left to its deadline.
+A goal of type `race` SHALL have an optional target finish time in seconds and no family, start value, current value or progress. Its row SHALL show the target time as h:mm:ss, when set, and the time left to its deadline next to the date.
 
 #### Scenario: Race with a finish time
 - **WHEN** a client creates a `race` goal "City Half" with target 6300 s and deadline 2027-05-16
@@ -158,22 +162,11 @@ A goal of type `race` SHALL have an optional target finish time in seconds and n
 
 #### Scenario: Race countdown
 - **WHEN** a race goal is due in 12 weeks
-- **THEN** its row shows "12 weeks left" in place of the bar
+- **THEN** its row shows "12 weeks left" next to the date and no bar
 
 #### Scenario: Race with a family
 - **WHEN** a client sends a `race` goal with a family
 - **THEN** the service answers with a validation error
-
-### Requirement: Equal goal rows
-Goals SHALL be listed one below another, and every goal row SHALL have the same height whatever its type, name length, status or missing values. A name or detail that does not fit SHALL be cut with an ellipsis on one line, with the full name as a tooltip.
-
-#### Scenario: Mixed goals
-- **WHEN** the card shows an FTP goal with a bar, an `other` goal without target or deadline, and a race goal
-- **THEN** the three rows have the same height
-
-#### Scenario: Long name
-- **WHEN** a goal has a name of 120 characters
-- **THEN** its row has the same height as the others and the name ends with an ellipsis
 
 ### Requirement: Event sets the deadline
 Picking a linked event in the goal dialog SHALL set the deadline to the start date of that event. The deadline SHALL stay editable afterwards, and picking "No event" SHALL keep it. For a race goal whose name the user has not edited, the name SHALL follow the picked event.
@@ -193,3 +186,33 @@ Picking a linked event in the goal dialog SHALL set the deadline to the start da
 #### Scenario: Race named after its event
 - **WHEN** the user picks type Race and the event "City Half" without typing a name
 - **THEN** the name is "City Half"
+
+### Requirement: Goal rows
+Goals SHALL be listed one below another in rows of one height, whatever their type, status or missing values. A row SHALL show the deadline with the time left at the top left, the name below it, the target in a larger size at the right with the current value under it, and the progress bar, if any, along the bottom. Text that does not fit SHALL be cut with an ellipsis on one line, with the full name as a tooltip.
+
+#### Scenario: Row with progress
+- **WHEN** an FTP goal from 255 to 280 W is at 265 W and due 2027-06-01
+- **THEN** the date is above the name, "280 W" is at the right in the larger size with "now 265" under it, and the bar at 40% is at the bottom
+
+#### Scenario: Row without progress
+- **WHEN** an `other` goal has no target
+- **THEN** its row shows date and name and no empty bar
+
+#### Scenario: Mixed goals
+- **WHEN** the card shows an FTP goal with a bar, an `other` goal without target or deadline, and a race goal
+- **THEN** the three rows have the same height
+
+#### Scenario: Long name
+- **WHEN** a goal has a name of 120 characters
+- **THEN** its row has the same height as the others and the name ends with an ellipsis
+
+### Requirement: Pace goals are for running
+A new `threshold_pace` goal without a family SHALL be stored for run, and the dialog SHALL ask for no family. A swim pace goal stored earlier SHALL stay readable and editable.
+
+#### Scenario: Pace goal without a family
+- **WHEN** a client creates a `threshold_pace` goal without a family
+- **THEN** it is stored for the family run
+
+#### Scenario: Stored swim goal
+- **WHEN** a swim pace goal exists from before
+- **THEN** it is listed with its pace per 100 m and its status can be changed

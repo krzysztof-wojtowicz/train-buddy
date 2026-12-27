@@ -78,7 +78,7 @@ test('DateRangePicker label updates after picking and clearing', async () => {
 });
 
 test('DateRangePicker single label shows the picked date', async () => {
-	// spec: planner / Workout dialog fields (single date picker label)
+	// spec: workout-editor / Workout dialog fields (single date picker label)
 	const s = $state({ from: '', to: '' });
 	const m = mount(DateRangePicker, {
 		target: document.body,

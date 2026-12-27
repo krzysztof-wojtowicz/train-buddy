@@ -162,7 +162,7 @@ def test_past_week_plan_editable(client: TestClient) -> None:
 
 
 def test_year_api_removed(client: TestClient) -> None:
-    """spec: season-plan / Season year API (removed)"""
+    """The year API was replaced by the season range API."""
     r = client.get("/api/season/2026", params={"today": "2026-12-23"})
     assert r.status_code in (404, 422) and "weeks" not in r.json()
 
@@ -196,7 +196,7 @@ def test_fitness_change(client: TestClient) -> None:
 
 
 def test_completion_of_four_weeks(client: TestClient) -> None:
-    """spec: season-plan / Season summary / completion of the last 4 completed weeks"""
+    """spec: season-plan / Plan completion (last 4 completed weeks)"""
     body = {**BODY, "steps": HOUR_Z2}
     planned = 0.0
     for d in ("2026-12-08", "2026-12-15"):

@@ -55,7 +55,7 @@ test('errors are thrown', async () => {
 });
 
 test('load requests', async () => {
-	// spec: dashboard / Default range (client URLs)
+	// spec: dashboard / Fitness chart / Default range (client URLs)
 	const { getLoadDaily, getLoadWeeks } = await import('./api');
 	const f = stub();
 	await getLoadDaily('2026-09-20', '2026-12-20');
@@ -67,7 +67,7 @@ test('load requests', async () => {
 });
 
 test('list filters and hide requests', async () => {
-	// spec: activity-log / Activity list API / Filter by name, date range and family (client)
+	// spec: activity-log / Filter activities by name and date (client, with the family)
 	const f = stub();
 	await listActivities(0, 50, { q: 'Łódź', from: '2026-12-01', to: '2026-12-07', family: 'run' });
 	await hideActivity('i1', true);

@@ -176,7 +176,7 @@ test('last week by default', async () => {
 });
 
 test('previous arrow loads the week before', async () => {
-	// spec: dashboard / Week picker / Previous week by arrow
+	// spec: dashboard / Week picker controls / Previous week by arrow
 	clock();
 	routes['/api/load/weeks'] = (url) => [week(url.includes('12-20') ? '2026-12-14' : '2026-12-07')];
 	render();
@@ -187,7 +187,7 @@ test('previous arrow loads the week before', async () => {
 });
 
 test('stale week response is dropped and a failure keeps the card', async () => {
-	// spec: dashboard / Week picker (edge: out-of-order and failed responses)
+	// spec: dashboard / Week picker controls (edge: out-of-order and failed responses)
 	clock();
 	let release!: () => void;
 	const slow = new Promise<void>((r) => (release = r));
@@ -285,21 +285,21 @@ test('recovery card without data shows dashes', async () => {
 });
 
 test('readiness is the main figure of the recovery card', async () => {
-	// spec: dashboard / Readiness on the Recovery card / Score shown
+	// spec: dashboard / Recovery card / Score shown
 	const shown = await recoveryCard('Ready');
 	expect(shown()).toContain('79 Ready');
 	expect(shown()).not.toContain('Provisional');
 });
 
 test('a provisional score is marked', async () => {
-	// spec: dashboard / Readiness on the Recovery card / Provisional
+	// spec: dashboard / Recovery card / Provisional
 	routes['/api/readiness'] = () => ({ score: 68, level: 'Moderate', provisional: true });
 	const shown = await recoveryCard('Moderate');
 	expect(shown()).toContain('68 Moderate Provisional');
 });
 
 test('without a score the card shows a dash and no mark', async () => {
-	// spec: dashboard / Readiness on the Recovery card / Score shown (no score)
+	// spec: dashboard / Recovery card / Score shown (no score)
 	routes['/api/readiness'] = () => ({ score: null, level: null, provisional: true });
 	const shown = await recoveryCard('Balanced');
 	await vi.waitFor(() => expect(shown()).toContain('Recovery – HRV 55 ms'));
@@ -307,7 +307,7 @@ test('without a score the card shows a dash and no mark', async () => {
 });
 
 test('without readiness the recovery values stay', async () => {
-	// spec: dashboard / Readiness on the Recovery card / Readiness unavailable
+	// spec: dashboard / Recovery card / Readiness unavailable
 	routes['/api/readiness'] = () => {
 		throw new Error('boom');
 	};
@@ -316,7 +316,7 @@ test('without readiness the recovery values stay', async () => {
 });
 
 test('recovery card opens Health', async () => {
-	// spec: dashboard / Recovery card opens Health / Open Health from the Dashboard
+	// spec: dashboard / Recovery card / Open Health from the Dashboard
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Balanced'));
 	const card = document.querySelector('.a-rest')!.children[0];
@@ -451,7 +451,7 @@ test('no activities', async () => {
 });
 
 test('API failure shows no charts and does not throw', async () => {
-	// spec: dashboard / failure path (edge)
+	// edge: failure path
 	routes['/api/load/daily'] = () => {
 		throw new Error('boom');
 	};
@@ -562,7 +562,7 @@ const twoDays = (a: Record<string, unknown>, b: Record<string, unknown>) => {
 };
 
 test('toggle in the header', async () => {
-	// spec: dashboard / Page-wide range toggle / Toggle in the header
+	// spec: dashboard / Fitness chart / Toggle in the header
 	render();
 	await vi.waitFor(() => expect(charts()).toHaveLength(1));
 	const header = document.querySelector('header')!;
@@ -593,7 +593,7 @@ test('form moves deeper into high risk', async () => {
 });
 
 test('first week load fails and the picker retries', async () => {
-	// spec: dashboard / Week picker (edge: first load failed, picker stays usable)
+	// spec: dashboard / Week picker controls (edge: first load failed, picker stays usable)
 	clock();
 	let fail = true;
 	routes['/api/load/weeks'] = () => {
@@ -622,7 +622,7 @@ test('newest activity shown', async () => {
 	expect(a.querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-run)');
 });
 
-test('spec: dashboard / Sport icon on Last activity / Gravel icon on Last activity', async () => {
+test('spec: dashboard / Last activity card / Gravel icon on Last activity', async () => {
 	const base = routes['/api/activities']('') as { items: object[] };
 	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], sport_key: 'gravel_ride' }] });
 	render();

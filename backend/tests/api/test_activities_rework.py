@@ -341,7 +341,9 @@ def test_name_filter_uses_the_new_name(client: TestClient) -> None:
 
 
 def test_renamed_at_the_source_keeps_the_override(client: TestClient) -> None:
-    """spec: activity-log / Rename an activity / Renamed at the source keeps the override"""
+    """spec: training-data / Name override is user data /
+    Renamed at the source keeps the override
+    """
     _seed(client, _payload("a", "Run", 5, name="Run"))
     _rename(client, "a", "Mine")
     _seed(client, _payload("a", "Run", 5, name="Source"))
@@ -349,7 +351,7 @@ def test_renamed_at_the_source_keeps_the_override(client: TestClient) -> None:
 
 
 def test_name_of_201_characters_rejected(client: TestClient) -> None:
-    """spec: activity-log / Rename an activity / Name too long"""
+    """spec: activity-log / Rename an activity (name too long)"""
     _seed(client, _payload("a", "Run", 5, name="Run"))
     assert _rename(client, "a", "x" * 201).status_code == 422
     assert _rename(client, "a", "x" * 200).status_code == 200

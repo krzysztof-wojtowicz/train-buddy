@@ -56,7 +56,7 @@ test('sport split segments and rows update in place when the range changes', () 
 });
 
 test('values are grouped with their units', () => {
-	// spec: stats / Sport split value grouping / Values grouped with their units
+	// spec: stats / Sport split / Values grouped with their units
 	m = mount(SportSplit, { target: document.body, props: { weeks: [wk([grp('all_run', 15)])] } });
 	flushSync();
 	const groups = [...document.querySelectorAll('.meta .grp')].map((g) => g.textContent.trim());

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps local data in step with intervals.icu (the only integration): local credentials, recent data first, full backfill, polling, and visible status.
+Keeps local data in step with intervals.icu, the main data source: local credentials, recent data first, full backfill, polling, and visible status.
 
 ## Requirements
 

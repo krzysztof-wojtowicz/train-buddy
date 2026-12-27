@@ -33,35 +33,41 @@ def a(id: int, sport: str = "run", family: str = "run", moving: int = 3600, hour
 
 
 def test_same_day_same_family():
-    """spec: training-plan / Matching activities / Same day, same family"""
+    """spec: training-plan / Matching activities to planned workouts / Same day, same family"""
     assert match_day([w(1, "indoor_ride", "ride")], [a(7, "ride", "ride")]) == {1: 7}
 
 
 def test_different_family_does_not_match():
-    """spec: training-plan / Matching activities / Different family does not match"""
+    """spec: training-plan / Matching activities to planned workouts /
+    Different family does not match
+    """
     assert match_day([w(1)], [a(7, "ride", "ride")]) == {}
 
 
 def test_two_workouts_two_activities():
-    """spec: training-plan / Matching activities / Two workouts, two activities"""
+    """spec: training-plan / Matching activities to planned workouts /
+    Two workouts, two activities
+    """
     got = match_day([w(1, dur=1800), w(2, dur=5400)], [a(7, moving=5100), a(8, moving=2100)])
     assert got == {1: 8, 2: 7}
 
 
 def test_same_sport_preferred_over_closer_duration():
-    """spec: training-plan / Matching activities / Same day, same family"""
+    """spec: training-plan / Matching activities to planned workouts / Same day, same family"""
     ws = [w(1, "run", dur=3600)]
     acts = [a(7, "trail_run", moving=3600), a(8, "run", moving=1000)]
     assert match_day(ws, acts) == {1: 8}
 
 
 def test_one_activity_never_fulfils_two_workouts():
-    """spec: training-plan / Matching activities / Two workouts, two activities"""
+    """spec: training-plan / Matching activities to planned workouts /
+    Two workouts, two activities
+    """
     assert match_day([w(1), w(2)], [a(7)]) == {1: 7}
 
 
 def test_workout_without_duration_still_matches():
-    """spec: training-plan / Matching activities / Same day, same family"""
+    """spec: training-plan / Matching activities to planned workouts / Same day, same family"""
     assert match_day([w(1, dur=None)], [a(7)]) == {1: 7}
 
 

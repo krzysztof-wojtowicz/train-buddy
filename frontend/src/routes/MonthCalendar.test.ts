@@ -172,6 +172,15 @@ test('spec: dashboard / Calendar day dots / Single entry shows only its dot', as
 	expect(document.querySelector('[data-sport-icon]')).toBeNull();
 });
 
+test('spec: dashboard / Calendar day dots / Busy day', async () => {
+	const unplanned = [1, 2, 3, 4, 5].map((i) => ({ id: `${i}`, name: `a${i}`, sport_key: 'Run' }));
+	serve({ '2026-12-14': [{ date: '2026-12-20', workouts: [], unplanned }] });
+	render();
+	await tick();
+	expect(document.querySelectorAll('.dots i')).toHaveLength(2);
+	expect(document.querySelector('.dots .more')!.textContent).toBe('+3');
+});
+
 const link = (label: string) =>
 	document.querySelector<HTMLAnchorElement>(`a[aria-label="Week of ${label}"]`)!;
 const css = () => source.replace(/\s+/g, ' ');

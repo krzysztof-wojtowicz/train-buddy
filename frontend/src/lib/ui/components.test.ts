@@ -69,7 +69,7 @@ test('Tile of a run', () => {
 });
 
 test('Tile shows no load when the method is none', () => {
-	// spec: training-load / No load shown
+	// spec: activity-log / Training load on the activity screens / No load shown
 	render(ActivityTile, { activity: { ...run, load: 0, load_method: 'none' }, family: 'run' });
 	expect(document.querySelector('a')!.textContent).not.toMatch(/HR|load|\b0\b/i);
 });
@@ -525,7 +525,7 @@ test('DateRangePicker trigger has a fixed width whatever the label', () => {
 });
 
 test('DateRangePicker closes when something outside it scrolls', async () => {
-	// spec: planner / Workout dialog fields (the popup is fixed, so it must not drift)
+	// spec: workout-editor / Workout dialog fields (the popup is fixed, so it must not drift)
 	range();
 	for (const fire of [() => document.body.dispatchEvent(new Event('scroll'))]) {
 		click(document.querySelector('.trigger'));
@@ -573,7 +573,7 @@ test('the metric chip shows the value in the same slot when the cursor is on the
 });
 
 test('single mode picks one date with one click', () => {
-	// spec: planner / Workout dialog fields (single date picker)
+	// spec: workout-editor / Workout dialog fields (single date picker)
 	const p = { from: '', to: '' };
 	render(DateRangePicker, {
 		single: true,

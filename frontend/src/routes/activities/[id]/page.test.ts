@@ -1138,7 +1138,7 @@ test('the planned profile spans its share of the done profile', async () => {
 });
 
 test('the plan view has no totals line', async () => {
-	// spec: activity-analysis / Plan view in the laps card / Totals line
+	// spec: activity-analysis / Plan view in the laps card / No totals line
 	planned();
 	render();
 	await vi.waitFor(() => expect(rows()).toHaveLength(3));

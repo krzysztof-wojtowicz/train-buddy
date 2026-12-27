@@ -37,7 +37,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-test('spec: planner / Focus and target pickers: trigger shows the label of the value, first option when unknown', () => {
+test('spec: planner / Week plan in the week header (picker trigger shows the label of the value, first option when unknown)', () => {
 	show('b');
 	expect(trigger().textContent.trim()).toBe('Beta');
 	void unmount(m!);

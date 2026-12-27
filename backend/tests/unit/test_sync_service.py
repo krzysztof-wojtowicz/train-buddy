@@ -181,7 +181,7 @@ def test_backfill_resumes_after_restart(
 def test_one_activity_fails(
     engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
 ) -> None:
-    """spec: intervals-sync / Rate limiting and errors / One activity fails"""
+    """spec: intervals-sync / Polite and resilient requests / One activity fails"""
     server.fail = {"i-old-2"}  # 500 on every try: RetriesExhausted, counted as an attempt
     make_service().run()
     found = rows(engine)
@@ -226,7 +226,7 @@ def tmp_files(engine: Engine, activity_id: str) -> Iterator[Path]:
 def test_invalid_credentials_stop_sync_without_changes(
     engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
 ) -> None:
-    """spec: intervals-sync / Rate limiting and errors / Invalid credentials"""
+    """spec: intervals-sync / Polite and resilient requests / Invalid credentials"""
     service = make_service()
     service.initial()
     before = {i: a.raw_json for i, a in rows(engine).items()}
@@ -325,7 +325,9 @@ def test_poll_deletes_activity_from_today(
 def test_unexpected_error_is_recorded_not_raised(
     engine: Engine, make_service: Callable[[], SyncService], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """spec: intervals-sync / Rate limited (worker survives); unexpected errors are recorded"""
+    """spec: intervals-sync / Polite and resilient requests / Rate limited
+    (worker survives); unexpected errors are recorded
+    """
     service = make_service()
     monkeypatch.setattr(service, "initial", lambda: (_ for _ in ()).throw(OSError("disk")))
     service.run()
@@ -339,7 +341,9 @@ def test_unexpected_error_is_recorded_not_raised(
 def test_scheduled_run_skipped_after_auth_failure(
     engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
 ) -> None:
-    """spec: intervals-sync / Invalid credentials (no sync until manual trigger or restart)"""
+    """spec: intervals-sync / Polite and resilient requests / Invalid credentials
+    (no sync until manual trigger or restart)
+    """
     server.unauthorized = True
     make_service().run()
     server.unauthorized = False

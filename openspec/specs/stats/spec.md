@@ -48,11 +48,11 @@ Each week SHALL report its planned workouts up to and including today, how many 
 - **THEN** it reports 2 of 2
 
 ### Requirement: Stats screen range
-The Stats screen SHALL load for a page-wide range chosen in the header: 30 days (default), 90 days, 1 year, or a custom range from a date range picker, ending today for the presets. Every section but the training heatmap SHALL cover the weeks overlapping the range. Changing the range SHALL reload those sections.
+The Stats screen SHALL load for a page-wide range chosen in the header: 7 days (default), 90 days, 1 year, or a custom range from a date range picker, ending today for the presets. Every section but the training heatmap and the daily volume SHALL cover the weeks overlapping the range. Changing the range SHALL reload those sections.
 
 #### Scenario: Default range
 - **WHEN** Stats is opened on 2026-12-23
-- **THEN** the sections cover the weeks overlapping 2026-11-24 to 2026-12-23
+- **THEN** the sections cover the weeks overlapping 2026-12-17 to 2026-12-23
 
 #### Scenario: Pick 90 days
 - **WHEN** the user picks 90 days on 2026-12-23
@@ -67,7 +67,7 @@ The Stats screen SHALL load for a page-wide range chosen in the header: 30 days 
 - **THEN** all sections cover the weeks overlapping that range
 
 ### Requirement: Sport split
-A Sport split card SHALL list the sport groups with time in the range, highest first, each with its color marker, share of total time in percent, time, distance (when any) and session count, and a horizontal bar of the shares in the group colors. Each row SHALL read like the Dashboard week card's sport rows: the group label as the primary text, time as the main figure, and share, distance and sessions as smaller muted values.
+A Sport split card SHALL list the sport groups with time in the range, highest first, and a horizontal bar of their shares in the group colors. Each row SHALL read like the Dashboard week card's sport rows: color marker and label, time as the main figure, and share of total time in percent, distance (when any) and session count as smaller muted values. Each value SHALL stay together with its unit, with clearly more space between values than inside one.
 
 #### Scenario: Two groups
 - **WHEN** the range has 30 h of riding and 15 h of running
@@ -81,8 +81,12 @@ A Sport split card SHALL list the sport groups with time in the range, highest f
 - **WHEN** the "All run" row is shown
 - **THEN** its label and time are in the primary text style, and its share, distance and sessions are smaller and muted
 
+#### Scenario: Values grouped with their units
+- **WHEN** the "All run" row shows 33%, 30 km and 5 sessions
+- **THEN** each of "33%", "30 km" and "5 sessions" is one unbreakable group, and the groups are separated from each other
+
 ### Requirement: Weekly volume chart
-A Weekly volume card SHALL show one stacked bar per week in the range, oldest left, with one segment per sport group in the group colors, and each week's start date on the x axis under its bar (rotated vertical when space is short). A toggle SHALL switch the value between Time (default), Distance and Load. Bar heights SHALL transition on a change, a range change SHALL zoom the bars, and hovering a bar SHALL show its week's date and values in a centered summary strip.
+For ranges over 7 days a Weekly volume card SHALL show one stacked bar per week in the range, oldest left, with one segment per sport group in the group colors, and each week's start date on the x axis under its bar (rotated vertical when space is short). A toggle SHALL switch the value between Time (default), Distance and Load. Bar heights SHALL transition on a change, a range change SHALL zoom the bars, and hovering a bar SHALL show its week's date and values in a centered strip.
 
 #### Scenario: Toggle distance
 - **WHEN** the user picks Distance
@@ -165,12 +169,24 @@ The Stats sections SHALL show skeleton placeholders until their data first arriv
 - **WHEN** the chosen range holds no activities
 - **THEN** "No training in this range" is shown and the range can be changed
 
-### Requirement: Weekly table header alignment
-Each Weekly table column header SHALL share its column's alignment: numeric columns right-aligned with their values, text columns left-aligned, all headers on one baseline.
+### Requirement: Weekly table layout
+Each Weekly table header SHALL share its column's alignment: numeric columns right, text columns left, all headers on one baseline. All zone cells SHALL have one width, at least that of "0:00:00" with its padding, so no value extends past its tinted cell. The Week, Units and Plan columns SHALL only be as wide as their content needs. From a 1280 px viewport the table SHALL fit without horizontal scrolling.
 
 #### Scenario: Header alignment
 - **WHEN** the table is shown on a 1280 px viewport
 - **THEN** every numeric column's header is right-aligned like its values and the week header is left-aligned
+
+#### Scenario: Same badge size
+- **WHEN** the table is shown on a 1280 px viewport
+- **THEN** the tinted cells Z1 to Z7 have the same width and height
+
+#### Scenario: Longest time fits
+- **WHEN** a week has 12 h 34 min 56 s in zone 2
+- **THEN** "12:34:56" is inside its tinted cell
+
+#### Scenario: Table fits
+- **WHEN** Stats is opened on a 1280 px viewport
+- **THEN** the weekly table does not scroll horizontally
 
 ### Requirement: Smooth group change in the weekly table
 Changing the Weekly table group toggle SHALL animate the group columns to the new group's values: numbers tween to their new values and zone cell tints transition to their new strength, in under 400 ms, as "Data changes animate in place" describes. Under reduced motion the change SHALL be immediate.
@@ -182,13 +198,6 @@ Changing the Weekly table group toggle SHALL animate the group columns to the ne
 #### Scenario: Reduced motion on group change
 - **WHEN** the user prefers reduced motion and picks another group
 - **THEN** the new values are shown at once
-
-### Requirement: Sport split value grouping
-In each Sport split row, the share, distance and session count SHALL each stay together with its unit or label ("67%", "30 km", "5 sessions"), with a clearly larger space or a separator between the values than inside one.
-
-#### Scenario: Values grouped with their units
-- **WHEN** the "All run" row shows 33%, 30 km and 5 sessions
-- **THEN** each of "33%", "30 km" and "5 sessions" is one unbreakable group, and the groups are separated from each other
 
 ### Requirement: Training heatmap
 Stats SHALL show a Training days card with one square per day of the current week and the 52 weeks before it, whatever range is chosen: a column per week, oldest left, and a row per weekday from Monday. A square SHALL be colored by the total moving time of its day in five steps: none, up to 45 min, up to 90 min, up to 150 min and more. Month labels, weekday labels and a "Less" to "More" key SHALL be shown.
@@ -231,36 +240,47 @@ Where the 53 weeks do not fit, the heatmap SHALL scroll inside its card, startin
 - **WHEN** the daily series request fails
 - **THEN** the card shows "Could not load training days" and the other sections show their data
 
-### Requirement: Equal zone cells
-All zone cells of the Weekly table SHALL have one width, at least that of "0:00:00" with its padding, so no value extends past its tinted cell. The Week, Units and Plan columns SHALL only be as wide as their content needs. From a 1280 px viewport the table SHALL fit without horizontal scrolling.
-
-#### Scenario: Same badge size
-- **WHEN** the table is shown on a 1280 px viewport
-- **THEN** the tinted cells Z1 to Z7 have the same width and height
-
-#### Scenario: Longest time fits
-- **WHEN** a week has 12 h 34 min 56 s in zone 2
-- **THEN** "12:34:56" is inside its tinted cell
-
-#### Scenario: Table fits
-- **WHEN** Stats is opened on a 1280 px viewport
-- **THEN** the weekly table does not scroll horizontally
-
 ### Requirement: Smooth range change of the Stats sections
 After the first load, changing the Stats range SHALL keep every range section showing its current content until the new data arrives, then animate each of them to the new data in under 400 ms, as "Data changes animate in place" describes: weekly volume bars zoom along the x axis like the Dashboard and Health charts, and sport split segments and weekly table values tween. No section SHALL jump when its animation ends. Under reduced motion the update SHALL be immediate.
 
 #### Scenario: No flash on range change
-- **WHEN** Stats shows 30 days and the user picks 1 year
-- **THEN** the sections keep their 30-day content, without placeholders, until the 1-year data arrives and then show it
+- **WHEN** Stats shows 90 days and the user picks 1 year
+- **THEN** the sections keep their 90-day content, without placeholders, until the 1-year data arrives and then show it
 
 #### Scenario: Charts animate
-- **WHEN** the 1-year data has arrived after a switch from 30 days
+- **WHEN** the 1-year data has arrived after a switch from 90 days
 - **THEN** the weekly volume bars animate to the new range
 
 #### Scenario: Every section animates
-- **WHEN** the 1-year data has arrived after a switch from 30 days
+- **WHEN** the 1-year data has arrived after a switch from 90 days
 - **THEN** the sport split bar segments and the weekly table values also move to their new values over the animation instead of switching at once
 
 #### Scenario: Reduced motion on Stats
 - **WHEN** the user prefers reduced motion and picks another range
 - **THEN** the sections show the new range without animation
+
+### Requirement: Daily stats API
+`GET /stats/days?from&to` SHALL return every day of the range, oldest first, with one entry per sport group as in the weekly stats. Hidden activities SHALL be left out. A range over 31 days or ending before it starts SHALL be rejected with 422.
+
+#### Scenario: Two sports on a day
+- **WHEN** a day has a run and a ride
+- **THEN** it holds an "all_run" and an "all_ride" entry
+
+#### Scenario: Day without training
+- **WHEN** a day has no activity
+- **THEN** it is returned without groups
+
+#### Scenario: Range too long
+- **WHEN** the range spans 32 days
+- **THEN** the response is 422 with a detail message
+
+### Requirement: Volume by day for short ranges
+For a range of at most 7 days the volume card SHALL be titled "Daily volume" and show one bar per day with its weekday and date, with the same toggle, colors and hover summary as the weekly bars.
+
+#### Scenario: Seven days
+- **WHEN** the range is 7 days
+- **THEN** the card shows seven bars, one per day, days without training included
+
+#### Scenario: Back to weeks
+- **WHEN** the user then picks 90 days
+- **THEN** the card is titled "Weekly volume" and shows one bar per week

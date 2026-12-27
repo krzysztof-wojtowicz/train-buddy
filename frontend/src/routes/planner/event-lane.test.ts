@@ -53,7 +53,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-test('spec: planner / Create by dragging', () => {
+test('spec: planner / Adding and editing events / Create by dragging', () => {
 	lane();
 	vi.spyOn(document, 'elementFromPoint').mockReturnValue(cell('2027-06-23'));
 	fire(cell('2027-06-21'), 'pointerdown');
@@ -74,21 +74,21 @@ test('a drag outside the week keeps the last day inside it', () => {
 	expect(onevent).toHaveBeenCalledWith({ from: '2027-06-22', to: '2027-06-22' });
 });
 
-test('spec: planner / Create on one day', () => {
+test('spec: planner / Adding and editing events / Create on one day', () => {
 	lane();
 	fire(cell('2027-06-26'), 'pointerdown');
 	fire(window, 'pointerup');
 	expect(onevent).toHaveBeenCalledWith({ from: '2027-06-26', to: '2027-06-26' });
 });
 
-test('spec: planner / Edit and delete: pressing a ribbon opens its event', () => {
+test('spec: planner / Adding and editing events / Edit and delete (pressing a ribbon opens its event)', () => {
 	const trip = ev({ name: 'Bieszczady' });
 	lane([trip]);
 	ribbonEls()[0].click();
 	expect(onevent).toHaveBeenCalledWith(trip);
 });
 
-test('spec: planner / Race over a trip', () => {
+test('spec: planner / Event ribbons / Race over a trip', () => {
 	lane([
 		ev({ id: 1 }),
 		ev({
@@ -122,13 +122,13 @@ test('spec: planner / Ribbon layout / Overlapping events share a line', () => {
 	]);
 });
 
-test('spec: planner / Create on a phone', () => {
+test('spec: planner / Adding and editing events / Create on a phone', () => {
 	row([]);
 	document.querySelector<HTMLElement>('button[aria-label="Thu 24 Dec"]')!.click();
 	expect(onevent).toHaveBeenCalledWith({ from: '2026-12-24', to: '2026-12-24' });
 });
 
-test('spec: planner / Phone ribbon: the name only on the first covered day of the week', () => {
+test('spec: planner / Ribbon layout / Phone ribbon (the name only on the first covered day of the week)', () => {
 	row([ev({ name: 'Livigno', start_date: '2026-12-16', end_date: '2026-12-23' })]);
 	const names = [...document.querySelectorAll('.rname')];
 	expect(names).toHaveLength(1);
@@ -172,7 +172,7 @@ test('phone: pressing the ribbon name opens the event; no ribbons means no bars'
 	expect(document.querySelectorAll('.bars .bar, .rname')).toHaveLength(0);
 });
 
-test('spec: planner / Empty event lane: a placeholder bar and no hint text', () => {
+test('spec: planner / Compact weeks / Empty event lane (a placeholder bar and no hint text)', () => {
 	lane();
 	expect(document.querySelectorAll('.cell.free')).toHaveLength(7);
 	expect(document.body.textContent).not.toContain('Click or drag');

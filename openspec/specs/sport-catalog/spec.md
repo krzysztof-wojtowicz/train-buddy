@@ -7,7 +7,7 @@ The sports train-buddy knows and how external activity types map onto them, so e
 ## Requirements
 
 ### Requirement: Built-in sport catalog
-The system SHALL provide a built-in catalog of sports, each with a stable key, English name and sport family, including at least `run`, `trail_run`, `ride` ("Road ride"), `mtb_ride`, `gravel_ride`, `indoor_ride`, `swim`, `padel`, `disc_golf`, `strength`, `mobility`, `yoga`, `orienteering` and the fallback `other`.
+The system SHALL provide a built-in catalog of sports, each with a stable key, English name and sport family, including at least `run`, `trail_run`, `ride` ("Road ride"), `mtb_ride`, `gravel_ride`, `indoor_ride`, `swim`, `padel`, `disc_golf`, `strength`, `mobility`, `yoga`, `orienteering`, `ice_skating`, `nordic_ski` and the fallback `other`.
 
 #### Scenario: Catalog available after first start
 - **WHEN** the service starts on an empty database
@@ -61,3 +61,29 @@ The default mapping SHALL map intervals.icu `MountainBikeRide` to `mtb_ride`, `G
 #### Scenario: Override kept
 - **WHEN** a `MountainBikeRide` activity was overridden to `ride` before the upgrade
 - **THEN** afterwards its sport is still `ride`
+
+### Requirement: Winter sports
+The catalog SHALL have `ice_skating` ("Ice skating") and `nordic_ski` ("Nordic ski", skating style) in the family `winter`, both outdoor with GPS, with their own icons and one family color. They SHALL be offered wherever a sport is picked, show speed instead of pace and take heart-rate targets.
+
+#### Scenario: Read the catalog
+- **WHEN** a client reads the catalog
+- **THEN** both sports are in family `winter`, outdoor with GPS
+
+#### Scenario: Plan a ski session
+- **WHEN** the user plans a 60 min Nordic ski workout at heart-rate zone 2
+- **THEN** it is saved with a duration and load, and can be pushed
+
+#### Scenario: Filter by family
+- **WHEN** the user opens the sport filter
+- **THEN** Winter is offered with both sports
+
+### Requirement: Winter sport mappings
+The default mapping SHALL map intervals.icu `IceSkate` to `ice_skating` and `NordicSki` to `nordic_ski`. On upgrade a mapping of these types that was recorded automatically as `other` SHALL move to the new sport; user-changed mappings and overrides SHALL stay.
+
+#### Scenario: Stored activity
+- **WHEN** a `NordicSki` activity was imported as `other` before the upgrade
+- **THEN** its sport is `nordic_ski` afterwards
+
+#### Scenario: User mapping kept
+- **WHEN** the user had mapped `IceSkate` to `mobility`
+- **THEN** it still maps to `mobility`

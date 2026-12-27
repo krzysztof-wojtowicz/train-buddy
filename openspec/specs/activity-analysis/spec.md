@@ -145,14 +145,17 @@ GAP SHALL be drawn as a line in the pace color; the others as dots: cadence oran
 - **THEN** the heading stays on one line and the page does not move
 
 ### Requirement: Running dynamics quality bands
-Ground contact time, vertical oscillation and vertical ratio samples SHALL be colored by Garmin Connect band: purple (excellent), blue (good), green (average), orange (fair), red (poor). Ground contact time SHALL be purple below 218 ms, blue below 249, green below 278, orange up to 308, red above.
+Running dynamics samples SHALL be colored by Garmin Connect band:
+
+| Metric | Purple (excellent) | Blue (good) | Green (average) | Orange (fair) | Red (poor) |
+|---|---|---|---|---|---|
+| Ground contact time, ms | below 218 | below 249 | below 278 | up to 308 | above |
+| Vertical oscillation, cm | below 6.4 | below 8.2 | below 9.8 | up to 11.5 | above |
+| Vertical ratio, % | below 6.1 | below 7.5 | below 8.7 | up to 10.1 | above |
 
 #### Scenario: Ground contact time bands
 - **WHEN** samples are 210, 230, 260, 300 and 320 ms
 - **THEN** they are purple, blue, green, orange and red
-
-### Requirement: Vertical oscillation and ratio bands
-Vertical oscillation SHALL be purple below 6.4 cm, blue below 8.2, green below 9.8, orange up to 11.5, red above. Vertical ratio SHALL be purple below 6.1 %, blue below 7.5, green below 8.7, orange up to 10.1, red above.
 
 #### Scenario: Band limits
 - **WHEN** vertical oscillation samples are 6.4, 8.2, 9.7, 9.8 and 11.5 cm
@@ -272,13 +275,13 @@ The detail API SHALL return a plan comparison when the activity has a plan match
 - **THEN** the detail holds no plan comparison
 
 ### Requirement: Plan view in the laps card
-The Plan view SHALL show the planned workout profile above the done profile of the paired source (when approximate: device, else detected), both scaled to one time axis. It SHALL NOT show a totals line comparing planned and done duration and load.
+The Plan view SHALL show the planned workout profile above the done profile of the paired source (when approximate: device, else detected), both scaled to one time axis, without a line comparing planned and done totals.
 
 #### Scenario: Two profiles on one axis
 - **WHEN** a 60 min workout is done in 66 min
 - **THEN** the planned profile spans 60/66 of the width of the done profile
 
-#### Scenario: Totals line
+#### Scenario: No totals line
 - **WHEN** the Plan view of a run with a plan of 1:05 and load 62 is shown
 - **THEN** no "Planned" or "Done" totals text is shown
 
@@ -302,8 +305,41 @@ With a paired source, the Plan view SHALL list each planned step with its type c
 - **THEN** the row is highlighted and its segment is shaded on the combined chart, as for a lap row
 
 ### Requirement: Approximate plan view
-Without a paired source, the Plan view SHALL show the profiles and the totals line with the note "Laps do not follow the plan steps", and no step table.
+Without a paired source, the Plan view SHALL show the profiles with the note "Laps do not follow the plan steps", and no step table.
 
 #### Scenario: Laps differ from steps
 - **WHEN** the comparison has no paired source
-- **THEN** the Plan view shows both profiles, the totals line and the note, and no table
+- **THEN** the Plan view shows both profiles and the note, and no table
+
+### Requirement: Charts draw themselves
+When an activity is shown, the lines of the combined and per-metric charts SHALL be revealed from left to right in under 1.2 s, once, together with the track. Toggling a metric or the axis SHALL NOT repeat it. Under reduced motion they SHALL be complete at once.
+
+#### Scenario: Open an activity
+- **WHEN** an activity with a recording is shown
+- **THEN** its charts appear from left to right
+
+#### Scenario: Toggle a metric
+- **WHEN** the user turns on Power
+- **THEN** the chart shows it without being drawn again
+
+#### Scenario: Reduced motion
+- **WHEN** the user prefers reduced motion
+- **THEN** the charts are complete at once
+
+### Requirement: Zones beside wider laps
+From 768 px the zones SHALL take about one third and the laps card about two thirds of the row. Below that they SHALL be stacked, each as wide as the page content.
+
+#### Scenario: Desktop
+- **WHEN** an activity is shown 1280 px wide
+- **THEN** the laps card is about twice as wide as the zone cards
+
+#### Scenario: Plan view on a phone
+- **WHEN** the Plan view of an activity with power is shown 360 px wide
+- **THEN** zones and laps fit the screen and nothing scrolls horizontally
+
+### Requirement: Plan steps on a phone
+Up to 480 px wide the plan step table SHALL show length and target under the step chip and leave out the average power.
+
+#### Scenario: Narrow step row
+- **WHEN** a step of 5:00 at 250-265 W is shown 390 px wide
+- **THEN** "5:00" and "250-265w" are under its chip and the row holds time, heart rate, speed and score

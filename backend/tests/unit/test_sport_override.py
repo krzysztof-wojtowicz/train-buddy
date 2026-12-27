@@ -84,7 +84,9 @@ def test_rebuild_keeps_override(engine: Engine, run: dict[str, Any], tmp_path: P
 
 
 def test_clear_override_keeps_row(engine: Engine, run: dict[str, Any]) -> None:
-    """spec: activity-log / Change the sport of one activity / Clear override (domain)"""
+    """spec: activity-log / Change the sport of one activity / Clear override through the API
+    (domain)
+    """
     _two_runs(engine, run)
     with Session(engine) as s, s.begin():
         a = s.get_one(Activity, run["id"])

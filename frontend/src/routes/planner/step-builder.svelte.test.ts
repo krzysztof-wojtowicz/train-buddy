@@ -235,7 +235,7 @@ test('Pick a power zone', () => {
 });
 
 test('Zone outside the known zones shows its number', () => {
-	// spec: planner / Zone picker (unknown zones)
+	// spec: workout-editor / Zone picker (unknown zones)
 	render([st('interval', 600, { kind: 'hr', mode: 'zone', low: 7, high: null })], 'run', ZONES);
 	click(document.querySelector('.summary')!);
 	expect(document.querySelector('[aria-haspopup]')!.textContent.trim()).toBe('Z7');
@@ -248,13 +248,13 @@ test('Open top zone', () => {
 });
 
 test('Zone picker without known zones lists Z1 to Z7', () => {
-	// spec: planner / Zone picker (unknown zones)
+	// spec: workout-editor / Zone picker (unknown zones)
 	openZones('Heart rate', { ...ZONES, hr: [] });
 	expect(options()).toEqual(['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7']);
 });
 
 test('Zone picker keyboard and Escape', () => {
-	// spec: planner / Zone picker (keyboard)
+	// spec: workout-editor / Zone picker (keyboard)
 	openZones('Heart rate');
 	const key = (el: Element, k: string) => {
 		el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
@@ -336,7 +336,7 @@ test('Placeholder while dragging', () => {
 });
 
 test('Escape cancels a drag', () => {
-	// spec: planner / Reordering steps (design D10: Escape restores the list)
+	// spec: workout-editor / Reordering steps (design D10: Escape restores the list)
 	layout();
 	render([st('warmup'), st('cooldown')]);
 	grab(1, 150);
@@ -350,7 +350,7 @@ test('Escape cancels a drag', () => {
 });
 
 test('a drag released far outside the list is cancelled', () => {
-	// spec: planner / Reordering steps (design D10)
+	// spec: workout-editor / Reordering steps (design D10)
 	layout();
 	render([st('warmup'), st('cooldown')]);
 	grab(1, 150);
@@ -361,7 +361,7 @@ test('a drag released far outside the list is cancelled', () => {
 });
 
 test('Drag a step below a repeat into it', () => {
-	// spec: planner / Reordering steps (past the edge of a repeat)
+	// spec: workout-editor / Reordering steps (past the edge of a repeat)
 	layout();
 	render([rep(2, st('interval'), st('rest')), st('cooldown')]);
 	grab(3, 350);
@@ -377,7 +377,7 @@ test('Drag a step below a repeat into it', () => {
 });
 
 test("Drag a repeat's last step out of it", () => {
-	// spec: planner / Reordering steps (past the edge of a repeat)
+	// spec: workout-editor / Reordering steps (past the edge of a repeat)
 	layout();
 	render([rep(2, st('interval'), st('rest')), st('warmup')]);
 	grab(2, 250);
@@ -456,7 +456,7 @@ test('spec: workout-editor / Step rows / Absolute fields on one row', () => {
 	expect(document.body.textContent).not.toContain('optional');
 });
 
-test('spec: workout-editor / Step rows / Absolute heart rate summary', () => {
+test('spec: workout-editor / Step rows (absolute heart rate summary)', () => {
 	render([st('interval', 600)]);
 	click(document.querySelector('.summary')!);
 	click(btn('Heart rate'));
@@ -465,7 +465,7 @@ test('spec: workout-editor / Step rows / Absolute heart rate summary', () => {
 	expect(rows()).toEqual(['Interval · 10 min · 140 bpm']);
 });
 
-test('spec: workout-editor / Step targets in the builder / Absolute values are bounded', () => {
+test('spec: workout-editor / Step targets in the builder (absolute values are bounded)', () => {
 	render([st('interval', 600)]);
 	click(document.querySelector('.summary')!);
 	click(btn('Heart rate'));
@@ -477,7 +477,7 @@ test('spec: workout-editor / Step targets in the builder / Absolute values are b
 	expect(rows()).toEqual(['Interval · 10 min · 140 bpm']);
 });
 
-test('spec: workout-editor / Step rows / Repeat header is separate from its steps', () => {
+test('spec: workout-editor / Step rows (repeat header is separate from its steps)', () => {
 	render([rep(5, st('interval', 180))]);
 	const rem = document.querySelectorAll('[data-block] [aria-label="Remove"]');
 	expect(rem[0].textContent).toBe('×');

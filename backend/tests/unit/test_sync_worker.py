@@ -29,7 +29,7 @@ def _worker(svc: FakeService, poll: float) -> SyncWorker:
 
 
 def test_trigger_while_running_starts_no_second_sync() -> None:
-    """spec: intervals-sync / Trigger while a sync is running"""
+    """spec: intervals-sync / Periodic polling / Trigger while a sync is running"""
     svc = FakeService()
     w = _worker(svc, 3600)
     w.start()
@@ -54,7 +54,7 @@ def test_overdue_poll_interrupts_long_run_and_runs_again() -> None:
 
 
 def test_trigger_wakes_idle_worker() -> None:
-    """spec: intervals-sync / Manual trigger"""
+    """spec: intervals-sync / Periodic polling / Manual trigger"""
     svc = FakeService()
     svc.release.set()
     w = _worker(svc, 3600)

@@ -133,7 +133,7 @@ Success, error and warning messages SHALL use one shared style per kind in the m
 - **THEN** "Saved" is shown in the success style and announced as a status update
 
 ### Requirement: Chart style
-Line charts SHALL have smoothed lines, no grid and no point markers. Hovering SHALL show a vertical cursor line and a dot per line series filled in its color, with no horizontal cursor line. A value without neighbours SHALL still show as a dot.
+Line charts SHALL have smoothed lines, no grid and no point markers. Hovering SHALL show a vertical cursor line and a dot per line series filled in its color, with no horizontal cursor line; both SHALL glide to a new position, or move at once under reduced motion. A value without neighbours SHALL still show as a dot.
 
 #### Scenario: Idle chart
 - **WHEN** the fitness chart is rendered and not hovered
@@ -146,9 +146,6 @@ Line charts SHALL have smoothed lines, no grid and no point markers. Hovering SH
 #### Scenario: Isolated value
 - **WHEN** a wellness measure has a value on one day with none on the days around it
 - **THEN** that value is shown as a dot
-
-### Requirement: Smooth chart cursor
-The cursor line and its dots SHALL glide to a new position with a short transition, without transition under reduced motion.
 
 #### Scenario: Dots glide
 - **WHEN** the user moves the cursor to the next day on any line chart
@@ -169,11 +166,11 @@ Every catalog sport SHALL have an icon in one shared line style, falling back to
 - **THEN** the `other` icon is shown
 
 ### Requirement: Shared cards
-Every card on the Dashboard and the Planner, the navigation and every activity tile SHALL use one shared card surface: surface background, border, large radius and padding from the design tokens. While the Dashboard is shown its surface SHALL be slightly translucent (dashboard / Animated backdrop), except the phone navigation below 768 px, which stays opaque. A clickable card SHALL show one shared hover state.
+Every card, the navigation and every activity tile SHALL use one shared card surface: surface background, border, large radius and padding from the design tokens. Every surface SHALL be opaque on a plain page background. A clickable card SHALL show one shared hover state.
 
 #### Scenario: Same card on every screen
 - **WHEN** the Dashboard week card, a Planner day tile and an Activities tile are rendered
-- **THEN** they share the card style: border, radius and the surface color
+- **THEN** they share the card style: border, radius and the opaque surface color
 
 #### Scenario: Clickable card hover
 - **WHEN** the pointer is over an activity tile on the Planner or the Activities screen
@@ -211,7 +208,7 @@ While a screen region waits for its data, it SHALL show placeholder blocks in th
 
 #### Scenario: Charts load after the detail
 - **WHEN** the detail of an activity whose sport has no GPS has arrived but the streams have not
-- **THEN** the header and summary show their values and the chart area still shows placeholders
+- **THEN** the whole page still shows placeholders (activity-log / Detail shown with its map)
 
 #### Scenario: Planner loading
 - **WHEN** the Planner is opened and its weeks have not arrived
@@ -351,3 +348,40 @@ The shell SHALL provide persistent icon-only navigation to Dashboard, Planner, A
 #### Scenario: Settings is a destination
 - **WHEN** the user opens the Settings URL
 - **THEN** Settings is shown and marked active
+
+### Requirement: Smooth page change
+Going to another page SHALL crossfade the page content in under 300 ms while the navigation stays in place. Changes within a page SHALL NOT trigger it. Under reduced motion or without browser support the page SHALL change at once.
+
+#### Scenario: Change the page
+- **WHEN** the user goes from Stats to Health
+- **THEN** the old content fades into the new and the navigation card does not move
+
+#### Scenario: Same page
+- **WHEN** another week becomes active in the Planner
+- **THEN** no page crossfade runs
+
+#### Scenario: Reduced motion
+- **WHEN** the user prefers reduced motion and changes the page
+- **THEN** the new page is shown at once
+
+### Requirement: Menu button shows the open page
+Below 768 px the Menu button SHALL show the icon of the open page while that page is one of the menu, and the menu icon otherwise. Its accessible name SHALL stay "Menu" and name the open page.
+
+#### Scenario: Page from the menu
+- **WHEN** the user picks Stats in the menu
+- **THEN** the Menu button shows the Stats icon
+
+#### Scenario: Back to a main page
+- **WHEN** the user then opens the Planner
+- **THEN** the Menu button shows the menu icon again
+
+### Requirement: Restrained visual style
+A card SHALL NOT contain another bordered box, each card SHALL have at most one main figure size, and labels SHALL be in sentence case. Colors SHALL stand for a sport, zone, state or action only.
+
+#### Scenario: No box in a box
+- **WHEN** any page is shown
+- **THEN** no bordered card lies inside another card
+
+#### Scenario: Labels
+- **WHEN** a card label is shown
+- **THEN** it is in sentence case, not in capitals

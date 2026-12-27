@@ -140,7 +140,7 @@ test('a goal shows its values, deadline, event and progress', async () => {
 });
 
 test('a goal without progress has no bar', async () => {
-	// spec: goals / Goal row layout / Row without progress
+	// spec: goals / Goal rows / Row without progress
 	goals = [goal({ type: 'other', name: 'Mobility', target_value: null, progress: null })];
 	await render();
 	expect(rows()).toHaveLength(1);
@@ -526,7 +526,7 @@ test('an overdue race says so next to the date, a finished one says nothing', as
 });
 
 test('every row has the same lines, whatever is missing', async () => {
-	// spec: goals / Equal goal rows / Mixed goals
+	// spec: goals / Goal rows / Mixed goals
 	goals = [
 		goal(),
 		goal({
@@ -549,7 +549,7 @@ test('every row has the same lines, whatever is missing', async () => {
 });
 
 test('a long name is one cut line with the full name as a tooltip', async () => {
-	// spec: goals / Equal goal rows / Long name
+	// spec: goals / Goal rows / Long name
 	const name = 'x'.repeat(120);
 	events = [event(7, 'Mazury Cup', '2027-03-23')];
 	goals = [goal({ name, event_id: 7 })];
@@ -683,12 +683,12 @@ test('clearing the finish time of a race removes its target', async () => {
 const styles = (source: string) => source.replace(/\s+/g, ' ');
 
 test('the target is larger than the current value under it', () => {
-	// spec: goals / Goal row layout / Row with progress (sizes are checked by hand)
+	// spec: goals / Goal rows / Row with progress (sizes are checked by hand)
 	expect(styles(cardSource)).toMatch(/\.value \{[^}]*font-size: var\(--text-lg\);/);
 });
 
 test('the status choice spans the dialog in equal parts', async () => {
-	// spec: goals / Status toggle spans the dialog / Edit a goal (widths are checked by hand)
+	// spec: goals / Goal dialog / Edit a goal (widths are checked by hand)
 	await render();
 	await open('FTP 280');
 	const group = document.querySelector('[role=group][aria-label=Status]')!;
@@ -728,7 +728,7 @@ test('below 1024 px the goals list has no inner scroll', () => {
 });
 
 test('a weekly time goal shows the current value as a duration', async () => {
-	// spec: goals / Goals card / Progress shown
+	// spec: goals / Goals card / Goal with progress
 	goals = [goal({ type: 'weekly_time', target_value: 28800, current: 16452 })];
 	await render();
 	expect(rows()[0].querySelector('.now')!.textContent.replace(/\s+/g, ' ').trim()).toBe(
@@ -737,7 +737,7 @@ test('a weekly time goal shows the current value as a duration', async () => {
 });
 
 test('a row without a date has the name on the first line', async () => {
-	// spec: goals / Goal row layout / Row without progress
+	// spec: goals / Goal rows / Row without progress
 	goals = [goal({ deadline: null }), goal({ id: 2 })];
 	await render();
 	expect(rows().map((r) => r.querySelector('.goal')!.classList.contains('undated'))).toEqual([

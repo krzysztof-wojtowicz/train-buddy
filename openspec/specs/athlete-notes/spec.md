@@ -22,7 +22,7 @@ The service SHALL store one plain text of at most 4000 characters with the time 
 - **THEN** the service answers with a validation error and keeps the former text
 
 ### Requirement: Notes card
-Settings SHALL show an "Athlete notes" card with a labelled multi-line field, a line saying that Claude reads the notes when planning, and a Save button. Save SHALL be enabled only with unsaved changes, and a successful save SHALL be confirmed in the card.
+Settings SHALL show an "Athlete notes" card with a labelled multi-line field, a muted "Notes for agents" at the right of its title row, and a Save button. Save SHALL be enabled only with unsaved changes, and a successful save SHALL be confirmed in the card.
 
 #### Scenario: Edit the notes
 - **WHEN** the user changes the text and presses Save

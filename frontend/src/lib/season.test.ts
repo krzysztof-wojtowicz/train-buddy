@@ -15,7 +15,7 @@ const ev = (o: Partial<SeasonEvent>): SeasonEvent => ({
 });
 
 test('Race over a trip: the race wins on shared days only', () => {
-	// spec: season-plan / Event colors in the calendar / Race over a trip
+	// spec: planner / Event ribbons / Race over a trip
 	const trip = ev({ type: 'trip', name: 'Trip', start_date: '2027-06-21', end_date: '2027-06-27' });
 	const race = ev({
 		type: 'race',
@@ -32,14 +32,14 @@ test('Race over a trip: the race wins on shared days only', () => {
 });
 
 test('Two races on one day: race A beats race C', () => {
-	// spec: season-plan / Event colors in the calendar / Two races on one day
+	// spec: planner / Event ribbons (two races on one day)
 	const c = ev({ type: 'race', priority: 'C', start_date: '2027-09-12', end_date: '2027-09-12' });
 	const a = ev({ type: 'race', priority: 'A', start_date: '2027-09-12', end_date: '2027-09-12' });
 	expect(topEvent([c, a], '2027-09-12')).toBe(a);
 });
 
 test('rank orders races, illness, camp, trip, other', () => {
-	// spec: design D3 rank
+	// spec: planner / Event ribbons (rank)
 	const d = { start_date: '2027-02-01', end_date: '2027-02-01' };
 	const list = [
 		ev({ ...d, type: 'other' }),
@@ -60,7 +60,7 @@ test('rank orders races, illness, camp, trip, other', () => {
 });
 
 test('ties go to the earlier start, then the lower id', () => {
-	// spec: design D3 ties
+	// spec: planner / Event ribbons (ties)
 	const late = ev({ type: 'trip', start_date: '2027-03-02', end_date: '2027-03-05' });
 	const early = ev({ type: 'trip', start_date: '2027-03-01', end_date: '2027-03-05' });
 	expect(topEvent([late, early], '2027-03-03')).toBe(early);
@@ -153,7 +153,7 @@ test.each([
 	[2700, '45 min'],
 	[108000, '30 h']
 ])('targetLabel(%i) is %s', (s, label) => {
-	// spec: planner / Week plan in the week header / Target hours and minutes
+	// spec: planner / Week plan in the week header (target hours and minutes)
 	expect(targetLabel(s)).toBe(label);
 });
 

@@ -157,7 +157,7 @@ def garmin(client: TestClient, ago: int, low: float | None, high: float | None) 
 
 
 def test_last_night(client: TestClient) -> None:
-    """spec: training-data / Newest and average recovery values / Last night"""
+    """spec: training-data / Recovery summary API / Last night"""
     seed(client, {i: {"hrv": 55.0, "restingHR": 50, "sleepSecs": 25800} for i in range(3)})
     b = get(client)
     assert (b["hrv"], b["resting_hr"], b["hrv_7d"], b["rhr_7d"]) == (55, 50, 55, 50)
@@ -165,14 +165,14 @@ def test_last_night(client: TestClient) -> None:
 
 
 def test_newest_values_from_yesterday_only(client: TestClient) -> None:
-    """spec: training-data / Newest and average recovery values / Last night (the day before)"""
+    """spec: training-data / Recovery summary API / Last night (the day before)"""
     seed(client, {1: {"hrv": 41.0}, 2: {"restingHR": 50}})
     b = get(client)
     assert (b["hrv"], b["resting_hr"]) == (41, None)
 
 
 def test_few_nights(client: TestClient) -> None:
-    """spec: training-data / Newest and average recovery values / Few nights"""
+    """spec: training-data / Recovery summary API / Few nights"""
     seed(client, {0: {"sleepSecs": 25000}, 6: {"sleepSecs": 25000}, 7: {"sleepSecs": 25000}})
     assert get(client)["sleep_7d_s"] is None
 

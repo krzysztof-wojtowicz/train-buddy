@@ -7,7 +7,7 @@ import { axis, cursor, dateAxis, dateSeries, line, ease, lerpWindow, zoomTo } fr
 vi.stubGlobal('document', { documentElement: {} });
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => ' x ' }));
 
-test('spec: Idle chart - smoothed lines, no grid, no point markers', () => {
+test('spec: app-shell / Chart style / Idle chart (smoothed lines, no grid, no point markers)', () => {
 	const l = line('#f00');
 	expect(l.paths).toBeTypeOf('function');
 	expect(l.points?.show).toBe(false);
@@ -17,7 +17,7 @@ test('spec: Idle chart - smoothed lines, no grid, no point markers', () => {
 	expect(a.ticks?.show).toBe(false);
 });
 
-test('spec: Hover - vertical line and filled dots only, no horizontal line', () => {
+test('spec: app-shell / Chart style / Hover (vertical line and filled dots only, no horizontal line)', () => {
 	const c = cursor();
 	expect(c.y).toBe(false);
 	expect(c.x).not.toBe(false);
@@ -31,7 +31,7 @@ test('extra options override the defaults', () => {
 	expect(cursor({ sync: { key: 'k' } }).sync?.key).toBe('k');
 });
 
-test('spec: Isolated value - a series can re-enable points with an isolated filter', () => {
+test('spec: app-shell / Chart style / Isolated value (a series can re-enable points with an isolated filter)', () => {
 	const filter = () => [1];
 	const l = line('#f00', { points: { show: true, filter } });
 	expect(l.points?.show).toBe(true);
@@ -39,12 +39,12 @@ test('spec: Isolated value - a series can re-enable points with an isolated filt
 	expect(isolated([null, 5, null])).toEqual([1]);
 });
 
-test('spec: Hover - tokens.css styles the vertical cursor line', () => {
+test('spec: app-shell / Chart style / Hover (tokens.css styles the vertical cursor line)', () => {
 	const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 	expect(css).toMatch(/\.u-cursor-x\s*{[^}]*border-right-style:\s*solid/);
 });
 
-test('spec: Hover - dot color resolves a function stroke, and bar series get no visible dot', () => {
+test('spec: app-shell / Chart style / Hover (dot color resolves a function stroke, and bar series get no visible dot)', () => {
 	const fill = cursor().points!.fill as (u: uPlot, i: number) => string;
 	const u = {
 		series: [
@@ -62,16 +62,19 @@ test.each([
 	[86400, '14 Dec'],
 	[30 * 86400, 'Dec'],
 	[365 * 86400, '2026']
-])('spec: Dates without time - axis labels at increment %i', (incr, expected) => {
-	const a = dateAxis();
-	expect((a.incrs as number[]).every((i) => i >= 86400)).toBe(true);
-	const t = Date.parse('2026-12-14T12:00:00Z') / 1000;
-	const [label] = (a.values as (...a: unknown[]) => string[])({}, [t], 0, 0, incr);
-	expect(label).toContain(expected);
-	expect(label).not.toMatch(/:/);
-});
+])(
+	'spec: dashboard / Fitness chart / Dates without time (axis labels at increment %i)',
+	(incr, expected) => {
+		const a = dateAxis();
+		expect((a.incrs as number[]).every((i) => i >= 86400)).toBe(true);
+		const t = Date.parse('2026-12-14T12:00:00Z') / 1000;
+		const [label] = (a.values as (...a: unknown[]) => string[])({}, [t], 0, 0, incr);
+		expect(label).toContain(expected);
+		expect(label).not.toMatch(/:/);
+	}
+);
 
-test('spec: Dates without time - hover shows the day only', () => {
+test('spec: dashboard / Fitness chart / Dates without time (hover shows the day only)', () => {
 	const v = dateSeries().value as (u: uPlot, v: number) => string;
 	expect(v({} as uPlot, Date.parse('2026-12-14T12:00:00Z') / 1000)).toBe('Mon 14 Dec 2026');
 });

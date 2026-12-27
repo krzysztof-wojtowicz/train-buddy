@@ -48,7 +48,7 @@ afterEach(() => {
 const RIDE = { family: 'ride', done_s: 4860, distance_m: 21000, load: 50, planned_s: 0 };
 const RUN = { family: 'run', done_s: 1860, distance_m: 3600, load: 15, planned_s: 0 };
 
-test('spec: planner / Summary shown', () => {
+test('spec: planner / Week summary and projected form / Summary shown', () => {
 	show(
 		planWeek('2026-12-21', {
 			planned: { moving_time_s: 9000, load: 120 },
@@ -65,7 +65,7 @@ test('spec: planner / Summary shown', () => {
 	expect(document.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
 });
 
-test('spec: planner / Projected end of week', () => {
+test('spec: planner / Week summary and projected form / Projected end of week', () => {
 	const w = planWeek('2026-12-21');
 	w.days[6] = { ...w.days[6], ctl: 51.4, atl: 58.2, tsb: -6.8, projected: true };
 	show(w, true);
@@ -75,14 +75,14 @@ test('spec: planner / Projected end of week', () => {
 	expect(end.classList.contains('projected')).toBe(true);
 });
 
-test('spec: planner / Sport rows', () => {
+test('spec: planner / Week summary and projected form / Sport rows', () => {
 	show(planWeek('2026-12-21', { sports: [RIDE, RUN] }), true);
 	const rows = [...more().querySelectorAll('li')].map(text);
 	expect(rows).toEqual(['1 h 21 min 21.0 km 50', '31 min 3.6 km 15']);
 	expect(more().querySelector('li[aria-label="ride"]')).not.toBeNull();
 });
 
-test('spec: planner / Past compact header', () => {
+test('spec: planner / Compact week header / Past compact header', () => {
 	show(
 		planWeek('2026-12-14', {
 			done: { moving_time_s: 16140, load: 162, distance_m: 67000 },
@@ -102,7 +102,7 @@ test('spec: planner / Past compact header', () => {
 	expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
-test('spec: planner / Future compact header', () => {
+test('spec: planner / Compact week header / Future compact header', () => {
 	show(
 		planWeek('2027-01-04', {
 			number: 2,
@@ -142,7 +142,7 @@ test.each([
 	['not_pushed', 1],
 	['pushed', 0],
 	['empty', 0]
-] as const)('spec: planner / Not pushed marker (%s)', (state, n) => {
+] as const)('spec: planner / Compact week header / Not pushed marker (%s)', (state, n) => {
 	show(planWeek('2027-01-04', { push_state: state }));
 	expect(document.querySelectorAll('[aria-label="Not pushed"]')).toHaveLength(n);
 });
@@ -153,7 +153,7 @@ test('pressing the header activates the week', () => {
 	expect(onactivate).toHaveBeenCalledOnce();
 });
 
-test('spec: planner / Edit the focus: pick a focus saves it', async () => {
+test('spec: planner / Week plan in the week header / Edit the focus (pick a focus saves it)', async () => {
 	show(planWeek('2026-12-21'), true);
 	pick('Focus week 51', 'Base');
 	await tick();
@@ -165,14 +165,14 @@ test('spec: planner / Edit the focus: pick a focus saves it', async () => {
 	expect(text(document.querySelector('button[aria-label="Focus week 51"]')!)).toBe('Base');
 });
 
-test('spec: planner / Clear the focus', async () => {
+test('spec: planner / Week plan in the week header / Clear the focus', async () => {
 	show(planWeek('2026-12-21', { plan: { focus: 'Peak', target_time_s: 7200 } }), true);
 	pick('Focus week 51', 'None');
 	await tick();
 	expect(body()).toEqual({ focus: '', target_time_s: 7200 });
 });
 
-test('spec: planner / Cancel an edit: Escape closes the picker without saving', async () => {
+test('spec: planner / Week plan in the week header / Cancel an edit (Escape closes the picker without saving)', async () => {
 	show(planWeek('2026-12-21', { plan: { focus: 'Peak', target_time_s: null } }), true);
 	document.querySelector<HTMLButtonElement>('button[aria-label="Focus week 51"]')!.click();
 	flushSync();
@@ -261,7 +261,7 @@ test('spec: planner / Week plan in the week header / Picker options', () => {
 });
 
 test('the week plan has no note field', () => {
-	// spec: planner / Week plan in the week header / No note field
+	// spec: planner / Week plan in the week header (no note field)
 	show(planWeek('2026-12-21'), true);
 	expect(text(more())).not.toContain('Note');
 });
@@ -317,7 +317,7 @@ test('Empty week: zero time reads 0 min', () => {
 	expect(text(document.body)).not.toContain('0 s');
 });
 
-test('spec: planner / Week plan in the week header: Tab closes the picker', () => {
+test('spec: planner / Week plan in the week header (Tab closes the picker)', () => {
 	show(planWeek('2026-12-21'), true);
 	document.querySelector<HTMLButtonElement>('button[aria-label="Focus week 51"]')!.click();
 	flushSync();
@@ -337,7 +337,7 @@ test('spec: planner / Active week header layout / Labelled header', () => {
 	]);
 });
 
-test('spec: planner / Week plan in the week header / Target off the 30-minute grid', async () => {
+test('spec: planner / Week plan in the week header (target off the 30-minute grid)', async () => {
 	show(target(5, 15), true);
 	press('More time');
 	await tick();

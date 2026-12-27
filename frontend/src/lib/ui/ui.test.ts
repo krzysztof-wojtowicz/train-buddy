@@ -174,7 +174,7 @@ const press = (el: Element, key: string) => {
 };
 
 test('Previous week by arrow', () => {
-	// spec: dashboard / Week picker / Previous week by arrow
+	// spec: dashboard / Week picker controls / Previous week by arrow
 	const p = picker('2026-12-14');
 	btn('Previous week').click();
 	flushSync();
@@ -182,19 +182,19 @@ test('Previous week by arrow', () => {
 });
 
 test('No week after the current one', () => {
-	// spec: dashboard / Week picker / No week after the current one
+	// spec: dashboard / Week picker controls / No week after the current one
 	const p = picker(CUR);
 	expect(btn('Next week').disabled).toBe(true);
 	btn('Next week').click();
 	expect(p.value).toBe(CUR);
 });
 
-test('spec: dashboard / Recent weeks only / Oldest week reached', () => {
+test('spec: dashboard / Week picker controls / Oldest week reached', () => {
 	picker('2026-11-23');
 	expect(btn('Previous week').disabled).toBe(true);
 });
 
-test('spec: dashboard / Recent weeks only / Week list length', () => {
+test('spec: dashboard / Week picker controls / Week list length', () => {
 	picker('2026-12-14');
 	trigger().click();
 	flushSync();
@@ -209,7 +209,7 @@ test('spec: dashboard / Recent weeks only / Week list length', () => {
 });
 
 test('Pick from the list', () => {
-	// spec: dashboard / Week picker / Pick from the list
+	// spec: dashboard / Week picker controls / Pick from the list
 	const p = picker('2026-12-14');
 	trigger().click();
 	flushSync();
@@ -228,7 +228,7 @@ test('Pick from the list', () => {
 });
 
 test('Close by keyboard', async () => {
-	// spec: dashboard / Week picker / Close by keyboard
+	// spec: dashboard / Week picker controls / Close by keyboard
 	const p = picker('2026-12-14');
 	trigger().click();
 	await vi.waitFor(() => expect(document.activeElement).toBe(opts()[1]));
@@ -245,7 +245,7 @@ test('Close by keyboard', async () => {
 });
 
 test('Click outside closes the list', async () => {
-	// spec: dashboard / Week picker (list closes on a click outside it)
+	// spec: dashboard / Week picker controls (list closes on a click outside it)
 	picker(CUR);
 	trigger().click();
 	await vi.waitFor(() => expect(opts()).toHaveLength(5));
@@ -255,7 +255,7 @@ test('Click outside closes the list', async () => {
 });
 
 test('List stays on screen', async () => {
-	// spec: dashboard / Stable week picker / List stays on screen
+	// spec: dashboard / Week picker controls / List stays on screen
 	vi.stubGlobal('innerHeight', 700);
 	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
 		return (this.matches('ul') ? { height: 300 } : { bottom: 600 }) as unknown as DOMRect;
@@ -266,7 +266,7 @@ test('List stays on screen', async () => {
 });
 
 test('List opens below when there is room', async () => {
-	// spec: dashboard / Stable week picker / List stays on screen (edge: room below)
+	// spec: dashboard / Week picker controls / List stays on screen (edge: room below)
 	vi.stubGlobal('innerHeight', 1000);
 	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
 		return (this.matches('ul') ? { height: 300 } : { bottom: 200 }) as unknown as DOMRect;
@@ -437,7 +437,7 @@ test('Dialog closes on Escape and returns focus to the opener', () => {
 });
 
 test('WeekPicker lists weeks ahead and leaves the arrows open with after and limit', () => {
-	// spec: planner / Week navigation / Next week, Far future week
+	// spec: planner / Loading weeks (weeks ahead without a limit)
 	const p = {
 		current: CUR,
 		after: 8,

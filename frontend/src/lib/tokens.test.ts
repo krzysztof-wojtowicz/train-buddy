@@ -85,7 +85,7 @@ test.each(pairs(chartNames))('contrast: %s on %s is >= 3:1', (name, bg) => {
 test.each(['race-a', 'race-b', 'race-c', 'trip', 'camp', 'illness', 'other'])(
 	'contrast: day number on --event-%s is >= 4.5:1',
 	(name) => {
-		// spec: season-plan / Event colors in the calendar (design D3)
+		// spec: planner / Event ribbons (colors)
 		expect(contrast(token('bg'), token(`event-${name}`))).toBeGreaterThanOrEqual(4.5);
 	}
 );
@@ -150,7 +150,7 @@ test('labels are in sentence case', () => {
 });
 
 test('narrow daily bars show the day number only', () => {
-	// spec: stats / Daily volume (labels never overlap)
+	// spec: stats / Volume by day for short ranges (labels never overlap)
 	const text = readFileSync('src/lib/WeeklyVolume.svelte', 'utf8');
 	expect(text).toMatch(/@container \(max-width: [\d.]+rem\) \{\s*\.month \{\s*display: none/);
 });

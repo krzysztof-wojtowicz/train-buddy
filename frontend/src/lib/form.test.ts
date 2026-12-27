@@ -24,13 +24,13 @@ const day = (date: string, ctl: number): LoadDay => ({
 });
 
 describe('weekChange', () => {
-	it('spec: Change against last week', () => {
+	it('spec: dashboard / Current form / Change against last week', () => {
 		expect(weekChange([day('2026-01-01', 45.2), day('2026-01-08', 48.6)], 'ctl')).toBe(3);
 	});
-	it('spec: No change', () => {
+	it('spec: dashboard / Current form / No change', () => {
 		expect(weekChange([day('2026-01-01', 60.4), day('2026-01-08', 60.6)], 'atl')).toBe(0);
 	});
-	it('spec: No entry a week ago (matched by date, not index)', () => {
+	it('spec: dashboard / Current form / No entry a week ago (matched by date, not index)', () => {
 		expect(
 			weekChange([day('2026-01-02', 45), day('2026-01-07', 46), day('2026-01-08', 48)], 'ctl')
 		).toBeNull();
@@ -43,7 +43,7 @@ describe('weekChange', () => {
 });
 
 describe('formZone', () => {
-	it('spec: Zone boundaries', () => {
+	it('spec: dashboard / Form zones / Zone boundaries', () => {
 		const names = [25, 20, 5, -10, -10.5, -30, -31].map((t) => formZone(t).name);
 		expect(names).toEqual([
 			'Transition',
@@ -55,7 +55,7 @@ describe('formZone', () => {
 			'High risk'
 		]);
 	});
-	it('spec: Form zone color token', () => {
+	it('spec: dashboard / Current form / Form zone (color token)', () => {
 		expect(formZone(-12.6)).toEqual({ name: 'Optimal', color: '--success' });
 	});
 });
@@ -194,7 +194,7 @@ describe('changeTone', () => {
 });
 
 describe('changeTone edges', () => {
-	it('spec: Colored form changes (form band boundaries and crossing)', () => {
+	it('spec: dashboard / Colored form changes (form band boundaries and crossing)', () => {
 		expect(changeTone('tsb', 5, -30, -35)).toBe('--success'); // reaches band edge
 		expect(changeTone('tsb', 5, 20, 15)).toBe('--muted'); // inside band, edge
 		expect(changeTone('tsb', 5, 25, 20)).toBe('--warning'); // leaves band upward
@@ -223,14 +223,14 @@ describe('hrvStatus and rhrTone', () => {
 	it('spec: dashboard / HRV status / No baseline yet', () => {
 		expect(hrvStatus(50, null)).toEqual({ name: 'No baseline', color: '--muted' });
 	});
-	it('spec: dashboard / Resting heart rate change color / Elevated resting heart rate', () => {
+	it('spec: dashboard / Recovery colors / Elevated resting heart rate', () => {
 		expect(rhrTone(4)).toBe('--warning');
 		expect(rhrTone(3)).toBe('--warning');
 		expect(rhrTone(2)).toBe('--muted');
 	});
 });
 
-it('spec: dashboard / Sleep score color / Sleep score bands', () => {
+it('spec: dashboard / Recovery colors / Sleep score bands', () => {
 	expect([85, 80, 79, 60, 59].map(sleepTone)).toEqual([
 		'--success',
 		'--success',

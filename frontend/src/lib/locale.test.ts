@@ -84,14 +84,14 @@ test.each([
 });
 
 test('isoDate uses the local date, not UTC', async () => {
-	// spec: dashboard / Default range (local today)
+	// spec: dashboard / Fitness chart / Default range (local today)
 	const { isoDate } = await import('./locale');
 	expect(isoDate(new Date(2026, 11, 20, 23, 30))).toBe('2026-12-20');
 	expect(isoDate(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
 });
 
 test('formatWeekRange', async () => {
-	// spec: dashboard / Weekly totals by sport / Recent weeks listed
+	// spec: dashboard / Week picker controls (date range label)
 	const { formatWeekRange } = await import('./locale');
 	expect(formatWeekRange('2026-12-14')).toBe('14–20 Dec');
 	expect(formatWeekRange('2026-12-28')).toBe('28 Dec – 3 Jan');
@@ -100,7 +100,7 @@ test('formatWeekRange', async () => {
 });
 
 test('weekLabel and Monday helpers', async () => {
-	// spec: dashboard / Week picker (labels "This week", "Last week", date range)
+	// spec: dashboard / Week picker controls (labels "This week", "Last week", date range)
 	const { weekLabel, mondayOf, sundayOf } = await import('./locale');
 	expect(weekLabel('2026-12-21', '2026-12-21')).toBe('This week');
 	expect(weekLabel('2026-12-14', '2026-12-21')).toBe('Last week');
