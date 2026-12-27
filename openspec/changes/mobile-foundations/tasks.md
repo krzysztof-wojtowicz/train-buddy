@@ -15,9 +15,9 @@ Groups of one wave overlap only in `lib/tokens.css`. Running all groups in numer
 
 ## 1. Dialog, page behind, focus (implementer: sonnet, reviewer: opus) (D1, D2, D3)
 
-- [ ] 1.1 `lib/ui/Dialog.svelte`: fixed header and footer, scrolling body, phone width and height, `tall` prop, safe area. Tests: app-shell / Dialogs on a phone (structure; the measured scenarios are `manual`). Verify with `lib/ui` tests
-- [ ] 1.2 Lock the page behind an open dialog without a sideways shift. Tests: app-shell / Page behind a window is locked. Verify with FE gates
-- [ ] 1.3 Focus goes to the dialog itself; Tab, trap, Escape and return unchanged. Tests: app-shell / Shared dialog, No field is focused on opening (all dialogs of the app: workout, event, goal, delete confirmation). Verify with FE gates
+- [x] 1.1 `lib/ui/Dialog.svelte`: fixed header and footer, scrolling body, phone width and height, `tall` prop, safe area. Tests: app-shell / Dialogs on a phone (structure; the measured scenarios are `manual`). Verify with `lib/ui` tests
+- [x] 1.2 Lock the page behind an open dialog without a sideways shift. Tests: app-shell / Page behind a window is locked. Verify with FE gates
+- [x] 1.3 Focus goes to the dialog itself; Tab, trap, Escape and return unchanged. Tests: app-shell / Shared dialog, No field is focused on opening (all dialogs of the app: workout, event, goal, delete confirmation). Verify with FE gates
 
 ## 2. One layer for option lists (implementer: sonnet, reviewer: opus) (D3, D4)
 

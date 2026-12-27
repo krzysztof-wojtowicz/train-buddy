@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { type Component, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import Button from './Button.svelte';
@@ -350,6 +351,7 @@ test('Segmented content snippet replaces the text, keeps the label and resets wh
 import Card from './Card.svelte';
 import ActivityTile from './ActivityTile.svelte';
 import Dialog from './Dialog.svelte';
+import dialogSource from './Dialog.svelte?raw';
 
 test('Card without href is a section, with href a link', () => {
 	// spec: app-shell / Shared cards / Same card on every screen
@@ -433,6 +435,70 @@ test('Dialog closes on Escape and returns focus to the opener', () => {
 	flushSync();
 	expect(onclose).toHaveBeenCalledTimes(1);
 	expect(document.querySelector('dialog')!.hasAttribute('open')).toBe(false);
+	expect(document.activeElement).toBe(opener);
+});
+
+const actionsSnippet = createRawSnippet(() => ({
+	render: () => '<span><button>Save</button></span>'
+}));
+const dlg = () => document.querySelector('dialog')!;
+
+test('long dialog: header, body and footer are siblings, tall is opt-in', () => {
+	// spec: app-shell / Dialogs on a phone / Long dialog (structure; scrolling is manual)
+	render(Dialog, { title: 'T', children: text('b'), actions: actionsSnippet });
+	expect([...dlg().children].map((c) => c.className.split(' ')[0])).toEqual([
+		'head',
+		'body',
+		'actions'
+	]);
+	expect(dlg().classList.contains('tall')).toBe(false);
+	expect(dialogSource).toMatch(/\.body {[^}]*overflow: auto;[^}]*overscroll-behavior: contain;/);
+});
+
+test('tall Dialog keeps its phone height', () => {
+	// spec: app-shell / Dialogs on a phone / Long dialog (fixed height; measured manually)
+	render(Dialog, { title: 'T', tall: true, children: text('b') });
+	expect(dlg().classList.contains('tall')).toBe(true);
+	expect(dialogSource).toContain('@media (max-width: 767px), (max-height: 480px)');
+});
+
+test('page behind an open dialog is locked without a sideways shift', () => {
+	// spec: app-shell / Page behind a window is locked / Scroll over the page
+	// spec: app-shell / Page behind a window is locked / Close the window
+	// spec: app-shell / Page behind a window is locked / No sideways shift
+	const css = readFileSync('src/lib/tokens.css', 'utf8'); // vitest empties css ?raw imports
+	expect(css).toMatch(/html:has\(dialog\[open\]\) {\s*overflow: hidden;/);
+	expect(css).toMatch(/@media \(min-width: 768px\) {\s*html {\s*scrollbar-gutter: stable;/);
+});
+
+test('the dialog itself takes focus on opening, not a control', () => {
+	// spec: app-shell / No field is focused on opening / Open a dialog on a phone
+	// spec: app-shell / No field is focused on opening / Tab after opening (Tab itself is the browser's)
+	const opener = stubOpener();
+	render(Dialog, { title: 'T', children: text('<input />'), actions: actionsSnippet });
+	expect(document.activeElement).toBe(dlg());
+	expect(dlg().getAttribute('tabindex')).toBe('-1');
+	expect(dlg().autofocus).toBe(true); // Svelte sets the property
+	expect(opener).not.toBe(document.activeElement);
+});
+
+test('a Dialog removed by its parent unlocks the page and returns focus', () => {
+	// spec: app-shell / Page behind a window is locked / Close the window
+	const opener = stubOpener();
+	const app = mount(Dialog, { target: document.body, props: { title: 'T', children: text('b') } });
+	flushSync();
+	expect(document.querySelector('dialog[open]')).not.toBeNull();
+	void unmount(app);
+	flushSync();
+	expect(document.querySelector('dialog[open]')).toBeNull();
+	expect(document.activeElement).toBe(opener);
+});
+
+test('a closed Dialog neither locks the page nor takes focus', async () => {
+	const opener = stubOpener();
+	render(Dialog, { title: 'T', open: false, children: text('<input />') });
+	await Promise.resolve(); // Svelte autofocus runs in a microtask
+	expect(document.querySelector('dialog[open]')).toBeNull();
 	expect(document.activeElement).toBe(opener);
 });
 

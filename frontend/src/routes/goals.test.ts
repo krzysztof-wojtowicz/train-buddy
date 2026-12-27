@@ -745,3 +745,10 @@ test('a row without a date has the name on the first line', async () => {
 		false
 	]);
 });
+
+test('the goal dialog opens with no control focused', async () => {
+	// spec: app-shell / No field is focused on opening / Open a dialog on a phone
+	await render();
+	await press('Add goal');
+	expect(document.activeElement).toBe(dialog());
+});

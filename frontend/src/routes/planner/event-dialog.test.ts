@@ -155,3 +155,12 @@ test('spec: planner / Adding and editing events / Date picker above the name', (
 	flushSync();
 	expect(btn('Clear')).toBeUndefined();
 });
+
+test.each([
+	['new event', null],
+	['event with delete confirmation', bieszczady]
+])('%s opens with no control focused', (_, event) => {
+	// spec: app-shell / No field is focused on opening / Open a dialog on a phone
+	open(event);
+	expect(document.activeElement).toBe(q('dialog'));
+});

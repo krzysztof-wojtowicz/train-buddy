@@ -113,6 +113,17 @@
 	box-sizing: border-box;
 }
 
+/* The page behind a modal dialog stays put; the reserved gutter stops a sideways shift. */
+html:has(dialog[open]) {
+	overflow: hidden;
+}
+
+@media (min-width: 768px) {
+	html {
+		scrollbar-gutter: stable;
+	}
+}
+
 body {
 	margin: 0;
 	background: var(--bg);

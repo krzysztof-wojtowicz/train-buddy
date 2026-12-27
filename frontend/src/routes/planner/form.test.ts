@@ -602,3 +602,10 @@ test('no templates disables From template', async () => {
 	await flush();
 	expect(btn('From template').disabled).toBe(true);
 });
+
+test('the workout dialog opens with no control focused', () => {
+	// spec: app-shell / No field is focused on opening / Open a dialog on a phone
+	render();
+	flushSync();
+	expect(document.activeElement).toBe(document.querySelector('dialog'));
+});
