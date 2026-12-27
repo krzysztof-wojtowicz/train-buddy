@@ -24,23 +24,26 @@ const ZONES: Record<string, object> = {
 const base = { configured: true, running: false, initial_complete: true, backfill_complete: true };
 const json = (b: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve(b) });
 const NO_NOTES = { text: '', updated_at: null };
+const NO_PROFILE = { birth_date: null, sex: null };
 // Routes status and zones; zones may be overridden or made to fail.
 const api =
 	(status: object, zones: (key: string) => unknown = (k) => ZONES[k]) =>
 	(url: string) =>
 		url === '/api/athlete-notes'
 			? json(NO_NOTES)
-			: url === '/api/place'
-				? json(null)
-				: url.startsWith('/api/plan/zones')
-					? (() => {
-							try {
-								return json(zones(new URL(url, 'http://x').searchParams.get('sport_key')!));
-							} catch {
-								return Promise.resolve({ ok: false, status: 500 });
-							}
-						})()
-					: json(status);
+			: url === '/api/athlete-profile'
+				? json(NO_PROFILE)
+				: url === '/api/place'
+					? json(null)
+					: url.startsWith('/api/plan/zones')
+						? (() => {
+								try {
+									return json(zones(new URL(url, 'http://x').searchParams.get('sport_key')!));
+								} catch {
+									return Promise.resolve({ ok: false, status: 500 });
+								}
+							})()
+						: json(status);
 const text = () => (document.body.textContent ?? '').replaceAll(' ', ' ');
 const render = async (
 	fetchImpl: (url: string) => Promise<unknown>,
@@ -176,8 +179,13 @@ test('Ride thresholds show FTP, LTHR and the power zones', async () => {
 	const t = await thresholds();
 	expect(t).toContain('265 W');
 	expect(t).toContain('172 bpm');
-	expect(t).toContain('Z1 · 0-40 W');
-	expect(t).toContain('Z7 · 240+ W');
+	const chips = [...document.querySelectorAll('.family:first-of-type li')].map((li) =>
+		li.textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ').trim()
+	);
+	expect(chips).toHaveLength(7);
+	expect(chips[0]).toBe('Z1 0-40 W');
+	expect(chips[6]).toBe('Z7 240+ W');
+	expect(document.querySelector('.family li .zone')!.textContent).toBe('Z1');
 });
 
 test('Run pace is shown per km', async () => {
@@ -216,16 +224,21 @@ test('Thresholds unavailable leaves the Sync card working', async () => {
 	expect(document.querySelector('button')!.disabled).toBe(false);
 });
 
-test('the cards come in their column order', async () => {
+test('the cards come in the phone order, Thresholds across both columns', async () => {
 	// spec: settings / Settings layout / Phone column
-	// manual: settings / Settings layout / Desktop columns (viewport widths checked in 12.2)
+	// manual: settings / Settings layout / Desktop columns (measured in the browser, task 5.5)
 	await thresholds();
-	const titles = (el: Element) => [...el.querySelectorAll('h2')].map((h) => h.textContent);
-	const columns = [...document.querySelector('.cards')!.children];
-	expect(columns.map(titles)).toEqual([
-		['Sync', 'Athlete notes', 'Weather'],
-		['Thresholds', 'Calendar', 'Claude']
+	const cards = [...document.querySelector('.cards')!.children];
+	expect(cards.map((c) => c.querySelector('h2')!.textContent)).toEqual([
+		'Sync',
+		'Athlete notes',
+		'Thresholds',
+		'Athlete',
+		'Weather',
+		'Calendar',
+		'Claude'
 	]);
+	expect(cards.filter((c) => c.classList.contains('full'))).toEqual([cards[2]]);
 });
 
 const card = (title: string) =>
@@ -233,9 +246,7 @@ const card = (title: string) =>
 const copy = async (title: string, writeText: (t: string) => Promise<void>) => {
 	await render(api(base));
 	vi.stubGlobal('navigator', { clipboard: { writeText } });
-	[...card(title).querySelectorAll('button')]
-		.find((b) => b.textContent?.trim() === 'Copy')!
-		.click();
+	card(title).querySelector<HTMLButtonElement>('button[aria-label=Copy]')!.click();
 };
 
 test('Copy puts the full feed address on the clipboard', async () => {
@@ -243,6 +254,7 @@ test('Copy puts the full feed address on the clipboard', async () => {
 	const writeText = vi.fn(() => Promise.resolve());
 	await copy('Calendar', writeText);
 	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('Copied'));
+	expect(card('Calendar').querySelector('[data-icon=check]')).not.toBeNull();
 	expect(writeText).toHaveBeenCalledWith(`${location.origin}/api/calendar.ics`);
 });
 
@@ -277,6 +289,19 @@ test('the Claude card says the server answers only on its own machine', async ()
 	expect(t).toContain('works only on the server itself');
 });
 
+test('Calendar and Claude share the copy field layout', async () => {
+	// spec: settings / Connection cards / Same layout
+	// manual: settings / Connection cards / Long command on a phone (measured in task 5.5)
+	await render(api(base));
+	for (const title of ['Calendar', 'Claude']) {
+		const [h2, sentence, field] = card(title).children;
+		expect([h2.tagName, sentence.tagName]).toEqual(['H2', 'P']);
+		expect(field.querySelector('code')).not.toBeNull();
+		expect(field.querySelector('button[aria-label=Copy] [data-icon=copy]')).not.toBeNull();
+		expect(card(title).querySelectorAll('p.muted').length).toBeGreaterThan(0);
+	}
+});
+
 test.each([
 	['refused', { writeText: () => Promise.reject(new Error('denied')) }],
 	['missing (plain http)', undefined]
@@ -287,8 +312,11 @@ test.each([
 	card('Calendar').querySelector('button')!.click();
 	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('Could not copy'));
 	expect(card('Calendar').textContent).not.toContain('Copied');
+	expect(card('Calendar').querySelector('[data-icon=check]')).toBeNull();
 });
 
+// manual: settings / Thresholds card / Families aligned (measured in task 5.5)
+// manual: settings / Thresholds card / Thresholds on a phone (measured in task 5.5)
 test('zone chips take their zone color', async () => {
 	// spec: settings / Thresholds card / Zone chips in zone colors
 	await thresholds();
@@ -552,8 +580,34 @@ const garmin = (o: object) => ({
 		...o
 	}
 });
+const flat = (e: Element) => e.textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ').trim();
+// the source row and, after it, the row with its error
 const garminLine = () =>
-	document.querySelector('.garmin')!.textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ');
+	[...document.querySelectorAll('tr.garmin > *, tr.garmin + tr.why > *')].map(flat).join(' ');
+const sources = () => [...document.querySelectorAll('.sources tbody th')].map(flat);
+
+test('Both sources are listed, each with its last read', async () => {
+	// spec: intervals-sync / Settings screen shows sync / Both sources
+	await render(
+		api({
+			...garmin({ last_success_at: new Date(2026, 11, 27, 7, 10).toISOString() }),
+			last_success_at: new Date(2026, 11, 27, 12, 4).toISOString()
+		}),
+		/Garmin/
+	);
+	expect(sources()).toEqual(['intervals.icu', 'Garmin']);
+	expect(flat(document.querySelector('tr.intervals')!)).toContain('12:04');
+	expect(garminLine()).toContain('07:10');
+	expect(text()).toContain('Reads intervals.icu and Garmin');
+});
+
+test('Only intervals.icu is read without a Garmin key', async () => {
+	// spec: intervals-sync / Settings screen shows sync / Only intervals.icu
+	await render(api(garmin({ configured: false })), /Garmin/);
+	expect(text()).toContain('Reads intervals.icu');
+	expect(text()).not.toContain('Reads intervals.icu and Garmin');
+	expect(garminLine()).toContain('Not configured');
+});
 
 test('Garmin connected shows the last successful read', async () => {
 	// spec: garmin-sync / Garmin status in Settings / Connected
@@ -561,8 +615,7 @@ test('Garmin connected shows the last successful read', async () => {
 		api(garmin({ last_success_at: new Date(2026, 11, 27, 7, 10).toISOString() })),
 		/Garmin/
 	);
-	expect(garminLine()).toContain('Garmin: read');
-	expect(garminLine()).toMatch(/0?7:10/);
+	expect(garminLine()).toMatch(/^Garmin .*0?7:10/);
 });
 
 test('Garmin not configured names the setting', async () => {
@@ -582,7 +635,7 @@ test('a Garmin error leaves the sync state Up to date', async () => {
 test('Garmin before its first read says so', async () => {
 	// spec: garmin-sync / Garmin status in Settings / Connected (not read yet)
 	await render(api(garmin({})), /Garmin/);
-	expect(garminLine()).toContain('Garmin: not read yet');
+	expect(garminLine()).toContain('Garmin Not read yet');
 });
 
 const krakow = {
@@ -661,4 +714,123 @@ test.each([
 	}
 	await vi.waitFor(() => expect(box.textContent).toContain(message));
 	expect(box.textContent).toContain('No town chosen');
+});
+
+const profile = async (stored: object, put: 'ok' | 'fail' = 'ok') => {
+	const server = { ...stored };
+	const f = vi.fn((url: string, init?: RequestInit) => {
+		if (url !== '/api/athlete-profile') return api(base)(url);
+		if (init?.method === 'PUT') {
+			if (put === 'fail') return Promise.resolve({ ok: false, status: 422 });
+			Object.assign(server, JSON.parse(init.body as string));
+		}
+		return json({ ...server });
+	});
+	await render(f);
+	await vi.waitFor(() => expect(card('Athlete').querySelector('input')).not.toBeNull());
+	const input = () => card('Athlete').querySelector('input')!;
+	const set = (value: string) => {
+		input().value = value;
+		input().dispatchEvent(new Event('input', { bubbles: true }));
+		input().dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+	};
+	const puts = () => f.mock.calls.filter(([, init]) => init?.method === 'PUT');
+	return { f, server, input, set, puts };
+};
+
+test('birth date and sex are saved when changed, without a Save button', async () => {
+	// spec: settings / Athlete card / Set the birth date
+	const { server, input, set } = await profile(NO_PROFILE);
+	expect(card('Athlete').textContent).toContain('Used to rate VO2 max');
+	expect(button(card('Athlete'), 'Save')).toBeUndefined();
+	set('1992-05-10');
+	button(card('Athlete'), 'Male').click();
+	await vi.waitFor(() => expect(server).toEqual({ birth_date: '1992-05-10', sex: 'male' }));
+	expect(input().value).toBe('1992-05-10');
+	// a reload shows both
+	document.body.innerHTML = '';
+	await profile(server);
+	expect(card('Athlete').querySelector('input')!.value).toBe('1992-05-10');
+	expect(button(card('Athlete'), 'Male').getAttribute('aria-pressed')).toBe('true');
+});
+
+test('a year that is still being typed is not saved', async () => {
+	// spec: settings / Athlete card / Set the birth date (edge: native input, digit by digit)
+	const { set, puts } = await profile(NO_PROFILE);
+	set('0019-05-10');
+	await settle();
+	expect(puts()).toHaveLength(0);
+});
+
+test('a failed save says so and shows the last saved value', async () => {
+	// spec: settings / Athlete card / Save fails
+	const { input, set } = await profile({ birth_date: '1990-01-02', sex: 'female' }, 'fail');
+	set('2030-01-01');
+	button(card('Athlete'), 'Male').click();
+	await vi.waitFor(() => expect(card('Athlete').textContent).toContain('Could not save'));
+	await vi.waitFor(() => expect(input().value).toBe('1990-01-02'));
+	expect(button(card('Athlete'), 'Female').getAttribute('aria-pressed')).toBe('true');
+});
+
+test('a date with a part cleared does not erase the saved birth date', async () => {
+	// spec: settings / Athlete card / Set the birth date (edge: partial date)
+	const { server, input, set, puts } = await profile({ birth_date: '1992-05-10', sex: 'male' });
+	// what a browser reports after Backspace in the day segment: no value, bad input
+	Object.defineProperty(input(), 'validity', { value: { badInput: true } });
+	set('');
+	input().dispatchEvent(new Event('blur'));
+	await settle();
+	expect(puts()).toHaveLength(0);
+	expect(server).toEqual({ birth_date: '1992-05-10', sex: 'male' });
+});
+
+test('clearing the date and the sex saves empty values', async () => {
+	// spec: settings / Athlete card / Set the birth date (edge: clearing, both optional)
+	const { server, set } = await profile({ birth_date: '1992-05-10', sex: 'female' });
+	set('');
+	button(card('Athlete'), 'Female').click();
+	await vi.waitFor(() => expect(server).toEqual(NO_PROFILE));
+});
+
+test('after a failed save a later one that succeeds is what the card shows', async () => {
+	// spec: settings / Athlete card / Save fails (edge: slow request, a second change meanwhile)
+	const answers: ((ok: boolean) => void)[] = [];
+	const f = vi.fn((url: string, init?: RequestInit) => {
+		if (url !== '/api/athlete-profile') return api(base)(url);
+		if (init?.method !== 'PUT') return json(NO_PROFILE);
+		return new Promise((r) =>
+			answers.push((ok) =>
+				r(ok ? json(JSON.parse(init.body as string)) : { ok: false, status: 500 })
+			)
+		);
+	});
+	await render(f);
+	await vi.waitFor(() => expect(card('Athlete').querySelector('input')).not.toBeNull());
+	const male = () => button(card('Athlete'), 'Male');
+	const input = card('Athlete').querySelector('input')!;
+	input.value = '1992-05-10';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+	male().click();
+	await settle();
+	expect(answers).toHaveLength(1); // one at a time, so the last change wins on the server
+	answers[0](false);
+	await vi.waitFor(() => expect(answers).toHaveLength(2));
+	answers[1](true); // saves 1992-05-10 and male
+	await settle();
+	expect(male().getAttribute('aria-pressed')).toBe('true');
+	expect(input.value).toBe('1992-05-10');
+	expect(card('Athlete').textContent).not.toContain('Could not save');
+});
+
+test('a profile that cannot load says so and offers no fields', async () => {
+	// spec: settings / Athlete card (edge: load failure)
+	await render((url) =>
+		url === '/api/athlete-profile' ? Promise.resolve({ ok: false, status: 500 }) : api(base)(url)
+	);
+	await vi.waitFor(() =>
+		expect(card('Athlete').textContent).toContain('Could not load the profile')
+	);
+	expect(card('Athlete').querySelector('input, button')).toBeNull();
 });

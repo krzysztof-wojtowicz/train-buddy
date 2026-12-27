@@ -633,6 +633,14 @@ export const getAthleteNotes = async (): Promise<AthleteNotes> =>
 export const saveAthleteNotes = async (text: string): Promise<AthleteNotes> =>
 	json(await put('/api/athlete-notes', { text }), 'save athlete notes');
 
+export type AthleteProfile = { birth_date: string | null; sex: 'male' | 'female' | null };
+
+export const getAthleteProfile = async (): Promise<AthleteProfile> =>
+	json(await fetch('/api/athlete-profile'), 'athlete profile');
+
+export const saveAthleteProfile = async (body: AthleteProfile): Promise<AthleteProfile> =>
+	json(await put('/api/athlete-profile', body), 'save athlete profile');
+
 export type GoalType = 'ftp' | 'threshold_pace' | 'fitness' | 'weekly_time' | 'race' | 'other';
 export type GoalFamily = 'run' | 'swim';
 export type GoalStatus = 'active' | 'achieved' | 'dropped';

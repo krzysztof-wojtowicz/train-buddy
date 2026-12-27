@@ -88,7 +88,7 @@
 			</div>
 			{#if vo2.some((v) => !v.limits)}
 				<p class="label">
-					<a href={resolve('/settings')}>Add your birth date and sex in Settings</a> for a rating
+					<a href={resolve('/settings#athlete')}>Add your birth date and sex in Settings</a> for a rating
 				</p>
 			{/if}
 		{/if}

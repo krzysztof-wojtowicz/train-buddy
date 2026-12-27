@@ -41,11 +41,12 @@ Running all groups in numeric order is always correct.
 
 ## 5. Settings (implementer: sonnet, reviewer: sonnet) (D7)
 
-- [ ] 5.1 Grid of rows. Tests: settings / Settings layout. Verify with `routes/settings` tests
-- [ ] 5.2 Sync card by source, Athlete card. Tests: intervals-sync / Settings screen shows sync; garmin-sync / Garmin status in Settings; settings / Athlete card. Verify with FE gates
-- [ ] 5.3 Thresholds in aligned columns with the new chips. Tests: settings / Thresholds card. Verify with FE gates
-- [ ] 5.4 Calendar and Claude cards with the new `CopyField`. Tests: settings / Connection cards, Claude card; calendar-feed / Calendar card (still green). Verify with FE gates
-- [ ] 5.5 Measure Settings at the three sizes: equal heights and edges in each row, no overflow. Verify: numbers listed here
+- [x] 5.1 Grid of rows. Tests: settings / Settings layout. Verify with `routes/settings` tests
+- [x] 5.2 Sync card by source, Athlete card. Tests: intervals-sync / Settings screen shows sync; garmin-sync / Garmin status in Settings; settings / Athlete card. Verify with FE gates
+- [x] 5.3 Thresholds in aligned columns with the new chips. Tests: settings / Thresholds card. Verify with FE gates
+- [x] 5.4 Calendar and Claude cards with the new `CopyField`. Tests: settings / Connection cards, Claude card; calendar-feed / Calendar card (still green). Verify with FE gates
+- [x] 5.5 Measure Settings at the three sizes: equal heights and edges in each row, no overflow. Verify: numbers listed here
+  - `measure/g5.mjs`, width x height in px. 402x874 (content 370, one column, 370 wide): Sync 325, notes 308, Thresholds 707, Athlete 168, Weather 185, Calendar 248, Claude 300; 360x780 (content 328): one column, Thresholds 950 with one chip per row. 874x402 (content 778, rows of 377 + 377): 308 | 308, Thresholds 778x503, 185 | 185, 300 | 300. 1512x982 (content 1401, 689 + 689): 308 | 308, Thresholds 1401x299, 168 | 168, 258 | 258. 1280x800 (content 1169, 573 + 573): the same heights. Three family columns at 1280 and 1512, values and chips on the same y; copy fields 44 px high, 64 px under the title in both cards; no page or card overflow, no cut chip, at any size.
 
 ## 6. Stats and Planner (implementer: sonnet, reviewer: sonnet) (D8, D9)
 
