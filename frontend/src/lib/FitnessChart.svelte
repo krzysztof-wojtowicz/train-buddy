@@ -4,11 +4,19 @@
 	import 'uplot/dist/uPlot.min.css';
 	import { loadRange } from './chart-scales';
 	import { axis, cursor, dateAxis, dateSeries, line as smooth, zoomTo } from './chart-style';
-	import type { LoadDay } from './api';
+	import type { LoadDay, PlanDay } from './api';
 
-	const HEIGHT = 260;
+	const HEIGHT = 200;
 
-	let { days }: { days: LoadDay[] } = $props();
+	let {
+		days,
+		projection = [],
+		onhover
+	}: {
+		days: LoadDay[];
+		projection?: PlanDay[];
+		onhover?: (date: string | null) => void;
+	} = $props();
 	let wrap: HTMLDivElement;
 
 	const token = (name: string) =>
@@ -16,26 +24,40 @@
 
 	let plot: uPlot | undefined;
 	let primed = false;
-	const build = (): uPlot.AlignedData => [
-		days.map((d) => Date.parse(`${d.date}T12:00:00Z`) / 1000),
-		days.map((d) => d.ctl),
-		days.map((d) => d.atl),
-		days.map((d) => d.tsb),
-		days.map((d) => d.load)
-	];
+	// Past days then projected ones; the dashed series start at today's done values so the lines join.
+	const build = (): uPlot.AlignedData => {
+		const all = [...days, ...projection];
+		const today = days.length - 1;
+		const done = (k: 'ctl' | 'atl' | 'tsb') => all.map((d, i) => (i > today ? null : d[k]));
+		const ahead = (k: 'ctl' | 'atl' | 'tsb') => all.map((d, i) => (i < today ? null : d[k]));
+		return [
+			all.map((d) => Date.parse(`${d.date}T12:00:00Z`) / 1000),
+			done('ctl'),
+			done('atl'),
+			done('tsb'),
+			ahead('ctl'),
+			ahead('atl'),
+			ahead('tsb'),
+			all.map((d, i) => (i > today ? null : d.load))
+		];
+	};
 
 	// One plot for the chart's lifetime; a range change zooms instead of rebuilding (design D9).
 	$effect(() => {
-		const line = (label: string, color: string): uPlot.Series =>
-			smooth(token(color), {
-				label,
-				value: (_u, v) => (v == null ? '–' : v.toFixed(1))
-			});
+		const line = (label: string, color: string, dash?: number[]): uPlot.Series =>
+			smooth(token(color), { label, dash });
+		// the date from the plot's own data: during a zoom it still holds the previous range
+		const report = (u: uPlot) => {
+			const t = u.cursor.idx == null ? undefined : u.data[0][u.cursor.idx];
+			onhover?.(t == null ? null : new Date(t * 1000).toISOString().slice(0, 10));
+		};
 		const p = new uPlot(
 			{
 				width: wrap.clientWidth,
 				height: HEIGHT,
 				cursor: cursor(),
+				legend: { show: false },
+				hooks: { setCursor: [report], setData: [report] },
 				scales: { x: {}, y: {}, load: { range: loadRange } },
 				axes: [dateAxis(), axis({ size: 45 }), { show: false, scale: 'load' }],
 				series: [
@@ -43,14 +65,16 @@
 					line('Fitness', '--chart-fitness'),
 					line('Fatigue', '--chart-fatigue'),
 					line('Form', '--chart-form'),
+					line('Projected fitness', '--chart-fitness', [6, 5]),
+					line('Projected fatigue', '--chart-fatigue', [6, 5]),
+					line('Projected form', '--chart-form', [6, 5]),
 					{
 						label: 'Load',
 						scale: 'load',
 						fill: token('--chart-load'),
 						stroke: token('--chart-load'),
 						paths: uPlot.paths.bars!({ size: [0.6, 20] }),
-						points: { show: false },
-						value: (_u, v) => (v == null ? '–' : String(Math.round(v)))
+						points: { show: false }
 					}
 				]
 			},

@@ -34,7 +34,10 @@ beforeEach(() => {
 			goals: []
 		}),
 		'/api/season/events': () => [],
-		'/api/plan/weeks': (url) => ({ week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] }),
+		'/api/plan/weeks': (url) =>
+			url.includes('from=')
+				? [] // the 3 weeks behind the form widget
+				: { week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] },
 		'/api/wellness/recovery': () => ({
 			hrv_7d: 52.2,
 			hrv_mean_60d: 52,
@@ -339,6 +342,15 @@ test('change reference shown', async () => {
 	render();
 	await vi.waitFor(() => expect(document.querySelector('.tiles dd .change')).not.toBeNull());
 	expect(document.querySelector('.tiles dd .change')!.textContent).toContain('vs 7d');
+});
+
+test('a change under half a point shows 0', async () => {
+	// spec: dashboard / Current form / No change
+	twoDays({ atl: 61 }, { atl: 60.6 });
+	render();
+	await vi.waitFor(() =>
+		expect(document.querySelectorAll('.tiles .change')[1]?.textContent).toMatch(/^\s*0\s+vs 7d/)
+	);
 });
 
 test('no entry a week ago shows no change', async () => {
@@ -648,7 +660,7 @@ test('dashboard loading shows a placeholder per region and no spinner', async ()
 	expect(document.querySelectorAll('.tiles .skeleton').length).toBeGreaterThanOrEqual(3);
 	for (const region of ['.recovery-skeleton', '.tile-skeleton', '.dash-week', '.month-cal'])
 		expect(skeletons(document.querySelector(region)!), region).toBeGreaterThan(0);
-	expect(skeletons(document.querySelector('.overview')!)).toBeGreaterThan(3); // chart area too
+	expect(skeletons(document.querySelector('.form-widget')!)).toBeGreaterThan(3); // chart area too
 	expect(document.querySelector('[role=progressbar], .spinner')).toBeNull();
 });
 
@@ -681,4 +693,158 @@ test('goals that cannot load leave the rest of the Dashboard working', async () 
 	await vi.waitFor(() => expect(text()).toContain('Could not load goals'));
 	await vi.waitFor(() => expect(text()).toContain('Balanced'));
 	expect(text()).toContain('Fitness 49');
+});
+
+// Sunday 27 December 2026; the past runs daily to today, the plan covers the 3 weeks from 21 December
+const sunday = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 27, 12) });
+const isoDay = (n: number) => new Date(Date.UTC(2026, 11, n)).toISOString().slice(0, 10);
+const past = (first: number) =>
+	Array.from({ length: 28 - first }, (_, i) => day(isoDay(first + i), { load: 10 }));
+const planDays = (over: Record<string, Record<string, unknown>> = {}) => {
+	const base = routes['/api/plan/weeks'];
+	routes['/api/plan/weeks'] = (url) =>
+		url.includes('from=')
+			? [0, 1, 2].map((w) => ({
+					week_start: isoDay(21 + 7 * w),
+					days: Array.from({ length: 7 }, (_, i) => {
+						const date = isoDay(21 + 7 * w + i);
+						return { date, load: 0, ctl: 40, atl: 30, tsb: 10, ...over[date] };
+					})
+				}))
+			: base(url);
+};
+const hover = (date: string | null) =>
+	charts()[0].dispatchEvent(new CustomEvent('hover', { detail: date }));
+const tile = (label: string) =>
+	[...document.querySelectorAll('.tiles > div')].find(
+		(t) => t.querySelector('dt')!.textContent.trim() === label
+	)!;
+const value = (label: string) => tile(label).querySelector('.value')!.textContent;
+const values = () => ['Fitness', 'Fatigue', 'Form'].map(value);
+const readout = () =>
+	document.querySelector('.readout')!.textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ');
+const projection = () =>
+	JSON.parse(charts()[0].dataset.projection!) as { date: string; atl: number }[];
+const widget = async () => {
+	render();
+	await vi.waitFor(() => expect(urls('/api/plan/weeks?')).toHaveLength(1));
+	await vi.waitFor(() => expect(charts()).toHaveLength(1));
+	await flush();
+};
+
+test('tiles, markers and chart share one card', async () => {
+	// spec: dashboard / Fitness chart / One widget without legend
+	await widget();
+	const card = document.querySelector('.form-widget')!;
+	expect(card.querySelectorAll('.tiles > div')).toHaveLength(3);
+	expect(card.querySelector('[data-testid=chart]')).not.toBeNull();
+	expect(card.querySelector('.card')).toBeNull();
+	expect(tile('Fatigue').querySelector<HTMLElement>('i')!.style.background).toBe(
+		'var(--chart-fatigue)'
+	);
+});
+
+test('the plan of 3 weeks reaches the chart as the 14 days after today', async () => {
+	// spec: dashboard / Projected form on the chart / Planned load counts
+	sunday();
+	routes['/api/load/daily'] = () => past(1);
+	planDays({ '2026-12-28': { load: 80, atl: 66 } });
+	await widget();
+	expect(urls('/api/plan/weeks?')).toEqual([
+		'/api/plan/weeks?from=2026-12-21&count=3&today=2026-12-27'
+	]);
+	expect(projection()).toHaveLength(14);
+	expect(projection()[0]).toMatchObject({ date: '2026-12-28', load: 80, atl: 66 });
+	expect(projection().at(-1)!.date).toBe('2027-01-10');
+});
+
+test('from a Monday the projection stops 14 days ahead', async () => {
+	// spec: dashboard / Projected form on the chart / Two weeks ahead (edge: week boundary)
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 21, 12) });
+	routes['/api/load/daily'] = () => past(1).slice(0, 21); // ends on Monday the 21st
+	planDays();
+	await widget();
+	expect(projection().map((d) => d.date)).toEqual(
+		Array.from({ length: 14 }, (_, i) => isoDay(22 + i))
+	);
+});
+
+test('a range picked after midnight does not repeat the first projected day', async () => {
+	// spec: dashboard / Projected form on the chart / Two weeks ahead (edge: day rollover)
+	sunday();
+	routes['/api/load/daily'] = () => past(1);
+	planDays();
+	await widget();
+	routes['/api/load/daily'] = () => [...past(1), day('2026-12-28')];
+	clickRange('1 year');
+	await vi.waitFor(() => expect(projection()[0].date).toBe('2026-12-29'));
+});
+
+test('plan unavailable shows the past only and today', async () => {
+	// spec: dashboard / Projected form on the chart / Plan unavailable
+	const base = routes['/api/plan/weeks'];
+	routes['/api/plan/weeks'] = (url) => {
+		if (url.includes('from=')) throw new Error('boom');
+		return base(url);
+	};
+	await widget();
+	expect(projection()).toEqual([]);
+	expect(values()).toEqual(['49', '61', '-13']);
+	expect(document.querySelector('[role=alert]')).toBeNull();
+});
+
+test('hover a past day', async () => {
+	// spec: dashboard / Chart hover drives the tiles / Hover a past day
+	sunday();
+	routes['/api/load/daily'] = () =>
+		past(1).map((d) =>
+			d.date === '2026-12-16' ? { ...d, ctl: 45.2, atl: 50.4, tsb: -5.2, load: 84 } : d
+		);
+	await widget();
+	expect(readout()).toBe('Sun 27 Dec Load 10');
+	hover('2026-12-16');
+	await vi.waitFor(() => expect(values()).toEqual(['45', '50', '-5']));
+	expect(readout()).toBe('Wed 16 Dec Load 84');
+	expect(tile('Form').textContent).toContain('Grey zone');
+	expect(tile('Fitness').querySelector('.change')!.textContent).toContain('-3'); // against 9 December
+	expect(tile('Fitness').querySelector('dd')!.classList).not.toContain('projected');
+});
+
+test('hover a projected day', async () => {
+	// spec: dashboard / Chart hover drives the tiles / Hover a projected day
+	sunday();
+	routes['/api/load/daily'] = () => past(1);
+	planDays({ '2026-12-29': { load: 60, ctl: 52, atl: 55, tsb: -3 } });
+	await widget();
+	hover('2026-12-29');
+	await vi.waitFor(() => expect(values()).toEqual(['52', '55', '-3']));
+	expect(readout()).toBe('Tue 29 Dec Planned load 60');
+	for (const dd of document.querySelectorAll('.tiles dd'))
+		expect(dd.classList).toContain('projected');
+});
+
+test('pointer leaves the chart', async () => {
+	// spec: dashboard / Chart hover drives the tiles / Pointer leaves the chart
+	sunday();
+	routes['/api/load/daily'] = () => past(1);
+	planDays();
+	await widget();
+	hover('2026-12-31');
+	await vi.waitFor(() => expect(values()).toEqual(['40', '30', '10']));
+	hover(null);
+	await vi.waitFor(() => expect(values()).toEqual(['49', '61', '-13']));
+	expect(readout()).toBe('Sun 27 Dec Load 10');
+	expect(document.querySelector('.tiles dd.projected')).toBeNull();
+});
+
+test('no day a week earlier', async () => {
+	// spec: dashboard / Chart hover drives the tiles / No day a week earlier
+	sunday();
+	routes['/api/load/daily'] = () => past(1);
+	await widget();
+	hover('2026-12-03');
+	await vi.waitFor(() => expect(readout()).toContain('Thu 3 Dec'));
+	expect(values()).toEqual(['49', '61', '-13']);
+	expect(document.querySelectorAll('.change')).toHaveLength(0);
+	expect(document.querySelectorAll('.tiles .delta')).toHaveLength(3); // the space stays
 });

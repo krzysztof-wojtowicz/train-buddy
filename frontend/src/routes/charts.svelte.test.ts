@@ -164,3 +164,73 @@ test('a band arriving after the first build rebuilds the plot, a new band value 
 	flushSync();
 	expect(U.mock.calls.length).toBe(before + 1);
 });
+
+type Opts = {
+	height: number;
+	legend: { show: boolean };
+	series: { dash?: number[]; stroke?: string }[];
+	hooks: { setCursor: ((u: { cursor: { idx?: number | null }; data: unknown }) => void)[] };
+};
+
+// 27 December 2026 is today: two past days, then 14 projected ones up to 10 January 2027
+async function projected(onhover?: (date: string | null) => void) {
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			disconnect() {}
+		}
+	);
+	const days = ['2026-12-26', '2026-12-27'].map((date) => ({ ...day, date, ctl: 50 }));
+	const projection = Array.from({ length: 14 }, (_, i) => ({
+		...day,
+		date: new Date(Date.UTC(2026, 11, 28 + i)).toISOString().slice(0, 10),
+		ctl: 49 - i
+	}));
+	m = mount(FitnessChart, { target: document.body, props: { days, projection, onhover } as never });
+	flushSync();
+	const U = (await import('uplot')).default as unknown as ReturnType<typeof vi.fn>;
+	const [opts, data] = U.mock.calls.at(-1)! as [Opts, (number | null)[][]];
+	return { opts, data };
+}
+
+test('two weeks ahead: solid lines end today, dashed lines run on', async () => {
+	// spec: dashboard / Projected form on the chart / Two weeks ahead
+	const { opts, data } = await projected();
+	const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
+	expect(iso(data[0].at(-1)!)).toBe('2027-01-10');
+	for (const i of [1, 2, 3]) {
+		expect(opts.series[i].dash).toBeUndefined();
+		expect(data[i].slice(2)).toEqual(Array<null>(14).fill(null));
+		expect(data[i][1]).not.toBeNull();
+		expect(opts.series[i + 3].dash).toEqual([6, 5]);
+		expect(opts.series[i + 3].stroke).toBe(opts.series[i].stroke);
+		expect(data[i + 3][0]).toBeNull();
+		expect(data[i + 3][1]).toBe(data[i][1]); // joined at today's done value
+	}
+	expect(data[7]).toEqual([1, 1, ...Array<null>(14).fill(null)]); // load bars stay past only
+});
+
+test('nothing planned: the falling values reach the chart unchanged', async () => {
+	// spec: dashboard / Projected form on the chart / Nothing planned
+	const { data } = await projected();
+	expect(data[4].slice(2)).toEqual(Array.from({ length: 14 }, (_, i) => 49 - i));
+});
+
+test('one widget without legend: 200 px and no legend', async () => {
+	// spec: dashboard / Fitness chart / One widget without legend
+	const { opts } = await projected();
+	expect(opts.legend).toEqual({ show: false });
+	expect(opts.height).toBe(200);
+});
+
+test('the cursor hook reports the hovered day and null when the pointer leaves', async () => {
+	// spec: dashboard / Chart hover drives the tiles / Pointer leaves the chart
+	const onhover = vi.fn();
+	const { opts, data } = await projected(onhover);
+	const [hook] = opts.hooks.setCursor;
+	hook({ cursor: { idx: 3 }, data });
+	hook({ cursor: { idx: null }, data });
+	expect(onhover.mock.calls).toEqual([['2026-12-29'], [null]]);
+});

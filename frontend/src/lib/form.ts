@@ -2,15 +2,18 @@ import type { LoadDay, LoadWeek, Sport } from './api';
 
 const DAY_MS = 86_400_000;
 
-const weekAgoDate = (days: LoadDay[]) =>
+/** A past or a projected day. */
+type FormDay = Pick<LoadDay, 'date' | 'ctl' | 'atl' | 'tsb'>;
+
+const weekAgoDate = (days: FormDay[]) =>
 	new Date(Date.parse(days.at(-1)!.date) - 7 * DAY_MS).toISOString().slice(0, 10);
 
 /** The entry 7 days before the last one, or undefined. */
-export const weekAgo = (days: LoadDay[]): LoadDay | undefined =>
+export const weekAgo = (days: FormDay[]): FormDay | undefined =>
 	days.length ? days.find((d) => d.date === weekAgoDate(days)) : undefined;
 
 /** Whole-number change of a metric against the entry 7 days before the last one, or null. */
-export const weekChange = (days: LoadDay[], key: 'ctl' | 'atl' | 'tsb'): number | null => {
+export const weekChange = (days: FormDay[], key: 'ctl' | 'atl' | 'tsb'): number | null => {
 	const prev = weekAgo(days);
 	return prev ? Math.round(days.at(-1)![key] - prev[key]) || 0 : null;
 };

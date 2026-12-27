@@ -88,7 +88,7 @@ export const lerpWindow = (
 
 const frames = new WeakMap<uPlot, number>();
 
-// Zoom the x scale from the current window to the new data's window (design D9). Both sets end today, so the longer one holds the shorter.
+// Zoom the x scale from the current window to the new data's window (design D9). Both sets end on the same day, so the longer one holds the shorter.
 export const zoomTo = (u: uPlot, next: uPlot.AlignedData) => {
 	const cancel = () => cancelAnimationFrame(frames.get(u) ?? 0);
 	cancel();

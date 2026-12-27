@@ -7,10 +7,12 @@
 		getRecovery,
 		getSyncStatus,
 		listActivities,
+		listPlanWeeks,
 		listSports,
 		type ActivitySummary,
 		type LoadDay,
 		type LoadWeek,
+		type PlanWeek,
 		type Recovery,
 		type Sport
 	} from '#lib/api.js';
@@ -18,10 +20,9 @@
 	import Card from '#lib/ui/Card.svelte';
 	import LastActivity from '#lib/LastActivity.svelte';
 	import MonthCalendar from '#lib/MonthCalendar.svelte';
-	import FitnessChart from '#lib/FitnessChart.svelte';
+	import FormWidget from '#lib/FormWidget.svelte';
 	import GoalsCard from '#lib/GoalsCard.svelte';
 	import Message from '#lib/ui/Message.svelte';
-	import Num from '#lib/ui/Num.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import TileSkeleton from '#lib/ui/TileSkeleton.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
@@ -36,15 +37,7 @@
 		sundayOf,
 		weekLabel
 	} from '#lib/locale.js';
-	import {
-		GROUPS,
-		groupTotals,
-		familyOf as familyOfKey,
-		changeTone,
-		formZone,
-		weekAgo,
-		weekChange
-	} from '#lib/form.js';
+	import { GROUPS, groupTotals, familyOf as familyOfKey } from '#lib/form.js';
 
 	const RANGES = [
 		{ label: '6 weeks', value: 42 },
@@ -70,28 +63,15 @@
 	let recoveryPending = $state(true);
 
 	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
-	const today = $derived(days.at(-1));
-	const familyOf = (key: string) => familyOfKey(key, sports);
-	const tiles = $derived(
-		today
-			? (
-					[
-						['ctl', 'Fitness'],
-						['atl', 'Fatigue'],
-						['tsb', 'Form']
-					] as const
-				).map(([k, label]) => {
-					const c = weekChange(days, k);
-					return {
-						label,
-						tone: c === null ? '--muted' : changeTone(k, c, today.tsb, weekAgo(days)!.tsb),
-						value: String(Math.round(today[k])),
-						change: c === null ? null : c > 0 ? `+${c}` : String(c),
-						zone: k === 'tsb' ? formZone(today.tsb) : null
-					};
-				})
-			: []
+	const todayIso = isoDate(new Date());
+	let plan = $state<PlanWeek[]>([]);
+	const projection = $derived(
+		plan
+			.flatMap((w) => w.days)
+			.filter((d) => d.date > (days.at(-1)?.date ?? todayIso))
+			.slice(0, 14)
 	);
+	const familyOf = (key: string) => familyOfKey(key, sports);
 	async function loadDaily(n: number) {
 		const end = new Date();
 		const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - n);
@@ -141,6 +121,9 @@
 				.then((r) => (recovery = r))
 				.catch(() => {}) // no card on failure
 				.finally(() => (recoveryPending = false));
+			listPlanWeeks(current, 3, todayIso)
+				.then((w) => (plan = w))
+				.catch(() => {}); // no projection on failure
 			[
 				,
 				,
@@ -185,34 +168,7 @@
 	{#if rangeFailed}<Message kind="error">Could not load this range.</Message>{/if}
 
 	<div class="overview">
-		<dl class="tiles">
-			{#if today}
-				{#each tiles as t (t.label)}
-					<Card tag="div" compact>
-						<dt>{t.label}</dt>
-						<dd>
-							<Num value={t.value} />
-							{#if t.change !== null}
-								<span class="change" style:color="var({t.tone})">
-									<Num value={t.change} /> <small>vs 7d</small>
-								</span>
-							{/if}
-						</dd>
-						{#if t.zone}<div class="zone" style:color="var({t.zone.color})">{t.zone.name}</div>{/if}
-					</Card>
-				{/each}
-			{:else if !ready}
-				{#each [0, 1, 2] as i (i)}
-					<Card tag="div" compact aria-busy="true">
-						<dt><Skeleton w="4rem" h="0.9rem" /></dt>
-						<dd><Skeleton w="5rem" h="2.25rem" /></dd>
-					</Card>
-				{/each}
-			{/if}
-		</dl>
-		<Card compact aria-busy={!ready}>
-			{#if ready}<FitnessChart {days} />{:else}<Skeleton h="260px" />{/if}
-		</Card>
+		<FormWidget {days} {projection} {ready} />
 	</div>
 
 	<div class="widgets">
@@ -294,35 +250,7 @@
 		margin: 0;
 	}
 	.overview {
-		display: grid;
-		gap: var(--space-2);
 		margin-bottom: var(--space-3);
-	}
-	.tiles {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--space-2);
-		margin: 0;
-	}
-	.tiles dt,
-	.zone {
-		font-size: var(--text-sm);
-	}
-	.tiles dt,
-	.zone,
-	.change small {
-		color: var(--muted);
-	}
-	.change {
-		font-size: var(--text-md);
-	}
-	.tiles dd {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0 var(--space-2);
-		margin: 0;
-		font-size: 2.25rem;
 	}
 	.widgets {
 		display: grid;
@@ -334,12 +262,6 @@
 		gap: var(--space-3);
 	}
 	@media (min-width: 768px) {
-		.overview {
-			grid-template-columns: 11rem minmax(0, 1fr);
-		}
-		.tiles {
-			grid-template-columns: 1fr;
-		}
 		.widgets {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}

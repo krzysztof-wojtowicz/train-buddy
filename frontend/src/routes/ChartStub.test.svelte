@@ -9,7 +9,9 @@
 		color,
 		kind,
 		scores,
-		hours
+		hours,
+		projection,
+		onhover
 	}: {
 		days?: unknown[];
 		dates?: string[];
@@ -21,11 +23,23 @@
 		kind?: string;
 		scores?: unknown[];
 		hours?: unknown[];
+		projection?: unknown[];
+		onhover?: (date: string | null) => void;
 	} = $props();
+
+	let el: HTMLDivElement;
+	// tests hover a day with a `hover` event whose detail is the date
+	$effect(() => {
+		const f = (e: Event) => onhover?.((e as CustomEvent<string | null>).detail);
+		el.addEventListener('hover', f);
+		return () => el.removeEventListener('hover', f);
+	});
 </script>
 
 <div
+	bind:this={el}
 	data-testid="chart"
+	data-projection={JSON.stringify(projection ?? null)}
 	data-label={label ?? 'fitness'}
 	data-n={(days ?? dates)?.length}
 	data-values={JSON.stringify(values ?? hours ?? null)}

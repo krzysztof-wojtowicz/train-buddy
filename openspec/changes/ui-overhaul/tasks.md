@@ -19,8 +19,8 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 3. Form widget and projection (D4)
 
-- [ ] 3.1 `FitnessChart`: `projection`, dashed series, `onhover`, no legend, 200 px. Tests in `routes/charts.svelte.test.ts`: dashboard / Projected form on the chart (Two weeks ahead, Nothing planned as falling values passed through), dashboard / Fitness chart / One widget without legend. Verify with that file
-- [ ] 3.2 `lib/FormWidget.svelte` with tiles, readout and chart, used by `routes/+page.svelte`, which loads the 3 plan weeks. Tests in `routes/page.test.ts`: dashboard / Chart hover drives the tiles (all), Projected form on the chart (Planned load counts: the plan API's values reach the chart, Plan unavailable), Current form (existing tests updated). Verify with FE gates
+- [x] 3.1 `FitnessChart`: `projection`, dashed series, `onhover`, no legend, 200 px. Tests in `routes/charts.svelte.test.ts`: dashboard / Projected form on the chart (Two weeks ahead, Nothing planned as falling values passed through), dashboard / Fitness chart / One widget without legend. Verify with that file
+- [x] 3.2 `lib/FormWidget.svelte` with tiles, readout and chart, used by `routes/+page.svelte`, which loads the 3 plan weeks. Tests in `routes/page.test.ts`: dashboard / Chart hover drives the tiles (all), Projected form on the chart (Planned load counts: the plan API's values reach the chart, Plan unavailable), Current form (existing tests updated). Verify with FE gates
 
 ## 4. Compact calendar (D5)
 
