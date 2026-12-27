@@ -47,7 +47,7 @@ def test_path_traversal_not_served(client: TestClient, settings: Settings) -> No
 
 
 def test_reload_on_planner_route(client: TestClient) -> None:
-    """spec: app-shell / Top-level navigation / Reload keeps location"""
+    """spec: app-shell / Icon navigation / Reload keeps location"""
     r = client.get("/planner")
     assert r.status_code == 200
     assert "index" in r.text

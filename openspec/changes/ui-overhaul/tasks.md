@@ -11,11 +11,11 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 2. Navigation (D1, D2, D3)
 
-- [ ] 2.1 Icons and the `size` prop in `lib/ui/Icon.svelte`. Test: app-shell / Icon navigation / Distinct dashboard and stats icons. Verify with `routes/layout.test.ts`
-- [ ] 2.2 `lib/Nav.svelte` in `+layout.svelte`: links, `.more`, card style, sidebar and bottom card, `--nav-width`, `--bar-height`, safe area in `app.html`; wordmark removed. Tests: app-shell / Icon navigation (all scenarios). Verify with `routes/layout.test.ts`
-- [ ] 2.3 Phone menu: open, close (pick, Escape with focus return, outside press, Menu), `inert`, animation, reduced motion. Tests with a stubbed `matchMedia`: app-shell / Phone menu (all scenarios). Verify with `routes/layout.test.ts`
-- [ ] 2.4 Sliding marker. Tests with stubbed `offsetTop`/`offsetLeft`: app-shell / Sliding navigation marker (all scenarios)
-- [ ] 2.5 Remove the gear from the Dashboard header and its tests; README: Settings opens from the navigation. Verify with FE gates
+- [x] 2.1 Icons and the `size` prop in `lib/ui/Icon.svelte`. Test: app-shell / Icon navigation / Distinct dashboard and stats icons. Verify with `routes/layout.test.ts`
+- [x] 2.2 `lib/Nav.svelte` in `+layout.svelte`: links, `.more`, card style, sidebar and bottom card, `--nav-width`, `--bar-height`, safe area in `app.html`; wordmark removed. Tests: app-shell / Icon navigation (all scenarios). Verify with `routes/layout.test.ts`
+- [x] 2.3 Phone menu: open, close (pick, Escape with focus return, outside press, Menu), `inert`, animation, reduced motion. Tests with a stubbed `matchMedia`: app-shell / Phone menu (all scenarios). Verify with `routes/layout.test.ts`
+- [x] 2.4 Sliding marker. Tests with stubbed `offsetTop`/`offsetLeft`: app-shell / Sliding navigation marker (all scenarios)
+- [x] 2.5 Remove the gear from the Dashboard header and its tests; README: Settings opens from the navigation. Verify with FE gates
 
 ## 3. Form widget and projection (D4)
 

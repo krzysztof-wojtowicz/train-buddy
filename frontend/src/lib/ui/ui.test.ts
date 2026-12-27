@@ -109,12 +109,15 @@ test.each([
 	expect(el.textContent).toBe(msg);
 });
 
-test.each(['dashboard', 'activities', 'planner', 'settings'] as const)('Icon %s', (name) => {
-	// spec: app-shell / Top-level navigation / Destinations have icons and labels
-	render(Icon, { name });
-	expect(document.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
-	expect(document.querySelector('svg')!.dataset.icon).toBe(name);
-});
+test.each(['dashboard', 'activities', 'planner', 'stats', 'health', 'settings', 'menu'] as const)(
+	'Icon %s',
+	(name) => {
+		// spec: app-shell / Icon navigation / Icons with accessible names
+		render(Icon, { name });
+		expect(document.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+		expect(document.querySelector('svg')!.dataset.icon).toBe(name);
+	}
+);
 
 test('Num puts the number in .num and the unit outside', () => {
 	// spec: app-shell / Typography / Numbers align in columns
