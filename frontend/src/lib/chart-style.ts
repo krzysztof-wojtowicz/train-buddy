@@ -1,4 +1,5 @@
 import uPlot from 'uplot';
+import { finger } from './finger';
 
 const token = (name: string) =>
 	getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -46,6 +47,37 @@ export const cursor = (extra: uPlot.Cursor = {}): uPlot.Cursor => ({
 	},
 	...extra
 });
+
+// The cursor follows a finger (design D7); a mouse stays uPlot's own.
+export const touch = (): uPlot.Plugin => {
+	let destroy = () => {};
+	return {
+		hooks: {
+			init: (u) => {
+				// the untyped third argument publishes to synced charts
+				const synced = u as unknown as {
+					setCursor: (at: object, fire: boolean, publish: boolean) => void;
+				};
+				const move = (left: number, top: number) => synced.setCursor({ left, top }, true, true);
+				const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max);
+				u.over.style.touchAction = 'pan-y';
+				({ destroy } = finger(u.over, {
+					root: u.root,
+					pick: (e) => {
+						const r = u.over.getBoundingClientRect();
+						move(clamp(e.clientX - r.left, r.width), clamp(e.clientY - r.top, r.height));
+					},
+					clear: () => move(-10, -10)
+				}));
+			},
+			// tokens.css shows legend values only for a marked chart
+			setCursor: (u) => {
+				u.root.classList.toggle('u-picked', u.cursor.idx != null);
+			},
+			destroy: () => destroy()
+		}
+	};
+};
 
 const DAY = 86400;
 const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', o);

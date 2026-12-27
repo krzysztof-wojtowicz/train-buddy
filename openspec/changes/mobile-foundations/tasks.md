@@ -33,9 +33,9 @@ Groups of one wave overlap only in `lib/tokens.css`. Running all groups in numer
 
 ## 4. Charts under a finger (implementer: sonnet, reviewer: opus) (D7)
 
-- [ ] 4.1 Touch plugin in `lib/chart-style.ts` for all uPlot charts. Tests with dispatched pointer events: app-shell / Charts follow a finger; dashboard / Chart hover drives the tiles; activity-analysis / Charts synchronized with the map. Verify with `lib/chart-style` and chart tests
-- [ ] 4.2 The same in `WeeklyVolume` and `ActivityHeatmap`. Tests: stats / Volume and heatmap under a finger. Verify with FE gates
-- [ ] 4.3 A press on a lap or step row shades its segment on touch. Tests: activity-analysis / Lap rows on a touch screen. Verify with `LapsTable` tests and FE gates
+- [x] 4.1 Touch plugin in `lib/chart-style.ts` for all uPlot charts. Tests with dispatched pointer events: app-shell / Charts follow a finger; dashboard / Chart hover drives the tiles; activity-analysis / Charts synchronized with the map. Verify with `lib/chart-style` and chart tests
+- [x] 4.2 The same in `WeeklyVolume` and `ActivityHeatmap`. Tests: stats / Volume and heatmap under a finger. Verify with FE gates
+- [x] 4.3 A press on a lap or step row shades its segment on touch. Tests: activity-analysis / Lap rows on a touch screen. Verify with `LapsTable` tests and FE gates
 
 ## 5. Planner list and Dashboard header (implementer: sonnet, reviewer: opus) (D8, D9, D11)
 

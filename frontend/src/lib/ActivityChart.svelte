@@ -2,7 +2,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import type { Streams } from './api';
-	import { axis, cursor, line } from './chart-style';
+	import { axis, cursor, line, touch } from './chart-style';
 	import { formatClock } from './locale';
 	import { distanceAxis, formatValue, mainSeries, timeAxis, type Series } from './streams';
 	import MetricToggle from './ui/MetricToggle.svelte';
@@ -62,6 +62,7 @@
 				height: HEIGHT,
 				legend: { show: false },
 				cursor: cursor({ sync: { key } }),
+				plugins: [touch()],
 				scales: {
 					x: { time: false },
 					// pace: faster at the top, and the range fits the data instead of starting at 0

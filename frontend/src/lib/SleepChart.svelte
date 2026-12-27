@@ -3,7 +3,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import { dayPad, dayStart } from './chart-scales';
-	import { axis, cursor, dateAxis, dateSeries, line, zoomTo } from './chart-style';
+	import { axis, cursor, dateAxis, dateSeries, line, zoomTo, touch } from './chart-style';
 	import { sleepTone } from './form';
 	import { formatDuration } from './locale';
 
@@ -38,6 +38,7 @@
 				width: wrap.clientWidth,
 				height,
 				cursor: cursor(),
+				plugins: [touch()],
 				scales: {
 					x: { range: dayPad },
 					y: { range: (_u, _min, max) => [0, max > 0 ? max * 1.1 : 1] },

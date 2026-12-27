@@ -1,7 +1,7 @@
 <script lang="ts">
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
-	import { axis, cursor, dots, line } from './chart-style';
+	import { axis, cursor, dots, line, touch } from './chart-style';
 	import { formatClock } from './locale';
 	import { BANDS, band, formatValue, isBanded, type Series } from './streams';
 	import Num from './ui/Num.svelte';
@@ -50,6 +50,7 @@
 				height: HEIGHT,
 				legend: { show: false },
 				cursor: cursor({ sync: { key } }),
+				plugins: [touch()],
 				scales: {
 					x: { time: false },
 					// pace: faster at the top, and the range fits the data instead of starting at 0

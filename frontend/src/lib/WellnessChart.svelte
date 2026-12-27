@@ -3,7 +3,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import { bandRange, barRange, dayPad, dayStart, isolated, paddedRange } from './chart-scales';
-	import { axis, cursor, dateAxis, dateSeries, line, zoomTo } from './chart-style';
+	import { axis, cursor, dateAxis, dateSeries, line, zoomTo, touch } from './chart-style';
 
 	let {
 		dates,
@@ -52,6 +52,7 @@
 				width: wrap.clientWidth,
 				height,
 				cursor: cursor(),
+				plugins: [touch()],
 				scales:
 					kind === 'bars'
 						? { x: { range: dayPad }, y: { range: barRange } }

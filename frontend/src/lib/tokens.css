@@ -248,10 +248,8 @@ textarea {
 	content: none;
 }
 /* no "–" placeholders while idle; hidden, not removed, so nothing moves on hover */
-@media (hover: hover) {
-	.uplot:not(:has(.u-over:hover)) .u-legend .u-value {
-		visibility: hidden;
-	}
+.uplot:not(.u-picked) .u-legend .u-value {
+	visibility: hidden;
 }
 .u-legend .u-value {
 	contain: inline-size; /* a value never sizes its entry, so no entry ever moves */

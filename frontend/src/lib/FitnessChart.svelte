@@ -3,7 +3,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import { loadRange } from './chart-scales';
-	import { axis, cursor, dateAxis, dateSeries, line as smooth, zoomTo } from './chart-style';
+	import { axis, cursor, dateAxis, dateSeries, line as smooth, zoomTo, touch } from './chart-style';
 	import type { LoadDay, PlanDay } from './api';
 
 	const HEIGHT = 200;
@@ -58,6 +58,7 @@
 			{
 				...size(),
 				cursor: cursor(),
+				plugins: [touch()],
 				legend: { show: false },
 				hooks: { setCursor: [report], setData: [report] },
 				scales: { x: {}, y: {}, load: { range: loadRange } },

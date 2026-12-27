@@ -68,6 +68,22 @@
 	const grade = (sc: number) => (sc >= 90 ? 'good' : sc >= 70 ? 'warn' : 'bad');
 	const hasPower = $derived(laps.some((l) => l.avg_power !== null));
 	const run = $derived(family === 'run');
+	// Touch: a press on a row (start offset) shades it until that row or another is pressed. A scroll sends no click.
+	let picked = $state<number | null>(null);
+	let touched = false;
+	const down = (e: PointerEvent) => (touched = e.pointerType === 'touch');
+	const press = (e: MouseEvent, l: SegmentRow | null, next: SegmentRow | undefined) => {
+		// the type picker and its list are controls of their own
+		if (!touched || (e.target as Element).closest('button, [popover]')) return;
+		picked = !l || picked === l.start_offset_s ? null : l.start_offset_s;
+		hover = picked === null ? null : [picked, next?.start_offset_s ?? null];
+	};
+	// another set of rows starts without a pick
+	$effect(() => {
+		void view;
+		picked = null;
+		hover = null;
+	});
 	const dash = (v: number | null, f: (n: number) => string) => (v ? f(v) : '-');
 	const paceUnit = $derived(run ? '/km' : 'km/h'); // in the heading on a phone
 </script>
@@ -122,6 +138,9 @@
 							{@const sc = plan.step_scores?.[i] ?? null}
 							{@const len = st.lap ? 'Lap' : dash(st.duration_s, formatClock)}
 							<tr
+								class:picked={!!l && picked === l.start_offset_s}
+								onpointerdown={down}
+								onclick={(e) => press(e, l, l ? laps[laps.indexOf(l) + 1] : undefined)}
 								onpointerenter={(e) =>
 									e.pointerType !== 'touch' &&
 									l &&
@@ -172,6 +191,9 @@
 				<tbody>
 					{#each laps as l, i (l.idx)}
 						<tr
+							class:picked={picked === l.start_offset_s}
+							onpointerdown={down}
+							onclick={(e) => press(e, l, laps[i + 1])}
 							onpointerenter={(e) =>
 								e.pointerType !== 'touch' &&
 								(hover = [l.start_offset_s, laps[i + 1]?.start_offset_s ?? null])}
@@ -234,6 +256,15 @@
 	@media (hover: hover) {
 		tbody tr:hover {
 			background: var(--surface-2);
+		}
+	}
+	tr.picked {
+		background: var(--surface-2);
+	}
+	/* iOS sends a delegated click only from an element that looks clickable */
+	@media (hover: none) {
+		tbody tr {
+			cursor: pointer;
 		}
 	}
 	.head {

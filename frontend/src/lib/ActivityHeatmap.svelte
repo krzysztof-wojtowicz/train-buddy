@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { getLoadDaily } from './api';
+	import { finger } from './finger';
 	import { addDays, formatDuration, isoDate, mondayOf } from './locale';
 	import { dayMonth, heatLevel } from './stats';
 	import Card from './ui/Card.svelte';
@@ -35,6 +36,10 @@
 	});
 
 	const at = (date: string) => seconds?.get(date) ?? 0;
+	const pick = (e: PointerEvent) => {
+		const under = document.elementFromPoint(e.clientX, e.clientY);
+		hovered = under?.closest<HTMLElement>('[data-date]')?.dataset.date ?? hovered;
+	};
 	const weeks = Array.from({ length: 53 }, (_, i) => {
 		const monday = addDays(start, 7 * i);
 		const days = Array.from({ length: 7 }, (_, d) => addDays(monday, d)).filter((d) => d <= today);
@@ -65,7 +70,11 @@
 	{:else}
 		<div class="scroll" bind:this={scroller}>
 			<!-- svelte-ignore a11y_no_static_element_interactions (hover only repeats the totals line) -->
-			<div class="grid" onpointerleave={(e) => e.pointerType !== 'touch' && (hovered = null)}>
+			<div
+				class="grid"
+				onpointerleave={(e) => e.pointerType !== 'touch' && (hovered = null)}
+				use:finger={{ pick, clear: () => (hovered = null) }}
+			>
 				<div class="days" aria-hidden="true">
 					<span></span>
 					{#each ['Mon', '', 'Wed', '', 'Fri', '', ''] as d, i (i)}<span>{d}</span>{/each}
@@ -121,6 +130,8 @@
 	}
 	.scroll {
 		overflow-x: auto; /* the card scrolls, not the page */
+		/* room for the squares' hit areas, which would otherwise make it scroll by a pixel */
+		padding: 0 1.5px 1.5px 0;
 	}
 	.grid {
 		display: grid;
@@ -159,6 +170,17 @@
 		aspect-ratio: 1;
 		border-radius: 2px;
 		background: var(--surface-2);
+	}
+	/* a sideways drag on a square picks days; the month row still scrolls to older weeks */
+	.week .square {
+		position: relative;
+		touch-action: pan-y;
+	}
+	/* the hit area reaches into the 3px gaps, so a drag starting there picks too */
+	.week .square::before {
+		content: '';
+		position: absolute;
+		inset: -1.5px;
 	}
 	.l1 {
 		background: color-mix(in srgb, var(--primary) 30%, var(--surface-2));

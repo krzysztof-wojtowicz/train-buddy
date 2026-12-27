@@ -155,10 +155,10 @@ test('narrow daily bars show the day number only', () => {
 	expect(text).toMatch(/@container \(max-width: [\d.]+rem\) \{\s*\.month \{\s*display: none/);
 });
 
-test('chart legends show no value while the plot is not hovered', () => {
+test('chart legends show no value while no point is hovered or picked', () => {
 	// spec: health / Metric cards (idle legends show names only)
 	expect(readFileSync('src/lib/tokens.css', 'utf8')).toMatch(
-		/\.uplot:not\(:has\(\.u-over:hover\)\) \.u-legend \.u-value \{\s*visibility: hidden;/
+		/\n\.uplot:not\(\.u-picked\) \.u-legend \.u-value \{\s*visibility: hidden;/
 	);
 });
 

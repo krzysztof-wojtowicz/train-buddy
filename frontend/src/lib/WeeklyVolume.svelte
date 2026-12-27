@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
 	import type { StatsGroup } from './api';
+	import { finger } from './finger';
 	import { GROUPS } from './form';
 	import { formatDistance, formatDuration } from './locale';
 	import { ms } from './motion';
@@ -39,6 +40,13 @@
 		return { list, max, fmt };
 	});
 	const tip = $derived(chart.list.find((b) => b.start === shown));
+
+	// the bars share the width equally, so the finger's x names one
+	const pick = (e: PointerEvent) => {
+		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const i = Math.floor(((e.clientX - r.left) / r.width) * chart.list.length);
+		shown = chart.list[Math.min(Math.max(i, 0), chart.list.length - 1)]?.start ?? null;
+	};
 </script>
 
 <Card>
@@ -64,7 +72,12 @@
 				{/each}
 			{/if}
 		</div>
-		<div class="chart" role="group" aria-label={title}>
+		<div
+			class="chart"
+			role="group"
+			aria-label={title}
+			use:finger={{ pick, clear: () => (shown = null) }}
+		>
 			{#each chart.list as b, i (b.start)}
 				<button
 					type="button"
@@ -153,6 +166,7 @@
 	.chart {
 		position: relative;
 		height: 10rem;
+		touch-action: pan-y;
 	}
 	.col {
 		position: absolute;

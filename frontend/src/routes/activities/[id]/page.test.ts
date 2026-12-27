@@ -1210,6 +1210,72 @@ test('hovering a step row shades its segment on the chart', async () => {
 	);
 });
 
+// a tap or click as the browser sends it: pointerdown, then click
+const press = async (el: Element, pointerType = 'touch') => {
+	el.dispatchEvent(new PointerEvent('pointerdown', { pointerType, bubbles: true }));
+	el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+	await tick();
+};
+const hovered = () => document.querySelector<HTMLElement>('[data-testid="charts"]')!.dataset.hover;
+const picked = () => [...document.querySelectorAll('tbody tr')].map((r) => r.matches('.picked'));
+
+test('press a lap, then press it again', async () => {
+	// spec: activity-analysis / Lap rows on a touch screen / Press a lap
+	// spec: activity-analysis / Lap rows on a touch screen / Press again
+	withStreams(
+		{ time: [0, 1], heartrate: [140, 141] },
+		{ segments: { device: segs(5), detected: [] } }
+	);
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(5));
+	const rows = document.querySelectorAll('tbody tr');
+	await press(rows[2], 'mouse'); // a mouse click picks nothing, hover already shades
+	expect(hovered()).toBe('');
+	await press(rows[2]);
+	await vi.waitFor(() => expect(hovered()).toBe('600,900'));
+	expect(picked()).toEqual([false, false, true, false, false]);
+	await press(rows[3]);
+	await vi.waitFor(() => expect(hovered()).toBe('900,1200'));
+	expect(picked()).toEqual([false, false, false, true, false]);
+	await press(rows[3].querySelector('button')!); // the type picker is its own control
+	expect(hovered()).toBe('900,1200');
+	await press(rows[3]);
+	await vi.waitFor(() => expect(hovered()).toBe(''));
+	expect(picked()).toEqual([false, false, false, false, false]);
+});
+
+test('press a step row on a touch screen', async () => {
+	// spec: activity-analysis / Lap rows on a touch screen / Press a lap
+	planned({}, { has_streams: true });
+	routes['GET /api/activities/a1/streams'] = () => ({
+		sample_count: 2,
+		channels: { time: [0, 1], heartrate: [140, 141] }
+	});
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	await press(rows()[1]);
+	await vi.waitFor(() => expect(hovered()).toBe('300,600'));
+	expect(rows()[1].matches('.picked')).toBe(true);
+	await press(rows()[1]);
+	await vi.waitFor(() => expect(hovered()).toBe(''));
+});
+
+test('pressing a step without a segment clears the shaded one', async () => {
+	// spec: activity-analysis / Lap rows on a touch screen / Press a lap
+	planned({ step_scores: [90, null, 80] }, { has_streams: true });
+	routes['GET /api/activities/a1/streams'] = () => ({
+		sample_count: 2,
+		channels: { time: [0, 1], heartrate: [140, 141] }
+	});
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	await press(rows()[0]);
+	await vi.waitFor(() => expect(hovered()).toBe('0,300'));
+	await press(rows()[1]);
+	await vi.waitFor(() => expect(hovered()).toBe(''));
+	expect(picked()).toEqual([false, false, false]);
+});
+
 test('laps that differ from the steps show profiles and a note, no table', async () => {
 	// spec: activity-analysis / Approximate plan view / Laps differ from steps
 	planned({ source: null, step_scores: null });

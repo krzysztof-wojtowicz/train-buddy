@@ -54,3 +54,36 @@ test('weekly volume bars of weeks in both ranges move and resize in place', () =
 	expect([...document.querySelectorAll('.col')]).toContain(newest); // same element: its box transitions
 	expect([newest.style.left, newest.style.width]).toEqual(['87.5%', '12.5%']);
 });
+
+const finger = (el: Element, type: string, clientX = 0) =>
+	el.dispatchEvent(new PointerEvent(type, { clientX, pointerType: 'touch', bubbles: true }));
+
+test('drag over the bars', () => {
+	// spec: stats / Volume and heatmap under a finger / Drag over the bars
+	m = mount(WeeklyVolume, { target: document.body, props: { bars: weekBars(weeks(4)) } });
+	flushSync();
+	const chart = document.querySelector<HTMLElement>('.chart')!;
+	chart.getBoundingClientRect = () => ({ left: 0, width: 400 }) as DOMRect;
+	const cols = [...document.querySelectorAll('.col')];
+	const tip = () => document.querySelector('.tip strong')?.textContent;
+	const label = (i: number) => cols[i].getAttribute('aria-label')!.replace('Week of ', '');
+	finger(cols[1], 'pointerdown', 150);
+	flushSync();
+	expect(tip()).toBe(label(1));
+	finger(cols[1], 'pointermove', 250);
+	flushSync();
+	expect(tip()).toBe(label(2));
+	finger(cols[1], 'pointermove', 900); // past the edge: the last bar
+	flushSync();
+	expect(tip()).toBe(label(3));
+	finger(cols[1], 'pointerup');
+	flushSync();
+	expect(tip()).toBe(label(3));
+	finger(document.body, 'pointerdown'); // a tapped button may hold no focus on iOS
+	flushSync();
+	expect(tip()).toBeUndefined();
+	finger(cols[1], 'pointerdown', 150);
+	finger(cols[1], 'pointercancel'); // the page scrolls instead
+	flushSync();
+	expect(tip()).toBeUndefined();
+});

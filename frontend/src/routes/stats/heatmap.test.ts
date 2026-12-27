@@ -189,3 +189,25 @@ test('a finger passing over a square leaves the totals', async () => {
 	flushSync();
 	expect(summary()).toBe(totals);
 });
+
+test('drag over the heatmap', async () => {
+	// spec: stats / Volume and heatmap under a finger / Drag over the heatmap
+	await render();
+	const totals = summary();
+	const finger = (el: Element, type: string) => {
+		el.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', bubbles: true }));
+		flushSync();
+	};
+	const under = vi.spyOn(document, 'elementFromPoint');
+	under.mockReturnValue(square('2026-12-16'));
+	finger(square('2026-12-16'), 'pointerdown');
+	expect(summary()).toContain('Wed 16 Dec');
+	under.mockReturnValue(square('2026-12-22'));
+	finger(square('2026-12-16'), 'pointermove'); // touch events stay on the first square
+	expect(summary()).toContain('Tue 22 Dec');
+	finger(square('2026-12-16'), 'pointerup');
+	expect(summary()).toContain('Tue 22 Dec');
+	finger(document.body, 'pointerdown');
+	expect(summary()).toBe(totals);
+	under.mockRestore();
+});
