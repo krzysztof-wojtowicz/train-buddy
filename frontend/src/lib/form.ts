@@ -145,6 +145,14 @@ export const READINESS_TONES = {
 	'Very low': '--danger'
 };
 
+/** Place of a value on five equal rating arcs, 0 to 1; the open end bands are 10 units wide. */
+export function bandPosition(value: number, limits: number[]): number {
+	const edges = [limits[0] - 10, ...limits, limits[limits.length - 1] + 10];
+	const i = limits.filter((l) => value >= l).length;
+	const inside = (value - edges[i]) / (edges[i + 1] - edges[i]);
+	return (i + Math.min(1, Math.max(0, inside))) / 5;
+}
+
 /** Token name for the resting heart rate difference to the 60-day mean. */
 export const rhrTone = (diff: number): string => (diff >= 3 ? '--warning' : '--muted');
 

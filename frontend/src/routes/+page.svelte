@@ -193,13 +193,8 @@
 	<div class="widgets">
 		<div class="a-form"><FormWidget {days} {projection} {ready} /></div>
 		<div class="a-rest">
-			{#if recovery}
-				<RecoveryCard {recovery} {readiness} />
-			{:else if recoveryPending}
-				<Card class="recovery-skeleton" aria-busy="true">
-					<Skeleton w="5rem" h="0.9rem" />
-					<Skeleton h="8rem" />
-				</Card>
+			{#if recovery || recoveryPending}
+				<RecoveryCard recovery={recovery ?? null} {readiness} />
 			{/if}
 			<div class="pair">
 				{#if last}
@@ -391,10 +386,6 @@
 		font-size: var(--text-sm);
 	}
 	.skeletons {
-		display: grid;
-		gap: var(--space-2);
-	}
-	:global(.recovery-skeleton) {
 		display: grid;
 		gap: var(--space-2);
 	}

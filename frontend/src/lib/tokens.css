@@ -43,6 +43,11 @@
 	--band-average: #7fcf9c;
 	--band-fair: #f2994a;
 	--band-poor: #ff6b81;
+	--rating-1: #ff6b81;
+	--rating-2: #f2994a;
+	--rating-3: #7fcf9c;
+	--rating-4: #7fa8e0;
+	--rating-5: #c9a0f0;
 	--metric-elevation-fill: rgb(127 207 156 / 0.18);
 
 	--sport-ride: #ff9479;

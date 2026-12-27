@@ -296,6 +296,9 @@ test('a provisional score is marked', async () => {
 	routes['/api/readiness'] = () => ({ score: 68, level: 'Moderate', provisional: true });
 	const shown = await recoveryCard('Moderate');
 	expect(shown()).toContain('68 Moderate Provisional');
+	expect(document.querySelector('.a-rest [role=meter]')?.getAttribute('aria-valuetext')).toBe(
+		'68 out of 100, Moderate, Provisional'
+	);
 });
 
 test('without a score the card shows a dash and no mark', async () => {

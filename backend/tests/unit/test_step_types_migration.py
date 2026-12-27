@@ -220,7 +220,7 @@ def _dump(engine: Engine) -> dict[str, list[dict]]:
         return {
             t: [dict(r) for r in c.execute(text(f'SELECT * FROM "{t}" ORDER BY rowid')).mappings()]
             for t in inspect(c).get_table_names()
-            if t != "alembic_version"
+            if t not in ("alembic_version", "athlete_profile")  # 0024
         }
 
 

@@ -125,6 +125,10 @@ test('Open Today shows readiness, the run, the check-in and the weather', async 
 	expect(order).toEqual([...order].sort((a, b) => a - b));
 	expect(order[0]).toBeGreaterThan(-1);
 	expect(t).toContain('79');
+	// spec: readiness / Readiness gauge / Screen reader (the shared gauge on Today)
+	expect(document.querySelector('[role=meter]')?.getAttribute('aria-valuetext')).toBe(
+		'79 out of 100, Ready'
+	);
 	for (const part of ['HRV80', 'Sleep77', 'Load90', 'Resting HR100', 'Check-in–'])
 		expect(t.replaceAll(' ', '')).toContain(part.replaceAll(' ', ''));
 });

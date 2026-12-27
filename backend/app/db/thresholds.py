@@ -6,9 +6,10 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
+from app.domain.load import local_day
 from app.domain.sports import Sport, SportMapping
 from app.domain.training import SOURCE, Activity, ActivityAnnotation, AthleteSettings
 from app.domain.workout_steps import Thresholds, average_speed, pick_thresholds
@@ -49,16 +50,38 @@ def _numeric(v: Any) -> bool:
     return isinstance(v, int | float) and not isinstance(v, bool) and v != 0
 
 
-def thresholds(session: Session, family: str, today: date) -> Thresholds:
-    """Stored settings of the family, then the newest visible activity reporting each value."""
+def _newest_first[*Ts](q: Select[*Ts], family: str) -> Select[*Ts]:
+    """The visible activities of the family, the newest first."""
     sport = func.coalesce(ActivityAnnotation.sport_key, SportMapping.sport_key)
-    q = (
-        select(Activity.raw_json, Activity.start_time, Activity.distance_m, Activity.moving_time_s)
-        .join(Activity.mapping)
+    return (
+        q.join(Activity.mapping)
         .outerjoin(Activity.annotation)
         .join(Sport, Sport.key == sport)
         .where(ActivityAnnotation.hidden.is_not(True), Sport.family == family)
         .order_by(Activity.start_time.desc())
+    )
+
+
+def run_pace_between(session: Session, first: date, last: date) -> float | None:
+    """The threshold pace carried by the newest run of the local days `first` to `last`."""
+    columns = select(Activity.raw_json, Activity.start_time, Activity.utc_offset_s)
+    q = _newest_first(columns, "run").where(
+        # a day of margin for the UTC offset
+        Activity.start_time >= datetime.combine(first - timedelta(days=1), time.min, UTC),
+        Activity.start_time < datetime.combine(last + timedelta(days=2), time.min, UTC),
+    )
+    for raw, start, offset in session.execute(q):
+        pace = json.loads(raw).get("threshold_pace")
+        if first <= local_day(start, offset) <= last and _numeric(pace) and pace > 0:
+            return float(pace)
+    return None
+
+
+def thresholds(session: Session, family: str, today: date) -> Thresholds:
+    """Stored settings of the family, then the newest visible activity reporting each value."""
+    q = _newest_first(
+        select(Activity.raw_json, Activity.start_time, Activity.distance_m, Activity.moving_time_s),
+        family,
     )
     since = datetime.combine(today - timedelta(days=AVERAGE_DAYS), time.min, UTC)
     rows = iter(session.execute(q))  # streamed, newest first

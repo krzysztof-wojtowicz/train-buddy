@@ -518,10 +518,16 @@ export const getReadiness = async (today: string): Promise<Readiness> =>
 	json(await fetch(`/api/readiness?today=${today}`), 'readiness');
 
 export type Vo2max = { value: number; date: string; source: 'Garmin' | 'intervals.icu' };
+export type Rating = 'Poor' | 'Fair' | 'Good' | 'Excellent' | 'Superior';
+type Vo2maxRated = Vo2max & {
+	previous: { value: number; date: string } | null;
+	rating: Rating | null;
+	limits: number[] | null;
+};
 export type Performance = {
-	vo2max_run: Vo2max | null;
-	vo2max_ride: Vo2max | null;
-	races: { distance_m: number; seconds: number }[];
+	vo2max_run: Vo2maxRated | null;
+	vo2max_ride: Vo2maxRated | null;
+	races: { distance_m: number; seconds: number; previous_seconds: number | null }[];
 };
 
 export const getPerformance = async (today: string): Promise<Performance> =>

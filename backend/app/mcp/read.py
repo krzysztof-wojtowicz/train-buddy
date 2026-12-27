@@ -558,8 +558,8 @@ class TrainingContext(BaseModel):
         description="The athlete's own reports of the last 7 days. Answers 1-5: energy and mood "
         "5 is best, soreness and stress 1 is best"
     )
-    vo2max_run: performance.Vo2maxOut | None
-    vo2max_ride: performance.Vo2maxOut | None
+    vo2max_run: performance.Vo2maxReading | None
+    vo2max_ride: performance.Vo2maxReading | None
     athlete_notes: str = Field(description="The athlete's standing facts and preferences")
     goals: list[ReadGoal] = Field(description="Active goals with progress in percent")
     events: list[season.EventOut]
@@ -582,6 +582,11 @@ def _fitness(session: Session, today: date) -> Fitness:
     )
 
 
+def _reading(v: performance.Vo2maxOut | None) -> performance.Vo2maxReading | None:
+    """Without the rating: its limits would tell Claude the athlete's sex and age decade."""
+    return v and performance.Vo2maxReading(value=v.value, date=v.date, source=v.source)
+
+
 def training_context(session: Session, today: date, configured: bool) -> TrainingContext:
     monday = today - timedelta(days=today.weekday())
     status = sync_status(session, configured=configured, running=False)
@@ -594,8 +599,8 @@ def training_context(session: Session, today: date, configured: bool) -> Trainin
         recovery=wellness.recovery(session, today),
         readiness=get_readiness(session, today),
         check_ins=check_in.check_ins(session, today - timedelta(days=6), today),
-        vo2max_run=best.vo2max_run,
-        vo2max_ride=best.vo2max_ride,
+        vo2max_run=_reading(best.vo2max_run),
+        vo2max_ride=_reading(best.vo2max_ride),
         athlete_notes=athlete_notes.get_notes(session).text,
         goals=[goal(g) for g in goals.list_goals(today, session).goals if g.status == "active"],
         events=season.list_events(session, today, None),

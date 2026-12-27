@@ -13,6 +13,7 @@ from starlette.routing import Route
 from app.api import (
     activities,
     athlete_notes,
+    athlete_profile,
     calendar_feed,
     check_in,
     goals,
@@ -104,6 +105,7 @@ def create_app(
     api.include_router(sync.router)
     api.include_router(activities.router)
     api.include_router(athlete_notes.router)
+    api.include_router(athlete_profile.router)
     api.include_router(calendar_feed.router)
     api.include_router(check_in.router)
     api.include_router(goals.router)

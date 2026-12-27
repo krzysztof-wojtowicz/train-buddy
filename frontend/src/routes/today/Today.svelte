@@ -18,6 +18,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import { weatherIcon } from '#lib/weather.js';
 	import Card from '#lib/ui/Card.svelte';
+	import Gauge from '#lib/ui/Gauge.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
@@ -104,20 +105,18 @@
 	<Card aria-busy={readiness === undefined}>
 		<h2>Readiness</h2>
 		{#if readiness === undefined}
-			<Skeleton w="5rem" h="2.625rem" />
+			<div class="score"><Skeleton w="10rem" h="7.5rem" /></div>
 		{:else if readiness === null}
 			<Message kind="error">Readiness unavailable</Message>
 		{:else}
 			<div class="score">
-				<span class="figure">
-					{#if readiness.score !== null}<Num value={String(readiness.score)} />{:else}–{/if}
-				</span>
-				{#if readiness.level}
-					<span style:color="var({READINESS_TONES[readiness.level]})">{readiness.level}</span>
-				{/if}
-				{#if readiness.score !== null && readiness.provisional}
-					<span class="muted">Provisional</span>
-				{/if}
+				<Gauge
+					label="Readiness"
+					value={readiness.score}
+					caption={readiness.level}
+					tone={readiness.level ? READINESS_TONES[readiness.level] : undefined}
+					note={readiness.score !== null && readiness.provisional ? 'Provisional' : null}
+				/>
 			</div>
 			<dl>
 				{#each PARTS as [key, label] (key)}
@@ -219,13 +218,8 @@
 	}
 	.score {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-2);
+		justify-content: center;
 		margin-bottom: var(--space-2);
-	}
-	.figure {
-		font-size: var(--text-xl);
 	}
 	dl {
 		display: flex;
