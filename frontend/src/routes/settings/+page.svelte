@@ -7,6 +7,7 @@
 	import SportIcon from '#lib/ui/SportIcon.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import NotesCard from '#lib/NotesCard.svelte';
+	import AthleteCard from '#lib/AthleteCard.svelte';
 	import WeatherCard from '#lib/WeatherCard.svelte';
 	import CopyField from '#lib/CopyField.svelte';
 	import {
@@ -68,12 +69,55 @@
 							...f,
 							name: FAMILY_NAMES[f.key],
 							values: f.fields.map((k) => [k.toUpperCase(), values[k]] as const),
-							chips: bands.map((b) => zoneLabel(b, f.kind, f.key))
+							chips: bands.map((b) => zoneLabel(b, f.kind, f.key).split(' · '))
 						}
 					]
 				: [];
 		})
 	);
+
+	// design D7: one row per source; [name, dot colour, last read or reason]
+	const sources = $derived.by(() => {
+		if (!status || !summary) return [];
+		const g = status.garmin;
+		const read = (at: string | null | undefined) => (at ? fmt(at) : 'Not read yet');
+		const error = summary.error;
+		const intervals = {
+			key: 'intervals',
+			name: 'intervals.icu',
+			color: !status.configured ? '--muted' : STATES[summary.state][1],
+			text: status.configured ? read(summary.lastSync) : 'Not configured',
+			error: status.configured && error ? { text: error.text, at: error.at } : null
+		};
+		if (!g) return [intervals];
+		return [
+			intervals,
+			{
+				key: 'garmin',
+				name: 'Garmin',
+				color: !g.configured
+					? '--muted'
+					: g.last_error
+						? '--danger'
+						: g.last_success_at
+							? '--success'
+							: '--muted',
+				text: !g.configured
+					? 'Not configured (TB_GARMIN_API_KEY)'
+					: g.last_error
+						? null
+						: read(g.last_success_at),
+				error: g.configured && g.last_error ? { text: g.last_error, at: g.last_error_at } : null
+			}
+		];
+	});
+
+	// The Athlete card moves down as Sync and Thresholds load, so a link to it scrolls again after.
+	const loaded = $derived(!!status && (!!zones || zonesFailed));
+	$effect(() => {
+		if (loaded && location.hash === '#athlete')
+			document.getElementById('athlete')?.scrollIntoView?.();
+	});
 
 	const refresh = () =>
 		getSyncStatus().then(
@@ -100,9 +144,8 @@
 </script>
 
 <h1>Settings</h1>
-<div class="cards">
-	<!-- Two column wrappers, so a tall Thresholds card leaves no gap under Sync (design D11). -->
-	<div class="column">
+<div class="page">
+	<div class="cards">
 		<Card class="sc" aria-busy={!status && !failed}>
 			<h2>Sync</h2>
 			{#if failed}<Message kind="error">Backend unreachable</Message>{/if}
@@ -115,52 +158,60 @@
 						Set TB_INTERVALS_ATHLETE_ID and TB_INTERVALS_API_KEY in backend/.env and restart the
 						backend.
 					</p>
-				{:else}
+				{/if}
+				<table class="sources">
+					<thead>
+						<tr><th scope="col">Source</th><th scope="col">Last sync</th></tr>
+					</thead>
+					<tbody>
+						{#each sources as s (s.key)}
+							<tr class={s.key}>
+								<th scope="row"><i style:background="var({s.color})"></i>{s.name}</th>
+								<td>
+									{#if s.text}<Num value={s.text} />{/if}
+								</td>
+							</tr>
+							{#if s.error}
+								<tr class="why">
+									<td colspan="2">
+										<Message kind="error">
+											{s.error.text}{s.error.at ? ` (${fmt(s.error.at)})` : ''}
+										</Message>
+									</td>
+								</tr>
+							{/if}
+						{/each}
+					</tbody>
+				</table>
+				{#if summary.state !== 'unconfigured'}
 					<dl>
-						<dt>Last sync</dt>
-						<dd>
-							{#if summary.lastSync}<Num value={fmt(summary.lastSync)} />{:else}–{/if}
-						</dd>
 						{#if summary.backfill}
 							<dt>Backfill</dt>
 							<dd>
-								<Num
-									value={`oldest ${summary.backfill.oldest ?? 'none yet'}, ${summary.backfill.pending} pending`}
-								/>
+								<Num value={`oldest ${summary.backfill.oldest ?? 'none yet'},`} />
+								<Num value={`${summary.backfill.pending} pending`} />
 							</dd>
 						{/if}
 						<dt>Stored</dt>
 						<dd>
-							<Num value={`${summary.activities} activities, ${summary.wellness} wellness days`} />
+							<Num value={`${summary.activities} activities,`} />
+							<Num value={`${summary.wellness} wellness days`} />
 						</dd>
 					</dl>
-					{#if summary.error}
-						<Message kind="error">
-							{summary.error.text}{summary.error.at ? ` (${fmt(summary.error.at)})` : ''}
-						</Message>
-					{/if}
 					{#if summary.authFailed}<Message kind="error">
 							Authentication failed: check the API key
 						</Message>{/if}
 				{/if}
-				{@const g = status.garmin}
-				{#if g}
-					{#if !g.configured}
-						<p class="muted garmin">Garmin: Not configured (TB_GARMIN_API_KEY)</p>
-					{:else if g.last_error}
-						<div class="garmin">
-							<Message kind="error">
-								{g.last_error}{g.last_error_at ? ` (${fmt(g.last_error_at)})` : ''}
-							</Message>
-						</div>
-					{:else}
-						<p class="muted garmin">
-							Garmin:
-							{#if g.last_success_at}read <Num value={fmt(g.last_success_at)} />{:else}not read yet{/if}
-						</p>
+				<div class="sync">
+					<Button onclick={syncNow} disabled={!status.configured || status.running}>
+						Sync now
+					</Button>
+					{#if status.configured}
+						<span class="muted">
+							Reads intervals.icu{status.garmin?.configured ? ' and Garmin' : ''}
+						</span>
 					{/if}
-				{/if}
-				<Button onclick={syncNow} disabled={!status.configured || status.running}>Sync now</Button>
+				</div>
 			{:else if !failed}
 				<div class="skeletons">
 					<Skeleton w="14rem" /><Skeleton w="10rem" /><Skeleton w="6rem" h="2rem" />
@@ -168,31 +219,30 @@
 			{/if}
 		</Card>
 		<NotesCard />
-		<WeatherCard />
-	</div>
-
-	<div class="column">
-		<Card class="sc" aria-busy={!zones && !zonesFailed}>
+		<Card class="sc full" aria-busy={!zones && !zonesFailed}>
 			<h2>Thresholds</h2>
 			{#if zonesFailed}
 				<Message kind="error">Could not load thresholds</Message>
 			{:else if zones}
-				{#each rows as r (r.key)}
-					<div class="family">
-						<strong style:color="var(--sport-{r.key})"><SportIcon key={r.key} />{r.name}</strong>
-						<dl>
-							{#each r.values as [k, v] (k)}
-								<dt>{k}</dt>
-								<dd><Num value={v} /></dd>
-							{/each}
-						</dl>
-						<ul>
-							{#each r.chips as c, i (c)}<li style:--z="var(--zone-{i + 1})">
-									<Num value={c} />
-								</li>{/each}
-						</ul>
-					</div>
-				{/each}
+				<div class="families">
+					{#each rows as r (r.key)}
+						<div class="family">
+							<strong style:color="var(--sport-{r.key})"><SportIcon key={r.key} />{r.name}</strong>
+							<dl>
+								{#each r.values as [k, v] (k)}
+									<dt>{k}</dt>
+									<dd><Num value={v} /></dd>
+								{/each}
+							</dl>
+							<ul>
+								{#each r.chips as [zone, range], i (i)}<li style:--z="var(--zone-{i + 1})">
+										<span class="zone">{zone}</span>
+										<Num value={range} />
+									</li>{/each}
+							</ul>
+						</div>
+					{/each}
+				</div>
 				<p class="muted">From intervals.icu. Edit thresholds there.</p>
 			{:else}
 				<div class="skeletons">
@@ -200,26 +250,31 @@
 				</div>
 			{/if}
 		</Card>
+		<AthleteCard />
+		<WeatherCard />
 		<Card class="sc">
 			<h2>Calendar</h2>
 			<p>Planned workouts as a read-only calendar.</p>
 			<CopyField label="Feed address" value="{location.origin}{FEED}" />
-			<p><a href="webcal://{location.host}{FEED}">Subscribe</a></p>
-			<p class="muted">
-				The device must be on the tailnet. The calendar app decides how often it refreshes.
-			</p>
+			<div class="further">
+				<Button href="webcal://{location.host}{FEED}">Subscribe</Button>
+			</div>
+			<p class="muted">The device must be on the tailnet.</p>
+			<p class="muted">The calendar app decides how often it refreshes.</p>
 		</Card>
 		<Card class="sc">
 			<h2>Claude</h2>
-			<p>The app has an MCP server at <code>{MCP}</code>. Add it to Claude Code:</p>
+			<p>Add the app's MCP server to Claude Code.</p>
 			<CopyField
 				label="Command"
 				value="claude mcp add --transport http --scope user train-buddy {MCP}"
 			/>
-			<p>
-				Claude can read your plan, season, activities, zones, goals, recovery and notes. It can
-				change workouts, week plans, events, goals, activity feedback and athlete notes, and push to
-				intervals.icu.
+			<p class="muted">
+				Claude can read your plan, season, activities, zones, goals, recovery and notes.
+			</p>
+			<p class="muted">
+				It can change workouts, week plans, events, goals, activity feedback and athlete notes, and
+				push to intervals.icu.
 			</p>
 			<p class="muted">The address works only on the server itself.</p>
 		</Card>
@@ -227,17 +282,21 @@
 </div>
 
 <style>
-	.cards,
-	.column {
-		display: grid;
-		gap: var(--space-4);
-		align-content: start;
-		align-items: start;
-		min-width: 0;
+	.page {
+		container-type: inline-size;
 	}
-	@media (min-width: 768px) {
+	.cards {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+	}
+	/* equal widths, and both cards of a row equally high (grid stretch) */
+	@container (min-width: 700px) {
 		.cards {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.cards > :global(.full) {
+			grid-column: 1 / -1;
 		}
 	}
 	h2 {
@@ -246,10 +305,6 @@
 	}
 	p {
 		margin: 0 0 var(--space-2);
-	}
-	code {
-		font-family: var(--font-mono);
-		overflow-wrap: anywhere;
 	}
 	.skeletons {
 		display: grid;
@@ -263,18 +318,43 @@
 		font-size: var(--text-lg);
 	}
 	i {
+		flex: none;
+		display: inline-block;
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
 	}
 	.muted,
-	dt {
+	dt,
+	thead th {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	/* each card is a size container: it stacks its rows by its own width, not the viewport's */
-	:global(.sc) {
-		container-type: inline-size;
+	.sources {
+		width: 100%;
+		margin-bottom: var(--space-3);
+		border-collapse: collapse;
+	}
+	.sources th,
+	.sources td {
+		padding: 2px var(--space-3) 2px 0;
+		text-align: left;
+		vertical-align: top;
+		font-weight: normal;
+		overflow-wrap: anywhere;
+	}
+	.sources tbody th {
+		white-space: nowrap;
+	}
+	tbody i {
+		margin-right: var(--space-2);
+		vertical-align: middle;
+	}
+	.sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
 	dl {
 		display: grid;
@@ -287,39 +367,51 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	.further {
+		margin-bottom: var(--space-2);
+	}
+	/* one column per family; subgrid keeps names, values and chips on the same lines */
+	.families {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+		column-gap: var(--space-4);
+	}
 	.family {
+		display: grid;
+		grid-row: span 3;
+		grid-template-rows: subgrid;
+		row-gap: var(--space-1);
+		align-content: start;
+		min-width: 0;
 		margin-bottom: var(--space-3);
 	}
 	.family strong {
-		display: inline-flex;
-		flex-wrap: wrap;
+		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		margin-bottom: var(--space-1);
+	}
+	.family dl {
+		margin: 0;
+		align-content: start;
 	}
 	ul {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+		align-content: start;
 		gap: var(--space-1);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 		font-size: var(--text-sm);
 	}
+	/* the chip of the lap table: a tint, one line, the zone muted inside it */
 	li {
-		padding: 0 var(--space-2);
-		border-left: 3px solid var(--z);
-		background: color-mix(in srgb, var(--z) 18%, var(--surface-2));
+		padding: 1px var(--space-1);
 		border-radius: var(--radius-sm);
-		overflow-wrap: anywhere;
+		background: color-mix(in oklab, var(--z) 22%, transparent);
+		white-space: nowrap;
 	}
-	@container (max-width: 22rem) {
-		dl {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 0;
-		}
-		dd {
-			margin-bottom: var(--space-1);
-		}
+	.zone {
+		color: color-mix(in oklab, var(--text) 35%, var(--muted));
 	}
 </style>

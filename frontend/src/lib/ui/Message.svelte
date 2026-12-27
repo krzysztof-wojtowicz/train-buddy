@@ -19,6 +19,7 @@
 	}
 	.msg::before {
 		content: '';
+		flex: none;
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;

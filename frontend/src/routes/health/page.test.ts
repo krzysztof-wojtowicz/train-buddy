@@ -332,7 +332,7 @@ test('without an athlete profile: the value without arcs and a link to Settings'
 	const t = await performance({ vo2max_run: vo2({ value: 52, rating: null, limits: null }) });
 	expect(t).toContain('Running VO2 max 52');
 	expect(performanceCard()!.querySelector('svg')).toBeNull();
-	expect(performanceCard()!.querySelector('a')!.getAttribute('href')).toContain('settings');
+	expect(performanceCard()!.querySelector('a')!.getAttribute('href')).toContain('settings#athlete');
 });
 
 const race = (seconds: number, previous_seconds: number) => ({

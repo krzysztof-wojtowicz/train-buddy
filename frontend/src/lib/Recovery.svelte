@@ -36,7 +36,7 @@
 </script>
 
 <!-- the card's own lines, so it wraps at the same widths and nothing below moves. The texts are
-     drawn from data-t: a placeholder has no text to read or to find. -->
+     drawn from data-t: a placeholder has no DOM text. -->
 {#if !recovery}
 	<Card class="recovery-skeleton" aria-busy="true">
 		<small data-t="Recovery"></small>
