@@ -32,11 +32,12 @@ Running all groups in numeric order is always correct.
 
 ## 4. Gauges and Health (implementer: sonnet, reviewer: sonnet) (D5, D6, D9)
 
-- [ ] 4.1 `lib/ui/Gauge.svelte` with both modes and the rating tokens. Tests: readiness / Readiness gauge; health / VO2 max gauge. Verify with its test file
-- [ ] 4.2 Recovery card and Today use it. Tests: dashboard / Recovery card; daily-briefing / Today screen (still green). Verify with FE gates
-- [ ] 4.3 Performance card with gauges, trends and the link to Settings. Tests: health / Performance card, Performance trends. Verify with FE gates
-- [ ] 4.4 No empty strip in the Health cards. Tests: health / Health cards without empty strips. Verify at 402 px, numbers listed here
-- [ ] 4.5 `docs/design.md`: gauge, chip and tile rules. Verify: it agrees with D2, D4 and D5
+- [x] 4.1 `lib/ui/Gauge.svelte` with both modes and the rating tokens. Tests: readiness / Readiness gauge; health / VO2 max gauge. Verify with its test file
+- [x] 4.2 Recovery card and Today use it. Tests: dashboard / Recovery card; daily-briefing / Today screen (still green). Verify with FE gates
+- [x] 4.3 Performance card with gauges, trends and the link to Settings. Tests: health / Performance card, Performance trends. Verify with FE gates
+- [x] 4.4 No empty strip in the Health cards. Tests: health / Health cards without empty strips. Verify at 402 px, numbers listed here
+  - At 402x874, no day picked: headline to chart 8 px, chart to legend 0 px, 17 px under the legend (card padding) on all five cards; legend 27 px (one row), Sleep 54 px (two rows of names, none blank). Card heights: HRV and Resting HR 300, Sleep 367, Steps and Floors 279. Picking a day changes none of these; the date shows in the card's top right corner. 874x402 gives the same with Sleep on one row (340).
+- [x] 4.5 `docs/design.md`: gauge, chip and tile rules. Verify: it agrees with D2, D4 and D5
 
 ## 5. Settings (implementer: sonnet, reviewer: sonnet) (D7)
 

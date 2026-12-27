@@ -226,6 +226,32 @@
 	p {
 		margin: 0;
 	}
+	/* on a phone a legend value sits beside its name, and the picked day in the card's corner,
+	   so that nothing is kept blank while no day is picked */
+	@media (max-width: 767px), (max-height: 480px) {
+		.cards :global(.metric) {
+			position: relative;
+		}
+		.cards :global(.u-legend.u-inline tr) {
+			flex-direction: row;
+			align-items: baseline;
+			min-width: 0;
+		}
+		.cards :global(.u-legend .u-series:not(:first-child) .u-value) {
+			width: 3.5rem; /* "12,345" */
+		}
+		.cards :global([data-metric='sleep'] .u-series:not(:first-child) .u-value) {
+			width: 6rem; /* "10 h 45 min" */
+		}
+		.cards :global([data-metric='sleep'] .u-series:nth-child(3) .u-value) {
+			width: 2rem; /* a score */
+		}
+		.cards :global(.u-legend.u-inline .u-series:first-child) {
+			position: absolute;
+			top: var(--space-3);
+			right: var(--space-3);
+		}
+	}
 	@media (min-width: 1024px) {
 		.cards {
 			grid-template-columns: repeat(2, minmax(0, 1fr));

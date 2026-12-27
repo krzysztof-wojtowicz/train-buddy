@@ -62,6 +62,7 @@ const chartNames = [
 	'band-average',
 	'band-fair',
 	'band-poor',
+	...[1, 2, 3, 4, 5].map((n) => `rating-${n}`),
 	'sport-ride',
 	'sport-run',
 	'sport-swim',
