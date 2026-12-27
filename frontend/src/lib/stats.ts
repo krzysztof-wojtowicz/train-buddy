@@ -80,9 +80,9 @@ export function thresholdView(kind: Threshold, points: StatsPoint[]): ThresholdV
 export const heatPct = (value: number, max: number): number =>
 	max > 0 ? 10 + (50 * value) / max : 10;
 
-/** Done time against planned time of a week, as a percentage; null without a plan. */
+/** Done against planned workouts of a week, as a percentage; null without a plan. */
 export const compliancePct = (w: StatsWeek): number | null =>
-	w.plan && w.plan.planned_s ? Math.round((100 * w.plan.done_s) / w.plan.planned_s) : null;
+	w.plan && w.plan.planned ? Math.round((100 * w.plan.done) / w.plan.planned) : null;
 
 export const complianceTone = (pct: number): string =>
 	pct >= 90 ? '--success' : pct >= 70 ? '--warning' : '--danger';

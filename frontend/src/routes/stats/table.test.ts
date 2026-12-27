@@ -44,8 +44,6 @@ const cell = (row: HTMLElement, col: string) =>
 	row.querySelector<HTMLElement>(`[data-col="${col}"]`)!;
 const txt = (e: Element) => e.textContent.replaceAll(' ', ' ').trim();
 
-const plan = (planned_s: number, done_s: number) => ({ planned: 2, done: 1, planned_s, done_s });
-
 const pickRun = () => {
 	[...document.querySelectorAll<HTMLElement>('[aria-label="Group"] button')]
 		.find((b) => b.textContent === 'All run')!
@@ -61,7 +59,7 @@ test('picking a group shows its time, share, distance, ascent and zones', async 
 	pickRun();
 	const r = rows()[0];
 	await vi.waitFor(() => expect(txt(cell(r, 'z2'))).toBe('0:30:00'));
-	expect(txt(cell(r, 'gtime'))).toBe('1:00');
+	expect(txt(cell(r, 'time'))).toBe('1:00');
 	expect(txt(cell(r, 'share'))).toBe('25%');
 	expect(txt(cell(r, 'dist'))).toBe('10.0 km');
 	expect(txt(cell(r, 'ascent'))).toBe('100 m');
@@ -87,10 +85,10 @@ test('picking a group tweens the values instead of swapping them', async () => {
 	// spec: stats / Smooth group change in the weekly table / Pick a group smoothly
 	twoGroups();
 	const r = rows()[0];
-	expect(txt(cell(r, 'gtime'))).toBe('4:00');
+	expect(txt(cell(r, 'time'))).toBe('4:00');
 	pickRun();
-	expect(txt(cell(r, 'gtime'))).toBe('4:00'); // still the old value on the first frame
-	await vi.waitFor(() => expect(txt(cell(r, 'gtime'))).toBe('1:00'));
+	expect(txt(cell(r, 'time'))).toBe('4:00'); // still the old value on the first frame
+	await vi.waitFor(() => expect(txt(cell(r, 'time'))).toBe('1:00'));
 	expect(rows()[0]).toBe(r); // same row, values moved in place
 });
 
@@ -99,17 +97,17 @@ test('with reduced motion the group change is immediate', () => {
 	vi.stubGlobal('matchMedia', () => ({ matches: true }));
 	twoGroups();
 	pickRun();
-	expect(txt(cell(rows()[0], 'gtime'))).toBe('1:00');
+	expect(txt(cell(rows()[0], 'time'))).toBe('1:00');
 	vi.unstubAllGlobals();
 });
 
-test('zone cells show seconds and Z1 sits after a wider gap', () => {
+test('zone cells show seconds and a spacer widens the gap before Z1', () => {
 	// spec: stats / Zone heat cells / Seconds in zone cells
 	// spec: stats / Zone heat cells / Gap before the zones
 	show([wk('2026-12-14', [grp('all_run', 2, [0, 3909])])]);
 	expect(txt(cell(rows()[0], 'z2'))).toBe('1:05:09');
-	expect(cell(rows()[0], 'z1').classList.contains('z1')).toBe(true);
-	expect(cell(rows()[0], 'z2').classList.contains('z1')).toBe(false);
+	expect(cell(rows()[0], 'z1').previousElementSibling!.classList).toContain('spacer');
+	expect(cell(rows()[0], 'z2').previousElementSibling).toBe(cell(rows()[0], 'z1'));
 });
 
 test('a row opens its week in the Planner', () => {
@@ -120,23 +118,26 @@ test('a row opens its week in the Planner', () => {
 	expect(txt(rows()[0])).toContain('14 Dec');
 });
 
-test('compliance is colored by how much of the plan was done, a dash without plan', () => {
+test('plan is a count colored by the share of workouts done, a dash without plan', () => {
 	// spec: stats / Weekly table / Compliance colors
+	const done = (done: number, planned: number) => ({ planned, done, planned_s: 100, done_s: 10 });
 	show([
-		wk('2026-12-28', [grp('all_run', 1)], plan(100, 95)),
-		wk('2026-12-21', [grp('all_run', 1)], plan(100, 80)),
-		wk('2026-12-14', [grp('all_run', 1)], plan(100, 50)),
-		wk('2026-12-07', [grp('all_run', 1)])
+		wk('2026-12-28', [grp('all_run', 1)], done(19, 20)),
+		wk('2026-12-21', [grp('all_run', 1)], done(4, 5)),
+		wk('2026-12-14', [grp('all_run', 1)], done(1, 2)),
+		wk('2026-12-07', [grp('all_run', 1)]),
+		wk('2026-11-30', [grp('all_run', 1)], done(0, 3))
 	]);
 	const c = rows().map((r) => cell(r, 'plan'));
 	expect(c.map((e) => e.style.color)).toEqual([
 		'var(--success)',
 		'var(--warning)',
 		'var(--danger)',
-		''
+		'',
+		'var(--danger)' // nothing done is 0%, not "no plan"
 	]);
-	expect(txt(c[0])).toBe('1/2 · 95%');
-	expect(txt(c[3])).toBe('–');
+	expect(c.map(txt)).toEqual(['19/20', '4/5', '1/2', '–', '0/3']);
+	expect(txt(rows()[0].querySelector('.sub')!)).toBe('19/20'); // the phone row
 });
 
 test('the strongest zone cell of the column gets the strongest tint', () => {
@@ -163,11 +164,11 @@ test('each row carries a zone share bar for phones', () => {
 test('numeric headers carry the num class like their cells, text headers do not', () => {
 	// spec: stats / Weekly table header alignment / Header alignment
 	show([wk('2026-12-14', [grp('all_run', 1, [3600])])]);
-	const heads = [...document.querySelectorAll<HTMLElement>('.th > span')];
+	const heads = [...document.querySelectorAll<HTMLElement>('.th > span:not(.spacer)')];
 	expect(heads[0].textContent).toBe('Week');
 	expect(heads[0].classList.contains('num')).toBe(false);
 	expect(heads.slice(1).every((h) => h.classList.contains('num'))).toBe(true);
-	const cells = [...rows()[0].children];
+	const cells = [...rows()[0].querySelectorAll(':scope > :not(.spacer)')];
 	expect(cells.slice(1, -1).every((c) => c.classList.contains('num'))).toBe(true);
 });
 
@@ -181,12 +182,30 @@ test('all seven zone columns are always shown', () => {
 
 test('the phone time is the picked group time, not the week total', async () => {
 	// spec: stats / Weekly table / Phone time of the picked group
-	// jsdom has no layout: the cell shown on phones is the one without the opt/desk classes
+	// jsdom has no layout: the cells shown on phones are those without the opt class
 	twoGroups();
 	pickRun();
 	const r = rows()[0];
-	await vi.waitFor(() => expect(txt(cell(r, 'gtime'))).toBe('1:00'));
-	expect(cell(r, 'gtime').matches('.opt, .desk')).toBe(false);
-	expect(cell(r, 'time').classList.contains('desk')).toBe(true);
-	expect(txt(cell(r, 'time'))).toBe('4:00');
+	await vi.waitFor(() => expect(txt(cell(r, 'time'))).toBe('1:00'));
+	expect(cell(r, 'time').classList).not.toContain('opt');
+});
+
+test('there is one Time column, the week total for All', () => {
+	// spec: stats / Weekly table / One time column
+	twoGroups();
+	const heads = [...document.querySelectorAll('.th > span')].map(txt);
+	expect(heads.slice(0, 5)).toEqual(['Week', 'Units', 'Feel', 'Plan', 'Time']);
+	expect(heads.filter((h) => h === 'Time' || h === 'Total')).toEqual(['Time']);
+	expect(rows()[0].querySelectorAll('[data-col="time"]')).toHaveLength(1);
+	expect(txt(cell(rows()[0], 'time'))).toBe('4:00');
+});
+
+test('Z1 to Z7 share one track definition wide enough for the longest time', () => {
+	// spec: stats / Equal zone cells / Same badge size
+	// spec: stats / Equal zone cells / Longest time fits
+	// jsdom has no layout: rendered sizes are checked in a browser (task 9.2)
+	show([wk('2026-12-14', [grp('all_run', 13, [0, 45296])])]);
+	const cols = document.querySelector<HTMLElement>('.table')!.style.getPropertyValue('--cols');
+	expect(cols.endsWith(' 0.75rem repeat(7, minmax(4.6rem, 1.4fr))')).toBe(true);
+	expect(txt(cell(rows()[0], 'z2'))).toBe('12:34:56');
 });

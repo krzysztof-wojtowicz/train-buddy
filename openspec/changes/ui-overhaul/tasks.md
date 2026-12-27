@@ -41,7 +41,7 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 7. Weekly table (D10)
 
-- [ ] 7.1 Columns, spacer, Units, plan as counts, tone by counts, one Time column. Tests in `routes/stats/table.test.ts` and `lib/stats.test.ts`: stats / Weekly table (One time column, Compliance colors updated), Equal zone cells (Same badge size, as one track definition for Z1-Z7), Zone heat cells (existing). Verify with FE gates
+- [x] 7.1 Columns, spacer, Units, plan as counts, tone by counts, one Time column. Tests in `routes/stats/table.test.ts` and `lib/stats.test.ts`: stats / Weekly table (One time column, Compliance colors updated), Equal zone cells (Same badge size, as one track definition for Z1-Z7), Zone heat cells (existing). Verify with FE gates
 
 ## 8. Training heatmap, thresholds removed (D11)
 

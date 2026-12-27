@@ -47,15 +47,12 @@ test('heat tint grows from 10 to 60 percent of the column maximum', () => {
 	]);
 });
 
-test('compliance colors', () => {
+test('compliance colors by the share of planned workouts done', () => {
 	// spec: stats / Weekly table / Compliance colors
-	const w = (done_s: number) =>
-		({ plan: { planned: 1, done: 1, planned_s: 100, done_s } }) as StatsWeek;
-	expect([95, 80, 50].map((d) => complianceTone(compliancePct(w(d))!))).toEqual([
-		'--success',
-		'--warning',
-		'--danger'
-	]);
+	const w = (done: number, planned: number) => ({ plan: { planned, done } }) as StatsWeek;
+	const pct = [w(19, 20), w(4, 5), w(1, 2)].map((x) => compliancePct(x)!);
+	expect(pct).toEqual([95, 80, 50]);
+	expect(pct.map(complianceTone)).toEqual(['--success', '--warning', '--danger']);
 	expect(compliancePct({ plan: null } as StatsWeek)).toBeNull();
 });
 
@@ -85,7 +82,7 @@ test('hm formats h:mm', () => {
 	expect([hm(5400), hm(0)]).toEqual(['1:30', '–']);
 });
 
-test('compliance tone thresholds are inclusive and a plan of zero seconds has no percentage', () => {
+test('compliance tone thresholds are inclusive and a plan of no workouts has no percentage', () => {
 	// spec: stats / Weekly table / Compliance colors
 	expect([90, 89, 70, 69].map(complianceTone)).toEqual([
 		'--success',
@@ -93,7 +90,5 @@ test('compliance tone thresholds are inclusive and a plan of zero seconds has no
 		'--warning',
 		'--danger'
 	]);
-	expect(
-		compliancePct({ plan: { planned: 1, done: 0, planned_s: 0, done_s: 0 } } as StatsWeek)
-	).toBeNull();
+	expect(compliancePct({ plan: { planned: 0, done: 0 } } as StatsWeek)).toBeNull();
 });

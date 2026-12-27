@@ -68,22 +68,15 @@
 			Math.max(0, ...rows.map((r) => r.g.hr_zones_s[i] ?? 0))
 		)
 	);
-	// Each column has the width of its widest value; zone cells hold h:mm:ss and Z1 also holds the gap after Ascent.
-	const cols = $derived(
-		[
-			...['2.6rem', '2.4rem', '3.4rem', '3.2rem', '6.6rem', '3rem', '3rem', '4.4rem', '3.8rem'],
-			...Array.from({ length: zoneCount }, (_, i) =>
-				i ? '3.4rem' : 'calc(3.4rem + var(--space-3))'
-			)
-		]
-			.map((w) => `minmax(${w}, 1fr)`)
-			.join(' ')
-	);
+	// Week, Units, Feel, Plan, Time, Share, Dist, Ascent, spacer before the zones, Z1-Z7 (h:mm:ss)
+	const cols =
+		'2.6rem 2.4rem minmax(3rem, 1fr) 2.9rem minmax(3.2rem, 1fr) minmax(3rem, 1fr) ' +
+		'minmax(4.4rem, 1fr) minmax(3.8rem, 1fr) 0.75rem repeat(7, minmax(4.6rem, 1.4fr))';
 	const share = (g: StatsGroup, w: StatsWeek) =>
 		w.moving_time_s ? (100 * g.moving_time_s) / w.moving_time_s : null;
 	const secs = (n: number) => hm(Math.round(n));
 	const planText = (w: StatsWeek, pct: number | null) =>
-		w.plan && pct !== null ? `${w.plan.done}/${w.plan.planned} · ${pct}%` : '–';
+		w.plan && pct !== null ? `${w.plan.done}/${w.plan.planned}` : '–';
 </script>
 
 <Card>
@@ -96,14 +89,12 @@
 	{:else}
 		<div class="table" style:--cols={cols}>
 			<div class="row th">
-				<span>Week</span><span class="num">Time</span><span class="opt num">Sessions</span>
+				<span>Week</span><span class="opt num">Units</span>
 				<span class="opt num">Feel</span><span class="opt num">Plan</span>
-				<span class="opt num">{picked === 'all' ? 'Total' : GROUPS[picked].label}</span>
-				<span class="opt num">Share</span><span class="opt num">Dist</span>
-				<span class="opt num">Ascent</span>
-				{#each { length: zoneCount }, i}<span class="opt num zc" class:z1={i === 0}>
-						Z{i + 1}
-					</span>{/each}
+				<span class="num">Time</span><span class="opt num">Share</span>
+				<span class="opt num">Dist</span><span class="opt num">Ascent</span>
+				<span class="opt spacer"></span>
+				{#each { length: zoneCount }, i}<span class="opt num zc">Z{i + 1}</span>{/each}
 			</div>
 			{#each rows as { w, g, pct } (w.week_start)}
 				{@const zoneTotal = g.hr_zones_s.reduce((a, s) => a + s, 0)}
@@ -122,9 +113,6 @@
 							</span>
 						</small>
 					</span>
-					<span class="desk num" data-col="time">
-						<TweenNum value={w.moving_time_s} fmt={secs} />
-					</span>
 					<span class="opt num" data-col="sessions"><Num value={String(w.sessions)} /></span>
 					<span class="opt num feel" data-col="feel">
 						{#if w.feel !== null}
@@ -138,7 +126,7 @@
 					>
 						<Num value={planText(w, pct)} />
 					</span>
-					<span class="num" data-col="gtime">
+					<span class="num" data-col="time">
 						<TweenNum value={g.moving_time_s} fmt={secs} />
 					</span>
 					<span class="opt num" data-col="share">
@@ -150,11 +138,11 @@
 					<span class="opt num" data-col="ascent">
 						<TweenNum value={g.ascent_m} fmt={(n: number) => `${Math.round(n)} m`} />
 					</span>
+					<span class="opt spacer"></span>
 					{#each zoneMax as max, i (i)}
 						{@const s = g.hr_zones_s[i] ?? 0}
 						<span
 							class="opt num zc heat"
-							class:z1={i === 0}
 							data-col="z{i + 1}"
 							data-tint={s > 0 ? heatPct(s, max) : undefined}
 							style:background={s > 0
@@ -238,9 +226,6 @@
 		padding: 2px;
 		border-radius: var(--radius-sm);
 	}
-	.z1 {
-		margin-left: var(--space-3);
-	}
 	@media (prefers-reduced-motion: no-preference) {
 		.heat {
 			transition: background-color 300ms;
@@ -254,8 +239,7 @@
 		.row {
 			grid-template-columns: 5rem 3rem 1fr;
 		}
-		.opt,
-		.desk {
+		.opt {
 			display: none;
 		}
 		.sub {

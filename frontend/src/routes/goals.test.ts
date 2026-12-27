@@ -313,7 +313,7 @@ test('editing keeps the type and sends every field', async () => {
 	expect(document.querySelector('[role=group][aria-label=Family]')).toBeNull();
 	await press('Linked event');
 	expect([...document.querySelectorAll('[role=option]')].map((o) => o.textContent.trim())).toEqual([
-		'None',
+		'No event',
 		'Old race',
 		'Spring race'
 	]); // events from today on, plus the stored one
@@ -462,7 +462,7 @@ test('returning retries goals that could not load, and keeps them when a later l
 	expect(text()).not.toContain('Could not load goals');
 });
 
-test('a linked event that is not loaded is not shown as None', async () => {
+test('a linked event that is not loaded is not shown as No event', async () => {
 	// spec: goals / Goals card (editing keeps the linked event)
 	goals = [goal({ event_id: 7 })];
 	await render();
@@ -628,7 +628,7 @@ test('removing the event keeps the deadline', async () => {
 	goals = [goal({ event_id: 7 })];
 	await render(() => expect(text()).toContain('Spring race'));
 	await open('FTP 280');
-	await pick('Linked event', 'None');
+	await pick('Linked event', 'No event');
 	await save();
 	expect(sent[0].body).toMatchObject({ event_id: null, deadline: '2027-03-23' });
 });

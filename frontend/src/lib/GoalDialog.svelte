@@ -82,8 +82,8 @@
 	const now = $derived(currentOf(current, f.type, family));
 	const linked = $derived(goal?.event_id ?? null);
 	const eventOptions = $derived([
-		{ value: '', label: 'None' },
-		// A link whose event is not loaded (yet, or after a failure) must not read as "None".
+		{ value: '', label: 'No event' },
+		// A link whose event is not loaded (yet, or after a failure) must not read as "No event".
 		...(linked !== null && !events.some((e) => e.id === linked)
 			? [{ value: String(linked), label: 'Linked event (name not loaded)' }]
 			: []),
