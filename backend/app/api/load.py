@@ -20,6 +20,7 @@ MAX_DAYS = 400
 class DayOut(BaseModel):
     date: date
     load: float
+    moving_time_s: int
     ctl: float
     atl: float
     tsb: float
@@ -129,8 +130,10 @@ def load_daily(session: SessionDep, start: date, end: date) -> list[DayOut]:
     if start > end or (end - start).days >= MAX_DAYS:
         raise HTTPException(status_code=422, detail=f"Range must be 1 to {MAX_DAYS} days")
     per_day: defaultdict[date, float] = defaultdict(float)
-    for day, _, _, load, _ in _loads(session):
+    moving: defaultdict[date, int] = defaultdict(int)
+    for day, _, moving_s, load, _ in _loads(session):
         per_day[day] += load
+        moving[day] += moving_s
     wellness = {
         w.date: w
         for w in session.scalars(select(WellnessDay).where(WellnessDay.date.between(start, end)))
@@ -142,6 +145,7 @@ def load_daily(session: SessionDep, start: date, end: date) -> list[DayOut]:
             DayOut(
                 date=d.date,
                 load=round(d.load, 2),
+                moving_time_s=moving[d.date],
                 ctl=round(d.ctl, 2),
                 atl=round(d.atl, 2),
                 tsb=round(d.tsb, 2),

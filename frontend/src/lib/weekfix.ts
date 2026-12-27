@@ -15,6 +15,7 @@ export const planWeek = (monday: string, o: Partial<PlanWeek> = {}): PlanWeek =>
 	sports: [],
 	days: Array.from({ length: 7 }, (_, i) => ({
 		date: addDays(monday, i),
+		load: 0,
 		ctl: 50,
 		atl: 55,
 		tsb: -5,

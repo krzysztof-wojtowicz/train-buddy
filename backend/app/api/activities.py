@@ -63,6 +63,8 @@ class ActivitySummary(BaseModel):
     profile: list[ProfileSegment]
     load: int
     load_method: Method
+    rpe: int | None
+    feel: int | None
 
 
 class ActivityPage(BaseModel):
@@ -215,9 +217,12 @@ def list_activities(
     page = [a for a, _ in rows[:limit]]
     stored = Stored(session, [a.id for a in page])
     fulfilled = _fulfilled(session, page)
+    feedback = {a.id: effective_feedback(a.annotation, a.source_rpe, a.source_feel) for a in page}
     items = [
         ActivitySummary(
-            **_load(a, effective_feedback(a.annotation, a.source_rpe, a.source_feel).rpe),
+            **_load(a, feedback[a.id].rpe),
+            rpe=feedback[a.id].rpe,
+            feel=feedback[a.id].feel,
             id=a.id,
             name=_name(a),
             start_time=a.start_time,

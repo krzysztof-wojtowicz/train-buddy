@@ -104,6 +104,8 @@ export type ActivitySummary = {
 	profile: Segment[];
 	load: number;
 	load_method: LoadMethod;
+	rpe: number | null;
+	feel: number | null;
 };
 
 export type ActivityPage = { items: ActivitySummary[]; has_more: boolean };
@@ -252,6 +254,7 @@ export const hideActivity = async (id: string, hidden: boolean): Promise<{ hidde
 export type LoadDay = {
 	date: string;
 	load: number;
+	moving_time_s: number;
 	ctl: number;
 	atl: number;
 	tsb: number;
@@ -351,6 +354,7 @@ export type WeekWorkout = Workout & {
 
 export type PlanDay = {
 	date: string;
+	load: number;
 	ctl: number;
 	atl: number;
 	tsb: number;
@@ -596,7 +600,7 @@ export const getAthleteNotes = async (): Promise<AthleteNotes> =>
 export const saveAthleteNotes = async (text: string): Promise<AthleteNotes> =>
 	json(await put('/api/athlete-notes', { text }), 'save athlete notes');
 
-export type GoalType = 'ftp' | 'threshold_pace' | 'fitness' | 'weekly_time' | 'other';
+export type GoalType = 'ftp' | 'threshold_pace' | 'fitness' | 'weekly_time' | 'race' | 'other';
 export type GoalFamily = 'run' | 'swim';
 export type GoalStatus = 'active' | 'achieved' | 'dropped';
 // Values are SI: W, m/s, CTL points, seconds. A PUT replaces all of these.

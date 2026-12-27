@@ -14,6 +14,7 @@ import {
 const day = (date: string, ctl: number): LoadDay => ({
 	date,
 	load: 0,
+	moving_time_s: 0,
 	ctl,
 	atl: ctl,
 	tsb: 0,

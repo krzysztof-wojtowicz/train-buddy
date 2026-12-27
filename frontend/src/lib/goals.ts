@@ -8,6 +8,7 @@ export const TYPE_LABELS: Record<GoalType, string> = {
 	threshold_pace: 'Threshold pace',
 	fitness: 'Fitness',
 	weekly_time: 'Weekly time',
+	race: 'Race',
 	other: 'Other'
 };
 export const STATUS_LABELS: Record<GoalStatus, string> = {
@@ -21,7 +22,7 @@ export const unit = (type: GoalType, family: GoalFamily | null): string =>
 		? family === 'swim'
 			? '/100m'
 			: '/km'
-		: { ftp: 'W', fitness: 'CTL', weekly_time: 'h', other: '' }[type];
+		: { ftp: 'W', fitness: 'CTL', weekly_time: 'h', race: '', other: '' }[type];
 
 /** A value without its unit; "–" when unknown. */
 export function formatValue(type: GoalType, family: GoalFamily | null, v: number | null): string {
@@ -51,6 +52,7 @@ export const currentOf = (
 		threshold_pace: family === 'swim' ? values.swim_pace : values.run_pace,
 		fitness: values.fitness,
 		weekly_time: values.weekly_time_s,
+		race: null,
 		other: null
 	})[type];
 

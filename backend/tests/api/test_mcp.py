@@ -1348,3 +1348,16 @@ def test_answers_match_their_output_schemas(mcp: TestClient, intervals: FakePush
             for e in validator.iter_errors(result["structuredContent"])
         ]
         assert not problems, (name, problems[:3])
+
+
+@pytest.mark.parametrize("target", [{"target_value": 6300}, {}], ids=["with time", "without"])
+def test_race_goal_from_the_chat(mcp: TestClient, target: dict[str, Any]) -> None:
+    """spec: mcp-server / Save goals and notes / Race goal from the chat"""
+    race = {"type": "race", "name": "City Half", "priority": "A"}
+    race |= {"start_date": "2027-05-16", "end_date": "2027-05-16"}
+    event_id = mcp.post("/api/season/events", json=race).json()["id"]
+    fields = {"type": "race", "name": "City Half", "event_id": event_id} | target
+    out = ok(mcp, "save_goal", goal_id=None, fields=fields)
+    assert (out["target_value"], out["progress"]) == (target.get("target_value"), None)
+    (g,) = ok(mcp, "get_training_context")["goals"]
+    assert (g["type"], g["event_id"], g["status"]) == ("race", event_id, "active")

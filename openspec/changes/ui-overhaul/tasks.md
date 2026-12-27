@@ -4,10 +4,10 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 1. Backend fields and race goals (D7, D8, D11)
 
-- [ ] 1.1 `race` in `GoalType` and the target rule in `api/goals.py`; descriptions in `mcp/write.py` and `mcp/read.py`. Tests in `tests/api/test_goals.py` and `test_mcp.py`: goals / Race goals (with, without a finish time, with a family), mcp-server / Save goals and notes / Race goal from the chat. Verify with those files
-- [ ] 1.2 Effective `rpe` and `feel` in the activity list (`api/activities.py`). Test: activity-log / Activity list API / Feedback in the list. Verify with `tests/api/test_activities.py`
-- [ ] 1.3 `moving_time_s` in `/load/daily` (`api/load.py`). Tests: training-load / Daily series API / Moving time per day, Day without activities. Verify with `tests/api/test_load.py`, then BE gates
-- [ ] 1.4 Matching types in `frontend/src/lib/api.ts`: `GoalType` with `race`, `ActivitySummary.rpe/feel`, `LoadDay.moving_time_s`, `PlanDay.load`; the `race` entry in `TYPE_LABELS` and `unit` that the types then need. Verify with FE gates
+- [x] 1.1 `race` in `GoalType` and the target rule in `api/goals.py`; descriptions in `mcp/write.py` and `mcp/read.py`. Tests in `tests/api/test_goals.py` and `test_mcp.py`: goals / Race goals (with, without a finish time, with a family), mcp-server / Save goals and notes / Race goal from the chat. Verify with those files
+- [x] 1.2 Effective `rpe` and `feel` in the activity list (`api/activities.py`). Test: activity-log / Activity list API / Feedback in the list. Verify with `tests/api/test_activities.py`
+- [x] 1.3 `moving_time_s` in `/load/daily` (`api/load.py`). Tests: training-load / Daily series API / Moving time per day, Day without activities. Verify with `tests/api/test_load.py`, then BE gates
+- [x] 1.4 Matching types in `frontend/src/lib/api.ts`: `GoalType` with `race`, `ActivitySummary.rpe/feel`, `LoadDay.moving_time_s`, `PlanDay.load`; the `race` entry in `TYPE_LABELS` and `unit` that the types then need. Verify with FE gates
 
 ## 2. Navigation (D1, D2, D3)
 

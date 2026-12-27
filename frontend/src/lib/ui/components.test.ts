@@ -48,6 +48,8 @@ const run: ActivitySummary = {
 		{ type: 'rest', duration_s: 300, intensity: null }
 	],
 	load: 64,
+	rpe: null,
+	feel: null,
 	load_method: 'hr'
 };
 

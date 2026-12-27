@@ -71,6 +71,7 @@ def test_goal_without_a_number(client: TestClient) -> None:
         {**FTP, "target_value": 0},
         {**FTP, "name": ""},
         {**FTP, "name": "x" * 121},
+        {"type": "race", "name": "City Half", "target_value": 0},
     ],
 )
 def test_invalid_goal_rejected(client: TestClient, body: dict[str, Any]) -> None:
@@ -201,3 +202,35 @@ def test_finished_goals_newest_change_first(client: TestClient) -> None:
     body = {"type": "other", "name": "first", "status": "achieved"}
     assert client.put(f"{URL}/1", params=TODAY, json=body).status_code == 200
     assert [g["name"] for g in listed(client)["goals"]] == ["first", "second"]
+
+
+RACE = {"type": "race", "name": "City Half", "deadline": "2027-05-16"}
+
+
+def test_race_with_a_finish_time(client: TestClient) -> None:
+    """spec: goals / Race goals / Race with a finish time"""
+    g = create(client, **RACE, target_value=6300)
+    assert g["target_value"] == 6300
+    assert (g["start_value"], g["current"], g["progress"]) == (None, None, None)
+    assert listed(client)["goals"] == [g]
+
+
+def test_race_without_a_finish_time(client: TestClient) -> None:
+    """spec: goals / Race goals / Race without a finish time"""
+    g = create(client, **RACE)
+    assert (g["type"], g["target_value"]) == ("race", None)
+    assert [x["name"] for x in listed(client)["goals"]] == ["City Half"]
+
+
+def test_race_with_a_family(client: TestClient) -> None:
+    """spec: goals / Race goals / Race with a family"""
+    assert client.post(URL, params=TODAY, json={**RACE, "family": "run"}).status_code == 422
+    assert listed(client)["goals"] == []
+
+
+def test_race_finish_time_can_be_cleared(client: TestClient) -> None:
+    """spec: goals / Race goals / Race without a finish time"""
+    g = create(client, **RACE, target_value=6300)
+    r = client.put(f"{URL}/{g['id']}", params=TODAY, json=RACE)
+    assert r.status_code == 200
+    assert (r.json()["target_value"], r.json()["progress"]) == (None, None)

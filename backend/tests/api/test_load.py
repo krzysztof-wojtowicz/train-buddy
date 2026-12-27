@@ -186,3 +186,31 @@ def test_sport_without_distance_is_null(client: TestClient) -> None:
     (w,) = client.get("/api/load/weeks", params={"until": "2026-12-19", "count": 1}).json()
     assert {s["sport_key"]: s["distance_m"] for s in w["sports"]}["strength"] is None
     assert w["distance_m"] == 8000
+
+
+def test_moving_time_per_day(client: TestClient) -> None:
+    """spec: training-load / Daily series API / Moving time per day"""
+    _seed(
+        client,
+        _payload("r1", "Run", 24, moving_time=2400),
+        _payload("b1", "Ride", 23, moving_time=3600),
+        _payload("w1", "Walk", 22, moving_time=1800),
+    )
+    assert client.put("/api/activities/w1/hidden", json={"hidden": True}).status_code == 200
+    (d,) = daily(client, "2026-12-18", "2026-12-18")
+    assert d["moving_time_s"] == 6000
+
+
+def test_day_without_activities(client: TestClient) -> None:
+    """spec: training-load / Daily series API / Day without activities"""
+    (d,) = daily(client, "2026-12-18", "2026-12-18")
+    assert d["moving_time_s"] == 0
+
+
+def test_moving_time_per_local_day(client: TestClient) -> None:
+    """spec: training-load / Daily series API / Moving time per day"""
+    # 23:00 UTC on 12-17 is already 12-18 for the athlete
+    late = _payload("a", "Run", 25, start_date_local="2026-12-18T00:30:00", moving_time=600)
+    _seed(client, late, _payload("b", "Run", 20, moving_time=None))
+    before, day = daily(client, "2026-12-17", "2026-12-18")
+    assert (before["moving_time_s"], day["moving_time_s"]) == (0, 600)

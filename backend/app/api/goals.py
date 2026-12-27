@@ -16,7 +16,7 @@ from app.domain.season import SeasonEvent
 
 router = APIRouter()
 
-GoalType = Literal["ftp", "threshold_pace", "fitness", "weekly_time", "other"]
+GoalType = Literal["ftp", "threshold_pace", "fitness", "weekly_time", "race", "other"]
 Family = Literal["run", "swim"]
 Status = Literal["active", "achieved", "dropped"]
 WEEKS = 4
@@ -33,8 +33,9 @@ class GoalIn(BaseModel):
 
     @model_validator(mode="after")
     def _rules(self) -> Self:
-        if (self.target_value is None) != (self.type == "other"):
-            raise ValueError("A target is required for every type but other, which has none")
+        missing = self.target_value is None
+        if self.type != "race" and missing != (self.type == "other"):
+            raise ValueError("A target is required for every type but race and other (other: none)")
         if (self.family is not None) != (self.type == "threshold_pace"):
             raise ValueError("A family is required for threshold_pace and only for it")
         return self

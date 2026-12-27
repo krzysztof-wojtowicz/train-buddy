@@ -320,3 +320,20 @@ def test_streams_are_gzipped(client: TestClient, tmp_path: Path) -> None:
     r = client.get("/api/activities/s1/streams", headers={"Accept-Encoding": "gzip"})
     assert r.headers["content-encoding"] == "gzip"
     assert r.json()["sample_count"] == 120
+
+
+def test_feedback_in_the_list(client: TestClient) -> None:
+    """spec: activity-log / Activity list API / Feedback in the list"""
+    _seed(client, _payload("n1", "Run", 20, icu_rpe=5))
+    _put_feedback(client, "n1", rpe=7)
+    (item,) = client.get("/api/activities").json()["items"]
+    assert (item["rpe"], item["feel"]) == (7, None)
+
+
+def test_feedback_in_the_list_from_the_source(client: TestClient) -> None:
+    """spec: activity-log / Activity list API / Feedback in the list"""
+    _seed(client, _payload("n1", "Run", 20, icu_rpe=5, feel=2), _payload("n2", "Run", 30))
+    _put_feedback(client, "n1", comment="Windy")  # no user values: the source ones stay
+    n1, n2 = client.get("/api/activities").json()["items"]
+    assert (n1["rpe"], n1["feel"]) == (5, 4)  # intervals.icu counts feel the other way round
+    assert (n2["rpe"], n2["feel"]) == (None, None)

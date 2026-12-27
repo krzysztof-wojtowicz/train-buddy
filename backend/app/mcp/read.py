@@ -520,8 +520,8 @@ class Fitness(BaseModel):
 
 
 class ReadGoal(goals.GoalOut):
-    """Values are W for ftp, m/s for threshold_pace, CTL points for fitness and seconds a week
-    for weekly_time."""
+    """Values are W for ftp, m/s for threshold_pace, CTL points for fitness, seconds a week
+    for weekly_time and the finish time in seconds for race."""
 
     target_pace: str | None = Field(description="A pace target as min:s per km or per 100 m")
     current_pace: str | None
