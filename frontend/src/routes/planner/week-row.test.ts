@@ -244,3 +244,6 @@ test('Phone viewport: a compact day names its weekday and date', () => {
 	// from 1100 px the column shows the number alone: the weekday is its own, hideable part
 	expect(h.querySelector('.wd')!.textContent.trim()).toBe('Tue');
 });
+
+// manual: planner / Week list on a phone / Desktop columns (measured in a browser, group 7)
+// manual: planner / Week list on a phone / Empty days take little room (measured in a browser, group 7)

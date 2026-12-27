@@ -86,27 +86,29 @@
 <Card aria-busy={!draft && !loadFailed}>
 	<h2>Check-in</h2>
 	{#if draft}
-		{#each QUESTIONS as q (q.key)}
-			<div class="question">
-				<span>{q.label}</span>
-				<div class="scale">
-					<small>{q.low}</small>
-					<Segmented
-						label={q.label}
-						options={STEPS}
-						clearable
-						bind:value={
-							() => draft![q.key],
-							(v) => {
-								draft![q.key] = v;
-								void save();
+		<div class="questions">
+			{#each QUESTIONS as q (q.key)}
+				<div class="question">
+					<span>{q.label}</span>
+					<div class="scale">
+						<small>{q.low}</small>
+						<Segmented
+							label={q.label}
+							options={STEPS}
+							clearable
+							bind:value={
+								() => draft![q.key],
+								(v) => {
+									draft![q.key] = v;
+									void save();
+								}
 							}
-						}
-					/>
-					<small>{q.high}</small>
+						/>
+						<small>{q.high}</small>
+					</div>
 				</div>
-			</div>
-		{/each}
+			{/each}
+		</div>
 		<textarea
 			aria-label="Note"
 			rows="2"
@@ -127,6 +129,9 @@
 		margin: 0 0 var(--space-2);
 		font-size: var(--text-md);
 	}
+	.questions {
+		container-type: inline-size;
+	}
 	.question {
 		display: flex;
 		flex-wrap: wrap;
@@ -138,9 +143,16 @@
 	/* fixed end columns line the four scales up */
 	.scale {
 		display: grid;
-		grid-template-columns: 4rem auto 4rem;
+		grid-template-columns: minmax(0, 4rem) max-content minmax(0, 4rem);
 		align-items: center;
 		gap: var(--space-2);
+	}
+	/* all four or none: the longest label alone must not drop its scale to a second line */
+	@container (max-width: 25rem) {
+		.question {
+			flex-direction: column;
+			align-items: flex-start;
+		}
 	}
 	small {
 		color: var(--muted);

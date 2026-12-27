@@ -554,3 +554,63 @@ test.each([
 	flushSync();
 	expect(box.steps).toHaveLength(1 + outside);
 });
+
+test('moving another block leaves the open editor on its step', () => {
+	// spec: workout-editor / Reordering steps / Move up by button (edge: a different step is open)
+	render([st('warmup'), st('interval'), st('cooldown')]);
+	click(document.querySelectorAll<HTMLElement>('.summary')[0]);
+	click(document.querySelectorAll<HTMLElement>('.row [aria-label="Move down"]')[1]); // interval
+	const openRows = () =>
+		[...document.querySelectorAll('.summary[aria-expanded="true"]')].map((e) =>
+			e.querySelector('.type')!.textContent.trim()
+		);
+	expect(openRows()).toEqual(['Warm up']);
+	// a neighbour moving over the open step takes its place, not its editor
+	click(document.querySelectorAll<HTMLElement>('.row [aria-label="Move up"]')[1]); // cooldown
+	expect(openRows()).toEqual(['Warm up']);
+});
+
+// warm-up 1 min, repeat(interval 2 min, rest 3 min), cool down 4 min
+const mixed = () => [
+	st('warmup', 60),
+	rep(5, st('interval', 120), st('rest', 180)),
+	st('cooldown', 240)
+];
+const openRow = () =>
+	[...document.querySelectorAll('.summary[aria-expanded="true"]')].map((e) => e.textContent.trim());
+// blocks in button order: 0 warm-up, 1 repeat header, 2 interval, 3 rest, 4 cool down
+test.each([
+	['the open step into a repeat from above', 0, 0, 'down'],
+	['the open step into a repeat from below', 3, 4, 'up'],
+	['the open step out of a repeat upwards', 1, 2, 'up'],
+	['the open step out of a repeat downwards', 2, 3, 'down'],
+	['another step into its repeat from above', 1, 0, 'down'],
+	['another step into its repeat from below', 1, 4, 'up'],
+	['another step out of its repeat', 2, 2, 'up'],
+	['the repeat that holds it, up', 1, 1, 'up'],
+	['the repeat that holds it, down', 2, 1, 'down'],
+	['a repeat past it', 3, 1, 'down'],
+	['the first block up, which does nothing', 0, 0, 'up']
+])('the editor stays on its step when moving %s', (_, open, button, dir) => {
+	// spec: workout-editor / Reordering steps / Move up by button (edge: open editor)
+	render(mixed());
+	click(document.querySelectorAll<HTMLElement>('.summary')[open]);
+	const before = openRow();
+	const label = dir === 'up' ? 'Move up' : 'Move down';
+	click(document.querySelectorAll<HTMLElement>(`[data-block] [aria-label="${label}"]`)[button]);
+	expect(openRow()).toEqual(before);
+	expect(document.querySelectorAll('.editor')).toHaveLength(1);
+});
+
+test.each([
+	['a step past the end', 3],
+	['a step inside a repeat that is now a plain step', 1]
+])('steps replaced by a template while %s was open can still be moved', (_, open) => {
+	// spec: workout-editor / Reordering steps / Move up by button (edge: template loaded)
+	render(mixed());
+	click(document.querySelectorAll<HTMLElement>('.summary')[open]);
+	box.steps = [st('warmup', 60), st('cooldown', 240)];
+	flushSync();
+	click(document.querySelectorAll<HTMLElement>('.row [aria-label="Move down"]')[0]);
+	expect(box.steps.map((s) => (s as Step).type)).toEqual(['cooldown', 'warmup']);
+});

@@ -97,6 +97,7 @@
 	svg {
 		display: block;
 		width: 100%;
+		overflow: visible; /* the pointer reaches below the box at the end of the scale */
 	}
 	path {
 		fill: none;

@@ -21,6 +21,7 @@ import layoutSource from './+layout.svelte?raw';
 import { readFileSync } from 'node:fs';
 import dialogSource from '#lib/ui/Dialog.svelte?raw';
 import cardSource from '#lib/ui/Card.svelte?raw';
+import offlineSource from '#lib/Offline.svelte?raw';
 
 const css = readFileSync('src/lib/tokens.css', 'utf8'); // vitest empties css ?raw imports
 
@@ -539,3 +540,11 @@ test('phone on its side keeps clear of the safe areas', () => {
 	for (const edge of ['top', 'right', 'bottom', 'left'])
 		expect(layoutSource).toContain(`env(safe-area-inset-${edge})`);
 });
+
+test('offline badge clear of the safe areas', () => {
+	// spec: app-shell / Reference devices / Phone on its side
+	for (const edge of ['top', 'right'])
+		expect(offlineSource).toContain(`env(safe-area-inset-${edge})`);
+});
+
+// manual: app-shell / Reference devices / Laptop (measured in a browser, group 7)

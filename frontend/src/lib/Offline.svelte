@@ -19,8 +19,8 @@
 <style>
 	.offline {
 		position: fixed;
-		top: var(--space-2);
-		right: var(--space-2);
+		top: calc(var(--space-2) + env(safe-area-inset-top));
+		right: calc(var(--space-2) + env(safe-area-inset-right));
 		z-index: 10;
 		padding: var(--space-1) var(--space-3);
 		border: 1px solid var(--danger);

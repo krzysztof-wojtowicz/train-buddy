@@ -81,4 +81,10 @@
 			background: color-mix(in srgb, var(--danger) 22%, transparent);
 		}
 	}
+	/* app-shell / Reference devices: primary touch targets on a phone, upright or on its side */
+	@media (max-width: 767px), (max-height: 480px) {
+		.primary {
+			height: 44px;
+		}
+	}
 </style>

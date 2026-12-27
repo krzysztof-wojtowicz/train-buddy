@@ -360,6 +360,7 @@ import Card from './Card.svelte';
 import ActivityTile from './ActivityTile.svelte';
 import Dialog from './Dialog.svelte';
 import dialogSource from './Dialog.svelte?raw';
+import buttonSource from './Button.svelte?raw';
 
 test('Card without href is a section, with href a link', () => {
 	// spec: app-shell / Shared cards / Same card on every screen
@@ -468,6 +469,13 @@ test('tall Dialog keeps its phone height', () => {
 	render(Dialog, { title: 'T', tall: true, children: text('b') });
 	expect(dlg().classList.contains('tall')).toBe(true);
 	expect(dialogSource).toContain('@media (max-width: 767px), (max-height: 480px)');
+});
+
+test('primary buttons are 44 px on a phone', () => {
+	// spec: app-shell / Reference devices (primary touch targets; measured manually)
+	expect(buttonSource).toMatch(
+		/@media \(max-width: 767px\), \(max-height: 480px\) {\s*\.primary {\s*height: 44px;/
+	);
 });
 
 test('page behind an open dialog is locked without a sideways shift', () => {

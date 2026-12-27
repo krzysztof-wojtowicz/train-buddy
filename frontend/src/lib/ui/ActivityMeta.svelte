@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { formatDistance, formatDuration, formatMinutes } from '#lib/locale.js';
 	import FeelFace from './FeelFace.svelte';
 	import Num from './Num.svelte';
@@ -13,7 +14,8 @@
 		minutes = false,
 		loadBelow = false,
 		rpe = null,
-		feel = null
+		feel = null,
+		children
 	}: {
 		time?: number | null;
 		distance?: number | null;
@@ -23,6 +25,7 @@
 		loadBelow?: boolean; // week tiles: load opens the second line
 		rpe?: number | null;
 		feel?: number | null;
+		children?: Snippet; // ends the one line of values
 	} = $props();
 </script>
 
@@ -51,7 +54,9 @@
 		<span class="meta">{@render effortValues()}</span>
 	{/if}
 {:else}
-	<span class="meta">{@render timeValues()}{@render effortValues()}</span>
+	<span class="meta">
+		{@render timeValues()}{@render effortValues()}{@render children?.()}
+	</span>
 {/if}
 
 <style>

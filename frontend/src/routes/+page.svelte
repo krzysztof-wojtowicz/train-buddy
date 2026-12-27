@@ -205,7 +205,7 @@
 				{#if plan}
 					<NextWorkout workout={next} {sports} />
 				{:else if plan === undefined}
-					<TileSkeleton label />
+					<TileSkeleton label track={false} />
 				{/if}
 			</div>
 			<Card class="dash-week">
@@ -261,6 +261,10 @@
 {/if}
 
 <style>
+	/* the two cards of a pair are equally tall: their labels line up at the top */
+	.pair :global(a.card.activity-tile) {
+		justify-content: flex-start;
+	}
 	header {
 		display: flex;
 		flex-wrap: wrap;

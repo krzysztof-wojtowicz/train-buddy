@@ -131,7 +131,7 @@
 
 	<section aria-label="Training">
 		{#if plan === undefined}
-			<TileSkeleton />
+			<TileSkeleton track={false} />
 		{:else if plan === null}
 			<Message kind="error">Training unavailable</Message>
 		{:else}

@@ -30,10 +30,11 @@
 		loadLabel={activity.load_method !== 'none' ? LOAD_LABELS[activity.load_method] : ''}
 		rpe={activity.rpe}
 		feel={activity.feel}
-	/>
-	{#if feedback && activity.rpe == null && activity.feel == null}
-		<small>RPE and feel not set</small>
-	{/if}
+	>
+		{#if feedback && activity.rpe == null && activity.feel == null}
+			<small>RPE and feel not set</small>
+		{/if}
+	</ActivityMeta>
 </SportTile>
 
 {#snippet side()}
@@ -52,6 +53,7 @@
 
 <style>
 	small {
+		white-space: nowrap;
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}

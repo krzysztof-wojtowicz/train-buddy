@@ -31,8 +31,8 @@
 
 	const PHONE = '(max-width: 767px), (max-height: 480px)';
 	const swim = $derived(family === 'swim');
-	let open = $state<Path | null>(null);
-	const same = (a: Path | null, b: Path) => !!a && a.join() === b.join();
+	// The open block's id: a template's new blocks match none, so nothing stays open.
+	let open = $state<number | null>(null);
 
 	const TYPES = [
 		{ value: 'warmup', label: 'Warm up' },
@@ -97,9 +97,10 @@
 
 	// The pure helpers clone, which a state proxy cannot do.
 	const plain = () => $state.snapshot<Entry[]>(steps);
-	function move(r: { items: Entry[]; path: Path }) {
-		steps = r.items;
-		if (open) open = r.path;
+	// Moved on the id tree, so every block keeps its id and the editor stays on its step.
+	function move(by: typeof moveUp, p: Path) {
+		const r = by(model.tree as unknown as Entry[], p);
+		apply(r.items as unknown as N[]);
 		void keep(r.path);
 	}
 	async function keep(p: Path) {
@@ -108,8 +109,8 @@
 		if (p.length === 2) el = el?.querySelectorAll('.body > .item')[p[1]];
 		el?.scrollIntoView?.({ block: 'nearest' }); // missing in happy-dom
 	}
-	function toggle(p: Path) {
-		open = same(open, p) ? null : p;
+	function toggle(p: Path, id: number) {
+		open = open === id ? null : id;
 		if (open) void keep(p);
 	}
 	function remove(p: Path) {
@@ -149,6 +150,16 @@
 		return { tree, map };
 	});
 	const ent = (id: number) => model.map[id];
+	// Writes a reordered id tree back to the steps, reusing the same entries.
+	function apply(tree: N[]) {
+		// Resolve against the current map first: assigning a repeat's steps re-derives the model.
+		const get = (id: number) => model.map[id];
+		const next = tree.map((n) => [get(n.id), n.steps?.map((c) => get(c.id) as Step)] as const);
+		steps = next.map(([e, kids]) => {
+			if (kids) (e as Repeat).steps = kids;
+			return e;
+		});
+	}
 	let drag = $state<Drag | null>(null);
 	let root: HTMLElement;
 	// moveTo only reads kinds and steps, so it also reorders the id tree.
@@ -219,17 +230,7 @@
 					drag.x <= r.right + 24 &&
 					drag.y >= r.top - 24 &&
 					drag.y <= r.bottom + 24;
-				if (inside) {
-					// Resolve against the current map first: assigning a repeat's steps re-derives the model.
-					const get = (id: number) => model.map[id];
-					const next = view.map(
-						(n) => [get(n.id), n.steps?.map((c) => get(c.id) as Step)] as const
-					);
-					steps = next.map(([e, kids]) => {
-						if (kids) (e as Repeat).steps = kids;
-						return e;
-					});
-				}
+				if (inside) apply(view);
 			}
 			drag = null;
 		};
@@ -261,8 +262,8 @@
 {/snippet}
 
 {#snippet moves(p: Path)}
-	<Button aria-label="Move up" onclick={() => move(moveUp(plain(), p))}>↑</Button>
-	<Button aria-label="Move down" onclick={() => move(moveDown(plain(), p))}>↓</Button>
+	<Button aria-label="Move up" onclick={() => move(moveUp, p)}>↑</Button>
+	<Button aria-label="Move down" onclick={() => move(moveDown, p)}>↓</Button>
 	<Button variant="danger" aria-label="Remove" onclick={() => remove(p)}>×</Button>
 {/snippet}
 
@@ -296,8 +297,8 @@
 		<button
 			type="button"
 			class="summary {s.type}"
-			aria-expanded={same(open, p)}
-			onclick={() => toggle(p)}
+			aria-expanded={open === id}
+			onclick={() => toggle(p, id)}
 		>
 			<span class="type">{typeLabel(s)}</span><span class="detail">
 				{` · ${detail(s, family)}`}
@@ -305,7 +306,7 @@
 		</button>
 		{@render moves(p)}
 	</div>
-	{#if same(open, p)}
+	{#if open === id}
 		<div class="editor">
 			<Segmented label="Step type" options={[...TYPES]} bind:value={s.type} />
 			<div class="line len">

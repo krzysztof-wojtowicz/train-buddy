@@ -343,7 +343,9 @@
 		font-weight: normal;
 		overflow-wrap: anywhere;
 	}
-	.sources tbody th {
+	/* the source column takes only its names, so a last-sync time stays on one line */
+	.sources tr > th:first-child {
+		width: 1%;
 		white-space: nowrap;
 	}
 	tbody i {

@@ -58,9 +58,17 @@ Running all groups in numeric order is always correct.
 
 ## 7. Review of the whole app and final check (implementer: sonnet, reviewer: opus) (D10)
 
-- [ ] 7.1 The measuring script of D10, kept outside the repository, on every page, dialog and option list at 402x874, 874x402 and 1512x982. Tests: app-shell / Reference devices. Verify: findings are listed here, small ones fixed, larger ones reported
-- [ ] 7.2 Look at a screenshot of every page at the three sizes against `docs/design.md`. Verify: the remarks and what was done are listed here
-- [ ] 7.3 All gates of CLAUDE.md and `openspec validate responsive-polish --strict`. Verify: all pass after the last edit
+- [x] 7.1 The measuring script of D10, kept outside the repository, on every page, dialog and option list at 402x874, 874x402 and 1512x982. Tests: app-shell / Reference devices. Verify: findings are listed here, small ones fixed, larger ones reported
+  - `measure/g7r.mjs` (`SEED=seed7.py`): every page, dialog, option list and menu at 402x874, 874x402, 1512x982 and 360x780, with a year of data, long names, events, templates, goals, sync errors, a long town name; safe-area insets with the offline badge; tile placeholders. Ends PASS: no page or dialog sideways scroll, no overlapping or cut text, nothing under the navigation or an inset, no 1-5 scale or value broken over lines.
+  - Fixed: check-in scales (the 1-5 toggle wrapped at 360 px, one label dropped its scale at 402 px; now all labels sit above their scale below 25rem); offline badge ignored the top and right safe areas; the last-sync time broke inside "AM" at 402 px; "RPE and feel not set" added a line to the Last activity card; tile placeholders were 4-8 px off; moving a step moved the open editor to another step.
+  - Fixed after review: steps replaced by a template threw on the next move (the open editor is now tracked by block id); the gauge pointer was cut at the end of its scale; primary buttons were 32 px on phones (now 44 px, dialog footers with them, and the planned workout footer fits one row at 402 px); the Dashboard pair labels sat 4 px apart. `g7r.mjs` now also fails on these, on a list that does not open, on placeholder heights and on SVG shapes outside their box, and audits Dashboard and Health at 1 year; output in `measure/g7r.out`.
+  - Left under 44 px by design, since the spec asks for 44 px on primary targets only: segmented toggles, fields and pickers, secondary buttons outside dialog footers, workout step rows, Planner day labels, compact workout tiles and the target stepper (24-38 px).
+  - Left as is: "Step type", "Target kind" (up to 402 px) and RPE 1-10 (360 px) toggles wrap by design; the Today placeholder cannot know that the loaded state will add "Nothing planned" and a labelled next workout; on the desktop the Health cards keep space under the legend (the requirement is for phones).
+  - Old scripts: `measure.mjs`, `g7.mjs`, `g7b.mjs` used the removed "Steady" step type and were updated.
+- [x] 7.2 Look at a screenshot of every page at the three sizes against `docs/design.md`. Verify: the remarks and what was done are listed here
+  - Screenshots of every page at the three sizes (and the dialogs at 360 px), in `measure/shots7/`. Rules 2, 14, 15 and 16 of `docs/design.md` agree with the code; no text change. The only remarks are those listed under 7.1; Steps and Floors were empty in the demo data, so their charts were not looked at with values.
+- [x] 7.3 All gates of CLAUDE.md and `openspec validate responsive-polish --strict`. Verify: all pass after the last edit
+  - All gates pass (1103 backend and 1363 frontend tests); `openspec validate` valid; `g2`, `g4`, `measure` and `g7r` pass after the review fixes; `g1`, `g5`, `g6`, `g6b`, `g7b` passed before them, as did `g7` with no BAD line (it now stops a sweep when a picked value removes a later list, as on Stats).
 - [ ] 7.4 **User**: enter birth date and sex in Settings; on the iPhone read the laps of a run with the phone on its side; compare the VO2 max rating with Garmin Connect; open Settings and Stats at one year. Report what is wrong as fix items
 
 ## Workflow follow-up

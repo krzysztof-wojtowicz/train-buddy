@@ -69,6 +69,13 @@
 		grid-area: date;
 		white-space: nowrap;
 	}
+	/* one height with text or a skeleton inside, so a tile does not grow when it loads */
+	.label,
+	.date {
+		display: flex;
+		align-items: center;
+		min-height: 1.5rem;
+	}
 	.side {
 		grid-area: side;
 		justify-self: end;
@@ -90,6 +97,9 @@
 		grid-area: profile;
 		margin-top: var(--space-1);
 		min-width: 0;
+	}
+	.profile > :global(*) {
+		display: block;
 	}
 	@container (min-width: 34rem) {
 		.grid {

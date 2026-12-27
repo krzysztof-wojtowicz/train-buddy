@@ -1,3 +1,4 @@
+import checkInSource from '#lib/CheckInCard.svelte?raw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { formatLocalDate } from '#lib/locale.js';
@@ -400,4 +401,11 @@ test('a return reloads the check-in, but not over an unsaved note', async () => 
 	await new Promise((r) => setTimeout(r));
 	expect(picked('Energy')).toBe('4');
 	expect(note().value).toBe('still typing');
+});
+
+test('the four check-in scales share one layout', () => {
+	// spec: app-shell / Reference devices / Phone upright
+	// a narrow card puts every label above its scale, and the 1-5 toggle never wraps
+	expect(checkInSource).toContain('@container (max-width: 25rem)');
+	expect(checkInSource).toContain('minmax(0, 4rem) max-content minmax(0, 4rem)');
 });

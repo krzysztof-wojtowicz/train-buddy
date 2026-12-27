@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Page from './+page.svelte';
+import source from './+page.svelte?raw';
 
 let mounted: object[] = [];
 afterEach(() => {
@@ -833,4 +834,10 @@ test('a profile that cannot load says so and offers no fields', async () => {
 		expect(card('Athlete').textContent).toContain('Could not load the profile')
 	);
 	expect(card('Athlete').querySelector('input, button')).toBeNull();
+});
+
+test('the last sync time has room on a phone', () => {
+	// spec: intervals-sync / Settings screen shows sync (edge: the time stays on one line)
+	// jsdom has no layout: the source column takes only its names; measured in group 7
+	expect(source).toMatch(/\.sources tr > th:first-child \{\s*width: 1%;\s*white-space: nowrap;/);
 });

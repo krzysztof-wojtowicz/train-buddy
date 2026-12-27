@@ -159,5 +159,10 @@
 		.actions {
 			padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
 		}
+		/* as tall as the primary button beside them */
+		.actions :global(.btn) {
+			height: 44px;
+			padding-inline: var(--space-2); /* or Save wraps onto its own row */
+		}
 	}
 </style>

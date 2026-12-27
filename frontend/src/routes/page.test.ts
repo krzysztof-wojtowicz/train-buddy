@@ -952,6 +952,8 @@ test('feedback not set', async () => {
 	// spec: dashboard / Last activity card / Feedback not set
 	await feedback({ rpe: null, feel: null });
 	expect(lastCard().textContent).toContain('RPE and feel not set');
+	// in the row of values, so the card is as high as its placeholder
+	expect(lastCard().querySelector('.meta')!.textContent).toContain('not set');
 });
 
 const workout = (date: string, over: Record<string, unknown> = {}) => ({
@@ -1130,3 +1132,6 @@ test('a failed load hides the range toggle and keeps Today', async () => {
 	expect(document.querySelector('[aria-label=Range]')).toBeNull();
 	expect(document.querySelector('header .btn')!.textContent).toContain('Today');
 });
+
+// manual: dashboard / Activity card layout / Narrow card (measured in a browser, group 7)
+// manual: dashboard / Activity card layout / Wide card (measured in a browser, group 7)

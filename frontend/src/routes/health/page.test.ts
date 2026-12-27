@@ -355,3 +355,5 @@ test.each([
 	expect(trends()[0].style.color).toBe(color);
 	expect(t).toContain('14 days ago');
 });
+
+// manual: health / Health cards without empty strips / Legend on a phone (measured in a browser, group 7)

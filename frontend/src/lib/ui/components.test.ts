@@ -523,3 +523,6 @@ test('a list tile without feedback says nothing about it', () => {
 	render(ActivityTile, { activity: { ...run, rpe: null, feel: null }, family: 'run' });
 	expect(document.querySelector('a')!.textContent).not.toMatch(/not set|\/10/);
 });
+
+// manual: activity-log / Activity values stay whole / Long name on a phone (measured in a browser, group 7)
+// manual: activity-log / Activity values stay whole / Desktop tile (measured in a browser, group 7)
