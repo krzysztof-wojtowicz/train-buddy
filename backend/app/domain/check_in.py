@@ -16,7 +16,5 @@ class CheckIn(Base):
     soreness: Mapped[int | None]
     stress: Mapped[int | None]
     mood: Mapped[int | None]
-    # Unused: the default fills the NOT NULL column until migration 0023 drops it.
-    unwell: Mapped[bool] = mapped_column(default=False)
     note: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)

@@ -14,8 +14,10 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 3. Migration (implementer: sonnet, reviewer: opus) (D3)
 
-- [ ] 3.1 Migration `0023` for steps, templates, segments, corrections and check-ins; delete the placeholder `unwell` line in `domain/check_in.py` with it. Tests on a database at `0022` with rows of every kind: training-plan / Stored steady steps are converted; activity-segments / Stored steady segments are converted; check-in / Former illness reports are kept in the note; the converted segment type equals `classify` for a lone segment of every zone. Verify with the migration tests and BE gates
+- [x] 3.1 Migration `0023` for steps, templates, segments, corrections and check-ins; delete the placeholder `unwell` line in `domain/check_in.py` with it. Tests on a database at `0022` with rows of every kind: training-plan / Stored steady steps are converted; activity-segments / Stored steady segments are converted; check-in / Former illness reports are kept in the note; the converted segment type equals `classify` for a lone segment of every zone. Verify with the migration tests and BE gates
 - [ ] 3.2 `docs` and `README.md`: no mention of the removed type or flag. Verify: `grep -rni "steady\|unwell" backend/app frontend/src docs README.md` finds only migrations and unrelated words, listed here (the frontend part after group 4)
+  - Backend, docs, README (after 3.1): `grep -rni "steady\|unwell" backend/app docs README.md` finds nothing; the only mentions in code are in `backend/migrations` and tests. No docs or README edit was needed.
+  - Note for group 4: run the grep on `frontend/src`, list what remains here, then tick 3.2.
 
 ## 4. Frontend (implementer: sonnet, reviewer: sonnet) (D1)
 
