@@ -85,9 +85,14 @@
 			bounds: [Coord, Coord];
 			marker: Coord | null;
 			family: string;
+			speed: (number | null)[];
+			heartrate: (number | null)[];
+			shown: boolean;
 			onready: () => void;
 		}>
 	>();
+	let sportsLoaded = $state(false);
+	let chartsSettled = $state(false); // both chart modules loaded or failed
 	let mode = $state<string | null>('time'); // x axis of every chart (design D14)
 	let Charts = $state<
 		Component<
@@ -128,17 +133,18 @@
 	const zoneKinds = $derived(
 		(['hr', 'power', 'pace'] as const).flatMap((k) => (a?.zones[k] ? [k] : []))
 	);
-	// Streams still to come for a recording that may have a map; the right column is reserved for it.
-	const mapPending = $derived(!!a?.has_streams && !streams && !failed && sport?.has_gps !== false);
-	// A recording that may have a map keeps the page in its skeleton until the map is ready (design D6).
-	const waiting = $derived(
-		!!a?.has_streams &&
-			sport?.has_gps !== false &&
-			!failed &&
-			!mapFailed &&
-			!mapReady &&
-			!mapLate &&
-			!(streams && !track)
+	// the channel's values at the track's points, for coloring it
+	const onTrack = (key: string) =>
+		track?.index.map((i) => streams?.channels[key]?.[i] ?? null) ?? [];
+	const speed = $derived(onTrack('velocity'));
+	const heartrate = $derived(onTrack('heartrate'));
+	// The page stays a skeleton until everything it will show is ready, then changes once (design D11).
+	const revealed = $derived(
+		!!a &&
+			(failed ||
+				(sportsLoaded &&
+					(!a.has_streams ||
+						(!!streams && chartsSettled && (!track || mapReady || mapFailed || mapLate)))))
 	);
 	const marker = $derived(streams && cursor !== null ? positionAt(streams, cursor) : null);
 
@@ -155,37 +161,49 @@
 		const current = id;
 		a = null;
 		streams = null;
-		mapReady = mapLate = false;
+		failed = mapFailed = mapReady = mapLate = false;
 		mode = 'time';
 		retypeFailed = false;
 		saveState = 'idle';
 		editing = false;
 		confirming = false;
+		let live = true; // answers for an activity already left are dropped
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		listSports().then(
-			(s) => (sports = s),
+			(s) => {
+				sports = s;
+				sportsLoaded = true;
+			},
 			() => (failed = true)
 		);
 		getActivity(current).then(
 			(d) => {
-				if (current !== id) return;
+				if (!live) return;
 				show(d);
 				if (!d.has_streams) return;
-				timer = setTimeout(() => (mapLate = true), 5000);
 				void getStreams(current).then(
-					(s) => (streams = s),
-					() => (failed = true)
+					(s) => {
+						if (!live) return;
+						streams = s;
+						timer = setTimeout(() => (mapLate = true), 5000);
+					},
+					() => live && (failed = true)
 				);
 				void import('#lib/ActivityMap.svelte').then(
 					(m) => (MapView = m.default),
-					() => (mapFailed = true)
+					() => live && (mapFailed = true)
 				);
-				void import('#lib/ActivityChart.svelte').then((m) => (Charts = m.default));
-				void import('#lib/MetricChart.svelte').then((m) => (MetricChart = m.default));
+				void Promise.allSettled([
+					import('#lib/ActivityChart.svelte').then((m) => (Charts = m.default)),
+					import('#lib/MetricChart.svelte').then((m) => (MetricChart = m.default))
+				]).then(() => (chartsSettled = true));
 			},
-			() => (failed = true)
+			() => live && (failed = true)
 		);
-		return () => clearTimeout(timer);
+		return () => {
+			live = false;
+			clearTimeout(timer);
+		};
 	});
 
 	function edit(on: boolean) {
@@ -257,27 +275,36 @@
 		</header>
 		<div class="cols">
 			<div class="left">
-				<dl>
-					{#each [0, 1, 2, 3, 4, 5] as i (i)}
-						<div><Skeleton w="5rem" h="0.9rem" /><Skeleton w="4rem" h="1.25rem" /></div>
+				<dl class="main">
+					{#each [0, 1, 2] as i (i)}
+						<div><Skeleton w="5rem" h="1.3rem" /><Skeleton w="6rem" h="2.6rem" /></div>
 					{/each}
 				</dl>
+				<dl class="rest">
+					{#each [0, 1, 2, 3] as i (i)}
+						<div><Skeleton w="5rem" h="1.3rem" /><Skeleton w="4rem" h="1.5rem" /></div>
+					{/each}
+				</dl>
+				<Skeleton w="12rem" h="1.5rem" />
 			</div>
-			<div class="right wide"><Skeleton h="var(--map-h)" /></div>
+			<div class="right"><Skeleton h="var(--map-h)" /></div>
 		</div>
-		<Skeleton h="220px" />
+		<div class="chart-slot">
+			<Skeleton w="18rem" h="28px" />
+			<Skeleton h="220px" />
+		</div>
 		<div class="analysis">
-			<div class="zones"><Skeleton h="8rem" /></div>
-			<Skeleton h="12rem" />
+			<div class="zones"><Skeleton h="10rem" /></div>
+			<Skeleton h="14rem" />
 		</div>
 	</div>
 {/snippet}
 
 <div class="stage">
-	{#if (!a && !failed) || waiting}{@render skeleton()}{/if}
+	{#if !revealed && !failed}{@render skeleton()}{/if}
 
 	{#if a}
-		<div class:hold={waiting}>
+		<div class="content" class:hold={!revealed}>
 			<header>
 				<span class="marker" style:background="var(--sport-{family})"></span>
 				<span class="icon" style:color="var(--sport-{family})">
@@ -302,9 +329,9 @@
 				{/if}
 			</header>
 
-			<div class="cols" class:nomap={!track && !mapPending}>
+			<div class="cols" class:nomap={!track}>
 				<div class="left">
-					<dl>
+					<dl class="main">
 						{#if a.distance_m}
 							<div>
 								<dt>Distance</dt>
@@ -317,25 +344,20 @@
 								<dd><Num value={formatDuration(a.moving_time_s)} /></dd>
 							</div>
 						{/if}
+						{#if a.distance_m && a.moving_time_s}
+							{@const mps = a.distance_m / a.moving_time_s}
+							<div>
+								<dt>{family === 'run' ? 'Pace' : 'Speed'}</dt>
+								<dd><Num value={(family === 'run' ? formatPace : formatSpeed)(mps)} /></dd>
+							</div>
+						{/if}
+					</dl>
+					<dl class="rest">
 						{#if a.elapsed_time_s}
 							<div>
 								<dt>Elapsed time</dt>
 								<dd><Num value={formatDuration(a.elapsed_time_s)} /></dd>
 							</div>
-						{/if}
-						{#if a.distance_m && a.moving_time_s}
-							{@const mps = a.distance_m / a.moving_time_s}
-							{#if family === 'run'}
-								<div>
-									<dt>Pace</dt>
-									<dd><Num value={formatPace(mps)} /></dd>
-								</div>
-							{:else}
-								<div>
-									<dt>Speed</dt>
-									<dd><Num value={formatSpeed(mps)} /></dd>
-								</div>
-							{/if}
 						{/if}
 						{#if a.elevation_gain_m}
 							<div>
@@ -452,10 +474,13 @@
 							bounds={track.bounds}
 							{marker}
 							{family}
+							{speed}
+							{heartrate}
+							shown={revealed}
 							onready={() => (mapReady = true)}
 						/>
 					</div>
-				{:else if (mapPending || track) && !mapFailed}
+				{:else if track && !mapFailed}
 					<div class="right" aria-busy="true"><Skeleton h="var(--map-h)" /></div>
 				{/if}
 			</div>
@@ -475,8 +500,6 @@
 					bind:mode
 					oncursor={(i) => (cursor = i)}
 				/>
-			{:else if !failed}
-				<div aria-busy="true"><Skeleton h="220px" /></div>
 			{/if}
 
 			<div class="analysis">
@@ -513,7 +536,7 @@
 </div>
 
 <style>
-	/* under the skeleton until the map is ready: laid out at full size, but not seen */
+	/* under the skeleton until everything is ready: laid out at full size, but not seen */
 	.stage {
 		position: relative;
 	}
@@ -592,6 +615,7 @@
 	}
 	.analysis {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
 		margin-top: var(--space-4);
 	}
@@ -611,20 +635,14 @@
 	}
 	@media (min-width: 768px) {
 		.analysis {
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
 		}
 	}
 	.right {
 		--map-h: 18rem; /* the map and its placeholder share this height */
 		order: -1;
 	}
-	.right.wide {
-		display: none; /* the map column exists from 768 px only; the skeleton cannot know yet if there is a map */
-	}
 	@media (min-width: 768px) {
-		.right.wide {
-			display: block;
-		}
 		.cols:not(.nomap) {
 			grid-template-columns: 1fr 1fr;
 		}
@@ -658,9 +676,9 @@
 		font: inherit;
 	}
 	dl {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-		gap: var(--space-2);
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-4);
 		margin: var(--space-3) 0;
 	}
 	dt {
@@ -669,6 +687,44 @@
 	}
 	dd {
 		margin: 0;
+	}
+	/* units stay small and muted next to the big number */
+	.main dd {
+		color: var(--muted);
+		font-size: var(--text-sm);
+	}
+	.main dd :global(.num) {
+		color: var(--text);
+		font-size: var(--text-xl);
+	}
+	.rest dd {
+		font-size: var(--text-md);
+	}
+	.chart-slot {
+		display: grid;
+		gap: var(--space-2);
+		margin-top: var(--space-4);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.content:not(.hold) {
+			animation: fade-in 200ms ease-out;
+		}
+		.content:not(.hold) :global(.plot) {
+			animation: draw 900ms ease-out backwards;
+		}
+	}
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes draw {
+		from {
+			clip-path: inset(0 100% 0 0);
+		}
+		to {
+			clip-path: inset(0);
+		}
 	}
 	form {
 		display: grid;

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mount, tick, unmount } from 'svelte';
 import Card from '#lib/GoalsCard.svelte';
+import cardSource from '#lib/GoalsCard.svelte?raw';
+import dialogSource from '#lib/GoalDialog.svelte?raw';
 
 const TODAY = '2026-12-29';
 const goal = (over: Record<string, unknown> = {}) => ({
@@ -122,8 +124,13 @@ test('a goal shows its values, deadline, event and progress', async () => {
 	goals = [goal({ event_id: 7 })];
 	await render(() => expect(text()).toContain('Mazury Cup'));
 	expect(text()).toContain('FTP 280');
-	expect(text()).toContain('265 / 280 W');
-	expect(text()).toContain('23 Mar 2027 · 12 weeks left · Mazury Cup');
+	const part = (c: string) => rows()[0].querySelector(c)!.textContent.replace(/\s+/g, ' ').trim();
+	expect([part('.value'), part('.now')]).toEqual(['280 W', 'now 265']);
+	expect(part('.meta')).toBe('23 Mar 2027 · 12 weeks left · Mazury Cup');
+	// reading order: date, target, name, current
+	expect(
+		[...rows()[0].querySelector('button')!.children].map((c) => c.className.split(' ')[0])
+	).toEqual(['meta', 'value', 'line', 'now']);
 	const progress = bar(rows()[0])!;
 	expect(progress.getAttribute('aria-valuenow')).toBe('40');
 	expect(progress.getAttribute('aria-valuetext')).toBe('40%');
@@ -133,11 +140,12 @@ test('a goal shows its values, deadline, event and progress', async () => {
 });
 
 test('a goal without progress has no bar', async () => {
-	// spec: goals / Goals card (a goal without progress shows no bar)
+	// spec: goals / Goal row layout / Row without progress
 	goals = [goal({ type: 'other', name: 'Mobility', target_value: null, progress: null })];
 	await render();
 	expect(rows()).toHaveLength(1);
 	expect(bar(rows()[0])).toBeNull();
+	expect(rows()[0].querySelector('.now')!.textContent).toBe('');
 });
 
 test('a passed deadline says Overdue', async () => {
@@ -269,16 +277,15 @@ test('an invalid pace keeps the dialog open with a message at the target', async
 
 test('the fields follow the type', async () => {
 	// spec: goals / Goal dialog (only the fields of the chosen type)
+	// spec: goals / Pace goals are for running (the dialog asks for no family)
 	await render();
 	await press('Add goal');
 	const family = () => document.querySelector('[role=group][aria-label=Family]');
 	const status = () => document.querySelector('[role=group][aria-label=Status]');
 	expect([family(), status()]).toEqual([null, null]);
 	await pick('Type', 'Threshold pace');
-	expect(family()).not.toBeNull();
+	expect(family()).toBeNull();
 	expect(text()).toContain('Now 4:10 /km');
-	await press('Swim');
-	expect(text()).toContain('/100m');
 	await pick('Type', 'Weekly time');
 	expect(text()).toContain('Now 5 h');
 	expect(input('target').step).toBe('0.5');
@@ -453,12 +460,12 @@ test('returning retries goals that could not load, and keeps them when a later l
 	await render(() => expect(text()).toContain('Could not load goals'));
 	failing = false;
 	comeBack();
-	await vi.waitFor(() => expect(text()).toContain('265 / 280 W'));
+	await vi.waitFor(() => expect(text()).toContain('now 265'));
 	expect(text()).not.toContain('Could not load goals');
 	failing = true;
 	comeBackNow();
 	await settle();
-	expect(text()).toContain('265 / 280 W');
+	expect(text()).toContain('now 265');
 	expect(text()).not.toContain('Could not load goals');
 });
 
@@ -491,18 +498,18 @@ test('a race shows its finish time and no progress bar', async () => {
 	expect(bar(rows()[0])).toBeNull();
 });
 
-test('a race counts down in place of the bar', async () => {
+test('a race counts down next to the date', async () => {
 	// spec: goals / Race goals / Race countdown
 	events = [event(7, 'Mazury Cup', '2027-03-23')];
 	goals = [race({ target_value: null, event_id: 7 })];
 	await render(() => expect(text()).toContain('Mazury Cup'));
-	expect(rows()[0].querySelector('.slot')!.textContent.trim()).toBe('12 weeks left');
+	expect(bar(rows()[0])).toBeNull();
 	expect(rows()[0].querySelector('.meta')!.textContent.replace(/\s+/g, ' ').trim()).toBe(
-		'23 Mar 2027 · Mazury Cup'
+		'23 Mar 2027 · 12 weeks left · Mazury Cup'
 	);
 });
 
-test('an overdue race says so in place of the bar, a finished one says nothing', async () => {
+test('an overdue race says so next to the date, a finished one says nothing', async () => {
 	// spec: goals / Race goals / Race countdown (edges: passed, finished, no deadline)
 	goals = [
 		race({ deadline: '2026-12-28' }),
@@ -511,7 +518,7 @@ test('an overdue race says so in place of the bar, a finished one says nothing',
 	];
 	await render();
 	await press('Show finished (1)');
-	expect(rows().map((r) => r.querySelector('.slot')!.textContent.trim())).toEqual([
+	expect(rows().map((r) => r.querySelector('.meta .overdue')?.textContent ?? '')).toEqual([
 		'Overdue',
 		'',
 		''
@@ -534,9 +541,11 @@ test('every row has the same lines, whatever is missing', async () => {
 	];
 	await render();
 	const lines = rows().map((r) =>
-		[...r.querySelectorAll('.line, .value, .meta, .slot')].map((e) => e.className.split(' ')[0])
+		[...r.querySelectorAll('.meta, .value, .line, .now, .slot')].map(
+			(e) => e.className.split(' ')[0]
+		)
 	);
-	expect(lines).toEqual(Array(3).fill(['line', 'value', 'meta', 'slot']));
+	expect(lines).toEqual(Array(3).fill(['meta', 'value', 'line', 'now', 'slot']));
 });
 
 test('a long name is one cut line with the full name as a tooltip', async () => {
@@ -669,4 +678,70 @@ test('clearing the finish time of a race removes its target', async () => {
 	await type('target', '   ');
 	await save();
 	expect(sent[0].body).toMatchObject({ type: 'race', target_value: null });
+});
+
+const styles = (source: string) => source.replace(/\s+/g, ' ');
+
+test('the target is larger than the current value under it', () => {
+	// spec: goals / Goal row layout / Row with progress (sizes are checked by hand)
+	expect(styles(cardSource)).toMatch(/\.value \{[^}]*font-size: var\(--text-lg\);/);
+});
+
+test('the status choice spans the dialog in equal parts', async () => {
+	// spec: goals / Status toggle spans the dialog / Edit a goal (widths are checked by hand)
+	await render();
+	await open('FTP 280');
+	const group = document.querySelector('[role=group][aria-label=Status]')!;
+	expect(group.parentElement!.classList).toContain('status-toggle');
+	expect(styles(dialogSource)).toMatch(
+		/\.status-toggle :global\(\.track\) \{[^}]*grid-auto-columns: minmax\(0, 1fr\);/
+	);
+});
+
+test('the finished button is as wide as the card and the list scrolls inside', async () => {
+	// spec: goals / Finished goals / Show finished goals
+	// spec: dashboard / Equal column heights / Many goals (structure; checked by hand)
+	goals = [goal(), goal({ id: 2, status: 'dropped' })];
+	await render();
+	expect(button('Show finished (1)')!.parentElement!.classList).toContain('finished');
+	expect(styles(cardSource)).toMatch(/ul \{[^}]*overflow-y: auto;[^}]*scrollbar-width: none;/);
+});
+
+test('a stored swim goal reads per 100 m and stays for swim when its status changes', async () => {
+	// spec: goals / Pace goals are for running / Stored swim goal
+	goals = [goal({ type: 'threshold_pace', name: 'Swim', family: 'swim', target_value: 1.25 })];
+	await render();
+	expect(rows()[0].querySelector('.value')!.textContent.replace(/\s+/g, ' ').trim()).toBe(
+		'1:20 /100m'
+	);
+	await open('Swim');
+	await press('Achieved');
+	await save();
+	expect(sent[0].body).toMatchObject({ family: 'swim', status: 'achieved', target_value: 1.25 });
+});
+
+test('below 1024 px the goals list has no inner scroll', () => {
+	// spec: dashboard / Equal column heights / Many goals on a phone (structure; checked by hand)
+	const [narrow, wide] = styles(cardSource).split('@media (min-width: 1024px)');
+	expect(narrow).not.toMatch(/overflow-y|mask-image/);
+	expect(wide).toContain('overflow-y: auto');
+});
+
+test('a weekly time goal shows the current value as a duration', async () => {
+	// spec: goals / Goals card / Progress shown
+	goals = [goal({ type: 'weekly_time', target_value: 28800, current: 16452 })];
+	await render();
+	expect(rows()[0].querySelector('.now')!.textContent.replace(/\s+/g, ' ').trim()).toBe(
+		'now 4 h 34 min'
+	);
+});
+
+test('a row without a date has the name on the first line', async () => {
+	// spec: goals / Goal row layout / Row without progress
+	goals = [goal({ deadline: null }), goal({ id: 2 })];
+	await render();
+	expect(rows().map((r) => r.querySelector('.goal')!.classList.contains('undated'))).toEqual([
+		true,
+		false
+	]);
 });

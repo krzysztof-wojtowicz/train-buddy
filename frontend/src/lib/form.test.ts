@@ -65,7 +65,9 @@ const sports = [
 	{ key: 'trail_run', family: 'run' },
 	{ key: 'gym', family: 'gym' },
 	{ key: 'swim', family: 'swim' },
-	{ key: 'ride', family: 'ride' }
+	{ key: 'ride', family: 'ride' },
+	{ key: 'ice_skating', family: 'winter' },
+	{ key: 'nordic_ski', family: 'winter' }
 ] as Sport[];
 const week = (s: [string, number][]): LoadWeek => ({
 	week_start: '2026-01-05',
@@ -109,6 +111,16 @@ describe('groupTotals', () => {
 			sports
 		);
 		expect(g(r)).toEqual([['other', 15]]);
+	});
+	it('spec: dashboard / Week sport groups / Winter sports', () => {
+		const r = groupTotals(
+			week([
+				['ice_skating', 10],
+				['nordic_ski', 20]
+			]),
+			sports
+		);
+		expect(g(r)).toEqual([['winter', 30]]);
 	});
 	it('spec: dashboard / Week sport groups / Segments by group', () => {
 		const r = groupTotals(
@@ -202,12 +214,14 @@ describe('weekAgo', () => {
 
 describe('hrvStatus and rhrTone', () => {
 	it('spec: dashboard / HRV status / Low HRV', () => {
-		expect(hrvStatus(41, 52, 6)).toEqual({ name: 'Low', color: '--warning' });
-		expect(hrvStatus(60, 52, 6).name).toBe('High');
-		expect(hrvStatus(52, 52, 6).name).toBe('Balanced');
+		const range = { low: 46, high: 58 };
+		expect(hrvStatus(41, range)).toEqual({ name: 'Low', color: '--warning' });
+		expect(hrvStatus(60, range).name).toBe('High');
+		expect(hrvStatus(52, range).name).toBe('Balanced');
+		for (const edge of [46, 58]) expect(hrvStatus(edge, range).name).toBe('Balanced');
 	});
 	it('spec: dashboard / HRV status / No baseline yet', () => {
-		expect(hrvStatus(50, null, null)).toEqual({ name: 'No baseline', color: '--muted' });
+		expect(hrvStatus(50, null)).toEqual({ name: 'No baseline', color: '--muted' });
 	});
 	it('spec: dashboard / Resting heart rate change color / Elevated resting heart rate', () => {
 		expect(rhrTone(4)).toBe('--warning');

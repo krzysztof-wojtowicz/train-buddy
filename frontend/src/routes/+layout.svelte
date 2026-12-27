@@ -1,16 +1,35 @@
 <script lang="ts">
+	import { onNavigate } from '$app/navigation';
 	import '@fontsource-variable/space-grotesk';
 	import '@fontsource-variable/jetbrains-mono';
 	import '#lib/tokens.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import Offline from '#lib/Offline.svelte';
 	import Nav from '#lib/Nav.svelte';
+	import { ms } from '#lib/motion.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
+	let transition: ViewTransition;
 	$effect(() => {
 		if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js');
+	});
+
+	// page crossfade (design D3); ms() is 0 under reduced motion
+	onNavigate(({ from, to, complete }) => {
+		if (!document.startViewTransition || !ms() || from?.url.pathname === to?.url.pathname) return;
+		const root = document.documentElement.classList;
+		root.add('paging');
+		return new Promise<void>((resolve) => {
+			const mine = (transition = document.startViewTransition(async () => {
+				resolve();
+				await complete;
+			}));
+			// a newer navigation skips this one and still needs the class
+			const done = () => mine === transition && root.remove('paging');
+			void mine.finished.then(done, done);
+		});
 	});
 </script>
 

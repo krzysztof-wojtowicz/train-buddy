@@ -14,8 +14,9 @@
 		{ href: '/settings', label: 'Settings', icon: 'settings' }
 	] as const;
 	const MAIN = 3; // the rest sit behind Menu on a phone
+	// Today belongs to the Dashboard.
 	const active = (href: string) =>
-		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+		href === '/' ? ['/', '/today'].includes(page.url.pathname) : page.url.pathname.startsWith(href);
 
 	const media = typeof matchMedia === 'function' ? matchMedia('(max-width: 767px)') : null;
 	let phone = $state(media?.matches ?? false);
@@ -121,14 +122,14 @@
 			type="button"
 			class="menu"
 			class:on={onMenu}
-			aria-label="Menu"
+			aria-label={onMenu ? `Menu, ${links[current].label}` : 'Menu'}
 			title="Menu"
 			aria-expanded={open}
 			aria-controls="nav-more"
 			bind:this={menu}
 			onclick={toggle}
 		>
-			<Icon name="menu" size={22} />
+			<Icon name={onMenu ? links[current].icon : 'menu'} size={22} />
 		</button>
 	</div>
 </Card>
@@ -182,7 +183,7 @@
 			left: var(--space-2);
 			right: var(--space-2);
 			bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
-			background: var(--surface); /* content scrolls under it, even on the Dashboard */
+			background: var(--surface); /* content scrolls under it */
 		}
 		.box {
 			display: grid;

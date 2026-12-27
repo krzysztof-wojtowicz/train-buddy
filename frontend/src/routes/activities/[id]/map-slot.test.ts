@@ -90,14 +90,15 @@ test('the initial skeleton and the pending map module keep the placeholder in th
 	mounted.push(mount(Page, { target: document.body }));
 	await vi.waitFor(() => expect(document.querySelector('.cols .right .skeleton')).not.toBeNull());
 	release();
-	// streams resolved with a position channel, the map module still pending
+	// streams resolved with a position channel, the map module still pending: the page stays held
 	await vi.waitFor(() => expect(document.body.textContent).toContain('Distance'));
 	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
 	expect(document.querySelector('[data-testid="map"]')).toBeNull();
 	expect(document.querySelector('.cols .right .skeleton')).not.toBeNull();
+	expect(document.querySelector('.hold')).not.toBeNull();
 	gate.open();
 	await vi.waitFor(() =>
 		expect(document.querySelector('.cols .right [data-testid="map"]')).not.toBeNull()
 	);
-	expect(document.querySelector('.cols .right .skeleton')).toBeNull();
+	await vi.waitFor(() => expect(document.querySelector('.cols .right .skeleton')).toBeNull());
 });

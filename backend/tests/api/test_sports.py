@@ -114,3 +114,11 @@ def test_ride_kinds(client: TestClient) -> None:
     )
     y = s["yoga"]
     assert (y["name"], y["family"], y["indoor"], y["has_gps"]) == ("Yoga", "gym", True, False)
+
+
+def test_winter_sports(client: TestClient) -> None:
+    """spec: sport-catalog / Winter sports / Read the catalog"""
+    s = _sports(client)
+    for k in ("ice_skating", "nordic_ski"):
+        assert s[k]["family"] == "winter" and s[k]["has_gps"] and not s[k]["indoor"]
+    assert (s["ice_skating"]["name"], s["nordic_ski"]["name"]) == ("Ice skating", "Nordic ski")

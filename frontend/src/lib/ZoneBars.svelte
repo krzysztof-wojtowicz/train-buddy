@@ -52,7 +52,8 @@
 		padding: var(--space-3);
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-lg);
+		container-type: inline-size;
 	}
 	h3 {
 		margin: 0 0 var(--space-1);
@@ -86,5 +87,15 @@
 	.time {
 		text-align: right;
 		color: var(--muted);
+	}
+	/* a narrow card (phone, the one-third column) puts the bar on its own line */
+	@container (max-width: 22rem) {
+		.row {
+			grid-template-columns: 2rem minmax(0, 1fr) 3rem 4rem;
+		}
+		.bar {
+			grid-column: 1 / -1;
+			order: 1;
+		}
 	}
 </style>

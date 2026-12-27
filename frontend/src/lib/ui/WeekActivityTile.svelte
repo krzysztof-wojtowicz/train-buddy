@@ -40,6 +40,7 @@
 		distance={a.distance_m}
 		load={a.load > 0 ? a.load : null}
 		minutes
+		loadBelow
 		rpe={a.rpe}
 		feel={a.feel}
 	/>

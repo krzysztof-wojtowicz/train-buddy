@@ -11,6 +11,8 @@ let dailyFails = false;
 const fetchMock = vi.fn((url: string) => {
 	if (url.startsWith('/api/load/daily'))
 		return Promise.resolve({ ok: !dailyFails, json: () => Promise.resolve(days) });
+	if (url.startsWith('/api/stats/days'))
+		return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
 	const week = {
 		week_start: '2026-12-21',
 		moving_time_s: sessions * 3600,

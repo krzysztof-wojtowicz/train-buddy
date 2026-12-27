@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 
 import type { StatsGroup, StatsWeek } from '#lib/api.js';
 import SportSplit from '#lib/SportSplit.svelte';
+import { weekBars } from '#lib/stats.js';
 import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 let m: object;
@@ -77,7 +78,7 @@ const segs = () =>
 
 test('toggle distance drops groups without distance', () => {
 	// spec: stats / Weekly volume chart / Toggle distance
-	show(WeeklyVolume as never, { weeks: [...volume].reverse() });
+	show(WeeklyVolume as never, { bars: weekBars([...volume].reverse()) });
 	expect(segs()).toEqual([1, 2]); // oldest left
 	[...document.querySelectorAll<HTMLElement>('[aria-label="Volume"] button')]
 		.find((b) => b.textContent === 'Distance')!
@@ -88,7 +89,7 @@ test('toggle distance drops groups without distance', () => {
 
 test('hovering a bar shows the week and each group value', () => {
 	// spec: stats / Weekly volume chart / Week details on hover
-	show(WeeklyVolume as never, { weeks: [...volume].reverse() });
+	show(WeeklyVolume as never, { bars: weekBars([...volume].reverse()) });
 	document.querySelectorAll<HTMLElement>('.col')[1].dispatchEvent(new MouseEvent('mouseenter'));
 	flushSync();
 	const tip = document.querySelector('[role="tooltip"]')!.textContent.replaceAll('\u00a0', ' ');
@@ -99,7 +100,7 @@ test('hovering a bar shows the week and each group value', () => {
 
 test('every bar has its week date on the axis', () => {
 	// spec: stats / Weekly volume chart / Dates on the axis
-	show(WeeklyVolume as never, { weeks: [...volume].reverse() });
+	show(WeeklyVolume as never, { bars: weekBars([...volume].reverse()) });
 	const labs = [...document.querySelectorAll('.axis .lab')].map((l) => l.textContent);
 	expect(labs).toEqual(['7 Dec', '14 Dec']);
 });
@@ -109,7 +110,7 @@ test('a year of bars labels every other week and keeps the rest empty', () => {
 	const many = Array.from({ length: 52 }, (_, i) =>
 		wk(new Date(Date.UTC(2026, 0, 5 + 7 * i)).toISOString().slice(0, 10), [grp('all_run', 1)])
 	).reverse();
-	show(WeeklyVolume as never, { weeks: many });
+	show(WeeklyVolume as never, { bars: weekBars(many) });
 	const labs = [...document.querySelectorAll('.axis .lab')];
 	expect(labs).toHaveLength(52);
 	expect(labs.filter((l) => !l.classList.contains('skip'))).toHaveLength(26);
@@ -118,7 +119,7 @@ test('a year of bars labels every other week and keeps the rest empty', () => {
 
 test('the hover strip is one centered row with the date and the values', () => {
 	// spec: stats / Weekly volume chart / Centered hover summary
-	show(WeeklyVolume as never, { weeks: [...volume].reverse() });
+	show(WeeklyVolume as never, { bars: weekBars([...volume].reverse()) });
 	document.querySelectorAll<HTMLElement>('.col')[1].dispatchEvent(new MouseEvent('mouseenter'));
 	flushSync();
 	const tip = document.querySelector('.tip')!;

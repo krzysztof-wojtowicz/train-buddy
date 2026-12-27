@@ -26,6 +26,7 @@ const RECOVERY = {
 	hrv_7d: 52,
 	hrv_mean_60d: 52,
 	hrv_sd_60d: 6,
+	hrv_range: { low: 46, high: 58, source: 'baseline' },
 	rhr_7d: 51.6,
 	rhr_mean_60d: 49.4,
 	rhr_sd_60d: 2,
@@ -37,6 +38,7 @@ const SERIES = [
 	day('2026-12-23', { sleep_quality: 2 })
 ];
 
+const NOTHING = { vo2max_run: null, vo2max_ride: null, races: [] };
 let routes: Record<string, (url: string) => unknown> = {};
 let pending = false;
 const fetchMock = vi.fn((url: string) => {
@@ -49,7 +51,11 @@ let m: object;
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) });
 	pending = false;
-	routes = { '/api/wellness/series': () => SERIES, '/api/wellness/recovery': () => RECOVERY };
+	routes = {
+		'/api/wellness/series': () => SERIES,
+		'/api/wellness/recovery': () => RECOVERY,
+		'/api/performance': () => NOTHING
+	};
 	fetchMock.mockClear();
 	vi.stubGlobal('fetch', fetchMock);
 });
@@ -75,8 +81,25 @@ test('default range', async () => {
 	// spec: health / Health screen range / Default range
 	await render();
 	expect(urls('/api/wellness/series')).toEqual([
-		'/api/wellness/series?from=2026-11-24&to=2026-12-23'
+		'/api/wellness/series?from=2026-12-17&to=2026-12-23'
 	]);
+});
+
+test('the 7 days preset is marked by default and can be picked again', async () => {
+	// spec: health / Health screen range / Default range
+	await render();
+	const button = (label: string) =>
+		[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')].find(
+			(b) => b.textContent === label
+		)!;
+	const picked = () => document.querySelector('[aria-label="Range"] button.on')?.textContent;
+	expect(picked()).toBe('7 days');
+	button('90 days').click();
+	await vi.waitFor(() => expect(urls('/api/wellness/series')).toHaveLength(2));
+	button('7 days').click();
+	await vi.waitFor(() => expect(urls('/api/wellness/series')).toHaveLength(3));
+	expect(urls('/api/wellness/series')[2]).toContain('from=2026-12-17&to=2026-12-23');
+	expect(picked()).toBe('7 days');
 });
 
 test('pick 90 days reloads the chart', async () => {
@@ -197,4 +220,55 @@ test('hovering a day shows its date', () => {
 	const s = dateSeries();
 	const v = s.value as (u: unknown, v: number) => string;
 	expect(v(null, Date.parse('2026-12-20T12:00:00Z') / 1000)).toBe('Sun 20 Dec 2026');
+});
+
+const performanceCard = () => document.querySelector<HTMLElement>('.performance');
+
+test('VO2 max and races', async () => {
+	// spec: health / Performance card / VO2 max and races
+	routes['/api/performance'] = () => ({
+		vo2max_run: { value: 51.3, date: '2026-12-21', source: 'Garmin' },
+		vo2max_ride: null,
+		races: [
+			{ distance_m: 5000, seconds: 1125 },
+			{ distance_m: 10000, seconds: 2345 },
+			{ distance_m: 21097.5, seconds: 5170 },
+			{ distance_m: 42195, seconds: 10790 }
+		]
+	});
+	await render();
+	await vi.waitFor(() => expect(performanceCard()).not.toBeNull());
+	const t = performanceCard()!.textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ');
+	expect(t).toContain('Running VO2 max 51 21 Dec, Garmin');
+	expect(t).not.toContain('Cycling');
+	expect(t).toContain('Estimate');
+	for (const x of ['5 km 18:45', '10 km 39:05', 'Half marathon 1:26:10', 'Marathon 2:59:50'])
+		expect(t).toContain(x);
+	const cards = [...document.querySelectorAll('.card')];
+	expect(cards.at(-1)).toBe(performanceCard()); // below the metric cards
+	expect(urls('/api/performance')).toEqual(['/api/performance?today=2026-12-23']);
+});
+
+test('nothing known', async () => {
+	// spec: health / Performance card / Nothing known
+	await render();
+	await vi.waitFor(() => expect(urls('/api/performance')).toHaveLength(1));
+	await new Promise((r) => queueMicrotask(() => r(null)));
+	flushSync();
+	expect(performanceCard()).toBeNull();
+	expect(text()).not.toContain('Performance');
+});
+
+test('a single VO2 max without races shows no estimate', async () => {
+	// spec: health / Performance card / Nothing known (missing values are left out)
+	routes['/api/performance'] = () => ({
+		...NOTHING,
+		vo2max_ride: { value: 53, date: '2026-12-20', source: 'Garmin' }
+	});
+	await render();
+	await vi.waitFor(() => expect(performanceCard()).not.toBeNull());
+	const t = performanceCard()!.textContent;
+	expect(t).toContain('Cycling');
+	expect(t).not.toContain('Running');
+	expect(t).not.toContain('Estimate');
 });

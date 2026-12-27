@@ -7,6 +7,8 @@
 	import SportIcon from '#lib/ui/SportIcon.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import NotesCard from '#lib/NotesCard.svelte';
+	import WeatherCard from '#lib/WeatherCard.svelte';
+	import CopyField from '#lib/CopyField.svelte';
 	import {
 		getSyncStatus,
 		getZones,
@@ -30,6 +32,9 @@
 		{ key: 'run', kind: 'hr', fields: ['lthr', 'pace'] },
 		{ key: 'swim', kind: 'pace', fields: ['pace', 'lthr'] }
 	] as const;
+	const FEED = '/api/calendar.ics';
+	// The MCP server answers on localhost only, so this never follows the page's host.
+	const MCP = 'http://localhost:8420/mcp';
 
 	let status = $state<SyncStatus | null>(null);
 	let failed = $state(false);
@@ -138,6 +143,23 @@
 							Authentication failed: check the API key
 						</Message>{/if}
 				{/if}
+				{@const g = status.garmin}
+				{#if g}
+					{#if !g.configured}
+						<p class="muted garmin">Garmin: Not configured (TB_GARMIN_API_KEY)</p>
+					{:else if g.last_error}
+						<div class="garmin">
+							<Message kind="error">
+								{g.last_error}{g.last_error_at ? ` (${fmt(g.last_error_at)})` : ''}
+							</Message>
+						</div>
+					{:else}
+						<p class="muted garmin">
+							Garmin:
+							{#if g.last_success_at}read <Num value={fmt(g.last_success_at)} />{:else}not read yet{/if}
+						</p>
+					{/if}
+				{/if}
 				<Button onclick={syncNow} disabled={!status.configured || status.running}>Sync now</Button>
 			{:else if !failed}
 				<div class="skeletons">
@@ -146,6 +168,7 @@
 			{/if}
 		</Card>
 		<NotesCard />
+		<WeatherCard />
 	</div>
 
 	<div class="column">
@@ -177,6 +200,29 @@
 				</div>
 			{/if}
 		</Card>
+		<Card class="sc">
+			<h2>Calendar</h2>
+			<p>Planned workouts as a read-only calendar.</p>
+			<CopyField label="Feed address" value="{location.origin}{FEED}" />
+			<p><a href="webcal://{location.host}{FEED}">Subscribe</a></p>
+			<p class="muted">
+				The device must be on the tailnet. The calendar app decides how often it refreshes.
+			</p>
+		</Card>
+		<Card class="sc">
+			<h2>Claude</h2>
+			<p>The app has an MCP server at <code>{MCP}</code>. Add it to Claude Code:</p>
+			<CopyField
+				label="Command"
+				value="claude mcp add --transport http --scope user train-buddy {MCP}"
+			/>
+			<p>
+				Claude can read your plan, season, activities, zones, goals, recovery and notes. It can
+				change workouts, week plans, events, goals, activity feedback and athlete notes, and push to
+				intervals.icu.
+			</p>
+			<p class="muted">The address works only on the server itself.</p>
+		</Card>
 	</div>
 </div>
 
@@ -197,6 +243,13 @@
 	h2 {
 		margin: 0 0 var(--space-2);
 		font-size: var(--text-md);
+	}
+	p {
+		margin: 0 0 var(--space-2);
+	}
+	code {
+		font-family: var(--font-mono);
+		overflow-wrap: anywhere;
 	}
 	.skeletons {
 		display: grid;

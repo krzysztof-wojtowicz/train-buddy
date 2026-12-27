@@ -157,6 +157,8 @@ INTERVALS_TYPE = {
     "ride": "Ride",
     "mtb_ride": "MountainBikeRide",
     "gravel_ride": "GravelRide",
+    "ice_skating": "IceSkate",
+    "nordic_ski": "NordicSki",
     "indoor_ride": "VirtualRide",
     "swim": "Swim",
     "padel": "Padel",

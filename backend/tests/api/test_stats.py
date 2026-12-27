@@ -100,3 +100,55 @@ def test_mid_week_start_cannot_cover_too_many_weeks(client: TestClient) -> None:
         "/api/stats/weeks", params={"from": "2024-12-18", "to": "2026-12-20", "today": "2026-12-23"}
     )  # Wednesday start: 105 Monday weeks
     assert r.status_code == 422
+
+
+def days(c: TestClient, from_: str, to: str) -> Any:
+    return c.get("/api/stats/days", params={"from": from_, "to": to})
+
+
+def test_two_sports_on_a_day(client: TestClient) -> None:
+    """spec: stats / Daily stats API / Two sports on a day"""
+    _seed(client, _payload("n1", "Run", 84, **RUN), _payload("r1", "Ride", 84, moving_time=5400))
+    r = days(client, "2026-12-14", "2026-12-20")
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert [d["date"] for d in out] == [f"2026-12-{n}" for n in range(14, 21)]
+    (day,) = [d for d in out if d["groups"]]
+    assert {g["group"]: g["moving_time_s"] for g in day["groups"]} == {
+        "all_run": 3600,
+        "all_ride": 5400,
+    }
+
+
+def test_day_without_training(client: TestClient) -> None:
+    """spec: stats / Daily stats API / Day without training"""
+    r = days(client, "2026-12-20", "2026-12-20")
+    assert r.json() == [{"date": "2026-12-20", "groups": []}]
+
+
+def test_days_range_too_long(client: TestClient) -> None:
+    """spec: stats / Daily stats API / Range too long"""
+    assert days(client, "2026-11-23", "2026-12-23").status_code == 200  # 31 days
+    for from_, to in (("2026-11-22", "2026-12-23"), ("2026-12-23", "2026-12-22")):
+        r = days(client, from_, to)
+        assert r.status_code == 422 and r.json()["detail"]
+
+
+def test_days_bounds_local_date_and_hidden(client: TestClient) -> None:
+    """spec: stats / Daily stats API (local days, bounds included, hidden left out)"""
+    stamps = {
+        "before": "2026-12-30T23:59:00",
+        "first": "2026-12-31T00:05:00",
+        "hidden": "2026-12-31T12:00:00",
+        "last": "2027-01-01T23:59:00",
+        "after": "2027-01-02T00:00:00",
+    }
+    _seed(client, *(_payload(i, "Run", 1, start_date_local=t, **RUN) for i, t in stamps.items()))
+    assert client.put("/api/activities/hidden/hidden", json={"hidden": True}).status_code == 200
+
+    out = days(client, "2026-12-31", "2027-01-01").json()
+
+    assert [(d["date"], [g["sessions"] for g in d["groups"]]) for d in out] == [
+        ("2026-12-31", [1]),
+        ("2027-01-01", [1]),
+    ]

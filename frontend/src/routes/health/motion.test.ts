@@ -42,6 +42,7 @@ const RECOVERY = {
 	hrv_7d: 52,
 	hrv_mean_60d: 52,
 	hrv_sd_60d: 6,
+	hrv_range: { low: 46, high: 58, source: 'baseline' },
 	rhr_7d: 50,
 	rhr_mean_60d: 49,
 	rhr_sd_60d: 2,
@@ -73,7 +74,9 @@ beforeEach(() => {
 							? url.includes('from=2026-11-24')
 								? [day('2026-12-22'), day('2026-12-23')]
 								: [day('2025-12-25'), day('2026-12-22'), day('2026-12-23')]
-							: RECOVERY
+							: url.startsWith('/api/performance')
+								? { vo2max_run: null, vo2max_ride: null, races: [] }
+								: RECOVERY
 					)
 			})
 		)

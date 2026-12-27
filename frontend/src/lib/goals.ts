@@ -34,17 +34,9 @@ export function formatValue(type: GoalType, family: GoalFamily | null, v: number
 	return String(Math.round(v));
 }
 
-export const valueText = (
-	type: GoalType,
-	family: GoalFamily | null,
-	current: number | null,
-	target: number | null
-): string =>
-	target === null
-		? ''
-		: type === 'race'
-			? formatValue(type, family, target) // no current value
-			: `${formatValue(type, family, current)} / ${formatValue(type, family, target)} ${unit(type, family)}`;
+/** A value with its unit; empty without one. */
+export const valueText = (type: GoalType, family: GoalFamily | null, v: number | null): string =>
+	v === null ? '' : `${formatValue(type, family, v)} ${unit(type, family)}`.trim();
 
 export const currentOf = (
 	values: CurrentValues,

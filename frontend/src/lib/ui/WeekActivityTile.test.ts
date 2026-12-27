@@ -19,6 +19,10 @@ const render = (props: Record<string, unknown>) => {
 	flushSync();
 	return document.querySelector('a')!;
 };
+const lines = (a: Element) =>
+	[...a.querySelectorAll('.meta')].map((l) =>
+		[...l.querySelectorAll('.num')].map((n) => n.textContent)
+	);
 const act = (o: object = {}) => ({
 	id: 'i1',
 	name: 'Run',
@@ -44,6 +48,11 @@ test('tile of a run', () => {
 	expect(a.querySelector('[data-feel="4"]')).not.toBeNull();
 	expect(a.getAttribute('href')).toBe('/activities/i1');
 	expect(a.querySelector('.effort')).not.toBeNull();
+	expect(lines(a)).toEqual([
+		['62', '12.1'],
+		['64', '7', '10']
+	]);
+	expect(a.querySelectorAll('.meta')[1].querySelector('[data-feel="4"]')).not.toBeNull();
 });
 
 test('tile without feedback', () => {
@@ -51,7 +60,7 @@ test('tile without feedback', () => {
 	const a = render({ activity: act({ distance_m: null, rpe: null, feel: null }) });
 	expect(a.querySelector('.effort')).toBeNull();
 	expect(a.textContent).not.toContain('km');
-	expect([...a.querySelectorAll('.num')].map((n) => n.textContent)).toEqual(['62', '64']);
+	expect(lines(a)).toEqual([['62'], ['64']]);
 });
 
 test('tile shows the planned line', () => {

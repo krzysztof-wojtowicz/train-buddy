@@ -2,6 +2,9 @@ import threading
 from collections.abc import Callable
 from typing import cast
 
+import pytest
+
+from app.sync.garmin import GarminService
 from app.sync.service import SyncService
 from app.sync.worker import SyncWorker
 
@@ -79,3 +82,28 @@ def test_idle_worker_polls_on_interval() -> None:
     w.stop()
     assert not w._thread.is_alive()
     assert svc.calls[:2] == [True, False]
+
+
+def test_a_crashing_run_keeps_the_thread_alive(caplog: pytest.LogCaptureFixture) -> None:
+    """spec: garmin-sync / Garmin failures stay isolated / Garmin down (worker survives)"""
+    seen: list[str] = []
+    again = threading.Event()
+
+    class Broken:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def run(self, should_stop: Callable[[], bool], manual: bool) -> None:
+            seen.append(self.name)
+            if seen.count("garmin") == 2:
+                again.set()
+            raise RuntimeError("SECRET")
+
+    w = SyncWorker(cast(SyncService, Broken("sync")), 0.01, cast(GarminService, Broken("garmin")))
+    w.start()
+    assert again.wait(5)
+    w.stop()
+    assert seen[:4] == ["sync", "garmin", "sync", "garmin"]
+    assert "sync crashed: RuntimeError" in caplog.text
+    assert "garmin read crashed: RuntimeError" in caplog.text
+    assert "SECRET" not in caplog.text

@@ -20,6 +20,8 @@ MON = date(2026, 12, 14)
         ("swim", "swim", "other"),
         ("strength", "gym", "other"),
         ("walk", "other", "other"),
+        ("nordic_ski", "winter", "winter"),
+        ("ice_skating", "winter", "winter"),
     ],
 )
 def test_group_of_mirrors_week_group(key: str, family: str, group: str) -> None:

@@ -70,6 +70,7 @@ const chartNames = [
 	'sport-target',
 	'sport-orienteering',
 	'sport-other',
+	'sport-winter',
 	'step-warmup',
 	'step-cooldown',
 	'step-rest',
@@ -121,42 +122,42 @@ test('placeholders shimmer, and are static with reduced motion', () => {
 	);
 });
 
-const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const components = () =>
+	readdirSync('src', { recursive: true, encoding: 'utf8' })
+		.filter((f) => /\.(svelte|css)$/.test(f) && !f.includes('.test.'))
+		.map((f) => [f, readFileSync(`src/${f}`, 'utf8')] as const);
 
-test('other pages have a plain background and opaque cards', () => {
-	// spec: dashboard / Animated backdrop / Other pages
-	expect(read('./ui/Card.svelte')).toContain('background: var(--card-bg, var(--surface))');
-	expect(css.match(/--card-bg:/g)).toHaveLength(1);
-	expect(css).toMatch(/:root:has\(\.backdrop\)\s*{\s*--card-bg:/);
-	const root = new URL('../routes/', import.meta.url);
-	const withBackdrop = (readdirSync(root, { recursive: true }) as string[]).filter(
-		(f) => f.endsWith('.svelte') && read(`../routes/${f}`).includes('class="backdrop"')
-	);
-	expect(withBackdrop).toEqual(['+page.svelte']);
+test('no bordered card lies inside another card', () => {
+	// spec: app-shell / Restrained visual style / No box in a box
+	for (const [file, text] of components()) {
+		let depth = 0;
+		for (const [tag] of text.matchAll(/<\/?Card\b(?:[^>"{]|"[^"]*"|\{[^}]*\})*>/g)) {
+			if (tag.startsWith('</')) depth--;
+			else {
+				expect(depth, file).toBe(0);
+				if (!tag.endsWith('/>')) depth++;
+			}
+		}
+	}
+	// the rows inside the Goals card are no boxes either
+	expect(readFileSync('src/lib/GoalsCard.svelte', 'utf8')).not.toMatch(/\sli \{[^}]*border:/);
 });
 
-test('contrast on the backdrop', () => {
-	// spec: dashboard / Animated backdrop / Contrast on the backdrop
-	const opacity = Number(css.match(/--card-bg:[^;]*var\(--surface\) (\d+)%/)![1]) / 100;
-	const glows = [
-		...read('../routes/+page.svelte').matchAll(/var\(--([\w-]+)\) (\d+)%, transparent\)/g)
-	];
-	expect(glows).toHaveLength(3);
-	const mix = (top: string, under: string, a: number) =>
-		[0, 2, 4]
-			.map((i) => {
-				const [t, u] = [top, under].map((c) => parseInt(c.slice(i, i + 2), 16));
-				return Math.round(a * t + (1 - a) * u)
-					.toString(16)
-					.padStart(2, '0');
-			})
-			.join('');
-	// brightest: all three gradients at their centres on top of each other
-	const behind = glows.reduce(
-		(under, [, name, pct]) => mix(token(name), under, Number(pct) / 100),
-		token('bg')
+test('labels are in sentence case', () => {
+	// spec: app-shell / Restrained visual style / Labels
+	for (const [file, text] of components())
+		expect(text, file).not.toMatch(/text-transform:\s*(uppercase|capitalize)/);
+});
+
+test('narrow daily bars show the day number only', () => {
+	// spec: stats / Daily volume (labels never overlap)
+	const text = readFileSync('src/lib/WeeklyVolume.svelte', 'utf8');
+	expect(text).toMatch(/@container \(max-width: [\d.]+rem\) \{\s*\.month \{\s*display: none/);
+});
+
+test('chart legends show no value while the plot is not hovered', () => {
+	// spec: health / Metric cards (idle legends show names only)
+	expect(readFileSync('src/lib/tokens.css', 'utf8')).toMatch(
+		/\.uplot:not\(:has\(\.u-over:hover\)\) \.u-legend \.u-value \{\s*visibility: hidden;/
 	);
-	const card = mix(token('surface'), behind, opacity);
-	for (const name of ['text', 'muted', 'primary', 'accent', 'success', 'danger', 'warning'])
-		expect(contrast(token(name), card), name).toBeGreaterThanOrEqual(4.5);
 });

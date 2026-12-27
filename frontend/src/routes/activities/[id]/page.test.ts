@@ -626,6 +626,28 @@ test('laps table lists the laps, also while the recording is pending', async () 
 	expect(byText('.toggle button', 'Device').getAttribute('aria-pressed')).toBe('true');
 });
 
+test('a phone laps table moves distance and power under the chip and names the unit once', async () => {
+	// spec: activity-analysis / Laps card on the detail screen / Laps shown (no sideways scroll)
+	routes['GET /api/activities/a1'] = () =>
+		detail({ segments: { device: [{ ...segs(1)[0], avg_power: 250 }], detected: [] } });
+	render();
+	await vi.waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(1));
+	const sub = [...document.querySelectorAll('tbody .type .sub > span')];
+	expect(sub.map((c) => c.textContent.replace(/\s/g, ' ').trim())).toEqual([
+		expect.stringMatching(/^[\d.]+ k?m$/),
+		'250 W'
+	]);
+	const wide = [...document.querySelectorAll('thead th.wide')].map((c) => c.textContent.trim());
+	expect(wide).toEqual(['Distance', 'Avg power']);
+	expect(document.querySelector('thead th[data-unit="/km"]')!.textContent.trim()).toBe('Pace');
+	// a non-breaking space: a value never wraps away from its unit
+	expect(document.querySelector('tbody .unit')!.textContent).toBe('\u00a0min/km');
+	const css = readFileSync('src/lib/LapsTable.svelte', 'utf8');
+	const phone = css.slice(css.indexOf('max-width: 480px'));
+	expect(phone).toMatch(/\.unit {\s*display: none/);
+	expect(phone).toMatch(/th\[data-unit\]::after {\s*content: ' ' attr\(data-unit\)/);
+});
+
 test('a single lap is still shown, with the toggle when detected segments exist', async () => {
 	// spec: activity-analysis / Laps card on the detail screen / Single lap still shown
 	routes['GET /api/activities/a1'] = () =>
@@ -931,19 +953,115 @@ test('header, summary, chart, zones and laps show placeholders until the detail 
 	expect(document.querySelector('.skeleton')).toBeNull();
 });
 
-test('streams placeholders stay while the header and summary already show values', async () => {
+test('the whole page keeps its placeholders until the streams arrive', async () => {
 	// spec: app-shell / Skeleton placeholders / Charts load after the detail
 	const s = held<unknown>();
-	routes['GET /api/activities/a1'] = () => detail({ has_streams: true });
+	routes['GET /api/activities/a1'] = () =>
+		detail({ has_streams: true, sport_key: 'indoor_ride', mapped_sport_key: 'indoor_ride' });
 	routes['GET /api/activities/a1/streams'] = () => s.promise;
 	render();
-	await vi.waitFor(() => expect(text()).toContain('Distance'));
-	expect(text()).toContain('Morning run');
-	expect(document.querySelector('.right .skeleton')).not.toBeNull(); // map
-	expect(document.querySelectorAll('.skeleton').length).toBeGreaterThanOrEqual(2); // map and chart
+	await vi.waitFor(() => expect(document.querySelector('.content')).not.toBeNull());
+	expect(document.querySelector('.content')!.classList).toContain('hold');
+	expect(document.querySelector('[aria-busy=true] .cols .right .skeleton')).not.toBeNull(); // map slot
 	s.release(STREAMS);
-	await vi.waitFor(() => expect(document.querySelector('[data-testid="charts"]')).not.toBeNull());
+	await vi.waitFor(() => expect(document.querySelector('.content:not(.hold)')).not.toBeNull());
+	expect(document.querySelector('[data-testid="charts"]')).not.toBeNull();
 	expect(document.querySelector('.skeleton')).toBeNull();
+});
+
+test('the map gets the metric values of its points and draws once the page is shown', async () => {
+	// spec: activity-log / Track draws itself / Open an activity
+	routes['GET /api/activities/a1'] = () => detail({ has_streams: true });
+	routes['GET /api/activities/a1/streams'] = () => ({
+		sample_count: 3,
+		channels: {
+			velocity: [3, 4, 5],
+			heartrate: [100, 110, 120],
+			lat: [52, null, 52.1],
+			lng: [21, null, 21.1]
+		}
+	});
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.content:not(.hold)')).not.toBeNull());
+	const map = document.querySelector<HTMLElement>('[data-testid="map"]')!;
+	await vi.waitFor(() => expect(map.dataset.shown).toBe('true'));
+	expect(map.dataset.speed).toBe('[3,5]');
+	expect(map.dataset.heartrate).toBe('[100,120]');
+});
+
+const source = (name: string) => readFileSync(`src/${name}`, 'utf8');
+const PAGE = 'routes/activities/[id]/+page.svelte';
+const labels = (sel: string) =>
+	[...document.querySelectorAll(`${sel} dt`)].map((d) => d.textContent);
+
+test('a run shows distance, time and pace as main figures', async () => {
+	// spec: activity-log / Activity summary hierarchy / Run summary
+	routes['GET /api/activities/a1'] = () =>
+		detail({ distance_m: 12100, avg_power_w: 250, load: 64, load_method: 'hr' });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('12.1 km'));
+	expect(labels('dl.main')).toEqual(['Distance', 'Moving time', 'Pace']);
+	expect(labels('dl.rest')).toEqual([
+		'Elapsed time',
+		'Elevation gain',
+		'Avg heart rate',
+		'Max heart rate',
+		'Avg power',
+		'Load'
+	]);
+	const css = source(PAGE);
+	expect(css).toMatch(/\.main dd :global\(\.num\) {[^}]*font-size: var\(--text-xl\)/);
+	expect(css).toMatch(/\.rest dd {[^}]*font-size: var\(--text-md\)/);
+});
+
+test('without distance moving time is the main figure', async () => {
+	// spec: activity-log / Activity summary hierarchy / No distance
+	routes['GET /api/activities/a1'] = () => detail({ distance_m: null });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('50 min'));
+	expect(labels('dl.main')).toEqual(['Moving time']);
+	expect(document.querySelectorAll('dl.main > *')).toHaveLength(1); // no empty place
+});
+
+test('zones take one third and laps two thirds from 768 px, stacked below', () => {
+	// spec: activity-analysis / Zones beside wider laps / Desktop
+	// spec: activity-analysis / Zones beside wider laps / Plan view on a phone
+	const css = source(PAGE);
+	expect(css).toMatch(/\.analysis {[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+	expect(css).toMatch(
+		/min-width: 768px\)[\s\S]*\.analysis {\s*grid-template-columns: minmax\(16rem, 1fr\) minmax\(0, 2fr\)/
+	);
+	expect(source('lib/ZoneBars.svelte')).toMatch(/@container \(max-width: 22rem\)/);
+});
+
+test('a phone step row has length and target under the chip and no power', async () => {
+	// spec: activity-analysis / Plan steps on a phone / Narrow step row
+	planned();
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	const sub = rows()[1].querySelector('.type .sub')!;
+	expect([...sub.children].map((c) => c.textContent.trim())).toEqual(['5:00', '250-265w']);
+	const css = source('lib/LapsTable.svelte');
+	const phone = css.slice(css.indexOf('max-width: 480px'));
+	expect(phone).toMatch(/\.wide {\s*display: none/);
+	expect(phone).toMatch(/\.sub {\s*display: flex/);
+	const head = [...document.querySelectorAll('thead th:not(.wide)')].map((c) => c.textContent);
+	expect(head).toEqual(['Step', 'Time', 'Avg HR', 'Speed', 'Score']);
+});
+
+test('charts are revealed left to right on their lasting plot box, unless motion is reduced', () => {
+	// spec: activity-analysis / Charts draw themselves / Open an activity
+	// spec: activity-analysis / Charts draw themselves / Toggle a metric
+	// spec: activity-analysis / Charts draw themselves / Reduced motion
+	const css = source(PAGE);
+	const motion = css.slice(css.indexOf('(prefers-reduced-motion: no-preference)'));
+	expect(motion).toMatch(
+		/\.content:not\(\.hold\) :global\(\.plot\) {\s*animation: draw 900ms ease-out backwards/
+	);
+	expect(motion).toMatch(/from {\s*clip-path: inset\(0 100% 0 0\)/);
+	// uPlot rebuilds inside `.plot`, so a toggle does not restart the animation
+	for (const chart of ['lib/ActivityChart.svelte', 'lib/MetricChart.svelte'])
+		expect(source(chart)).toContain('<div bind:this={wrap} class="plot"></div>');
 });
 
 const pstep = (over: Record<string, unknown> = {}) => ({
@@ -1035,6 +1153,7 @@ test('step rows pair the plan with what was done', async () => {
 	const cells = [...rows()[1].querySelectorAll('td')].map((c) =>
 		c.textContent.trim().replaceAll('\u00a0', ' ')
 	);
+	cells[0] = rows()[1].querySelector('.chip')!.textContent.trim(); // the cell also holds the phone line
 	expect(cells).toEqual([
 		'Interval',
 		'5:00',

@@ -1,0 +1,134 @@
+{
+ "hrvSummaries": [
+  {
+   "calendarDate": "2029-12-05",
+   "weeklyAvg": 52,
+   "lastNightAvg": null,
+   "baseline": {
+    "balancedLow": 38,
+    "balancedUpper": 62
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-21",
+   "weeklyAvg": null,
+   "lastNightAvg": 48,
+   "baseline": {
+    "balancedLow": 41,
+    "balancedUpper": 61
+   },
+   "status": "NONE"
+  },
+  {
+   "calendarDate": "2029-12-22",
+   "weeklyAvg": null,
+   "lastNightAvg": 35,
+   "baseline": {
+    "balancedLow": 41,
+    "balancedUpper": 61
+   },
+   "status": "NONE"
+  },
+  {
+   "calendarDate": "2029-12-23",
+   "weeklyAvg": null,
+   "lastNightAvg": 50,
+   "baseline": {
+    "balancedLow": 41,
+    "balancedUpper": 61
+   },
+   "status": "NONE"
+  },
+  {
+   "calendarDate": "2029-12-24",
+   "weeklyAvg": 46,
+   "lastNightAvg": 56,
+   "baseline": {
+    "balancedLow": 41,
+    "balancedUpper": 61
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-25",
+   "weeklyAvg": 48,
+   "lastNightAvg": 52,
+   "baseline": {
+    "balancedLow": 42,
+    "balancedUpper": 61
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-26",
+   "weeklyAvg": 47,
+   "lastNightAvg": 46,
+   "baseline": {
+    "balancedLow": 42,
+    "balancedUpper": 60
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-27",
+   "weeklyAvg": 47,
+   "lastNightAvg": 47,
+   "baseline": {
+    "balancedLow": 42,
+    "balancedUpper": 60
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-28",
+   "weeklyAvg": 47,
+   "lastNightAvg": 47,
+   "baseline": {
+    "balancedLow": 42,
+    "balancedUpper": 60
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-29",
+   "weeklyAvg": 51,
+   "lastNightAvg": 57,
+   "baseline": {
+    "balancedLow": 41,
+    "balancedUpper": 60
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-30",
+   "weeklyAvg": 51,
+   "lastNightAvg": 52,
+   "baseline": {
+    "balancedLow": 42,
+    "balancedUpper": 59
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2029-12-31",
+   "weeklyAvg": 52,
+   "lastNightAvg": 60,
+   "baseline": {
+    "balancedLow": 42,
+    "balancedUpper": 60
+   },
+   "status": "BALANCED"
+  },
+  {
+   "calendarDate": "2030-01-01",
+   "weeklyAvg": 52,
+   "lastNightAvg": 52,
+   "baseline": {
+    "balancedLow": 42,
+    "balancedUpper": 60
+   },
+   "status": "BALANCED"
+  }
+ ]
+}

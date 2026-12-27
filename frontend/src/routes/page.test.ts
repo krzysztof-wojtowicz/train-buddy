@@ -6,7 +6,7 @@ vi.mock('#lib/FitnessChart.svelte', async () => ({
 }));
 
 import Page from './+page.svelte';
-import pageSource from './+page.svelte?raw';
+import source from './+page.svelte?raw';
 
 const day = (date: string, over: Record<string, unknown> = {}) => ({
 	date,
@@ -35,8 +35,14 @@ beforeEach(() => {
 			goals: []
 		}),
 		'/api/season/events': () => [],
+		'/api/check-in': () => ({ updated_at: null }),
 		'/api/plan/weeks': () => [], // the form widget's 3 weeks and the calendar's 6
+		'/api/readiness': () => ({ score: 79, level: 'Ready', provisional: false }),
 		'/api/wellness/recovery': () => ({
+			hrv: 55,
+			resting_hr: 50,
+			sleep_7d_s: 25800,
+			hrv_range: { low: 46, high: 58, source: 'baseline' },
 			hrv_7d: 52.2,
 			hrv_mean_60d: 52,
 			hrv_sd_60d: 6,
@@ -244,11 +250,76 @@ test('sport without distance', async () => {
 	await vi.waitFor(() => expect(text()).toContain('Other 10 min – 5'));
 });
 
+const recoveryCard = async (contains: string) => {
+	render();
+	await vi.waitFor(() => expect(text()).toContain(contains));
+	const card = document.querySelector('.a-rest')!.children[0];
+	return () => (card.textContent ?? '').replaceAll('\u00a0', ' ').replace(/\s+/g, ' ');
+};
+
+test('recovery card shows newest values, averages and states', async () => {
+	// spec: dashboard / Recovery card / Recovery shown
+	const shown = await recoveryCard('Balanced');
+	for (const part of [
+		'HRV 55 ms 7-day avg 52 Balanced',
+		'Resting HR 50 bpm 7-day avg 52 +2 vs normal',
+		'Sleep 6 h 35 min 7-day avg 7 h 10 min Score 77'
+	])
+		expect(shown()).toContain(part);
+});
+
+test('recovery card without data shows dashes', async () => {
+	// spec: dashboard / Recovery card / Recovery without data
+	const full = routes['/api/wellness/recovery'];
+	routes['/api/wellness/recovery'] = (url) => ({
+		...(full(url) as object),
+		hrv: null,
+		hrv_7d: null,
+		hrv_range: null,
+		sleep: null,
+		sleep_7d_s: null
+	});
+	const shown = await recoveryCard('vs normal');
+	expect(shown()).toContain('HRV – Resting HR');
+	expect(shown()).toMatch(/Sleep – ?$/);
+});
+
+test('readiness is the main figure of the recovery card', async () => {
+	// spec: dashboard / Readiness on the Recovery card / Score shown
+	const shown = await recoveryCard('Ready');
+	expect(shown()).toContain('79 Ready');
+	expect(shown()).not.toContain('Provisional');
+});
+
+test('a provisional score is marked', async () => {
+	// spec: dashboard / Readiness on the Recovery card / Provisional
+	routes['/api/readiness'] = () => ({ score: 68, level: 'Moderate', provisional: true });
+	const shown = await recoveryCard('Moderate');
+	expect(shown()).toContain('68 Moderate Provisional');
+});
+
+test('without a score the card shows a dash and no mark', async () => {
+	// spec: dashboard / Readiness on the Recovery card / Score shown (no score)
+	routes['/api/readiness'] = () => ({ score: null, level: null, provisional: true });
+	const shown = await recoveryCard('Balanced');
+	await vi.waitFor(() => expect(shown()).toContain('Recovery – HRV 55 ms'));
+	expect(shown()).not.toContain('Provisional');
+});
+
+test('without readiness the recovery values stay', async () => {
+	// spec: dashboard / Readiness on the Recovery card / Readiness unavailable
+	routes['/api/readiness'] = () => {
+		throw new Error('boom');
+	};
+	const shown = await recoveryCard('Balanced');
+	await vi.waitFor(() => expect(shown()).toContain('Recovery – HRV 55 ms'));
+});
+
 test('recovery card opens Health', async () => {
 	// spec: dashboard / Recovery card opens Health / Open Health from the Dashboard
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Balanced'));
-	const card = document.querySelector('.widgets .left')!.children[1];
+	const card = document.querySelector('.a-rest')!.children[0];
 	expect(card.tagName).toBe('A');
 	expect(card.getAttribute('href')).toBe('/health');
 });
@@ -258,17 +329,16 @@ test('stacked on a phone: the DOM order is the reading order', async () => {
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Balanced'));
 	await vi.waitFor(() => expect(document.querySelector('.pair')!.children).toHaveLength(2));
-	const [left, right] = document.querySelector('.widgets')!.children;
-	expect(left.classList).toContain('left');
-	expect(right.classList).toContain('right');
-	const [form, recovery, pair, weekly] = left.children;
+	const [formArea, rest, calendar, goals] = document.querySelector('.widgets')!.children;
+	const form = formArea.children[0];
+	const [recovery, pair, weekly] = rest.children;
 	expect(form.classList).toContain('form-widget');
 	expect(recovery.textContent).toContain('HRV');
 	expect(pair.children[0].getAttribute('href')).toBe('/activities/a1');
 	expect(pair.children[1].textContent).toContain('Next workout');
 	expect(weekly.classList).toContain('dash-week');
-	expect(right.children[0].classList).toContain('month-cal');
-	expect(right.children[1].textContent).toContain('Goals');
+	expect(calendar.children[0].classList).toContain('month-cal');
+	expect(goals.children[0].classList).toContain('goals-card');
 });
 
 const bySeg = () =>
@@ -542,9 +612,9 @@ test('newest activity shown', async () => {
 	// spec: dashboard / Last activity card / Newest activity shown
 	render();
 	await vi.waitFor(() =>
-		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+		expect(document.querySelector('.a-rest a[href^="/activities"]')).not.toBeNull()
 	);
-	const a = document.querySelector<HTMLElement>('.left a[href^="/activities"]')!;
+	const a = document.querySelector<HTMLElement>('.a-rest a[href^="/activities"]')!;
 	expect(a.textContent.replaceAll('\u00a0', ' ')).toMatch(
 		/Morning Run Sun, 20 Dec 2026 52 min.*10\.2 km.*64/
 	);
@@ -557,12 +627,12 @@ test('spec: dashboard / Sport icon on Last activity / Gravel icon on Last activi
 	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], sport_key: 'gravel_ride' }] });
 	render();
 	await vi.waitFor(() =>
-		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+		expect(document.querySelector('.a-rest a[href^="/activities"]')).not.toBeNull()
 	);
-	const icon = document.querySelector<HTMLElement>('.left a [data-sport-icon]')!;
+	const icon = document.querySelector<HTMLElement>('.a-rest a [data-sport-icon]')!;
 	expect(icon.dataset.sportIcon).toBe('gravel_ride');
 	expect(icon.parentElement!.style.color).toBe('var(--sport-ride)');
-	expect(document.querySelector<HTMLElement>('.left a i')!.style.background).toBe(
+	expect(document.querySelector<HTMLElement>('.a-rest a i')!.style.background).toBe(
 		'var(--sport-ride)'
 	);
 });
@@ -571,9 +641,9 @@ test('card opens the activity', async () => {
 	// spec: dashboard / Last activity card / Card opens the activity
 	render();
 	await vi.waitFor(() =>
-		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+		expect(document.querySelector('.a-rest a[href^="/activities"]')).not.toBeNull()
 	);
-	expect(document.querySelector('.left a[href^="/activities"]')!.getAttribute('href')).toBe(
+	expect(document.querySelector('.a-rest a[href^="/activities"]')!.getAttribute('href')).toBe(
 		'/activities/a1'
 	);
 });
@@ -584,12 +654,11 @@ test('activity without distance', async () => {
 	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], distance_m: null }] });
 	render();
 	await vi.waitFor(() =>
-		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+		expect(document.querySelector('.a-rest a[href^="/activities"]')).not.toBeNull()
 	);
-	const t = (document.querySelector('.left a[href^="/activities"]')!.textContent ?? '').replaceAll(
-		'\u00a0',
-		' '
-	);
+	const t = (
+		document.querySelector('.a-rest a[href^="/activities"]')!.textContent ?? ''
+	).replaceAll('\u00a0', ' ');
 	expect(t).toContain('52 min');
 	expect(t).not.toMatch(/km/);
 });
@@ -597,14 +666,14 @@ test('activity without distance', async () => {
 test('spec: dashboard / Last activity card / Track thumbnail', async () => {
 	render();
 	await vi.waitFor(() =>
-		expect(document.querySelector('.left a svg[aria-label=Track] polyline')).not.toBeNull()
+		expect(document.querySelector('.a-rest a svg[aria-label=Track] polyline')).not.toBeNull()
 	);
-	const line = document.querySelector('.left a svg[aria-label=Track] polyline')!;
+	const line = document.querySelector('.a-rest a svg[aria-label=Track] polyline')!;
 	expect(line.getAttribute('points')).toBe('0,32 48,10 96,32');
 	expect(line.getAttribute('stroke')).toBe('var(--sport-run)');
-	const prof = document.querySelector('.left a svg[aria-label="Workout profile"]')!;
+	const prof = document.querySelector('.a-rest a svg[aria-label="Workout profile"]')!;
 	expect(
-		prof.compareDocumentPosition(document.querySelector('.left a svg[aria-label=Track]')!) &
+		prof.compareDocumentPosition(document.querySelector('.a-rest a svg[aria-label=Track]')!) &
 			Node.DOCUMENT_POSITION_FOLLOWING
 	).toBeTruthy();
 	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
@@ -617,11 +686,11 @@ test('spec: dashboard / Last activity card / No track', async () => {
 	});
 	render();
 	await vi.waitFor(() =>
-		expect(document.querySelector('.left a[href^="/activities"]')).not.toBeNull()
+		expect(document.querySelector('.a-rest a[href^="/activities"]')).not.toBeNull()
 	);
 	await flush();
-	expect(document.querySelector('.left a svg[aria-label=Track]')).toBeNull();
-	expect(document.querySelector('.left a svg[aria-label="Workout profile"]')).not.toBeNull();
+	expect(document.querySelector('.a-rest a svg[aria-label=Track]')).toBeNull();
+	expect(document.querySelector('.a-rest a svg[aria-label="Workout profile"]')).not.toBeNull();
 	expect(urls('/api/activities/a1/streams')).toHaveLength(0);
 });
 
@@ -848,7 +917,7 @@ test('no day a week earlier', async () => {
 	expect(document.querySelectorAll('.tiles .delta')).toHaveLength(3); // the space stays
 });
 
-const lastCard = () => document.querySelector('.left a[href^="/activities"]')!;
+const lastCard = () => document.querySelector('.a-rest a[href^="/activities"]')!;
 const feedback = async (over: Record<string, unknown>) => {
 	const base = routes['/api/activities']('') as { items: object[] };
 	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], ...over }] });
@@ -1001,24 +1070,31 @@ test('a failed plan shows no next workout card', async () => {
 	expect(text()).not.toContain('Nothing planned');
 });
 
-test('backdrop on the Dashboard', () => {
-	// spec: dashboard / Animated backdrop / Backdrop on the Dashboard
-	render();
-	const backdrop = document.querySelector('.backdrop')!;
-	expect(backdrop.getAttribute('aria-hidden')).toBe('true');
-	expect(backdrop.children).toHaveLength(3);
-	const style = pageSource.slice(pageSource.indexOf('<style>'));
-	expect(style).toMatch(
-		/\.backdrop\s*{[^}]*position:\s*fixed[^}]*z-index:\s*-1[^}]*overflow:\s*hidden[^}]*pointer-events:\s*none/
-	);
-	expect(style).not.toContain('filter');
+test('spec: dashboard / Equal column heights / One height in the first row', () => {
+	// structure only; heights are checked by hand
+	const css = source.replace(/\s+/g, ' ');
+	expect(css).toContain("grid-template-areas: 'form cal' 'rest goals';");
+	expect(css).toMatch(/\.a-goals \{[^}]*position: relative;[^}]*min-height: 18rem;/);
+	expect(css).toMatch(/\.a-goals :global\(\.goals-card\) \{[^}]*position: absolute;/);
 });
 
-test('reduced motion backdrop', () => {
-	// spec: dashboard / Animated backdrop / Reduced motion backdrop
-	const style = pageSource.slice(pageSource.indexOf('<style>'));
-	const from = style.indexOf('@media (prefers-reduced-motion: no-preference)');
-	const moving = style.slice(from, style.indexOf('\n\t}', from)); // that block only
-	expect(style.match(/animation/g)!.length).toBeGreaterThan(0);
-	expect(moving.match(/animation/g)).toHaveLength(style.match(/animation/g)!.length);
+const todayButton = () => document.querySelector<HTMLAnchorElement>('header a[href$="/today"]')!;
+
+test('Check-in open marks the Today button', async () => {
+	// spec: dashboard / Open Today from the Dashboard / Check-in open
+	render();
+	await vi.waitFor(() =>
+		expect(todayButton().getAttribute('aria-label')).toBe('Today, check-in open')
+	);
+	expect(todayButton().querySelector('.dot')).not.toBeNull();
+});
+
+test('Check-in done leaves the Today button unmarked', async () => {
+	// spec: dashboard / Open Today from the Dashboard / Check-in done
+	routes['/api/check-in'] = () => ({ updated_at: '2026-12-27T07:00:00Z' });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Recovery'));
+	expect(urls('/api/check-in')).toHaveLength(1);
+	expect(todayButton().getAttribute('aria-label')).toBeNull();
+	expect(todayButton().querySelector('.dot')).toBeNull();
 });

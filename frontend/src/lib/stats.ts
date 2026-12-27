@@ -1,8 +1,8 @@
-import type { StatsWeek } from './api';
+import type { StatsDay, StatsGroup, StatsWeek } from './api';
 import { addDays } from './locale';
 
 export const PRESETS = [
-	{ value: '30d', label: '30 days', days: 30 },
+	{ value: '7d', label: '7 days', days: 7 },
 	{ value: '90d', label: '90 days', days: 90 },
 	{ value: '1y', label: '1 year', days: 365 }
 ];
@@ -69,6 +69,29 @@ export const hms = (s: number): string =>
 	s > 0
 		? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 		: '–';
+
+/** One column of the volume chart. */
+export type Bar = { start: string; label: string; groups: StatsGroup[] };
+
+/** Oldest first; the weeks come newest first. */
+export const weekBars = (weeks: StatsWeek[]): Bar[] =>
+	weeks
+		.toReversed()
+		.map((w) => ({ start: w.week_start, label: dayMonth(w.week_start), groups: w.groups }));
+
+export const dayBars = (days: StatsDay[]): Bar[] =>
+	days.map((d) => {
+		const weekday = new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-GB', {
+			timeZone: 'UTC',
+			weekday: 'short'
+		});
+		// the date stays whole when a narrow axis label wraps
+		return {
+			start: d.date,
+			label: `${weekday} ${dayMonth(d.date).replace(' ', '\u00a0')}`,
+			groups: d.groups
+		};
+	});
 
 /** "14 Dec" of an ISO date. */
 export const dayMonth = (iso: string): string =>

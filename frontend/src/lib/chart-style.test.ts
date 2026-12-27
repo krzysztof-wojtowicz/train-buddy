@@ -176,7 +176,11 @@ test('cursor glide and legend css rules', () => {
 	expect(css).toMatch(
 		/prefers-reduced-motion:\s*no-preference\)\s*{[^@]*\.u-cursor-pt[^}]*transition:\s*transform/
 	);
-	expect(css).toMatch(/\.u-legend \.u-value\s*{[^}]*min-width:\s*\d+ch/);
+	// spec: app-shell / Stable chart legend / Legend stays put: a value never sizes its entry
+	// uPlot wraps the entries in a tbody, so the row is that element, not the table
+	expect(css).toMatch(/\.u-legend\.u-inline tbody\s*{[^}]*display:\s*flex/);
+	expect(css).toMatch(/\.u-legend\.u-inline tr\s*{[^}]*min-width:\s*[\d.]+rem/);
+	expect(css).toMatch(/\.u-legend \.u-value\s*{[^}]*contain:\s*inline-size/);
 });
 
 const withY = (reduced: boolean) => {

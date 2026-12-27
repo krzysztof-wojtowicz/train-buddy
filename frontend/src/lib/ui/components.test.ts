@@ -4,6 +4,7 @@ import ActivityTile from './ActivityTile.svelte';
 import DateRangePicker from './DateRangePicker.svelte';
 import MetricToggle from './MetricToggle.svelte';
 import FeelFace from './FeelFace.svelte';
+import Num from './Num.svelte';
 import SportPicker from './SportPicker.svelte';
 import type { ActivitySummary, Sport } from '../api';
 
@@ -139,6 +140,21 @@ test('SportPicker groups sports under family headers with icons', () => {
 	expect(lis[1].querySelector('[data-sport-icon=run]')).not.toBeNull();
 	expect(lis[4].querySelector<HTMLElement>('i')!.style.background).toBe('var(--sport-ride)');
 	expect(opts()).toHaveLength(3);
+});
+
+test('SportPicker filters by the Winter family', () => {
+	// spec: sport-catalog / Winter sports / Filter by family
+	sportPicker(null, {
+		sports: [
+			{ key: 'ice_skating', name: 'Ice skating', family: 'winter', has_gps: true, indoor: false },
+			{ key: 'nordic_ski', name: 'Nordic ski', family: 'winter', has_gps: true, indoor: false }
+		]
+	});
+	click(trigger());
+	expect(names()).toEqual(['Winter', 'Ice skating', 'Nordic ski']);
+	// own icons, not the `other` fallback
+	for (const k of ['ice_skating', 'nordic_ski'])
+		expect(document.querySelector(`[data-sport-icon=${k}]`)).not.toBeNull();
 });
 
 test('a family header is selectable only with families', () => {
@@ -641,3 +657,13 @@ test('Escape in the popover does not bubble to a parent dialog', async () => {
 	expect(e.defaultPrevented).toBe(true);
 	await vi.waitFor(() => expect(document.querySelector('.pop')).toBeNull());
 });
+
+test.each(['5x', '1 h 5 min', '-3.5 km', 'Zm\u0119czenie 12:30', '-', ''])(
+	'a number and its unit are one box: %j',
+	(value) => {
+		// spec: workout-editor / Preview of a past workout / Skipped intervals (the sign by the number)
+		render(Num, { value });
+		expect(document.body.children).toHaveLength(1);
+		expect(document.body.firstElementChild!.textContent).toBe(value.replaceAll(' ', '\u00a0'));
+	}
+);

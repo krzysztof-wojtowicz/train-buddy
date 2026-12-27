@@ -27,6 +27,8 @@ READ = ToolAnnotations(
 INSTRUCTIONS = """\
 train-buddy holds the athlete's training plan, season and completed activities.
 - Call get_training_context first, before answering about training or proposing changes.
+- Respect illness or injury in the check-ins: while it is reported, plan rest or only very \
+easy training.
 - Preview workout changes and show the proposal. Save only after the user agrees.
 - Give sports without structure one step with a time and an intensity, so they carry load. \
 Example: padel is one steady step of 90 minutes at heart-rate zone 3.
@@ -81,8 +83,8 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
     @mcp.tool(annotations=READ)
     def get_training_context() -> read.TrainingContext:
         """Everything planning needs: today, last sync, fitness, fatigue and form, recovery,
-        athlete notes, active goals, events from today on, sports, the last 6 completed weeks and
-        the current and next week in full."""
+        readiness, the last 7 days of check-ins, VO2 max, athlete notes, active goals, events from
+        today on, sports, the last 6 completed weeks and the current and next week in full."""
         today = clock().date()
         with session() as s:
             return read.training_context(s, today, state.worker is not None)

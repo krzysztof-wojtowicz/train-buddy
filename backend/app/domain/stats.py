@@ -1,4 +1,4 @@
-"""Weekly statistics over stored activities (design D1-D3). Pure."""
+"""Weekly and daily statistics over stored activities (design D1-D3). Pure."""
 
 from collections import defaultdict
 from collections.abc import Iterable
@@ -12,6 +12,8 @@ def group_of(sport_key: str, family: str) -> str:
         return "all_run"
     if sport_key in ("orienteering", "padel", "disc_golf"):
         return sport_key
+    if family == "winter":
+        return "winter"
     return "all_ride" if family == "ride" else "other"
 
 
@@ -78,6 +80,24 @@ def _group(group: str, acts: list[StatsActivity]) -> GroupStats:
     )
 
 
+def _groups(acts: list[StatsActivity]) -> list[GroupStats]:
+    by_group: defaultdict[str, list[StatsActivity]] = defaultdict(list)
+    for a in acts:
+        by_group[a.group].append(a)
+    return [_group(g, v) for g, v in by_group.items()]
+
+
+def daily_stats(
+    rows: Iterable[StatsActivity], first: date, last: date
+) -> list[tuple[date, list[GroupStats]]]:
+    """Every day of first..last, oldest first; a day without training has no groups."""
+    per_day: defaultdict[date, list[StatsActivity]] = defaultdict(list)
+    for a in rows:
+        per_day[a.day].append(a)
+    days = (first + timedelta(days=i) for i in range((last - first).days + 1))
+    return [(d, _groups(per_day.get(d, []))) for d in days]
+
+
 def weekly_stats(rows: Iterable[StatsActivity], first: date, last: date) -> list[WeekStats]:
     """Every Monday week overlapping first..last, newest first; empty weeks have no groups."""
     monday = first - timedelta(days=first.weekday())
@@ -87,9 +107,6 @@ def weekly_stats(rows: Iterable[StatsActivity], first: date, last: date) -> list
     out = []
     while monday <= last:
         acts = per_week.get(monday, [])
-        by_group: defaultdict[str, list[StatsActivity]] = defaultdict(list)
-        for a in acts:
-            by_group[a.group].append(a)
         out.append(
             WeekStats(
                 monday,
@@ -100,7 +117,7 @@ def weekly_stats(rows: Iterable[StatsActivity], first: date, last: date) -> list
                 sum(a.load for a in acts),
                 _mean(a.feel for a in acts),
                 _mean(a.rpe for a in acts),
-                [_group(g, v) for g, v in by_group.items()],
+                _groups(acts),
             )
         )
         monday += timedelta(days=7)

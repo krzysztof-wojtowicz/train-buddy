@@ -19,6 +19,17 @@ export const barRange = (_u: unknown, _min: number, max: number): [number, numbe
 	0,
 	max > 0 ? max * 1.1 : 1
 ];
+// Local midnight, where uPlot puts its day ticks, so each label stands under its point or bar.
+// shortcut: where DST skips midnight one date is labelled twice; fix if used there
+export const dayStart = (date: string) => Date.parse(`${date}T00:00`) / 1000;
+
+// The y range of a line with a normal band: the band is drawn by hand, so it has to fit the scale.
+export const bandRange = (
+	min: number | null,
+	max: number | null,
+	band: { low: number; high: number }
+) => paddedRange(null, Math.min(min ?? band.low, band.low), Math.max(max ?? band.high, band.high));
+
 export const dayPad = (_u: unknown, min: number, max: number): [number, number] => [
 	min - 43200,
 	max + 43200

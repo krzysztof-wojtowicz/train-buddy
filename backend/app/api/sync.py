@@ -14,7 +14,10 @@ def status(request: Request) -> SyncStatus:
     worker = request.app.state.worker
     with Session(request.app.state.engine) as s:
         return sync_status(
-            s, configured=worker is not None, running=bool(worker and worker.running)
+            s,
+            configured=worker is not None,
+            running=bool(worker and worker.running),
+            garmin_configured=bool(request.app.state.settings.garmin_api_key),
         )
 
 

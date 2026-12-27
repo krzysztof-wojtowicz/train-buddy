@@ -32,9 +32,7 @@
 
 	async function show(m: string) {
 		month = m;
-		loading = true;
-		weeks = [];
-		events = [];
+		loading = true; // the former weeks stay until the answer; cells match by date
 		const mine = ++latest;
 		try {
 			const first = monthMondays(m)[0];
@@ -97,15 +95,17 @@
 		{#each mondays as monday, w (monday)}
 			<div class="week">
 				{#each cells.slice(7 * w, 7 * w + 7) as c (c.date)}
+					<!-- three dots fit the narrowest column, three and "+n" do not -->
+					{@const n = c.dots.length > 3 ? 2 : c.dots.length}
 					<div class="cell" class:out={!c.inMonth} class:today={c.today}>
 						<span>{Number(c.date.slice(8))}</span>
 						<span class="dots">
-							{#if loading}<Skeleton w="8px" h="8px" radius="50%" />{/if}
-							{#each c.dots.slice(0, 3) as d, i (i)}
+							{#if loading && !weeks.length}<Skeleton w="8px" h="8px" radius="50%" />{/if}
+							{#each c.dots.slice(0, n) as d, i (i)}
 								<i class={d.kind} style:--c="var(--sport-{d.family})" role="img" aria-label={d.name}
 								></i>
 							{/each}
-							{#if c.dots.length > 3}<small>+{c.dots.length - 3}</small>{/if}
+							{#if c.dots.length > n}<small class="more">+{c.dots.length - n}</small>{/if}
 						</span>
 					</div>
 				{/each}
@@ -207,10 +207,15 @@
 	}
 	.dots {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		justify-content: center;
 		align-items: center;
-		gap: 2px;
+		gap: 1px;
+		height: 1.25rem; /* fits "+n", so entries never change the row height */
+		line-height: 1.25rem;
+	}
+	.more {
+		font-size: var(--text-xs);
 	}
 	i {
 		width: 8px;

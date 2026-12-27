@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.domain.goals import Goal
 from app.domain.training import AthleteSettings
 from tests.api.test_activities import _engine, _payload, _seed
 from tests.api.test_plan import SETTINGS
@@ -66,7 +67,7 @@ def test_goal_without_a_number(client: TestClient) -> None:
     [
         {"type": "ftp", "name": "x"},
         {"type": "other", "name": "x", "target_value": 1},
-        {"type": "threshold_pace", "name": "x", "target_value": 4},
+        {"type": "threshold_pace", "family": "swim", "name": "x", "target_value": 1},
         {**FTP, "family": "run"},
         {**FTP, "target_value": 0},
         {**FTP, "name": ""},
@@ -242,3 +243,36 @@ def test_race_finish_time_can_be_cleared(client: TestClient) -> None:
     r = client.put(f"{URL}/{g['id']}", params=TODAY, json=RACE)
     assert r.status_code == 200
     assert (r.json()["target_value"], r.json()["progress"]) == (None, None)
+
+
+def test_pace_goal_without_a_family(client: TestClient) -> None:
+    """spec: goals / Pace goals are for running / Pace goal without a family"""
+    g = create(client, type="threshold_pace", name="Sub 20", target_value=4.0)
+    assert g["family"] == "run"
+    assert listed(client)["goals"][0]["family"] == "run"
+
+
+def test_stored_swim_goal(client: TestClient) -> None:
+    """spec: goals / Pace goals are for running / Stored swim goal"""
+    now = datetime.now(UTC)
+    with Session(_engine(client)) as s, s.begin():
+        s.add(
+            Goal(
+                type="threshold_pace",
+                name="Swim",
+                family="swim",
+                target_value=1.0,
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+        )
+    (g,) = listed(client)["goals"]
+    assert (g["family"], g["target_value"]) == ("swim", 1.0)
+    for family in ({"family": "swim"}, {}):
+        body = {"type": "threshold_pace", "name": "Swim", "target_value": 1.0, **family}
+        r = client.put(f"{URL}/{g['id']}", params=TODAY, json=body | {"status": "achieved"})
+        assert r.status_code == 200, r.text
+        assert (r.json()["family"], r.json()["status"]) == ("swim", "achieved")
+    r = client.put(f"{URL}/{g['id']}", params=TODAY, json=body | {"family": "run"})
+    assert r.status_code == 422  # it does not turn into a run goal

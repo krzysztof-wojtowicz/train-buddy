@@ -1,8 +1,16 @@
 from datetime import date, timedelta
 from statistics import fmean, pstdev
+from typing import Literal, NamedTuple
 
 MIN_AVG_7D = 3
 MIN_BASELINE_60D = 14
+GARMIN_RANGE_DAYS = 7
+
+
+class HrvRange(NamedTuple):
+    low: float
+    high: float
+    source: Literal["Garmin", "baseline"]
 
 
 def window_stats(series: list[float | None]) -> tuple[float | None, float | None, float | None]:
@@ -24,3 +32,29 @@ def latest_sleep(
         if secs is not None:
             return d, secs, score
     return None
+
+
+def newest(series: list[float | None]) -> float | None:
+    """The value of today, else of the day before, of a series ending today."""
+    return next((v for v in reversed(series[-2:]) if v is not None), None)
+
+
+def hrv_range(
+    garmin: list[tuple[date, float | None, float | None]],
+    mean: float | None,
+    sd: float | None,
+    today: date,
+) -> HrvRange | None:
+    """Garmin's newest balanced range of the last 7 days, else the baseline (design D6)."""
+    since = today - timedelta(days=GARMIN_RANGE_DAYS - 1)
+    known = [
+        (d, low, high)
+        for d, low, high in garmin
+        if since <= d <= today and low is not None and high is not None
+    ]
+    if known:
+        _, low, high = max(known)
+        return HrvRange(low, high, "Garmin")
+    if mean is None or sd is None:
+        return None
+    return HrvRange(mean - sd, mean + sd, "baseline")

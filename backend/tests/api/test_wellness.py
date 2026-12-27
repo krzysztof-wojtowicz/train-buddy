@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.domain.recovery import window_stats
+from app.domain.training import GarminDay
 from app.sync.store import upsert_wellness
 from tests.api.test_activities import NOW, _engine
 
@@ -147,3 +148,54 @@ def test_series_range_boundaries(client: TestClient) -> None:
     assert series(client, "2025-12-19", "2026-12-20").status_code == 422  # 367 days
     assert series(client, "2026-12-20", "2026-12-20").json() != []
     assert series(client, "2026-01-01", "2026-01-31").json() == []
+
+
+def garmin(client: TestClient, ago: int, low: float | None, high: float | None) -> None:
+    with Session(_engine(client)) as s, s.begin():
+        day = TODAY - timedelta(days=ago)
+        s.add(GarminDay(date=day, hrv_low=low, hrv_high=high, raw_json="{}", fetched_at=NOW))
+
+
+def test_last_night(client: TestClient) -> None:
+    """spec: training-data / Newest and average recovery values / Last night"""
+    seed(client, {i: {"hrv": 55.0, "restingHR": 50, "sleepSecs": 25800} for i in range(3)})
+    b = get(client)
+    assert (b["hrv"], b["resting_hr"], b["hrv_7d"], b["rhr_7d"]) == (55, 50, 55, 50)
+    assert b["sleep_7d_s"] == 25800
+
+
+def test_newest_values_from_yesterday_only(client: TestClient) -> None:
+    """spec: training-data / Newest and average recovery values / Last night (the day before)"""
+    seed(client, {1: {"hrv": 41.0}, 2: {"restingHR": 50}})
+    b = get(client)
+    assert (b["hrv"], b["resting_hr"]) == (41, None)
+
+
+def test_few_nights(client: TestClient) -> None:
+    """spec: training-data / Newest and average recovery values / Few nights"""
+    seed(client, {0: {"sleepSecs": 25000}, 6: {"sleepSecs": 25000}, 7: {"sleepSecs": 25000}})
+    assert get(client)["sleep_7d_s"] is None
+
+
+def test_garmin_range_preferred(client: TestClient) -> None:
+    """spec: training-data / HRV range / Garmin range preferred"""
+    seed(client, {i: {"hrv": 55.0} for i in range(9)})
+    garmin(client, 3, 40, 50)
+    garmin(client, 1, 48, 62)
+    garmin(client, 0, None, None)  # a day without a range does not hide the newest one
+    b = get(client)
+    assert b["hrv_range"] == {"low": 48, "high": 62, "source": "Garmin"}
+    assert b["hrv_mean_60d"] is None
+
+
+def test_range_from_the_baseline(client: TestClient) -> None:
+    """spec: training-data / HRV range / Range from the baseline"""
+    seed(client, {i: {"hrv": 46.0 if i % 2 else 58.0} for i in range(14)})
+    garmin(client, 7, 1, 2)  # older than 7 days
+    assert get(client)["hrv_range"] == {"low": 46, "high": 58, "source": "baseline"}
+
+
+def test_no_range(client: TestClient) -> None:
+    """spec: training-data / HRV range / No range"""
+    seed(client, {0: {"hrv": 50.0}})
+    assert get(client)["hrv_range"] is None

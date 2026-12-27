@@ -13,6 +13,7 @@
 		type Sport,
 		type Template,
 		type Zones,
+		type WeekWorkout,
 		type Workout
 	} from '#lib/api.js';
 	import { FAMILIES, FAMILY_NAMES, familyOf } from '#lib/form.js';
@@ -22,9 +23,10 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import StepBuilder from '#lib/StepBuilder.svelte';
-	import { summary, warmup, type Entry } from '#lib/steps.js';
+	import { warmup, type Entry } from '#lib/steps.js';
 	import WorkoutProfile from '#lib/ui/WorkoutProfile.svelte';
 	import Num from '#lib/ui/Num.svelte';
+	import WorkoutPreview from '#lib/WorkoutPreview.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
 	import SportPicker from '#lib/ui/SportPicker.svelte';
 
@@ -36,7 +38,7 @@
 		onsaved,
 		oncancel
 	}: {
-		workout: Workout | null;
+		workout: (Workout & { status?: WeekWorkout['status'] }) | null;
 		date: string;
 		sports: Sport[];
 		today: string;
@@ -260,42 +262,7 @@
 	header={readonly ? undefined : tplMenu}
 >
 	{#if readonly && workout}
-		<dl class="values">
-			<dt>Date</dt>
-			<dd>{workout.date}</dd>
-			<dt>Sport</dt>
-			<dd class="sport">
-				<SportIcon key={workout.sport_key} size={16} />
-				{sports.find((s) => s.key === workout.sport_key)?.name ?? workout.sport_key}
-			</dd>
-			<dt>Name</dt>
-			<dd>{workout.name}</dd>
-			{#if workout.note}
-				<dt>Note</dt>
-				<dd class="note">{workout.note}</dd>
-			{/if}
-			{#if workout.steps.length}
-				<dt>Steps</dt>
-				<dd class="list">
-					{#each workout.steps as e, i (i)}
-						{#if e.kind === 'repeat'}
-							<span>{e.count}x</span>
-							{#each e.steps as s, j (j)}<span class="in">{summary(s, family)}</span>{/each}
-						{:else}
-							<span>{summary(e, family)}</span>
-						{/if}
-					{/each}
-				</dd>
-			{/if}
-			{#if workout.duration_s != null}
-				<dt>Duration</dt>
-				<dd><Num value={formatDuration(workout.duration_s)} /></dd>
-			{/if}
-			{#if workout.load != null}
-				<dt>Load</dt>
-				<dd><Num value={String(workout.load)} /></dd>
-			{/if}
-		</dl>
+		<WorkoutPreview {workout} sport={sports.find((s) => s.key === workout.sport_key)} />
 	{:else}
 		<form id="workout-form" onsubmit={save} oninput={() => (saved = false)}>
 			<div class="pick">
@@ -342,35 +309,13 @@
 </Dialog>
 
 <style>
-	form,
-	.values {
+	form {
 		display: grid;
 		gap: var(--space-2);
 	}
 	label {
 		display: grid;
 		gap: var(--space-1);
-	}
-	.values {
-		grid-template-columns: auto 1fr;
-		margin: 0;
-	}
-	dd {
-		margin: 0;
-	}
-	.sport {
-		display: flex;
-		align-items: center;
-		gap: var(--space-1);
-	}
-	.note {
-		white-space: pre-wrap;
-	}
-	.list {
-		display: grid;
-	}
-	.in {
-		padding-left: var(--space-3);
 	}
 	h3 {
 		margin: 0;

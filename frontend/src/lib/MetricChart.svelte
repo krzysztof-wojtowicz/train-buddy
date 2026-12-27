@@ -92,7 +92,7 @@
 		padding: var(--space-3);
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-lg);
 		color: var(--muted);
 	}
 	figcaption {

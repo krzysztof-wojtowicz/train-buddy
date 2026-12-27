@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { SPORT_ICONS } from './sport-icons.js';
 	let { key, size = 16 }: { key: string; size?: number } = $props();
-	const markup = $derived(SPORT_ICONS[key] ?? SPORT_ICONS.other);
+	// a week card asks by sport family, and these families are no sport keys
+	const FAMILY: Record<string, string> = {
+		gym: 'strength',
+		racket: 'padel',
+		target: 'disc_golf',
+		winter: 'nordic_ski'
+	};
+	const icon = $derived(SPORT_ICONS[key] ? key : (FAMILY[key] ?? 'other'));
 </script>
 
 <svg
@@ -14,8 +21,8 @@
 	stroke-linecap="round"
 	stroke-linejoin="round"
 	aria-hidden="true"
-	data-sport-icon={SPORT_ICONS[key] ? key : 'other'}
+	data-sport-icon={icon}
 >
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- static markup from sport-icons.ts -->
-	{@html markup}
+	{@html SPORT_ICONS[icon]}
 </svg>

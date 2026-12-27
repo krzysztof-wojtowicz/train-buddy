@@ -6,8 +6,8 @@ Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on to
 - Planner: a scrolling list of weeks with event ribbons, week plans, plan-vs-done match and push to intervals.icu.
 - Activities: log and analysis (charts, zones, running dynamics, feedback) with typed laps, detected or from the device, a workout profile per activity and a step-by-step plan-vs-actual view.
 - Stats: training-days heatmap of the last 53 weeks, sport split, weekly volume and a weekly table with heart-rate zones and plan compliance.
-- Health: HRV, resting HR, sleep, steps and floors over time, with 7-day averages and baselines.
-- Settings (opened from the navigation): sync status, the thresholds read from intervals.icu and athlete notes.
+- Health: HRV, resting HR, sleep, steps and floors over time, with 7-day averages and baselines; VO2 max and race time estimates.
+- Settings (opened from the navigation): sync and Garmin status, the thresholds read from intervals.icu, athlete notes, the calendar subscription and how to connect Claude.
 - Workouts: structured step builder and templates.
 - MCP server: Claude reads training data and saves plans, goals and notes (see [Connect Claude](#connect-claude)).
 
@@ -33,6 +33,18 @@ Open http://localhost:5420; `/api` is proxied to port 8420 (e.g. `/api/health`).
 
 Recording intervals.icu fixtures: set `TB_INTERVALS_ATHLETE_ID` and `TB_INTERVALS_API_KEY` in `backend/.env`, then from `backend/` run `PYTHONPATH=. uv run python scripts/record_intervals_fixtures.py [--dynamics]`. It writes anonymized samples to `backend/tests/fixtures/intervals/` (see its README). Review them for personal data before committing.
 
+## Today
+
+`/today` (the "Today" button on the Dashboard) shows readiness, the day's workouts, a short check-in and the weather. The check-in button carries a dot until today is filled in.
+
+Weather needs a town: search for it in Settings, on the Weather card. The forecast comes from [Open-Meteo](https://open-meteo.com) without a key. Only the typed town name and the picked town's coordinates, rounded to two decimals, leave the server.
+
+## Garmin (optional)
+
+Set `TB_GARMIN_API_KEY` (a key for Garmin's Personal API, from your own account) in `backend/.env`, or in `.env` on the server, and restart. The sync worker then reads the running and cycling VO2 max and the balanced HRV range: the last 365 days once, afterwards from 7 days before the last successful read at most every 3 hours. It runs only when intervals.icu is configured. Settings > Sync shows when it last worked or why it failed; an expired key needs a new one here.
+
+Recording its fixtures: from `backend/` run `PYTHONPATH=. uv run python scripts/record_garmin_fixtures.py`. Review the files in `backend/tests/fixtures/garmin/` before committing.
+
 ## Connect Claude
 
 The backend offers an MCP server at `/mcp`, on localhost only. With it running, add it to Claude Code:
@@ -42,6 +54,12 @@ claude mcp add --transport http --scope user train-buddy http://localhost:8420/m
 ```
 
 When Claude Code asks for permission, allow only the read tools (`get_training_context`, `get_weeks`, `get_season`, `list_activities`, `get_activity`, `get_zones`) for good, so it still asks before any change.
+
+## Calendar subscription
+
+`GET /api/calendar.ics` is a read-only feed of planned workouts (all-day events, 28 days back and everything ahead, without skipped ones). Settings > Calendar shows the address for the host you are on, with a Subscribe link and a Copy button (copying needs HTTPS or localhost). On an iPhone, open Settings over the tailnet and press Subscribe, or add the address under Calendar > Add Subscription Calendar. The device must be on the tailnet, and the calendar app decides how often it refreshes.
+
+Set `TZ=Europe/Warsaw` (your zone) in the server `.env` so that "today" in the container is your local date, not UTC.
 
 ## Deployment (Ubuntu server, Docker)
 

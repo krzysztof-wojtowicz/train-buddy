@@ -283,6 +283,18 @@ test('spec: app-shell / Sport icons / Sport without icon', () => {
 	expect(document.querySelectorAll('svg circle, svg path').length).toBeGreaterThan(0);
 });
 
+test('spec: app-shell / Sport icons (a sport family shows one of its icons)', () => {
+	// every family of the week card (FAMILIES in backend/app/api/plan.py)
+	const families = ['run', 'ride', 'swim', 'gym', 'racket', 'target', 'winter', 'other'];
+	const icons = families.map((key) => {
+		document.body.innerHTML = '';
+		render(SportIcon, { key });
+		return document.querySelector('svg')!.dataset.sportIcon;
+	});
+	const own = ['run', 'ride', 'swim', 'strength', 'padel', 'disc_golf', 'nordic_ski', 'other'];
+	expect(icons).toEqual(own);
+});
+
 test('spec: app-shell / Sport icons (every catalog sport has its own icon)', async () => {
 	const { SPORT_ICONS } = await import('./sport-icons.js');
 	const keys = [

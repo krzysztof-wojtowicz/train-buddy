@@ -3,15 +3,22 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	type Props = HTMLButtonAttributes & {
+		href?: string; // renders a link with the look of a button
 		variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
 		children: Snippet;
 	};
 	let { variant = 'secondary', type = 'button', children, ...rest }: Props = $props();
 </script>
 
-<button {type} class="btn {variant}" data-variant={variant} {...rest}>
+<svelte:element
+	this={rest.href ? 'a' : 'button'}
+	type={rest.href ? undefined : type}
+	class="btn {variant}"
+	data-variant={variant}
+	{...rest}
+>
 	{@render children()}
-</button>
+</svelte:element>
 
 <style>
 	.btn {
@@ -27,6 +34,7 @@
 		font-size: var(--text-sm);
 		font-weight: 500;
 		cursor: pointer;
+		text-decoration: none;
 	}
 	.btn:focus-visible {
 		outline: 2px solid var(--primary);

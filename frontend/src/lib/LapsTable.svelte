@@ -69,7 +69,14 @@
 	const hasPower = $derived(laps.some((l) => l.avg_power !== null));
 	const run = $derived(family === 'run');
 	const dash = (v: number | null, f: (n: number) => string) => (v ? f(v) : '-');
+	const paceUnit = $derived(run ? '/km' : 'km/h'); // in the heading on a phone
 </script>
+
+<!-- the unit is hidden on a phone, where the heading or the column says it once -->
+{#snippet measure(text: string)}
+	{@const [n, ...unit] = text.split(' ')}
+	<Num value={n} />{#if unit.length}<span class="unit">{`\u00a0${unit.join(' ')}`}</span>{/if}
+{/snippet}
 
 <!-- shortcut: hidden while segments are not computed yet (pending); a placeholder card when it matters -->
 {#if view}
@@ -102,15 +109,18 @@
 				<table>
 					<thead>
 						<tr>
-							<th>Step</th><th>Length</th><th class="wide">Target</th><th>Time</th><th>Avg HR</th>
-							{#if hasPower}<th>Avg power</th>{/if}
-							<th>{run ? 'Pace' : 'Speed'}</th><th>Score</th>
+							<th>Step</th><th class="wide">Length</th><th class="wide">Target</th><th>Time</th><th>
+								Avg HR
+							</th>
+							{#if hasPower}<th class="wide">Avg power</th>{/if}
+							<th data-unit={paceUnit}>{run ? 'Pace' : 'Speed'}</th><th>Score</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each plan.steps as st, i (i)}
 							{@const l = pair[i]}
 							{@const sc = plan.step_scores?.[i] ?? null}
+							{@const len = st.lap ? 'Lap' : dash(st.duration_s, formatClock)}
 							<tr
 								onmouseenter={() =>
 									l &&
@@ -119,17 +129,22 @@
 							>
 								<td class="type">
 									<span class="chip" style:--c="var(--step-{st.type})">{name(st.type)}</span>
+									<!-- phone: instead of the Length and Target columns -->
+									<span class="sub">
+										<span><Num value={len} /></span>
+										{#if st.target}<span><Num value={st.target} /></span>{/if}
+									</span>
 								</td>
-								<td class="len" data-target={st.target}>
-									<Num value={st.lap ? 'Lap' : dash(st.duration_s, formatClock)} />
-								</td>
+								<td class="wide"><Num value={len} /></td>
 								<td class="wide target"><Num value={st.target ?? '-'} /></td>
 								<td><Num value={l ? formatClock(l.duration_s) : '-'} /></td>
-								<td><Num value={dash(l?.avg_hr ?? null, (n) => `${Math.round(n)} bpm`)} /></td>
-								{#if hasPower}<td>
+								<td>{@render measure(dash(l?.avg_hr ?? null, (n) => `${Math.round(n)} bpm`))}</td>
+								{#if hasPower}<td class="wide">
 										<Num value={dash(l?.avg_power ?? null, (n) => `${Math.round(n)} W`)} />
 									</td>{/if}
-								<td><Num value={dash(l?.avg_speed ?? null, run ? formatPace : formatSpeed)} /></td>
+								<td>
+									{@render measure(dash(l?.avg_speed ?? null, run ? formatPace : formatSpeed))}
+								</td>
 								<td class="score {sc === null ? '' : grade(sc)}">
 									<Num value={sc === null ? '-' : String(sc)} />
 								</td>
@@ -145,10 +160,12 @@
 			<table>
 				<thead>
 					<tr>
-						<th>#</th><th>Type</th><th>Time</th><th>Distance</th><th>
+						<th>#</th><th>Type</th><th>Time</th><th class="wide">Distance</th><th
+							data-unit={paceUnit}
+						>
 							{run ? 'Pace' : 'Speed'}
 						</th><th> Avg HR </th>
-						{#if hasPower}<th>Avg power</th>{/if}
+						{#if hasPower}<th class="wide">Avg power</th>{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -178,12 +195,19 @@
 										</span>
 									{/snippet}
 								</OptionPicker>
+								<!-- phone: instead of the Distance and Avg power columns -->
+								<span class="sub">
+									<span><Num value={dash(l.distance_m, formatDistance)} /></span>
+									{#if hasPower}
+										<span><Num value={dash(l.avg_power, (n) => `${Math.round(n)} W`)} /></span>
+									{/if}
+								</span>
 							</td>
 							<td><Num value={formatClock(l.duration_s)} /></td>
-							<td><Num value={dash(l.distance_m, formatDistance)} /></td>
-							<td><Num value={dash(l.avg_speed, run ? formatPace : formatSpeed)} /></td>
-							<td><Num value={dash(l.avg_hr, (n) => `${Math.round(n)} bpm`)} /></td>
-							{#if hasPower}<td>
+							<td class="wide"><Num value={dash(l.distance_m, formatDistance)} /></td>
+							<td>{@render measure(dash(l.avg_speed, run ? formatPace : formatSpeed))}</td>
+							<td>{@render measure(dash(l.avg_hr, (n) => `${Math.round(n)} bpm`))}</td>
+							{#if hasPower}<td class="wide">
 									<Num value={dash(l.avg_power, (n) => `${Math.round(n)} W`)} />
 								</td>{/if}
 						</tr>
@@ -199,7 +223,7 @@
 		padding: var(--space-3);
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-lg);
 	}
 	thead {
 		border-bottom: 1px solid var(--border);
@@ -209,6 +233,7 @@
 	}
 	.head {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
 		margin-bottom: var(--space-1);
@@ -234,18 +259,10 @@
 	.bad {
 		color: var(--danger);
 	}
-	.len::after {
+	.sub {
 		display: none;
-	}
-	@media (max-width: 480px) {
-		.wide {
-			display: none;
-		}
-		.len::after {
-			display: block;
-			content: attr(data-target);
-			color: var(--muted);
-		}
+		flex-direction: column;
+		color: var(--muted);
 	}
 	.toggle {
 		margin-left: auto;
@@ -299,5 +316,27 @@
 	td:first-child,
 	th:nth-child(2) {
 		text-align: left;
+	}
+	/* last, to win over the cell rules above */
+	@media (max-width: 480px) {
+		section {
+			padding: var(--space-2);
+		}
+		th,
+		td {
+			padding: 2px;
+		}
+		.wide {
+			display: none;
+		}
+		.sub {
+			display: flex;
+		}
+		.unit {
+			display: none;
+		}
+		th[data-unit]::after {
+			content: ' ' attr(data-unit);
+		}
 	}
 </style>

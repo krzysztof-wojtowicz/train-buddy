@@ -36,8 +36,8 @@ class GoalIn(BaseModel):
         missing = self.target_value is None
         if self.type != "race" and missing != (self.type == "other"):
             raise ValueError("A target is required for every type but race and other (other: none)")
-        if (self.family is not None) != (self.type == "threshold_pace"):
-            raise ValueError("A family is required for threshold_pace and only for it")
+        if self.family is not None and self.type != "threshold_pace":
+            raise ValueError("Only threshold_pace has a family")
         return self
 
 
@@ -128,6 +128,10 @@ def list_goals(today: date, session: SessionDep) -> GoalsOut:
 
 @router.post("/goals", response_model=GoalOut, status_code=201)
 def create_goal(body: GoalIn, today: date, session: SessionDep) -> GoalOut:
+    if body.type == "threshold_pace":
+        if body.family == "swim":  # stored swim goals stay; new pace goals are for run
+            raise HTTPException(status_code=422, detail="Pace goals are for run only")
+        body = body.model_copy(update={"family": "run"})
     _check_event(session, body.event_id)
     values = current_values(session, today)
     now = datetime.now(UTC)
@@ -145,6 +149,8 @@ def create_goal(body: GoalIn, today: date, session: SessionDep) -> GoalOut:
 @router.put("/goals/{goal_id}", response_model=GoalOut)
 def update_goal(goal_id: int, body: GoalIn, today: date, session: SessionDep) -> GoalOut:
     g = _goal(session, goal_id)
+    if body.type == g.type and body.family is None:
+        body = body.model_copy(update={"family": g.family})
     if (body.type, body.family) != (g.type, g.family):
         raise HTTPException(status_code=422, detail="The type and family of a goal cannot change")
     _check_event(session, body.event_id)

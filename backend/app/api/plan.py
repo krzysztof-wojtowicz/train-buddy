@@ -288,7 +288,7 @@ def get_zones(sport_key: str, session: SessionDep, today: date | None = None) ->
     return ZonesOut(**zones(th), lthr=th.lthr, ftp=th.ftp, threshold_pace=th.threshold_pace)
 
 
-FAMILIES = ["run", "ride", "swim", "gym", "racket", "target", "other"]
+FAMILIES = ["run", "ride", "swim", "gym", "racket", "target", "winter", "other"]
 
 
 class TemplateIn(BaseModel):

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import ActivityHeatmap from '#lib/ActivityHeatmap.svelte';
-	import { getStatsWeeks, type StatsWeek } from '#lib/api.js';
-	import { isoDate } from '#lib/locale.js';
-	import { hasTraining, presetRange, PRESETS } from '#lib/stats.js';
+	import { getStatsDays, getStatsWeeks, type StatsDay, type StatsWeek } from '#lib/api.js';
+	import { addDays, isoDate } from '#lib/locale.js';
+	import { dayBars, hasTraining, presetRange, PRESETS, weekBars } from '#lib/stats.js';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
@@ -11,9 +11,10 @@
 	import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 	const today = isoDate(new Date());
-	let from = $state(presetRange(30, today).from);
-	let to = $state(presetRange(30, today).to);
+	let from = $state(presetRange(7, today).from);
+	let to = $state(presetRange(7, today).to);
 	let weeks = $state<StatsWeek[] | null>(null);
+	let days = $state<StatsDay[] | null>(null); // only for a range of at most 7 days
 	let loading = $state(true);
 	let failed = $state(false);
 	let gen = 0; // a slower, older request never overwrites a newer range
@@ -24,6 +25,8 @@
 			return r.from === from && r.to === to;
 		})?.value ?? null
 	);
+	const short = $derived(to <= addDays(from, 6));
+	const bars = $derived(weeks && (days ? dayBars(days) : weekBars(weeks)));
 	const empty = $derived(weeks !== null && !hasTraining(weeks));
 
 	$effect(() => {
@@ -31,10 +34,10 @@
 		// a reload keeps the current content until the new data arrives
 		failed = false;
 		loading = true;
-		getStatsWeeks(f, t, today).then(
-			(w) => {
+		Promise.all([getStatsWeeks(f, t, today), short ? getStatsDays(f, t) : null]).then(
+			([w, d]) => {
 				if (g !== gen) return;
-				[weeks, loading] = [w, false];
+				[weeks, days, loading] = [w, d, false];
 			},
 			() => g === gen && (failed = true)
 		);
@@ -71,7 +74,7 @@
 	<div class="sections" aria-busy={loading}>
 		<div class="pair">
 			<SportSplit {weeks} />
-			<WeeklyVolume {weeks} />
+			<WeeklyVolume {bars} daily={weeks ? days !== null : short} />
 		</div>
 		<WeeklyTable {weeks} />
 	</div>

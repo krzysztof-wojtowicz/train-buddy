@@ -138,3 +138,32 @@ test('a map that is not ready after 5 s no longer holds the detail', async () =>
 	expect(held()).toBe(false);
 	expect(document.querySelector('h1')).not.toBeNull();
 });
+
+test.each(['sports', 'streams'])(
+	'a failed %s load does not keep the detail hidden',
+	async (which) => {
+		// spec: activity-log / Detail shown with its map (a failed load)
+		// an undefined body makes the stubbed fetch throw
+		if (which === 'sports') sports = undefined as never;
+		else streams = undefined;
+		mounted.push(mount(Page, { target: document.body }));
+		await vi.waitFor(() => expect(document.body.textContent).toContain('Could not load'));
+		expect(held()).toBe(false);
+		expect(placeholders()).toBe(0);
+	}
+);
+
+test('the 5 s for the map start when the streams arrive', async () => {
+	// spec: activity-log / Detail shown with its map / Map slow to load
+	vi.useFakeTimers({ toFake: ['setTimeout'] });
+	let arrive!: () => void;
+	streams = new Promise((r) => (arrive = () => r(STREAMS)));
+	mounted.push(mount(Page, { target: document.body }));
+	await vi.advanceTimersByTimeAsync(6000);
+	expect(held()).toBe(true);
+	arrive();
+	await vi.advanceTimersByTimeAsync(4900);
+	expect(held()).toBe(true);
+	await vi.advanceTimersByTimeAsync(200);
+	expect(held()).toBe(false);
+});

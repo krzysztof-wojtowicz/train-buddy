@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import type { StatsWeek } from '#lib/api.js';
+import { weekBars } from '#lib/stats.js';
 import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 let m: object;
@@ -40,8 +41,8 @@ test('weekly volume bars of weeks in both ranges move and resize in place', () =
 	m = mount(WeeklyVolume, {
 		target: document.body,
 		props: {
-			get weeks() {
-				return s.weeks;
+			get bars() {
+				return weekBars(s.weeks);
 			}
 		}
 	});

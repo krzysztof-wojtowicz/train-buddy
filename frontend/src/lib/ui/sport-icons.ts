@@ -19,6 +19,10 @@ export const SPORT_ICONS: Record<string, string> = {
 		'<circle cx="16" cy="4" r="1.8"/><path d="M15 7.5L12 13M12 13L6 16.5 3.5 21M12 13l5 3v5M14 9l5 2.5"/>',
 	padel:
 		'<path d="M14.5 2.5a6 6 0 016 6c0 3.3-2.7 6-6 6a6 6 0 01-6-6 6 6 0 016-6z"/><path d="M10.2 12.8L4 19M3 18l3 3"/><path d="M12.5 7h.01M16.5 7h.01M14.5 9.5h.01M12.5 11h.01M16.5 11h.01" stroke-width="2.2"/>',
+	ice_skating:
+		'<circle cx="13" cy="3.5" r="1.8"/><path d="M12 7.5L10 13l3 2-1.5 4.5M10 13L7 11M13 9.5l3.5 2"/><path d="M3 21h18M5 18.5l2.5 2.5M15 18.5l2.5 2.5"/>',
+	nordic_ski:
+		'<circle cx="13" cy="5" r="1.8"/><path d="M3 18l17-4.5M5 21.5l17-4.5M8 9l-2.5 9.5M15 3.5l-2.5 9"/>',
 	disc_golf: '<path d="M5 5h14M8 5l2 7M12 5v7M16 5l-2 7M5.5 12h13l-2 4h-9zM12 16v5M9 21h6"/>',
 	other:
 		'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M12 2.5V6M18.5 6.5l1.5-1.5"/>'

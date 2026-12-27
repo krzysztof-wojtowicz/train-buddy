@@ -2,8 +2,10 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
+		getCheckIn,
 		getLoadDaily,
 		getLoadWeeks,
+		getReadiness,
 		getRecovery,
 		getSyncStatus,
 		listActivities,
@@ -13,10 +15,12 @@
 		type LoadDay,
 		type LoadWeek,
 		type PlanWeek,
+		type Readiness,
 		type Recovery,
 		type Sport
 	} from '#lib/api.js';
 	import RecoveryCard from '#lib/Recovery.svelte';
+	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import LastActivity from '#lib/LastActivity.svelte';
 	import MonthCalendar from '#lib/MonthCalendar.svelte';
@@ -60,8 +64,10 @@
 	let sports = $state<Sport[]>([]);
 	let last = $state<ActivitySummary>();
 	let recovery = $state<Recovery>();
+	let readiness = $state<Readiness | null>(); // undefined while loading, null on failure
 	let ready = $state(false);
 	let recoveryPending = $state(true);
+	let checkInOpen = $state(false);
 
 	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
 	const todayIso = isoDate(new Date());
@@ -117,6 +123,9 @@
 	}
 
 	onMount(async () => {
+		getCheckIn(todayIso)
+			.then((c) => (checkInOpen = c.updated_at === null))
+			.catch(() => {}); // no mark on failure
 		try {
 			if ((await getSyncStatus()).activity_count === 0) {
 				empty = true;
@@ -126,6 +135,9 @@
 				.then((r) => (recovery = r))
 				.catch(() => {}) // no card on failure
 				.finally(() => (recoveryPending = false));
+			getReadiness(todayIso)
+				.then((r) => (readiness = r))
+				.catch(() => (readiness = null));
 			listPlanWeeks(current, 3, todayIso)
 				.then((w) => (plan = w))
 				.catch(() => (plan = null)); // no projection, no next workout
@@ -150,17 +162,20 @@
 	});
 </script>
 
-<div class="backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
-
 <header>
 	<h1>Dashboard</h1>
-	{#if ready && !empty && !failed}
-		<Segmented
-			label="Range"
-			options={RANGES}
-			bind:value={() => rangeDays, (n) => n !== null && void pick(n)}
-		/>
-	{/if}
+	<div class="actions">
+		{#if ready && !empty && !failed}
+			<Segmented
+				label="Range"
+				options={RANGES}
+				bind:value={() => rangeDays, (n) => n !== null && void pick(n)}
+			/>
+		{/if}
+		<Button href={resolve('/today')} aria-label={checkInOpen ? 'Today, check-in open' : undefined}>
+			Today{#if checkInOpen}<span class="dot" aria-hidden="true"></span>{/if}
+		</Button>
+	</div>
 </header>
 
 {#if empty}
@@ -175,14 +190,14 @@
 	{#if rangeFailed}<Message kind="error">Could not load this range.</Message>{/if}
 
 	<div class="widgets">
-		<div class="left">
-			<FormWidget {days} {projection} {ready} />
+		<div class="a-form"><FormWidget {days} {projection} {ready} /></div>
+		<div class="a-rest">
 			{#if recovery}
-				<RecoveryCard {recovery} />
+				<RecoveryCard {recovery} {readiness} />
 			{:else if recoveryPending}
 				<Card class="recovery-skeleton" aria-busy="true">
 					<Skeleton w="5rem" h="0.9rem" />
-					<Skeleton h="2.5rem" />
+					<Skeleton h="8rem" />
 				</Card>
 			{/if}
 			<div class="pair">
@@ -244,73 +259,12 @@
 				{/if}
 			</Card>
 		</div>
-		<div class="right">
-			<MonthCalendar {sports} />
-			<GoalsCard />
-		</div>
+		<div class="a-cal"><MonthCalendar {sports} /></div>
+		<div class="a-goals"><GoalsCard /></div>
 	</div>
 {/if}
 
 <style>
-	.backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: -1;
-		overflow: hidden;
-		pointer-events: none;
-	}
-	.backdrop span {
-		position: absolute;
-		width: 100vmax;
-		height: 100vmax;
-	}
-	.backdrop span:nth-child(1) {
-		top: -50vmax;
-		left: -40vmax;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in srgb, var(--primary) 14%, transparent),
-			transparent
-		);
-	}
-	.backdrop span:nth-child(2) {
-		top: -20vmax;
-		right: -50vmax;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in srgb, var(--accent) 14%, transparent),
-			transparent
-		);
-	}
-	.backdrop span:nth-child(3) {
-		bottom: -50vmax;
-		left: -10vmax;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in srgb, var(--chart-4) 14%, transparent),
-			transparent
-		);
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		.backdrop span {
-			animation: drift 40s ease-in-out infinite alternate;
-		}
-		.backdrop span:nth-child(2) {
-			animation-duration: 50s;
-			--x: -30vmax;
-			--y: 20vmax;
-		}
-		.backdrop span:nth-child(3) {
-			animation-duration: 60s;
-			--x: 20vmax;
-			--y: -30vmax;
-		}
-		@keyframes drift {
-			to {
-				transform: translate(var(--x, 30vmax), var(--y, 25vmax));
-			}
-		}
-	}
 	header {
 		display: flex;
 		flex-wrap: wrap;
@@ -322,14 +276,32 @@
 	header h1 {
 		margin: 0;
 	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--warning);
+	}
 	.widgets,
 	.pair {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);
 	}
-	.left,
-	.right {
+	.a-form,
+	.a-cal,
+	.a-goals {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-width: 0;
+	}
+	.a-rest {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
@@ -343,7 +315,29 @@
 	@media (min-width: 1024px) {
 		.widgets {
 			grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
-			align-items: start;
+			grid-template-areas:
+				'form cal'
+				'rest goals';
+		}
+		.a-form {
+			grid-area: form;
+		}
+		.a-cal {
+			grid-area: cal;
+		}
+		.a-rest {
+			grid-area: rest;
+			align-self: start;
+		}
+		/* the card is out of flow, so the left column alone sets the height */
+		.a-goals {
+			grid-area: goals;
+			position: relative;
+			min-height: 18rem;
+		}
+		.a-goals :global(.goals-card) {
+			position: absolute;
+			inset: 0;
 		}
 	}
 	i {

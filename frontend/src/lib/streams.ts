@@ -168,22 +168,97 @@ export function positionAt(s: Streams, i: number): Coord | null {
 	return lat == null || lng == null ? null : [lng, lat];
 }
 
-export function trackCoords(s: Streams): { coords: Coord[]; bounds: [Coord, Coord] } | null {
+// `index` holds the sample behind each point, so other channels line up with the track.
+export function trackCoords(
+	s: Streams
+): { coords: Coord[]; index: number[]; bounds: [Coord, Coord] } | null {
 	const coords: Coord[] = [];
+	const index: number[] = [];
 	for (let i = 0; i < s.sample_count; i++) {
 		const p = positionAt(s, i);
-		if (p) coords.push(p);
+		if (p) {
+			coords.push(p);
+			index.push(i);
+		}
 	}
 	if (!coords.length) return null;
 	const lngs = coords.map((c) => c[0]);
 	const lats = coords.map((c) => c[1]);
 	return {
 		coords,
+		index,
 		bounds: [
 			[Math.min(...lngs), Math.min(...lats)],
 			[Math.max(...lngs), Math.max(...lats)]
 		]
 	};
+}
+
+export const STANDSTILL = 0.5; // m/s; slower is standing, not slow moving
+const MAX_STOPS = 64;
+
+// Colors along the track: [fraction of its length, position on the ramp 0..1], between the 5th and
+// 95th percentile of the values. Values below `floor` (standing) do not stretch that range.
+export function trackRamp(
+	coords: Coord[],
+	values: (number | null)[],
+	floor = -Infinity
+): { stops: [number, number][]; low: number; high: number } | null {
+	const usual = values.filter((v): v is number => v !== null && v >= floor).sort((a, b) => a - b);
+	if (!usual.length) return null;
+	const at = (p: number) => usual[Math.round(p * (usual.length - 1))];
+	const low = at(0.05);
+	const high = at(0.95);
+	const dist = [0];
+	for (let i = 1; i < coords.length; i++) {
+		const dx = (coords[i][0] - coords[i - 1][0]) * Math.cos((coords[i][1] * Math.PI) / 180);
+		dist.push(dist[i - 1] + Math.hypot(dx, coords[i][1] - coords[i - 1][1]));
+	}
+	const total = dist.at(-1) || 1;
+	// mean value per stretch of the line; a gap or an empty stretch takes its neighbour's
+	const sum = Array<number>(MAX_STOPS).fill(0);
+	const n = Array<number>(MAX_STOPS).fill(0);
+	values.forEach((v, i) => {
+		// standing samples pile up in one stretch and would outweigh the moving ones
+		if (v === null || v < floor) return;
+		const k = Math.round((dist[i] / total) * (MAX_STOPS - 1));
+		sum[k] += v;
+		n[k]++;
+	});
+	let last = n.findIndex((c) => c > 0);
+	const stops = sum.map((_, k): [number, number] => {
+		if (n[k]) last = k;
+		const v = sum[last] / n[last];
+		const t = high > low ? Math.max(0, Math.min(1, (v - low) / (high - low))) : 0.5;
+		return [k / (MAX_STOPS - 1), t];
+	});
+	return { stops, low, high };
+}
+
+// A `#rrggbb` color at t (0..1) on the low, middle, high ramp.
+export function rampColor(t: number, colors: readonly [string, string, string]): string {
+	const k = t < 0.5 ? 0 : 1;
+	const f = t * 2 - k;
+	const channel = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
+	return `#${[1, 3, 5]
+		.map((i) =>
+			Math.round(channel(colors[k], i) * (1 - f) + channel(colors[k + 1], i) * f)
+				.toString(16)
+				.padStart(2, '0')
+		)
+		.join('')}`;
+}
+
+// The MapLibre `line-gradient` expression: the stops drawn up to `progress`, transparent after it.
+export function trackGradient(stops: [number, string][], progress: number) {
+	let drawn = stops;
+	if (progress <= 0 || !stops.length) drawn = [[0, 'transparent']];
+	else if (progress < 1) {
+		drawn = stops.filter(([p]) => p < progress);
+		const color = drawn.at(-1)![1];
+		drawn.push([progress, color], [progress + 1e-4, 'transparent']);
+	}
+	return ['interpolate', ['linear'], ['line-progress'], ...drawn.flat()];
 }
 
 // Centered moving average over `window` points; the first and last point stay as they are (design D13).

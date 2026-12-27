@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
-	import { barRange, dayPad, isolated, paddedRange } from './chart-scales';
+	import { bandRange, barRange, dayPad, dayStart, isolated, paddedRange } from './chart-scales';
 	import { axis, cursor, dateAxis, dateSeries, line, zoomTo } from './chart-style';
 
 	let {
@@ -40,7 +40,7 @@
 	let plot: uPlot | undefined;
 	let primed = false;
 	const build = (): uPlot.AlignedData => [
-		dates.map((d) => Date.parse(`${d}T12:00:00Z`) / 1000),
+		dates.map(dayStart),
 		values,
 		...(average ? [average] : [])
 	];
@@ -55,7 +55,12 @@
 				scales:
 					kind === 'bars'
 						? { x: { range: dayPad }, y: { range: barRange } }
-						: { y: { range: paddedRange } },
+						: {
+								y: {
+									range: (u, min, max) =>
+										band ? bandRange(min, max, band) : paddedRange(u, min, max)
+								}
+							},
 				hooks: {
 					// The normal band sits behind everything; it is fixed, so it is not part of the data.
 					drawClear: withBand

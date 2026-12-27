@@ -94,12 +94,14 @@ class GoalFields(BaseModel):
     model_config = STRICT
     type: goals.GoalType | None = None
     name: str | None = None
-    family: goals.Family | None = Field(default=None, description="Only for threshold_pace")
+    family: goals.Family | None = Field(
+        default=None, description="Leave out: pace goals are for run"
+    )
     target_value: float | None = Field(
         default=None,
-        description="ftp: watts. threshold_pace: speed in m/s (1000 / seconds per km, or 100 / "
-        "seconds per 100 m). fitness: CTL points. weekly_time: seconds a week. race: finish time "
-        "in seconds, optional. other: null",
+        description="ftp: watts. threshold_pace: speed in m/s (1000 / seconds per km). "
+        "fitness: CTL points. weekly_time: seconds a week. race: finish time in seconds, "
+        "optional. other: null",
     )
     deadline: dt.date | None = None
     event_id: int | None = Field(default=None, description="A season event the goal is for")

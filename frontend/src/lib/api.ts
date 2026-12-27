@@ -6,6 +6,14 @@ export async function fetchHealth(): Promise<boolean> {
 	}
 }
 
+export type GarminStatus = {
+	configured: boolean;
+	last_success_at: string | null;
+	last_error: string | null;
+	last_error_at: string | null;
+	auth_failed: boolean;
+};
+
 export type SyncStatus = {
 	configured: boolean;
 	running: boolean;
@@ -20,6 +28,7 @@ export type SyncStatus = {
 	auth_failed: boolean;
 	activity_count: number;
 	wellness_count: number;
+	garmin?: GarminStatus;
 };
 
 export async function getSyncStatus(): Promise<SyncStatus> {
@@ -481,6 +490,10 @@ export async function pushWeek(monday: string): Promise<PushResult> {
 }
 
 export type Recovery = {
+	hrv: number | null;
+	resting_hr: number | null;
+	sleep_7d_s: number | null;
+	hrv_range: { low: number; high: number; source: 'Garmin' | 'baseline' } | null;
 	hrv_7d: number | null;
 	hrv_mean_60d: number | null;
 	hrv_sd_60d: number | null;
@@ -492,6 +505,27 @@ export type Recovery = {
 
 export const getRecovery = async (today: string): Promise<Recovery> =>
 	json(await fetch(`/api/wellness/recovery?today=${today}`), 'recovery');
+
+export type Readiness = {
+	date: string;
+	score: number | null;
+	level: 'Ready' | 'Moderate' | 'Low' | 'Very low' | null;
+	provisional: boolean;
+	parts: Record<'hrv' | 'sleep' | 'load' | 'rhr' | 'check_in', number | null>;
+};
+
+export const getReadiness = async (today: string): Promise<Readiness> =>
+	json(await fetch(`/api/readiness?today=${today}`), 'readiness');
+
+export type Vo2max = { value: number; date: string; source: 'Garmin' | 'intervals.icu' };
+export type Performance = {
+	vo2max_run: Vo2max | null;
+	vo2max_ride: Vo2max | null;
+	races: { distance_m: number; seconds: number }[];
+};
+
+export const getPerformance = async (today: string): Promise<Performance> =>
+	json(await fetch(`/api/performance?today=${today}`), 'performance');
 
 export type EventType = 'race' | 'trip' | 'camp' | 'illness' | 'other';
 export type EventIn = {
@@ -567,6 +601,10 @@ export const getStatsWeeks = async (
 ): Promise<StatsWeek[]> =>
 	json(await fetch(`/api/stats/weeks?from=${from}&to=${to}&today=${today}`), 'stats weeks');
 
+export type StatsDay = { date: string; groups: StatsGroup[] };
+export const getStatsDays = async (from: string, to: string): Promise<StatsDay[]> =>
+	json(await fetch(`/api/stats/days?from=${from}&to=${to}`), 'stats days');
+
 export type WellnessDay = {
 	date: string;
 	hrv: number | null;
@@ -634,3 +672,48 @@ export async function deleteGoal(id: number): Promise<void> {
 // Every event, past ones included: a goal may link to one that is over.
 export const listAllSeasonEvents = async (): Promise<SeasonEvent[]> =>
 	json(await fetch('/api/season/events'), 'events');
+
+// A PUT replaces the whole day.
+export type CheckInIn = {
+	energy: number | null;
+	soreness: number | null;
+	stress: number | null;
+	mood: number | null;
+	unwell: boolean;
+	note: string;
+};
+export type CheckIn = CheckInIn & { date: string; updated_at: string | null };
+
+export const getCheckIn = async (date: string): Promise<CheckIn> =>
+	json(await fetch(`/api/check-in/${date}`), 'check-in');
+
+export const saveCheckIn = async (date: string, body: CheckInIn): Promise<CheckIn> =>
+	json(await put(`/api/check-in/${date}`, body), 'save check-in');
+
+export type Place = { name: string; lat: number; lon: number };
+export type Town = Place & { region: string | null; country: string | null };
+export type Weather = {
+	place: string;
+	condition: string | null;
+	temp_min: number | null;
+	temp_max: number | null;
+	rain_pct: number | null;
+	wind_kmh: number | null;
+};
+
+export const searchPlaces = async (q: string): Promise<Town[]> =>
+	json(await fetch(`/api/places?q=${encodeURIComponent(q)}`), 'places');
+
+export const getPlace = async (): Promise<Place | null> => json(await fetch('/api/place'), 'place');
+
+export const savePlace = async ({ name, lat, lon }: Place): Promise<Place> =>
+	json(await put('/api/place', { name, lat, lon }), 'save place');
+
+export async function removePlace(): Promise<void> {
+	const r = await fetch('/api/place', { method: 'DELETE' });
+	if (!r.ok) throw new Error(`remove place ${r.status}`);
+}
+
+// null while no place is set
+export const getWeather = async (): Promise<Weather | null> =>
+	json(await fetch('/api/weather'), 'weather');

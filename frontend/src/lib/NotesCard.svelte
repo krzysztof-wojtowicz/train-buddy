@@ -57,7 +57,10 @@
 </script>
 
 <Card class="sc" aria-busy={stored === null && !loadFailed}>
-	<h2 id="notes-title">Athlete notes</h2>
+	<div class="head">
+		<h2 id="notes-title">Athlete notes</h2>
+		<span class="help" id="notes-help">Notes for agents</span>
+	</div>
 	{#if stored !== null}
 		<textarea
 			aria-labelledby="notes-title"
@@ -67,7 +70,6 @@
 			placeholder="For example: at most 8 h a week, no training on Fridays, padel on Tuesdays, sore left knee."
 			bind:value={draft}
 			oninput={() => (saved = saveFailed = false)}></textarea>
-		<p class="help" id="notes-help">Claude reads these notes when planning.</p>
 		{#if draft.length >= COUNT_FROM}
 			<p class="help"><Num value={`${draft.length} / ${MAX}`} /></p>
 		{/if}
@@ -86,8 +88,15 @@
 </Card>
 
 <style>
+	.head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin-bottom: var(--space-2);
+	}
 	h2 {
-		margin: 0 0 var(--space-2);
+		margin: 0;
 		font-size: var(--text-md);
 	}
 	textarea {
@@ -96,6 +105,9 @@
 		width: 100%;
 		padding-block: var(--space-1);
 		resize: vertical;
+	}
+	.head .help {
+		margin: 0;
 	}
 	.help {
 		margin: var(--space-1) 0;

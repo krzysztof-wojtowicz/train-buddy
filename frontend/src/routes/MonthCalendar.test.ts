@@ -124,13 +124,24 @@ test('a failed load shows an error and an empty grid', async () => {
 	expect(document.querySelectorAll('.cell').length).toBe(42);
 });
 
-test('more than three entries show +n', async () => {
-	const unplanned = [1, 2, 3, 4, 5].map((i) => ({ id: `${i}`, name: `r${i}`, sport_key: 'Run' }));
+// two dots and the count fit the narrowest column, three and the count do not
+test.each([
+	[3, 3, ''],
+	[4, 2, '+2'],
+	[5, 2, '+3'],
+	[12, 2, '+10']
+])('a day with %i entries shows %i dots and "%s"', async (entries, dots, more) => {
+	// spec: dashboard / Calendar keeps its size while loading / Busy day
+	const unplanned = Array.from({ length: entries }, (_, i) => ({
+		id: `${i}`,
+		name: `r${i}`,
+		sport_key: 'Run'
+	}));
 	serve({ '2026-12-14': [{ date: '2026-12-20', workouts: [], unplanned }] });
 	render();
 	await tick();
-	expect(document.body.textContent).toContain('+2');
-	expect(document.querySelectorAll('.cell i').length).toBe(3);
+	expect(document.querySelectorAll('.cell i')).toHaveLength(dots);
+	expect(document.querySelector('.more')?.textContent ?? '').toBe(more);
 });
 
 test('spec: dashboard / Month calendar / Back to today', async () => {
@@ -286,4 +297,24 @@ test('a long event fills every row, and a failed reload leaves no old ribbons', 
 	expect(urls).toContain('/api/season/events?from=2026-12-28&to=2027-02-07');
 	expect(document.querySelectorAll('.ribbon')).toHaveLength(0);
 	expect(document.body.textContent).not.toContain('Could not load the calendar');
+});
+
+test('spec: dashboard / Calendar keeps its size while loading / Next month', async () => {
+	const act = { id: '1', name: 'Kept', sport_key: 'Run' };
+	serve({ '2026-12-28': [{ date: '2026-12-30', workouts: [], unplanned: [act] }] });
+	render();
+	await tick();
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(() => new Promise(() => {}))
+	);
+	next(); // January never answers: the former content stays
+	await tick();
+	expect(document.querySelector('[aria-label="Kept"]')).not.toBeNull();
+	expect(document.querySelector('.skeleton')).toBeNull();
+});
+
+test('spec: dashboard / Calendar keeps its size while loading / Busy day', () => {
+	// structure only; row heights are checked by hand
+	expect(css()).toMatch(/\.dots \{[^}]*flex-wrap: nowrap;[^}]*height: 1\.25rem;/);
 });

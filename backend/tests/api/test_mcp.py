@@ -13,9 +13,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.domain.goals import Goal
 from app.domain.training import ActivitySegment, AthleteSettings, SyncState
 from app.integrations.intervals import IntervalsClient
 from app.main import create_app
+from app.sync.store import upsert_wellness
 from tests.api.test_activities import _engine, _payload, _seed
 from tests.api.test_plan import SETTINGS
 from tests.api.test_plan import FakeIntervals as FakePush
@@ -701,11 +703,40 @@ def test_context_is_below_40_kb(mcp: TestClient) -> None:
     for i in range(10):
         event(mcp, f"Race {i}", str(monday + timedelta(weeks=i + 2)), note="Sprint and middle")
     assert mcp.put("/api/athlete-notes", json={"text": "n" * 4000}).status_code == 200
+    for i in range(7):
+        day = monday - timedelta(days=i)
+        assert mcp.put(f"/api/check-in/{day}", json={"note": "n" * 500}).status_code == 200
 
     result = call(mcp, "get_training_context")
 
     assert not result.get("isError")
     assert len(result["content"][0]["text"].encode()) < 40_000
+
+
+def test_ill_athlete(mcp: TestClient) -> None:
+    """spec: mcp-server / Daily state in the training context / Ill athlete"""
+    with Session(_engine(mcp)) as s, s.begin():
+        upsert_wellness(s, {"id": "2026-12-29", "sleepScore": 90, "sleepSecs": 28000}, NOW)
+        upsert_wellness(s, {"id": "2026-12-20", "vo2max": 51}, NOW)
+    body = {"unwell": True, "note": "Fever"}
+    assert mcp.put("/api/check-in/2026-12-29", json=body).status_code == 200
+    mcp.put("/api/check-in/2026-12-23", json={"energy": 4})
+    mcp.put("/api/check-in/2026-12-22", json={"energy": 1})  # 8 days back
+
+    c = ok(mcp, "get_training_context")
+
+    assert [x["date"] for x in c["check_ins"]] == ["2026-12-23", "2026-12-29"]
+    assert (c["check_ins"][-1]["unwell"], c["check_ins"][-1]["note"]) == (True, "Fever")
+    ready = c["readiness"]
+    assert (ready["score"], ready["level"], ready["provisional"]) == (24, "Very low", True)
+    assert ready["parts"]["sleep"] == 90
+    assert c["vo2max_run"]["value"] == 51 and c["vo2max_ride"] is None
+
+
+def test_no_check_ins(mcp: TestClient) -> None:
+    """spec: mcp-server / Daily state in the training context / No check-ins"""
+    c = ok(mcp, "get_training_context")
+    assert c["check_ins"] == [] and c["readiness"]["score"] is None
 
 
 def test_instructions_delivered(mcp: TestClient) -> None:
@@ -722,6 +753,7 @@ def test_instructions_delivered(mcp: TestClient) -> None:
     assert "one step with a time and an intensity" in text_
     assert "Push to intervals.icu only when the user asks" in text_
     assert "after saving, say when a week is not pushed" in text_
+    assert "Respect illness or injury" in text_
 
 
 def test_read_only_marks(mcp: TestClient) -> None:
@@ -1289,8 +1321,20 @@ def test_refused_goal_update_changes_nothing(mcp: TestClient, fields: dict[str, 
 def test_goal_event_link_kept_until_cleared(mcp: TestClient) -> None:
     """spec: mcp-server / Save goals and notes (only the given fields change)"""
     event(mcp, "Cup", "2027-05-01")
-    swim = {"type": "threshold_pace", "family": "swim", "name": "Swim", "target_value": 1.0}
-    out = ok(mcp, "save_goal", goal_id=None, fields=swim | {"event_id": 1})
+    now = datetime.now(UTC)
+    with Session(_engine(mcp)) as s, s.begin():  # a swim goal can no longer be created
+        s.add(
+            Goal(
+                type="threshold_pace",
+                name="Swim",
+                family="swim",
+                target_value=1.0,
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+        )
+    out = ok(mcp, "save_goal", goal_id=1, fields={"event_id": 1})
     assert (out["target_pace"], out["current_pace"]) == ("1:40/100m", None)
     out = ok(mcp, "save_goal", goal_id=1, fields={"name": "Faster"})
     assert (out["event_id"], out["family"], out["target_value"]) == (1, "swim", 1.0)
@@ -1361,3 +1405,11 @@ def test_race_goal_from_the_chat(mcp: TestClient, target: dict[str, Any]) -> Non
     assert (out["target_value"], out["progress"]) == (target.get("target_value"), None)
     (g,) = ok(mcp, "get_training_context")["goals"]
     assert (g["type"], g["event_id"], g["status"]) == ("race", event_id, "active")
+
+
+def test_pace_goals_from_the_chat(mcp: TestClient) -> None:
+    """spec: goals / Pace goals are for running / Pace goal without a family"""
+    pace = {"type": "threshold_pace", "name": "Sub 20", "target_value": 4.0}
+    assert "run" in error(mcp, "save_goal", goal_id=None, fields=pace | {"family": "swim"})
+    assert goals(mcp) == []
+    assert ok(mcp, "save_goal", goal_id=None, fields=pace)["family"] == "run"

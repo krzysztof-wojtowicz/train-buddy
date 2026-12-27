@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { barRange, dayPad, isolated, loadRange, paddedRange } from './chart-scales';
+import {
+	bandRange,
+	barRange,
+	dayPad,
+	dayStart,
+	isolated,
+	loadRange,
+	paddedRange
+} from './chart-scales';
 
 test('single or equal wellness values get a non-zero range', () => {
 	// Gaps in wellness (sparse data must not hang the chart)
@@ -28,4 +36,34 @@ test('bar charts start at zero and pad the day axis', () => {
 	expect(barRange(null, 0, 0)).toEqual([0, 1]);
 	expect(barRange(null, 3, 100)[0]).toBe(0);
 	expect(dayPad(null, 1000, 2000)).toEqual([1000 - 43200, 2000 + 43200]);
+});
+
+test.each([
+	['data inside the band', 50, 60, [45, 70]],
+	['data around the band', 40, 80, [40, 80]],
+	['data above the band', 75, 90, [45, 90]],
+	['data below the band', 20, 30, [20, 70]],
+	['data across the top edge', 60, 72, [45, 72]]
+])('the y range holds the whole normal band: %s', (_, min, max, range) => {
+	// spec: health / Heart chart cards / HRV band
+	expect(bandRange(min, max, { low: 45, high: 70 })).toEqual(range);
+});
+
+test('a band of zero width over equal values still has a span', () => {
+	// spec: health / Heart chart cards / HRV band (edge: SD 0, without a band see above)
+	expect(bandRange(50, 50, { low: 50, high: 50 })).toEqual([49, 51]);
+});
+
+test('each day label is under its bar, none after the range', () => {
+	// spec: health / Metric cards (bar day labels)
+	const xs = [21, 22, 23, 24, 25, 26, 27].map((d) => dayStart(`2026-12-${d}`));
+	const [min, max] = dayPad(null, xs[0], xs[6]);
+	// uPlot puts day ticks on local midnights
+	const midnights = [21, 22, 23, 24, 25, 26, 27, 28].map((d) => +new Date(2026, 11, d) / 1000);
+	expect(midnights.filter((t) => t >= min && t <= max)).toEqual(xs);
+});
+
+test('without any value the range is the band alone, not an axis from 0', () => {
+	// spec: health / Heart chart cards / Missing days
+	expect(bandRange(null, null, { low: 45, high: 70 })).toEqual([45, 70]);
 });

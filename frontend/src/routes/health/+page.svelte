@@ -4,6 +4,7 @@
 	import { addDays, formatDuration, isoDate } from '#lib/locale.js';
 	import { presetRange } from '#lib/stats.js';
 	import { HEALTH_METRICS, num, rolling7 } from '#lib/metrics.js';
+	import PerformanceCard from '#lib/PerformanceCard.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
@@ -15,7 +16,7 @@
 	import WellnessChart from '#lib/WellnessChart.svelte';
 
 	const PRESETS = [
-		{ value: 30, label: '30 days' },
+		{ value: 7, label: '7 days' },
 		{ value: 90, label: '90 days' },
 		{ value: 365, label: '1 year' }
 	];
@@ -23,7 +24,7 @@
 	const int = (n: number) => String(Math.round(n));
 	const today = isoDate(new Date());
 
-	let from = $state(presetRange(30, today).from);
+	let from = $state(presetRange(7, today).from);
 	let to = $state(today);
 	let series = $state<WellnessDay[] | null>(null);
 	let recovery = $state<Recovery | null>(null);
@@ -63,9 +64,7 @@
 		return v.length ? { latest: v.at(-1)!, avg: v.reduce((a, b) => a + b, 0) / v.length } : null;
 	};
 	const hrv = $derived(
-		recovery?.hrv_7d == null
-			? null
-			: hrvStatus(recovery.hrv_7d, recovery.hrv_mean_60d, recovery.hrv_sd_60d)
+		recovery?.hrv_7d == null ? null : hrvStatus(recovery.hrv_7d, recovery.hrv_range)
 	);
 	const diff = $derived(
 		recovery?.rhr_7d == null || recovery.rhr_mean_60d === null
@@ -108,7 +107,7 @@
 				<h2>{m.label}</h2>
 				<div class="headline">
 					{#if !ready}
-						<Skeleton h="1.5rem" />
+						<Skeleton h="2.625rem" />
 					{:else if m.key === 'hrv'}
 						{#if hrv}
 							<div>
@@ -179,6 +178,8 @@
 	</div>
 {/if}
 
+<PerformanceCard {today} />
+
 <style>
 	header {
 		display: flex;
@@ -212,6 +213,10 @@
 		color: var(--muted);
 		font-size: var(--text-sm);
 		font-weight: 400;
+	}
+	/* the card's one main figure; the words around it stay small */
+	.headline {
+		font-size: var(--text-xl);
 	}
 	small,
 	.muted {

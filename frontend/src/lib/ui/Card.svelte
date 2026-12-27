@@ -34,7 +34,7 @@
 		min-width: 0;
 		box-sizing: border-box;
 		padding: var(--space-3);
-		background: var(--card-bg, var(--surface));
+		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		color: inherit;

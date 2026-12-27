@@ -18,6 +18,7 @@ from app.integrations.intervals import (
     IntervalsError,
     NoRecording,
 )
+from app.sync.garmin import GarminStatus, garmin_status
 from app.sync.store import (
     STREAM_CHANNELS_VERSION,
     delete_activity,
@@ -51,6 +52,7 @@ class SyncStatus(BaseModel):
     auth_failed: bool
     activity_count: int
     wellness_count: int
+    garmin: GarminStatus
 
 
 def _midnight(d: date) -> datetime:
@@ -65,7 +67,9 @@ def _state(session: Session) -> SyncState:
     return state
 
 
-def sync_status(session: Session, configured: bool, running: bool) -> SyncStatus:
+def sync_status(
+    session: Session, configured: bool, running: bool, garmin_configured: bool = False
+) -> SyncStatus:
     # read-only: the API must not write while the worker does; a missing row means defaults
     state = session.get(SyncState, 1) or SyncState(history_complete=False, auth_failed=False)
     pending = select(func.count()).select_from(Activity).where(Activity.detail_status == "pending")
@@ -84,6 +88,7 @@ def sync_status(session: Session, configured: bool, running: bool) -> SyncStatus
         auth_failed=state.auth_failed,
         activity_count=session.scalar(select(func.count()).select_from(Activity)) or 0,
         wellness_count=session.scalar(select(func.count()).select_from(WellnessDay)) or 0,
+        garmin=garmin_status(session, garmin_configured),
     )
 
 

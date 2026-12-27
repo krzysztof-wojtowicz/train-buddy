@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
-	import type { StatsGroup, StatsWeek } from './api';
+	import type { StatsGroup } from './api';
 	import { GROUPS } from './form';
 	import { formatDistance, formatDuration } from './locale';
 	import { ms } from './motion';
-	import { dayMonth } from './stats';
+	import type { Bar } from './stats';
 	import Card from './ui/Card.svelte';
 	import Num from './ui/Num.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import Skeleton from './ui/Skeleton.svelte';
 
-	let { weeks }: { weeks: StatsWeek[] | null } = $props();
+	let { bars, daily = false }: { bars: Bar[] | null; daily?: boolean } = $props();
+	const title = $derived(daily ? 'Daily volume' : 'Weekly volume');
 
 	const METRICS = {
 		time: { label: 'Time', pick: (g: StatsGroup) => g.moving_time_s, fmt: formatDuration },
@@ -28,58 +29,58 @@
 	let metric = $state<keyof typeof METRICS>('time');
 	let shown = $state<string | null>(null);
 
-	const bars = $derived.by(() => {
+	const chart = $derived.by(() => {
 		const { pick, fmt } = METRICS[metric];
-		const list = (weeks ?? []).toReversed().map((w) => {
-			const segs = w.groups.map((g) => ({ group: g.group, v: pick(g) })).filter((s) => s.v > 0);
-			return { start: w.week_start, segs, total: segs.reduce((a, s) => a + s.v, 0) };
+		const list = (bars ?? []).map(({ start, label, groups }) => {
+			const segs = groups.map((g) => ({ group: g.group, v: pick(g) })).filter((s) => s.v > 0);
+			return { start, label, segs, total: segs.reduce((a, s) => a + s.v, 0) };
 		});
 		const max = Math.max(...list.map((b) => b.total), 0);
 		return { list, max, fmt };
 	});
-	const tip = $derived(bars.list.find((b) => b.start === shown));
+	const tip = $derived(chart.list.find((b) => b.start === shown));
 </script>
 
 <Card>
 	<div class="head">
-		<h2>Weekly volume</h2>
+		<h2>{title}</h2>
 		<Segmented
 			label="Volume"
 			options={Object.entries(METRICS).map(([value, m]) => ({ value, label: m.label }))}
 			bind:value={() => metric, (v) => v && (metric = v)}
 		/>
 	</div>
-	{#if weeks === null}
+	{#if bars === null}
 		<Skeleton h="10rem" />
 	{:else}
 		<div class="tip" role="tooltip">
 			{#if tip}
-				<strong>{dayMonth(tip.start)}</strong>
+				<strong>{tip.label}</strong>
 				{#each tip.segs as s (s.group)}
 					<span>
 						<i style:background="var({GROUPS[s.group].color})"></i>
-						<Num value="{GROUPS[s.group].label} {bars.fmt(s.v)}" />
+						<Num value="{GROUPS[s.group].label} {chart.fmt(s.v)}" />
 					</span>
 				{/each}
 			{/if}
 		</div>
-		<div class="chart" role="group" aria-label="Weekly volume">
-			{#each bars.list as b, i (b.start)}
+		<div class="chart" role="group" aria-label={title}>
+			{#each chart.list as b, i (b.start)}
 				<button
 					type="button"
 					class="col"
-					style:left="{(100 * i) / bars.list.length}%"
-					style:width="{100 / bars.list.length}%"
+					style:left="{(100 * i) / chart.list.length}%"
+					style:width="{100 / chart.list.length}%"
 					in:fade={{ duration: ms() }}
 					out:fade={{ duration: ms() }}
-					aria-label="Week of {dayMonth(b.start)}"
+					aria-label={daily ? b.label : `Week of ${b.label}`}
 					onmouseenter={() => (shown = b.start)}
 					onmouseleave={() => (shown = null)}
 					onfocus={() => (shown = b.start)}
 					onblur={() => (shown = null)}
 					onclick={() => (shown = b.start)}
 				>
-					<span class="bar" style:height="{bars.max ? (b.total / bars.max) * 100 : 0}%">
+					<span class="bar" style:height="{chart.max ? (b.total / chart.max) * 100 : 0}%">
 						{#each b.segs as s (s.group)}
 							<span
 								class="seg"
@@ -93,16 +94,24 @@
 		</div>
 		<!-- every bar keeps its label; a long range shows every other one so they never overlap -->
 		<div class="axis" aria-hidden="true">
-			{#each bars.list as b, i (b.start)}
+			{#each chart.list as b, i (b.start)}
 				<span
 					class="lab"
-					class:skip={bars.list.length > 26 && (bars.list.length - 1 - i) % 2 === 1}
-					style:left="{(100 * i) / bars.list.length}%"
-					style:width="{100 / bars.list.length}%"
+					class:daily
+					class:skip={chart.list.length > 26 && (chart.list.length - 1 - i) % 2 === 1}
+					style:left="{(100 * i) / chart.list.length}%"
+					style:width="{100 / chart.list.length}%"
 					in:fade={{ duration: ms() }}
 					out:fade={{ duration: ms() }}
 				>
-					{dayMonth(b.start)}
+					{#if daily}
+						{@const [weekday, day, month] = b.label.split(/\s/)}
+						<!-- always two lines; a narrow bar drops the month, which its name and tooltip keep -->
+						{weekday}
+						<span class="date">{day}<span class="month">{`\u00a0${month}`}</span></span>
+					{:else}
+						{b.label}
+					{/if}
 				</span>
 			{/each}
 		</div>
@@ -176,6 +185,23 @@
 		transform: rotate(180deg);
 		white-space: nowrap;
 		text-align: left;
+	}
+	/* a week of days has room for upright labels */
+	.daily {
+		writing-mode: horizontal-tb;
+		transform: none;
+		white-space: normal;
+		text-align: center;
+		container-type: inline-size;
+	}
+	@container (max-width: 3.5rem) {
+		.month {
+			display: none;
+		}
+	}
+	.date {
+		display: block;
+		white-space: nowrap;
 	}
 	.skip {
 		visibility: hidden;

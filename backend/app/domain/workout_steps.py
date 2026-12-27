@@ -239,7 +239,7 @@ def estimate(steps: list[Step | Repeat], th: Thresholds) -> Estimate | None:
     return Estimate(round(seconds), round(load), complete, tuple(missing), tuple(segments))
 
 
-_CUE = {
+CUE = {
     "warmup": "Warm up",
     "interval": "Interval",
     "rest": "Rest",
@@ -288,7 +288,7 @@ def _open_zone(t: Target, th: Thresholds) -> Target:
 
 
 def _line(s: Step, swim: bool, th: Thresholds) -> str:
-    parts = [f"- {_CUE[s.type]} {_length(s.length)}"]
+    parts = [f"- {CUE[s.type]} {_length(s.length)}"]
     if s.target:
         parts.append(target_text(_open_zone(s.target, th), swim))
     # "steady" and "other" have no intervals.icu intensity, so they are sent untyped.

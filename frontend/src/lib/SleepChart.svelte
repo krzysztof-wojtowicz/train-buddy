@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
-	import { dayPad } from './chart-scales';
+	import { dayPad, dayStart } from './chart-scales';
 	import { axis, cursor, dateAxis, dateSeries, line, zoomTo } from './chart-style';
 	import { sleepTone } from './form';
 	import { formatDuration } from './locale';
@@ -27,12 +27,7 @@
 
 	let plot: uPlot | undefined;
 	let primed = false;
-	const build = (): uPlot.AlignedData => [
-		dates.map((d) => Date.parse(`${d}T12:00:00Z`) / 1000),
-		hours,
-		scores,
-		average
-	];
+	const build = (): uPlot.AlignedData => [dates.map(dayStart), hours, scores, average];
 	const hoursText = (_u: uPlot, v: number | null) => (v == null ? '–' : formatDuration(v * 3600));
 
 	// Same single-plot, zoom-on-change lifecycle as WellnessChart (design D14).
@@ -121,5 +116,13 @@
 	.chart {
 		min-width: 0;
 		color: var(--muted);
+	}
+	/* a score is short, so its column is too and the three entries fit a phone */
+	.chart :global(.u-series:nth-child(3)) {
+		min-width: 4rem;
+	}
+	/* the Score bars take their tone from the score, so the marker shows all three tones */
+	.chart :global(.u-series:nth-child(3) .u-marker) {
+		border-color: var(--success) var(--success) var(--warning) var(--danger) !important;
 	}
 </style>

@@ -49,7 +49,16 @@ export const formZone = (tsb: number): { name: string; color: string } =>
 					? { name: 'Optimal', color: '--success' }
 					: { name: 'High risk', color: '--danger' };
 
-export const FAMILIES = ['run', 'ride', 'swim', 'gym', 'racket', 'target', 'other'] as const;
+export const FAMILIES = [
+	'run',
+	'ride',
+	'swim',
+	'gym',
+	'racket',
+	'target',
+	'winter',
+	'other'
+] as const;
 
 export const FAMILY_NAMES: Record<string, string> = {
 	run: 'Run',
@@ -58,6 +67,7 @@ export const FAMILY_NAMES: Record<string, string> = {
 	gym: 'Gym',
 	racket: 'Racket',
 	target: 'Target',
+	winter: 'Winter',
 	other: 'Other'
 };
 
@@ -73,6 +83,7 @@ export const GROUPS: Record<string, { label: string; color: string }> = {
 	orienteering: { label: 'Orienteering', color: '--sport-orienteering' },
 	padel: { label: 'Padel', color: '--sport-racket' },
 	disc_golf: { label: 'Disc golf', color: '--sport-target' },
+	winter: { label: 'Winter', color: '--sport-winter' },
 	other: { label: 'Other', color: '--sport-other' }
 };
 
@@ -84,7 +95,9 @@ export const weekGroup = (key: string, sports: Sport[]): string =>
 			? key
 			: familyOf(key, sports) === 'ride'
 				? 'all_ride'
-				: 'other';
+				: familyOf(key, sports) === 'winter'
+					? 'winter'
+					: 'other';
 
 export type GroupTotal = {
 	group: string;
@@ -111,19 +124,26 @@ export const groupTotals = (week: LoadWeek, sports: Sport[]): GroupTotal[] => {
 		.sort((a, b) => b.load - a.load);
 };
 
-/** HRV 7-day average against the normal range, the 60-day mean plus or minus one SD. */
+/** HRV 7-day average against the normal HRV range. */
 export const hrvStatus = (
 	avg: number | null,
-	mean: number | null,
-	sd: number | null
+	range: { low: number; high: number } | null
 ): { name: string; color: string } =>
-	avg === null || mean === null || sd === null
+	avg === null || range === null
 		? { name: 'No baseline', color: '--muted' }
-		: avg < mean - sd
+		: avg < range.low
 			? { name: 'Low', color: '--warning' }
-			: avg > mean + sd
+			: avg > range.high
 				? { name: 'High', color: '--warning' }
 				: { name: 'Balanced', color: '--success' };
+
+/** Token name for each readiness level. */
+export const READINESS_TONES = {
+	Ready: '--success',
+	Moderate: '--warning',
+	Low: '--zone-5',
+	'Very low': '--danger'
+};
 
 /** Token name for the resting heart rate difference to the 60-day mean. */
 export const rhrTone = (diff: number): string => (diff >= 3 ? '--warning' : '--muted');

@@ -98,6 +98,11 @@
 </Card>
 
 <style>
+	/* the chart takes the height the row leaves */
+	:global(section.card.form-widget) {
+		display: flex;
+		flex-direction: column;
+	}
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));

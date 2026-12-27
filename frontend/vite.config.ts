@@ -26,7 +26,8 @@ export default defineConfig({
 					exclude: [
 						'src/routes/**/*.test.ts',
 						'src/lib/ui/**/*.test.ts',
-						'src/lib/ActivityChart.test.ts'
+						'src/lib/ActivityChart.test.ts',
+						'src/lib/ActivityMap.test.ts'
 					]
 				}
 			},
@@ -40,7 +41,8 @@ export default defineConfig({
 					include: [
 						'src/routes/**/*.test.ts',
 						'src/lib/ui/**/*.test.ts',
-						'src/lib/ActivityChart.test.ts'
+						'src/lib/ActivityChart.test.ts',
+						'src/lib/ActivityMap.test.ts'
 					]
 				}
 			}

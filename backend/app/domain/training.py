@@ -248,6 +248,26 @@ class SyncState(Base):
     wellness_refreshed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class GarminDay(Base):
+    __tablename__ = "garmin_day"
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    vo2max_run: Mapped[float | None]
+    vo2max_ride: Mapped[float | None]
+    hrv_low: Mapped[float | None]
+    hrv_high: Mapped[float | None]
+    raw_json: Mapped[str]
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class GarminState(Base):
+    __tablename__ = "garmin_state"
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_error: Mapped[str | None]
+    last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    auth_failed: Mapped[bool] = mapped_column(default=False)
+
+
 # Stream codec (design D4): little-endian arrays, float64 for position, float32 otherwise, zlib.
 def _typecode(channel: str) -> str:
     return "d" if channel in ("lat", "lng") else "f"

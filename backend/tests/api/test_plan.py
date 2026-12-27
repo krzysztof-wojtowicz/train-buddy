@@ -1027,3 +1027,41 @@ def test_range_upper_bound_and_past_weeks(client: TestClient) -> None:
     assert len(got) == 12
     assert got[11] == week(client, monday=got[11]["week_start"])
     assert got[11]["days"][6]["projected"] and not got[0]["days"][0]["projected"]
+
+
+@pytest.mark.parametrize(
+    ("sport", "type_"), [("nordic_ski", "NordicSki"), ("ice_skating", "IceSkate")]
+)
+@pytest.mark.parametrize("source", ["settings", "activity"])
+def test_plan_a_winter_session(
+    client: TestClient, fake: FakeIntervals, sport: str, type_: str, source: str
+) -> None:
+    """spec: sport-catalog / Winter sports / Plan a ski session"""
+    if source == "settings":
+        raw = [{"types": [type_], "lthr": 150, "hr_zones": [120, 140, 150, 160, 180]}]
+        with Session(_engine(client)) as s, s.begin():
+            s.add(AthleteSettings(id=1, raw_json=json.dumps(raw), fetched_at=datetime.now(UTC)))
+    else:
+        _seed(client, _payload("w1", type_, 30, lthr=150, icu_hr_zones=[120, 140, 150, 160, 180]))
+    z = client.get("/api/plan/zones", params={"sport_key": sport}).json()
+    assert z["lthr"] == 150 and len(z["hr"]) == 5
+    assert client.get("/api/plan/zones", params={"sport_key": "ride"}).json()["lthr"] is None
+
+    zone2 = add(client, sport_key=sport, name="zone", steps=[step(3600, "hr", 2)])
+    assert zone2["duration_s"] == 3600 and zone2["load"] > 0
+    bpm = step(3600, "hr", 0)
+    bpm["target"] = {"kind": "hr", "mode": "absolute", "low": 150}
+    at_lthr = add(client, sport_key=sport, name="bpm", steps=[bpm])
+    assert at_lthr["load"] == 100  # one hour at threshold
+
+    assert push(client).json()["push_state"] == "pushed"
+    body = next(c[1] for c in fake.calls if c[1]["name"] == "zone")
+    assert body["type"] == type_ and "Z2 HR" in body["description"]
+
+
+def test_list_templates_winter_before_other(client: TestClient) -> None:
+    """spec: workout-library / Template list and delete / List templates (winter family)"""
+    tpl(client, sport_key="other", name="Yoga")
+    tpl(client, sport_key="nordic_ski", name="Skate")
+    got = [t["sport_key"] for t in client.get("/api/plan/templates").json()]
+    assert got == ["nordic_ski", "other"]

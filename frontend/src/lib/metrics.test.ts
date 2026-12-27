@@ -9,11 +9,12 @@ test('rolling7 averages the days with values and keeps empty windows null', () =
 	expect(rolling7([1, null, null, null, null, null, null, null])[7]).toBeNull();
 });
 
-test('HRV band is the 60-day mean plus or minus one SD', () => {
+test('HRV band is the HRV range of the recovery summary', () => {
 	// spec: health / Heart chart cards / HRV band
 	const hrv = HEALTH_METRICS.find((m) => m.key === 'hrv')!;
-	expect(hrv.band!({ hrv_mean_60d: 52, hrv_sd_60d: 6 } as never)).toEqual({ low: 46, high: 58 });
-	expect(hrv.band!({ hrv_mean_60d: null, hrv_sd_60d: null } as never)).toBeNull();
+	const hrv_range = { low: 46, high: 58, source: 'Garmin' };
+	expect(hrv.band!({ hrv_range } as never)).toEqual({ low: 46, high: 58 });
+	expect(hrv.band!({ hrv_range: null } as never)).toBeNull();
 });
 
 test('resting HR band is the 60-day mean plus or minus one SD', () => {

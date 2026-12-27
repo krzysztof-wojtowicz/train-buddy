@@ -349,9 +349,110 @@ test('open a skipped workout: read-only with Delete and Close', () => {
 	render({ ...PLANNED, date: '2026-12-21' });
 	expect(document.querySelector('form')).toBeNull();
 	expect(document.querySelector('.note')!.textContent).toBe('Easy does it');
-	expect(document.querySelector('.list')!.textContent).toContain('Interval · 1 h · Z2');
+	expect(document.querySelector('.block')!.textContent).toContain('Interval · 1 h · Z2');
 	const footer = [...document.querySelectorAll('.actions button')].map((b) => b.textContent.trim());
 	expect(footer).toEqual(['Delete', 'Close']);
+});
+
+const text = (s: string) => document.querySelector(s)!.textContent.replace(/\s+/g, ' ').trim();
+const step = (type: string, unit: string, value: number) => ({
+	kind: 'step',
+	type,
+	length: { unit, value },
+	target: null
+});
+
+test('preview of skipped intervals', () => {
+	// spec: workout-editor / Preview of a past workout / Skipped intervals
+	render(
+		{
+			...PLANNED,
+			date: '2026-12-21',
+			sport_key: 'run',
+			name: 'Intervals',
+			status: 'skipped',
+			steps: [
+				step('warmup', 's', 900),
+				{ kind: 'repeat', count: 5, steps: [step('interval', 'm', 1000), step('rest', 's', 120)] },
+				step('cooldown', 's', 600)
+			],
+			estimate: { segments: [{ type: 'steady', duration_s: 60, intensity: 0.8 }] }
+		},
+		'2026-12-23',
+		[RUN]
+	);
+	const body = text('dialog .body');
+	for (const part of ['Intervals', 'Run', 'Mon, 21 Dec 2026', 'Skipped', 'Easy does it'])
+		expect(body).toContain(part);
+	expect(document.querySelector('[data-sport-icon=run]')).not.toBeNull();
+	expect(
+		[...document.querySelectorAll('.fig')].map((f) => f.textContent.replace(/\s+/g, ''))
+	).toEqual(['1h0minDuration', '50Load']);
+	expect(document.querySelector('svg[aria-label="Workout profile"]')).not.toBeNull();
+	const repeat = document.querySelector('.repeat')!;
+	expect(repeat.firstElementChild!.textContent).toBe('5x'); // one box: the sign stays by the number
+	expect([...repeat.querySelectorAll('.block')].map((b) => b.textContent.trim())).toEqual([
+		'Interval · 1 km',
+		'Rest · 2 min'
+	]);
+	const blocks = [...document.querySelectorAll<HTMLElement>('.block')];
+	expect(blocks).toHaveLength(4);
+	expect(blocks[0].style.getPropertyValue('--bar')).toBe('var(--step-warmup)');
+});
+
+test('preview without steps', () => {
+	// spec: workout-editor / Preview of a past workout / Without steps
+	render(
+		{
+			...PLANNED,
+			date: '2026-12-21',
+			sport_key: 'padel',
+			status: 'skipped',
+			steps: [],
+			duration_s: null,
+			load: null
+		},
+		'2026-12-23',
+		[{ ...RUN, key: 'padel', name: 'Padel', family: 'racket' }]
+	);
+	const body = text('dialog .body');
+	for (const part of ['Padel', 'Mon, 21 Dec 2026', 'Skipped', 'Easy does it'])
+		expect(body).toContain(part);
+	expect(document.querySelector('svg[aria-label="Workout profile"]')).toBeNull();
+	expect(document.querySelector('.fig, .block')).toBeNull();
+});
+
+test('preview of an unknown sport leaves out what is missing', () => {
+	// spec: workout-editor / Preview of a past workout / Without steps (no note, status or segments)
+	render({
+		...PLANNED,
+		date: '2026-12-22',
+		sport_key: 'curling',
+		note: '',
+		estimate: { segments: [] }
+	});
+	expect(text('.preview h3 + small')).toBe('curling · Tue, 22 Dec 2026');
+	expect(document.querySelector('.status, .note, svg[aria-label="Workout profile"]')).toBeNull();
+	expect(text('.block')).toBe('Interval · 1 h · Z2');
+});
+
+test('preview shows swim pace per 100 m', () => {
+	// spec: workout-editor / Preview of a past workout / Skipped intervals (target)
+	const swim = {
+		...step('interval', 'm', 100),
+		target: { kind: 'pace', mode: 'absolute', low: 1, high: null }
+	};
+	render({ ...PLANNED, date: '2026-12-21', sport_key: 'swim', steps: [swim] }, '2026-12-23', [
+		{ ...RUN, key: 'swim', name: 'Swim', family: 'swim' }
+	]);
+	expect(text('.block')).toBe('Interval · 100 m · 1:40 /100m');
+});
+
+test('a workout dated today is not read-only', () => {
+	// spec: workout-editor / Past workouts read-only / Open a skipped workout (boundary)
+	render({ ...PLANNED, date: '2026-12-23' });
+	expect(document.querySelector('form')).not.toBeNull();
+	expect(document.querySelector('.preview')).toBeNull();
 });
 
 test('delete not confirmed', async () => {

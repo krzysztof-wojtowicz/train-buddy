@@ -1,8 +1,12 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { SvelteURL } from 'svelte/reactivity';
 
 const url = vi.hoisted(() => ({ current: new URL('http://x/activities') }));
+const nav = vi.hoisted(() => ({ on: (n: unknown): unknown => n }));
+vi.mock('$app/navigation', () => ({
+	onNavigate: (f: (n: unknown) => unknown) => (nav.on = f)
+}));
 vi.mock('$app/state', () => ({
 	page: {
 		get url() {
@@ -13,6 +17,12 @@ vi.mock('$app/state', () => ({
 
 import Layout from './+layout.svelte';
 import navSource from '#lib/Nav.svelte?raw';
+import layoutSource from './+layout.svelte?raw';
+import { readFileSync } from 'node:fs';
+import dialogSource from '#lib/ui/Dialog.svelte?raw';
+import cardSource from '#lib/ui/Card.svelte?raw';
+
+const css = readFileSync('src/lib/tokens.css', 'utf8'); // vitest empties css ?raw imports
 
 let app: object | undefined;
 beforeEach(() => {
@@ -43,7 +53,8 @@ const current = () =>
 	[...document.querySelectorAll('nav a[aria-current="page"]')].map((a) =>
 		a.getAttribute('aria-label')
 	);
-const menu = () => $<HTMLButtonElement>('nav button[aria-label="Menu"]');
+const menu = () => $<HTMLButtonElement>('nav button.menu');
+const menuIcon = () => menu().querySelector('svg')!.getAttribute('data-icon');
 const more = () => $('nav .more');
 const thumb = () => $('nav .thumb');
 const at = (path: string) => (url.current = new SvelteURL(`http://x${path}`));
@@ -109,6 +120,13 @@ test('reload keeps the Planner marked', () => {
 	at('/planner');
 	render();
 	expect(current()).toEqual(['Planner']);
+});
+
+test('the Today screen marks the Dashboard', () => {
+	// spec: dashboard / Open Today from the Dashboard (design D8)
+	at('/today');
+	render();
+	expect(current()).toEqual(['Dashboard']);
 });
 
 test('destination order with Settings at the end', () => {
@@ -338,4 +356,161 @@ test('the phone navigation stays opaque', () => {
 		navSource.indexOf('@media (min-width: 768px)')
 	);
 	expect(phoneStyle).toMatch(/nav\.card\.nav\)\s*{[^}]*background:\s*var\(--surface\);/);
+});
+
+const move = (from: string, to: string) => {
+	let done = () => {};
+	const complete = new Promise<void>((r) => (done = r));
+	const result = nav.on({
+		from: { url: new URL(`http://x${from}`) },
+		to: { url: new URL(`http://x${to}`) },
+		complete
+	});
+	return { result, done };
+};
+const transitions = () => {
+	const start = vi.fn((update: () => Promise<void>) => ({ finished: update() }));
+	Object.assign(document, { startViewTransition: start });
+	onTestFinished(() => void Reflect.deleteProperty(document, 'startViewTransition'));
+	return start;
+};
+
+test('change the page', async () => {
+	// spec: app-shell / Smooth page change / Change the page
+	const start = transitions();
+	render();
+	const { result, done } = move('/stats', '/health');
+	await result; // resolves once the old page is captured
+	expect(start).toHaveBeenCalledTimes(1);
+	// the transition waits for the new page before it crossfades
+	let updated = false;
+	void (start.mock.results[0].value as { finished: Promise<void> }).finished.then(
+		() => (updated = true)
+	);
+	// the page is its own stacking context only while it crossfades
+	expect(document.documentElement.classList).toContain('paging');
+	await tick();
+	expect(updated).toBe(false);
+	done();
+	await vi.waitFor(() => expect(updated).toBe(true));
+	await vi.waitFor(() => expect(document.documentElement.classList).not.toContain('paging'));
+	expect(css).toMatch(/html\.paging main\s*{\s*view-transition-name:\s*page/);
+	expect(css).toMatch(/view-transition-new\(page\)\s*{\s*animation:\s*page-in 180ms/);
+	// the navigation is its own still group, above the page
+	expect(css).toMatch(/nav\.card\.nav\s*{\s*view-transition-name:\s*nav/);
+	expect(css).toMatch(/view-transition-group\(nav\)[^{]*{\s*animation:\s*none/);
+});
+
+const paging = () => document.documentElement.classList.contains('paging');
+
+test('the page name is removed when the transition is rejected', async () => {
+	// spec: app-shell / Smooth page change (edge: the navigation fails)
+	let fail: (e: Error) => void = () => {};
+	transitions().mockImplementation(() => ({
+		finished: new Promise<void>((_, reject) => (fail = reject))
+	}));
+	render();
+	move('/stats', '/health');
+	expect(paging()).toBe(true);
+	fail(new Error('aborted'));
+	await vi.waitFor(() => expect(paging()).toBe(false));
+});
+
+test.each(['resolves', 'rejects'] as const)(
+	'a skipped transition that %s leaves the name to the newer one',
+	async (end) => {
+		// spec: app-shell / Smooth page change (edge: a second navigation during the crossfade)
+		const ends: { resolves: () => void; rejects: () => void }[] = [];
+		transitions().mockImplementation(() => ({
+			finished: new Promise<void>((resolve, reject) =>
+				ends.push({ resolves: resolve, rejects: () => reject(new Error('skipped')) })
+			)
+		}));
+		render();
+		move('/stats', '/health');
+		move('/health', '/settings');
+		ends[0][end]();
+		await tick();
+		expect(paging()).toBe(true);
+		ends[1].resolves();
+		await vi.waitFor(() => expect(paging()).toBe(false));
+	}
+);
+
+test('same page', () => {
+	// spec: app-shell / Smooth page change / Same page
+	const start = transitions();
+	render();
+	expect(move('/planner', '/planner?week=2026-12-21').result).toBeUndefined();
+	expect(start).not.toHaveBeenCalled();
+	expect(paging()).toBe(false);
+});
+
+test('page change with reduced motion', () => {
+	// spec: app-shell / Smooth page change / Reduced motion
+	const start = transitions();
+	vi.stubGlobal('matchMedia', (q: string) => ({
+		matches: q.includes('reduced-motion'),
+		addEventListener: () => {},
+		removeEventListener: () => {}
+	}));
+	render();
+	expect(move('/stats', '/health').result).toBeUndefined();
+	expect(start).not.toHaveBeenCalled();
+	expect(paging()).toBe(false);
+});
+
+test('page change without browser support', () => {
+	// spec: app-shell / Smooth page change (edge: no View Transitions)
+	render();
+	expect(move('/stats', '/health').result).toBeUndefined();
+});
+
+test('every surface is opaque on a plain page', () => {
+	// spec: app-shell / Shared cards / Same card on every screen
+	expect(cardSource).toContain('background: var(--surface);');
+	expect(css).not.toContain('--card-bg');
+	expect(layoutSource).not.toMatch(/backdrop|gradient|@keyframes/);
+	expect(dialogSource).toMatch(/dialog\s*{[^}]*background:\s*var\(--surface\)/);
+});
+
+test.each(
+	Object.entries(
+		import.meta.glob<string>(
+			[
+				'../lib/ui/{WeekPicker,OptionPicker,ZonePicker,SportPicker,DateRangePicker}.svelte',
+				'../lib/WorkoutForm.svelte'
+			],
+			{ query: '?raw', import: 'default', eager: true }
+		)
+	)
+)('popover stays opaque: %s', (_, source) => {
+	// spec: app-shell / Shared cards (popovers stay opaque)
+	expect(source).toMatch(
+		/(ul|\.pop) {[^}]*position:\s*(fixed|absolute)[^}]*background:\s*var\(--surface-2\);/
+	);
+});
+
+test.each([
+	['/stats', 'stats', 'Stats'],
+	['/health', 'health', 'Health'],
+	['/settings', 'settings', 'Settings']
+])('page from the menu: %s', (path, icon, name) => {
+	// spec: app-shell / Menu button shows the open page / Page from the menu
+	phone();
+	at(path);
+	render();
+	expect(menuIcon()).toBe(icon);
+	expect(menu().getAttribute('aria-label')).toBe(`Menu, ${name}`);
+});
+
+test('back to a main page', () => {
+	// spec: app-shell / Menu button shows the open page / Back to a main page
+	phone();
+	at('/stats');
+	render();
+	url.current.pathname = '/planner';
+	flushSync();
+	expect(menuIcon()).toBe('menu');
+	expect(menu().getAttribute('aria-label')).toBe('Menu');
 });

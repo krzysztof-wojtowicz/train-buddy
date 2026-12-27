@@ -1,14 +1,14 @@
 import json
 from datetime import date, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.deps import SessionDep
-from app.domain.recovery import latest_sleep, window_stats
-from app.domain.training import WellnessDay
+from app.domain.recovery import hrv_range, latest_sleep, newest, window_stats
+from app.domain.training import GarminDay, WellnessDay
 
 router = APIRouter()
 
@@ -22,7 +22,17 @@ class SleepOut(BaseModel):
     score: float | None
 
 
+class HrvRangeOut(BaseModel):
+    low: float
+    high: float
+    source: Literal["Garmin", "baseline"]
+
+
 class RecoveryOut(BaseModel):
+    hrv: float | None
+    resting_hr: float | None
+    sleep_7d_s: float | None
+    hrv_range: HrvRangeOut | None
     hrv_7d: float | None
     hrv_mean_60d: float | None
     hrv_sd_60d: float | None
@@ -43,10 +53,19 @@ def recovery(session: SessionDep, today: date) -> RecoveryOut:
         )
     }
     days = [today - timedelta(days=i) for i in range(WINDOW_DAYS - 1, -1, -1)]
-    hrv, hrv_mean, hrv_sd = window_stats([rows[d].hrv if d in rows else None for d in days])
-    rhr, rhr_mean, rhr_sd = window_stats([rows[d].resting_hr if d in rows else None for d in days])
+    hrvs = [rows[d].hrv if d in rows else None for d in days]
+    rhrs = [rows[d].resting_hr if d in rows else None for d in days]
+    hrv, hrv_mean, hrv_sd = window_stats(hrvs)
+    rhr, rhr_mean, rhr_sd = window_stats(rhrs)
+    nights = [rows[d].sleep_s if d in rows else None for d in days]
+    garmin = session.execute(select(GarminDay.date, GarminDay.hrv_low, GarminDay.hrv_high))
+    normal = hrv_range([(d, low, high) for d, low, high in garmin], hrv_mean, hrv_sd, today)
     s = latest_sleep({d: (w.sleep_s, w.sleep_score) for d, w in rows.items()}, today)
     return RecoveryOut(
+        hrv=newest(hrvs),
+        resting_hr=newest(rhrs),
+        sleep_7d_s=window_stats([None if n is None else float(n) for n in nights])[0],
+        hrv_range=HrvRangeOut(**normal._asdict()) if normal else None,
         hrv_7d=hrv,
         hrv_mean_60d=hrv_mean,
         hrv_sd_60d=hrv_sd,

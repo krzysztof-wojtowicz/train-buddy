@@ -3,16 +3,16 @@ import { autoName, deadlineText, parseTarget, timeLeft, valueText } from './goal
 
 test('a pace goal reads in min:s per km or per 100 m', () => {
 	// spec: goals / Goals card / Pace goal
-	expect(valueText('threshold_pace', 'run', null, 4.35)).toBe('– / 3:50 /km');
-	expect(valueText('threshold_pace', 'swim', 1.2, 1.25)).toBe('1:23 / 1:20 /100m');
+	expect(valueText('threshold_pace', 'run', 4.35)).toBe('3:50 /km');
+	expect(valueText('threshold_pace', 'swim', 1.25)).toBe('1:20 /100m');
 });
 
 test('the other types show current and target with their unit', () => {
 	// spec: goals / Goals card / Goal with progress
-	expect(valueText('ftp', null, 264.6, 280)).toBe('265 / 280 W');
-	expect(valueText('fitness', null, 48.6, 60)).toBe('49 / 60 CTL');
-	expect(valueText('weekly_time', null, 18000, 27000)).toBe('5 / 7.5 h');
-	expect(valueText('other', null, null, null)).toBe('');
+	expect(valueText('ftp', null, 280)).toBe('280 W');
+	expect(valueText('fitness', null, 60)).toBe('60 CTL');
+	expect(valueText('weekly_time', null, 27000)).toBe('7.5 h');
+	expect(valueText('other', null, null)).toBe('');
 });
 
 test('a pace is entered as m:ss and weekly time in hours', () => {
@@ -62,7 +62,7 @@ test('a shown pace reads back as the same pace, run and swim', () => {
 		for (let secs = 1; secs <= 900; secs++) {
 			const pace = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 			const speed = parseTarget('threshold_pace', family, ` ${pace} `)!;
-			expect(valueText('threshold_pace', family, null, speed)).toContain(`/ ${pace} /`);
+			expect(valueText('threshold_pace', family, speed)).toContain(`${pace} /`);
 		}
 });
 
@@ -70,11 +70,11 @@ test('a finish time is entered and shown as h:mm:ss', () => {
 	// spec: goals / Goal dialog / Enter a finish time
 	expect(parseTarget('race', null, '1:45:00')).toBe(6300);
 	expect(parseTarget('race', null, ' 12:05:09 ')).toBe(43509);
-	expect(valueText('race', null, null, 6300)).toBe('1:45:00');
-	expect(valueText('race', null, null, null)).toBe('');
+	expect(valueText('race', null, 6300)).toBe('1:45:00');
+	expect(valueText('race', null, null)).toBe('');
 	expect(autoName('race', null, '1:45:00')).toBe('Race 1:45:00');
 	// under an hour keeps the hours part, so what is shown can be entered again
-	expect(valueText('race', null, null, parseTarget('race', null, '0:19:59'))).toBe('0:19:59');
+	expect(valueText('race', null, parseTarget('race', null, '0:19:59'))).toBe('0:19:59');
 });
 
 test('a time that is not h:mm:ss is refused', () => {

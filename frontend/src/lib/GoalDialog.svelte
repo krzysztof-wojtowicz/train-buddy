@@ -5,7 +5,6 @@
 		updateGoal,
 		type CurrentValues,
 		type Goal,
-		type GoalFamily,
 		type GoalIn,
 		type GoalType,
 		type SeasonEvent
@@ -45,11 +44,6 @@
 
 	const options = <T extends string>(labels: Record<T, string>) =>
 		(Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
-	const FAMILIES: { value: GoalFamily; label: string }[] = [
-		{ value: 'run', label: 'Run' },
-		{ value: 'swim', label: 'Swim' }
-	];
-
 	/* svelte-ignore state_referenced_locally */
 	const stored =
 		goal && goal.target_value !== null
@@ -58,7 +52,6 @@
 	/* svelte-ignore state_referenced_locally */
 	let f = $state({
 		type: goal?.type ?? 'ftp',
-		family: goal?.family ?? 'run',
 		target: stored,
 		name: goal?.name ?? '',
 		named: goal !== null, // until the user edits it, the name follows type and target
@@ -72,7 +65,7 @@
 	let confirming = $state(false);
 	let busy = $state(false);
 
-	const family = $derived(f.type === 'threshold_pace' ? f.family : null);
+	const family = $derived(f.type === 'threshold_pace' ? (goal?.family ?? 'run') : null);
 	const picked = $derived(events.find((e) => String(e.id) === f.event));
 	const name = $derived(
 		f.named ? f.name : (f.type === 'race' && picked?.name) || autoName(f.type, family, f.target)
@@ -191,15 +184,6 @@
 				{/if}
 			</div>
 		{/if}
-		{#if !goal && f.type === 'threshold_pace'}
-			<div class="wide">
-				<Segmented
-					label="Family"
-					options={FAMILIES}
-					bind:value={() => f.family, (v) => v && (f.family = v)}
-				/>
-			</div>
-		{/if}
 		<label class="field wide">
 			Name
 			<input
@@ -246,7 +230,7 @@
 			/>
 		</div>
 		{#if goal}
-			<div class="wide">
+			<div class="wide status-toggle">
 				<Segmented
 					label="Status"
 					options={options(STATUS_LABELS)}
@@ -286,6 +270,17 @@
 		.wide {
 			grid-column: 1 / -1;
 		}
+	}
+	.status-toggle {
+		justify-self: stretch;
+	}
+	.status-toggle :global(.track) {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+	.status-toggle :global(.track button) {
+		justify-content: center;
 	}
 	.field {
 		display: grid;

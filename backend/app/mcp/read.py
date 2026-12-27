@@ -8,8 +8,19 @@ from pydantic import BaseModel, Field, WithJsonSchema
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api import activities, athlete_notes, goals, plan, season, sports, wellness
+from app.api import (
+    activities,
+    athlete_notes,
+    check_in,
+    goals,
+    performance,
+    plan,
+    season,
+    sports,
+    wellness,
+)
 from app.api.load import activity_rows
+from app.api.readiness import ReadinessOut, get_readiness
 from app.api.segments import PlanCompareOut, Stored
 from app.domain.load import daily_series, weekly_totals
 from app.domain.plan import Status
@@ -542,6 +553,13 @@ class TrainingContext(BaseModel):
     sync: Sync
     fitness: Fitness
     recovery: wellness.RecoveryOut
+    readiness: ReadinessOut = Field(description="Today's score 0-100 and its parts")
+    check_ins: list[check_in.CheckInOut] = Field(
+        description="The athlete's own reports of the last 7 days. Answers 1-5: energy and mood "
+        "5 is best, soreness and stress 1 is best; unwell: ill or injured"
+    )
+    vo2max_run: performance.Vo2maxOut | None
+    vo2max_ride: performance.Vo2maxOut | None
     athlete_notes: str = Field(description="The athlete's standing facts and preferences")
     goals: list[ReadGoal] = Field(description="Active goals with progress in percent")
     events: list[season.EventOut]
@@ -567,12 +585,17 @@ def _fitness(session: Session, today: date) -> Fitness:
 def training_context(session: Session, today: date, configured: bool) -> TrainingContext:
     monday = today - timedelta(days=today.weekday())
     status = sync_status(session, configured=configured, running=False)
+    best = performance.performance(session, today)
     return TrainingContext(
         today=today,
         weekday=today.strftime("%A"),
         sync=Sync(configured=configured, last_success_at=status.last_success_at),
         fitness=_fitness(session, today),
         recovery=wellness.recovery(session, today),
+        readiness=get_readiness(session, today),
+        check_ins=check_in.check_ins(session, today - timedelta(days=6), today),
+        vo2max_run=best.vo2max_run,
+        vo2max_ride=best.vo2max_ride,
         athlete_notes=athlete_notes.get_notes(session).text,
         goals=[goal(g) for g in goals.list_goals(today, session).goals if g.status == "active"],
         events=season.list_events(session, today, None),

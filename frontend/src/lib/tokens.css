@@ -53,6 +53,7 @@
 	--sport-target: #7fcf9c;
 	--sport-orienteering: #f09ac4;
 	--sport-other: #a0958f;
+	--sport-winter: #d3e4f0;
 
 	--event-race-a: #ff6b6b;
 	--event-race-b: #ff9a9a;
@@ -94,6 +95,7 @@
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 	--text-sm: 0.875rem;
 	--text-xs: 0.75rem;
+	--text-2xs: 0.625rem; /* map credit only: the smallest that stays legible */
 	--text-md: 1rem;
 	--text-lg: 1.25rem;
 	--text-xl: 1.75rem;
@@ -103,11 +105,6 @@
 	--radius-lg: 12px;
 	--nav-width: 3.5rem;
 	--bar-height: 3.5rem;
-}
-
-/* Cards and the navigation let the Dashboard backdrop through (design D12). */
-:root:has(.backdrop) {
-	--card-bg: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
 *,
@@ -178,12 +175,33 @@ textarea {
 	}
 }
 
-/* Compact, stable legend (design D11): fixed-width values so entries never shift. */
+/* Compact, stable legend (design D11): entries never shift. */
 .u-legend {
 	font-size: var(--text-sm);
 }
+/* One row of entries from the left, each name over its value; the date goes under them. */
+.u-legend.u-inline {
+	display: block;
+	width: 100%;
+}
+/* uPlot puts the entries in a tbody, so that is the row */
+.u-legend.u-inline tbody {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	column-gap: var(--space-2);
+	text-align: left;
+}
 .u-legend.u-inline tr {
-	margin: 0 var(--space-3);
+	display: flex;
+	flex-direction: column;
+	min-width: 5.75rem; /* holds "7 h 10 min" */
+	margin: 0;
+	white-space: nowrap;
+}
+.u-legend.u-inline .u-series:first-child {
+	order: 1;
+	flex-basis: 100%;
 }
 .u-legend .u-series > * {
 	padding: 2px;
@@ -203,9 +221,12 @@ textarea {
 .u-legend.u-inline.u-live th::after {
 	content: none;
 }
+/* no "–" placeholders while idle; hidden, not removed, so nothing moves on hover */
+.uplot:not(:has(.u-over:hover)) .u-legend .u-value {
+	visibility: hidden;
+}
 .u-legend .u-value {
-	min-width: 6ch;
-	text-align: right;
+	contain: inline-size; /* a value never sizes its entry, so no entry ever moves */
 	font-family: var(--font-mono);
 	font-variant-numeric: tabular-nums;
 }
@@ -213,7 +234,7 @@ textarea {
 	display: none;
 }
 .u-legend .u-series:first-child .u-value {
-	min-width: 15ch;
+	contain: none;
 }
 
 /* Placeholder shimmer (lib/ui/Skeleton.svelte); static with reduced motion. */
@@ -238,5 +259,42 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
 	.skeleton {
 		animation: none;
+	}
+}
+
+/* Page crossfade (design D3): only the page animates; the navigation stays still. */
+/* named only while crossfading: a name makes a stacking context, which traps drag ghosts */
+html.paging main {
+	view-transition-name: page;
+}
+nav.card.nav {
+	view-transition-name: nav; /* own group, so the fading page never covers it */
+}
+::view-transition-group(root),
+::view-transition-group(page),
+::view-transition-group(nav),
+::view-transition-new(root),
+::view-transition-new(nav) {
+	animation: none;
+}
+::view-transition-old(root),
+::view-transition-old(nav) {
+	display: none;
+}
+::view-transition-old(page) {
+	animation: page-out 180ms both;
+}
+::view-transition-new(page) {
+	animation: page-in 180ms both;
+}
+@keyframes page-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes page-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
 	}
 }

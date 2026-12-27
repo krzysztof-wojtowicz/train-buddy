@@ -48,10 +48,9 @@ export const cursor = (extra: uPlot.Cursor = {}): uPlot.Cursor => ({
 });
 
 const DAY = 86400;
-const fmt = (o: Intl.DateTimeFormatOptions, tz?: string) =>
-	new Intl.DateTimeFormat('en-GB', { ...o, timeZone: tz });
+const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', o);
 
-// Day-or-longer ticks only, so a time of day never appears (design D3). Labels use local time because uPlot splits are local; dateSeries uses UTC because data sits at noon UTC. Do not unify.
+// Day-or-longer ticks only, so a time of day never appears (design D3). uPlot splits are local, so labels are too.
 export const dateAxis = (extra: uPlot.Axis = {}): uPlot.Axis => {
 	const day = fmt({ day: 'numeric', month: 'short' });
 	const month = fmt({ month: 'short' });
@@ -70,9 +69,9 @@ export const dateAxis = (extra: uPlot.Axis = {}): uPlot.Axis => {
 	});
 };
 
-// x series whose hover shows the day, e.g. "Mon 14 Dec 2026". Data sits at noon UTC, so format in UTC.
+// x series whose hover shows the local day, e.g. "Mon 14 Dec 2026".
 export const dateSeries = (): uPlot.Series => {
-	const f = fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, 'UTC');
+	const f = fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 	return {
 		label: 'Date',
 		value: (_u, v) => (v == null ? '–' : f.format(new Date(v * 1000)).replace(',', ''))

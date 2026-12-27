@@ -13,8 +13,8 @@
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
-	import { deadlineText, STATUS_LABELS, timeLeft, valueText } from '#lib/goals.js';
-	import { isoDate } from '#lib/locale.js';
+	import { deadlineText, formatValue, STATUS_LABELS, timeLeft, valueText } from '#lib/goals.js';
+	import { formatDuration, isoDate } from '#lib/locale.js';
 	import { onReturn } from '#lib/on-return.js';
 
 	let data = $state<Goals>();
@@ -53,12 +53,12 @@
 	const meta = (g: Goal) =>
 		[
 			g.deadline ? deadlineText(g.deadline, today) : '',
-			g.type !== 'race' ? countdown(g) : '',
+			countdown(g),
 			events.find((e) => e.id === g.event_id)?.name ?? ''
 		].filter(Boolean);
 </script>
 
-<Card aria-busy={!data && !failed}>
+<Card class="goals-card" aria-busy={!data && !failed}>
 	<div class="head">
 		<strong>Goals</strong>
 		{#if data}<Button onclick={() => (editing = { goal: null })}>Add goal</Button>{/if}
@@ -68,24 +68,35 @@
 		<ul>
 			{#each shown as g (g.id)}
 				{@const parts = meta(g)}
-				{@const left = g.type === 'race' ? countdown(g) : ''}
 				<li>
-					<button type="button" class="goal" onclick={() => (editing = { goal: g })}>
+					<button
+						type="button"
+						class="goal"
+						class:undated={!parts.length}
+						onclick={() => (editing = { goal: g })}
+					>
+						<span class="meta" title={parts.join(' · ')}>
+							{#each parts as part, i (i)}
+								{i ? ' · ' : ''}<span class:overdue={part === 'Overdue'}>{part}</span>
+							{/each}
+						</span>
+						<span class="value">
+							<Num value={valueText(g.type, g.family, g.target_value)} />
+						</span>
 						<span class="line">
 							<span class="name" title={g.name}>{g.name}</span>
 							{#if g.status !== 'active'}
 								<span class="status {g.status}">{STATUS_LABELS[g.status]}</span>
 							{/if}
 						</span>
-						<span class="value">
-							{#if g.target_value !== null}
-								<Num value={valueText(g.type, g.family, g.current, g.target_value)} />
+						<span class="now">
+							{#if g.target_value !== null && g.type !== 'race'}
+								now <Num
+									value={g.type === 'weekly_time' && g.current
+										? formatDuration(g.current)
+										: formatValue(g.type, g.family, g.current)}
+								/>
 							{/if}
-						</span>
-						<span class="meta" title={parts.join(' · ')}>
-							{#each parts as part, i (i)}
-								{i ? ' · ' : ''}<span class:overdue={part === 'Overdue'}>{part}</span>
-							{/each}
 						</span>
 					</button>
 					<!-- outside the button, which would hide the progressbar role -->
@@ -102,31 +113,32 @@
 							>
 								<span class:done={g.progress === 100} style:width="{g.progress}%"></span>
 							</span>
-						{:else if left}
-							<span class:overdue={left === 'Overdue'}>{left}</span>
 						{/if}
 					</span>
 				</li>
 			{/each}
 		</ul>
 		{#if finished.length}
-			<Button
-				variant="ghost"
-				aria-expanded={showFinished}
-				onclick={() => (showFinished = !showFinished)}
-			>
-				Show finished ({finished.length})
-			</Button>
+			<div class="finished">
+				<Button
+					variant="ghost"
+					aria-expanded={showFinished}
+					onclick={() => (showFinished = !showFinished)}
+				>
+					Show finished ({finished.length})
+				</Button>
+			</div>
 		{/if}
 	{:else if failed}
 		<Message kind="error">Could not load goals</Message>
 	{:else}
+		<!-- the lines of a goal row: date and target, name and current value, the bar -->
 		<div class="skeletons">
 			{#each [0, 1] as i (i)}
 				<div>
-					<Skeleton w="60%" /><Skeleton w="30%" /><Skeleton w="40%" h="0.9rem" /><Skeleton
-						h="8px"
-					/>
+					<Skeleton w="40%" h="0.9rem" /><Skeleton w="4rem" h="1.25rem" />
+					<Skeleton w="60%" /><Skeleton w="3rem" h="0.9rem" />
+					<span><Skeleton h="8px" /></span>
 				</div>
 			{/each}
 		</div>
@@ -167,8 +179,13 @@
 	}
 	.skeletons div {
 		display: grid;
-		gap: var(--space-1);
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
 		padding: var(--space-2);
+	}
+	.skeletons span {
+		grid-column: 1 / -1;
 	}
 	li {
 		position: relative;
@@ -176,7 +193,6 @@
 		gap: var(--space-1);
 		min-width: 0;
 		padding: var(--space-2);
-		border: 1px solid var(--border);
 		border-radius: var(--radius);
 	}
 	li:hover {
@@ -187,7 +203,9 @@
 	}
 	.goal {
 		display: grid;
-		gap: var(--space-1);
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0 var(--space-2);
 		min-width: 0;
 		padding: 0;
 		background: none;
@@ -211,16 +229,35 @@
 		outline: 2px solid var(--primary);
 		outline-offset: -2px;
 	}
+	.meta {
+		grid-area: 1 / 1;
+	}
+	.value {
+		grid-area: 1 / 2;
+	}
+	.line {
+		grid-area: 2 / 1;
+	}
+	.now {
+		grid-area: 2 / 2;
+	}
+	/* without a date the name takes the first line, level with the target */
+	.undated .line {
+		grid-row: 1;
+	}
+	.undated .meta {
+		grid-row: 2;
+	}
 	.line {
 		display: flex;
 		align-items: baseline;
 		gap: var(--space-2);
 	}
-	/* every row is the same four lines, empty or not */
+	/* every row is the same lines, empty or not */
 	.line,
 	.value,
 	.meta,
-	.slot {
+	.now {
 		height: 1lh;
 		min-width: 0;
 		overflow: hidden;
@@ -236,14 +273,23 @@
 		overflow: hidden;
 	}
 	.meta,
-	.slot {
+	.now {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
+	.value,
+	.now {
+		text-align: right;
+	}
+	.value {
+		font-size: var(--text-lg);
+	}
 	.slot {
+		height: 8px;
+	}
+	.finished {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		align-content: center;
+		margin-top: var(--space-2);
 	}
 	.overdue {
 		color: var(--warning);
@@ -273,6 +319,23 @@
 	@media (prefers-reduced-motion: no-preference) {
 		.bar span {
 			transition: width 200ms ease-out;
+		}
+	}
+	/* beside the left column the card has a set height and the list scrolls inside */
+	@media (min-width: 1024px) {
+		:global(section.card.goals-card) {
+			display: flex;
+			flex-direction: column;
+		}
+		ul {
+			flex: 1;
+			min-height: 0;
+			align-content: start;
+			overflow-y: auto;
+			scrollbar-width: none;
+			/* the padding keeps the fade off the last row once scrolled to the end */
+			padding-bottom: var(--space-3);
+			mask-image: linear-gradient(to bottom, var(--text) calc(100% - var(--space-3)), transparent);
 		}
 	}
 	.none {

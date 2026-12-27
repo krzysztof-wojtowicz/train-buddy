@@ -19,6 +19,9 @@
 	} = $props();
 	let wrap: HTMLDivElement;
 
+	// the container's height, so the chart fills a stretched card
+	const size = () => ({ width: wrap.clientWidth, height: Math.max(HEIGHT, wrap.clientHeight) });
+
 	const token = (name: string) =>
 		getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -53,8 +56,7 @@
 		};
 		const p = new uPlot(
 			{
-				width: wrap.clientWidth,
-				height: HEIGHT,
+				...size(),
 				cursor: cursor(),
 				legend: { show: false },
 				hooks: { setCursor: [report], setData: [report] },
@@ -82,7 +84,7 @@
 			wrap
 		);
 		plot = p;
-		const ro = new ResizeObserver(() => p.setSize({ width: wrap.clientWidth, height: HEIGHT }));
+		const ro = new ResizeObserver(() => p.setSize(size()));
 		ro.observe(wrap);
 		return () => {
 			ro.disconnect();
@@ -99,10 +101,18 @@
 	});
 </script>
 
-<div bind:this={wrap} class="chart"></div>
+<div class="chart"><div bind:this={wrap} class="plot"></div></div>
 
 <style>
+	/* the plot is out of flow: its own height never feeds back into the card's */
+	.plot {
+		position: absolute;
+		inset: 0;
+	}
 	.chart {
+		position: relative;
+		flex: 1;
+		min-height: 200px;
 		min-width: 0;
 		color: var(--muted);
 	}

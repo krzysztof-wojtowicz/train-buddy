@@ -13,22 +13,30 @@ from starlette.routing import Route
 from app.api import (
     activities,
     athlete_notes,
+    calendar_feed,
+    check_in,
     goals,
     health,
     load,
+    performance,
     plan,
+    readiness,
     season,
     sports,
     stats,
     sync,
+    weather,
     wellness,
 )
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
+from app.integrations.garmin import GarminClient
 from app.integrations.intervals import IntervalsClient
+from app.integrations.open_meteo import OpenMeteoClient
 from app.mcp.server import McpEndpoint, create_mcp, local_now
+from app.sync.garmin import GarminService
 from app.sync.service import SyncService
 from app.sync.store import fill_missing
 from app.sync.worker import SyncWorker
@@ -38,6 +46,8 @@ def create_app(
     settings: Settings | None = None,
     client: IntervalsClient | None = None,
     clock: Callable[[], datetime] = local_now,
+    garmin: GarminClient | None = None,
+    weather_client: OpenMeteoClient | None = None,
 ) -> FastAPI:
     if settings is None:
         try:
@@ -64,7 +74,12 @@ def create_app(
                 settings.intervals_athlete_id, settings.intervals_api_key
             )
             service = SyncService(engine, settings.data_dir, api_client)
-            worker = SyncWorker(service, settings.intervals_poll_minutes * 60)
+            garmin_service = None
+            if settings.garmin_api_key:
+                garmin_service = GarminService(
+                    engine, garmin or GarminClient(settings.garmin_api_key)
+                )
+            worker = SyncWorker(service, settings.intervals_poll_minutes * 60, garmin_service)
             worker.start()
         app.state.worker = worker
         app.state.intervals = api_client
@@ -78,6 +93,9 @@ def create_app(
 
     app = FastAPI(title="train-buddy", lifespan=lifespan)
     app.state.settings = settings
+    app.state.clock = clock
+    app.state.weather = weather_client or OpenMeteoClient()
+    app.state.forecasts = {}
     app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     api = APIRouter(prefix="/api")
@@ -86,11 +104,16 @@ def create_app(
     api.include_router(sync.router)
     api.include_router(activities.router)
     api.include_router(athlete_notes.router)
+    api.include_router(calendar_feed.router)
+    api.include_router(check_in.router)
     api.include_router(goals.router)
     api.include_router(load.router)
+    api.include_router(performance.router)
     api.include_router(plan.router)
+    api.include_router(readiness.router)
     api.include_router(season.router)
     api.include_router(stats.router)
+    api.include_router(weather.router)
     api.include_router(wellness.router)
 
     # Must stay the last route registered on this router, or it shadows the real ones.

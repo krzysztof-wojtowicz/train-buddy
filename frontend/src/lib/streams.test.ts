@@ -10,7 +10,11 @@ import {
 	positionAt,
 	smoothTrack,
 	timeAxis,
-	trackCoords
+	trackCoords,
+	trackGradient,
+	trackRamp,
+	STANDSTILL,
+	rampColor
 } from './streams';
 
 const ride = {
@@ -122,6 +126,7 @@ test('track skips gaps and computes bounds', () => {
 			[21.0, 52.1],
 			[20.9, 52.3]
 		],
+		index: [0, 2],
 		bounds: [
 			[20.9, 52.1],
 			[21.0, 52.3]
@@ -293,4 +298,89 @@ test('balance bands are symmetric around 50 at the exact edges', () => {
 		'fair',
 		'poor'
 	]);
+});
+
+// 101 points along one meridian, evenly spaced
+const line = Array.from({ length: 101 }, (_, i): [number, number] => [21, 52 + i / 10000]);
+
+test('the ramp runs between the 5th and 95th percentile, fast is high', () => {
+	// spec: activity-log / Track coloring / Color by pace
+	// m/s: a run that speeds up, so the pace gets lower along the track
+	const speed = line.map((_, i) => 2.5 + i / 100);
+	const r = trackRamp(line, speed)!;
+	expect(r.low).toBeCloseTo(2.55);
+	expect(r.high).toBeCloseTo(3.45);
+	expect(r.stops.length).toBeLessThanOrEqual(64);
+	expect(r.stops[0]).toEqual([0, 0]);
+	expect(r.stops.at(-1)).toEqual([1, 1]);
+	expect(r.stops.every(([p], i) => i === 0 || p > r.stops[i - 1][0])).toBe(true);
+});
+
+test('a stop does not flatten the ramp', () => {
+	// spec: activity-log / Track coloring / A stop does not flatten the colors
+	// a run around 5:00 per km, with 60 standing samples at one spot
+	const coords = [...line.slice(0, 50), ...Array<[number, number]>(60).fill(line[50])];
+	coords.push(...line.slice(50));
+	const speed = coords.map((c, i) => (i >= 50 && i < 110 ? 0 : 3.2 + (c[1] - 52) * 20));
+	const r = trackRamp(coords, speed, STANDSTILL)!;
+	expect(r.low).toBeGreaterThan(3);
+	const t = r.stops.map(([, v]) => v);
+	expect(Math.max(...t) - Math.min(...t)).toBe(1);
+});
+
+test('gaps take the neighbouring value, no values give no ramp', () => {
+	// spec: activity-log / Track coloring / Color by heart rate
+	const hr = line.map((_, i) => (i < 10 || (i > 40 && i < 60) ? null : i < 50 ? 120 : 170));
+	const r = trackRamp(line, hr)!;
+	expect([r.low, r.high]).toEqual([120, 170]);
+	expect(r.stops[0]).toEqual([0, 0]);
+	expect(r.stops.at(-1)).toEqual([1, 1]);
+	expect(r.stops.every(([, t]) => Number.isFinite(t))).toBe(true);
+	expect(
+		trackRamp(
+			line,
+			line.map(() => null)
+		)
+	).toBeNull();
+});
+
+test('ramp colors go from low over the middle to high', () => {
+	// spec: activity-log / Track coloring / Color by heart rate
+	const c = ['#000000', '#808080', '#ff0000'] as const;
+	expect(rampColor(0, c)).toBe('#000000');
+	expect(rampColor(0.5, c)).toBe('#808080');
+	expect(rampColor(1, c)).toBe('#ff0000');
+	expect(rampColor(0.25, c)).toBe('#404040');
+});
+
+test('the gradient is transparent past the drawing progress', () => {
+	// spec: activity-log / Track draws itself / Open an activity
+	const stops: [number, string][] = [
+		[0, '#111111'],
+		[0.5, '#222222'],
+		[1, '#333333']
+	];
+	const head = ['interpolate', ['linear'], ['line-progress']];
+	expect(trackGradient(stops, 0)).toEqual([...head, 0, 'transparent']);
+	expect(trackGradient(stops, 0.25)).toEqual([
+		...head,
+		0,
+		'#111111',
+		0.25,
+		'#111111',
+		0.2501,
+		'transparent'
+	]);
+	expect(trackGradient(stops, 1)).toEqual([...head, 0, '#111111', 0.5, '#222222', 1, '#333333']);
+});
+
+test.each([
+	['one value throughout', line.map(() => 3), [3, 3]],
+	['only standing', line.map(() => 0.2), null],
+	['no samples', [], null]
+])('ramp edge: %s', (_, values, range) => {
+	// spec: activity-log / Track coloring / A stop does not flatten the colors
+	const r = trackRamp(line.slice(0, values.length), values, 0.5);
+	expect(r && [r.low, r.high]).toEqual(range);
+	expect(r?.stops.every(([, t]) => t === 0.5) ?? true).toBe(true);
 });

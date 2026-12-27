@@ -54,7 +54,7 @@ export const HEALTH_METRICS: HealthMetric[] = [
 		pick: (d) => d.hrv,
 		color: '--metric-hr',
 		kind: 'line',
-		band: (r) => band(r.hrv_mean_60d, r.hrv_sd_60d)
+		band: (r) => r.hrv_range && { low: r.hrv_range.low, high: r.hrv_range.high }
 	},
 	{
 		key: 'resting_hr',

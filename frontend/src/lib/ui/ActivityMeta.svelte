@@ -4,13 +4,14 @@
 	import Num from './Num.svelte';
 	import { effort } from './effort.js';
 
-	// One fixed layout for every activity card: time, distance | load, then RPE and feel.
+	// One layout for every activity card: time, distance | load, then RPE and feel.
 	let {
 		time = null,
 		distance = null,
 		load = null,
 		loadLabel = '',
 		minutes = false,
+		loadBelow = false,
 		rpe = null,
 		feel = null
 	}: {
@@ -19,24 +20,30 @@
 		load?: number | null;
 		loadLabel?: string;
 		minutes?: boolean; // Planner tiles: whole minutes, never hours
+		loadBelow?: boolean; // week tiles: load opens the second line
 		rpe?: number | null;
 		feel?: number | null;
 	} = $props();
 </script>
+
+{#snippet loadValue()}
+	{#if load !== null}
+		<span class="ld">
+			<Num value={String(Math.round(load))} />{#if loadLabel}<small>{loadLabel}</small>{/if}
+		</span>
+	{/if}
+{/snippet}
 
 <span class="meta">
 	{#if time !== null}<span>
 			<Num value={(minutes ? formatMinutes : formatDuration)(time)} />
 		</span>{/if}
 	{#if distance !== null}<span><Num value={formatDistance(distance)} /></span>{/if}
-	{#if load !== null}
-		<span class="ld">
-			<Num value={String(Math.round(load))} />{#if loadLabel}<small>{loadLabel}</small>{/if}
-		</span>
-	{/if}
+	{#if !loadBelow}{@render loadValue()}{/if}
 </span>
-{#if rpe !== null || feel !== null}
+{#if (loadBelow && load !== null) || rpe !== null || feel !== null}
 	<span class="meta">
+		{#if loadBelow}{@render loadValue()}{/if}
 		{#if rpe !== null}
 			<span class="effort" style:--effort={effort(rpe)}><Num value="{rpe}/10" /></span>
 		{/if}

@@ -234,3 +234,34 @@ test('the cursor hook reports the hovered day and null when the pointer leaves',
 	hook({ cursor: { idx: null }, data });
 	expect(onhover.mock.calls).toEqual([['2026-12-29'], [null]]);
 });
+
+test('the fitness chart takes the height of its box, never under 200 px', async () => {
+	// spec: dashboard / Equal column heights / One height in the first row
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	let box: HTMLElement | undefined;
+	let fire = () => {};
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			constructor(cb: () => void) {
+				fire = cb;
+			}
+			observe(el: HTMLElement) {
+				box = el;
+			}
+			disconnect() {}
+		}
+	);
+	m = mount(FitnessChart, { target: document.body, props: { days: [day] } as never });
+	flushSync();
+	const U = (await import('uplot')).default as unknown as ReturnType<typeof vi.fn>;
+	const plot = U.mock.results.at(-1)!.value as { setSize: ReturnType<typeof vi.fn> };
+	for (const [boxHeight, height] of [
+		[320, 320],
+		[120, 200]
+	]) {
+		Object.defineProperty(box!, 'clientHeight', { value: boxHeight, configurable: true });
+		fire();
+		expect(plot.setSize).toHaveBeenLastCalledWith(expect.objectContaining({ height }));
+	}
+});

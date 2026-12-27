@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { mount, tick, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import Page from './+page.svelte';
 
 let mounted: object[] = [];
@@ -30,15 +30,17 @@ const api =
 	(url: string) =>
 		url === '/api/athlete-notes'
 			? json(NO_NOTES)
-			: url.startsWith('/api/plan/zones')
-				? (() => {
-						try {
-							return json(zones(new URL(url, 'http://x').searchParams.get('sport_key')!));
-						} catch {
-							return Promise.resolve({ ok: false, status: 500 });
-						}
-					})()
-				: json(status);
+			: url === '/api/place'
+				? json(null)
+				: url.startsWith('/api/plan/zones')
+					? (() => {
+							try {
+								return json(zones(new URL(url, 'http://x').searchParams.get('sport_key')!));
+							} catch {
+								return Promise.resolve({ ok: false, status: 500 });
+							}
+						})()
+					: json(status);
 const text = () => (document.body.textContent ?? '').replaceAll(' ', ' ');
 const render = async (
 	fetchImpl: (url: string) => Promise<unknown>,
@@ -161,7 +163,7 @@ test('shows placeholder lines until the first response arrives', async () => {
 	mounted.push(mount(Page, { target: document.body }));
 	await tick();
 	expect(document.querySelectorAll('[aria-busy=true] .skeleton').length).toBeGreaterThan(0);
-	expect(document.querySelector('button')).toBeNull();
+	expect(document.querySelector('[aria-busy=true] button')).toBeNull();
 });
 
 const thresholds = async (zones?: (k: string) => unknown) => {
@@ -214,17 +216,77 @@ test('Thresholds unavailable leaves the Sync card working', async () => {
 	expect(document.querySelector('button')!.disabled).toBe(false);
 });
 
-test('Sync, Athlete notes and Thresholds cards come in that order', async () => {
+test('the cards come in their column order', async () => {
 	// spec: settings / Settings layout / Phone column
-	// manual: settings / Settings layout / Desktop columns (viewport widths checked in 4.4)
+	// manual: settings / Settings layout / Desktop columns (viewport widths checked in 12.2)
 	await thresholds();
-	expect([...document.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
-		'Sync',
-		'Athlete notes',
-		'Thresholds'
-	]);
+	const titles = (el: Element) => [...el.querySelectorAll('h2')].map((h) => h.textContent);
 	const columns = [...document.querySelector('.cards')!.children];
-	expect(columns.map((c) => c.querySelectorAll('h2').length)).toEqual([2, 1]);
+	expect(columns.map(titles)).toEqual([
+		['Sync', 'Athlete notes', 'Weather'],
+		['Thresholds', 'Calendar', 'Claude']
+	]);
+});
+
+const card = (title: string) =>
+	[...document.querySelectorAll('h2')].find((h) => h.textContent === title)!.closest('section')!;
+const copy = async (title: string, writeText: (t: string) => Promise<void>) => {
+	await render(api(base));
+	vi.stubGlobal('navigator', { clipboard: { writeText } });
+	[...card(title).querySelectorAll('button')]
+		.find((b) => b.textContent?.trim() === 'Copy')!
+		.click();
+};
+
+test('Copy puts the full feed address on the clipboard', async () => {
+	// spec: calendar-feed / Calendar card / Copy the address
+	const writeText = vi.fn(() => Promise.resolve());
+	await copy('Calendar', writeText);
+	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('Copied'));
+	expect(writeText).toHaveBeenCalledWith(`${location.origin}/api/calendar.ics`);
+});
+
+test('Subscribe opens the feed with the webcal scheme', async () => {
+	// spec: calendar-feed / Calendar card / Subscribe
+	// manual: calendar-feed / Calendar card / Subscribe (the iPhone offer is task 8.3)
+	await render(api(base));
+	const link = card('Calendar').querySelector('a')!;
+	expect(link.textContent).toBe('Subscribe');
+	expect(link.getAttribute('href')).toBe(`webcal://${location.host}/api/calendar.ics`);
+	expect(card('Calendar').textContent).toContain('tailnet');
+	expect(card('Calendar').textContent).toContain('how often it refreshes');
+});
+
+test('Copy puts the claude mcp add command on the clipboard', async () => {
+	// spec: settings / Claude card / Copy the command
+	const writeText = vi.fn(() => Promise.resolve());
+	await copy('Claude', writeText);
+	await vi.waitFor(() => expect(card('Claude').textContent).toContain('Copied'));
+	expect(writeText).toHaveBeenCalledWith(
+		'claude mcp add --transport http --scope user train-buddy http://localhost:8420/mcp'
+	);
+});
+
+test('the Claude card says the server answers only on its own machine', async () => {
+	// spec: settings / Claude card / Local only
+	await render(api(base));
+	const t = card('Claude').textContent.replace(/\s+/g, ' ');
+	expect(t).toContain('MCP server');
+	expect(t).toContain('http://localhost:8420/mcp');
+	expect(t).toContain('can read your plan, season, activities, zones, goals, recovery and notes');
+	expect(t).toContain('works only on the server itself');
+});
+
+test.each([
+	['refused', { writeText: () => Promise.reject(new Error('denied')) }],
+	['missing (plain http)', undefined]
+])('a %s clipboard says so', async (_, clipboard) => {
+	// spec: calendar-feed / Calendar card / Copy the address (edge: no clipboard)
+	await render(api(base));
+	vi.stubGlobal('navigator', { clipboard });
+	card('Calendar').querySelector('button')!.click();
+	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('Could not copy'));
+	expect(card('Calendar').textContent).not.toContain('Copied');
 });
 
 test('zone chips take their zone color', async () => {
@@ -276,7 +338,12 @@ test('editing the notes and saving confirms it', async () => {
 	expect(area()!.value).toBe('Old');
 	const label = area()!.getAttribute('aria-labelledby')!;
 	expect(document.getElementById(label)?.textContent).toBe('Athlete notes');
-	expect(text()).toContain('Claude reads these notes when planning');
+	// the muted text follows the title in its row and describes the field
+	const help = document.getElementById(area()!.getAttribute('aria-describedby')!)!;
+	expect(help.textContent).toBe('Notes for agents');
+	expect(help.classList).toContain('help');
+	expect(help.previousElementSibling?.id).toBe(label);
+	expect(text()).not.toContain('Claude reads these notes');
 	await type('Max 8 h a week');
 	expect(save().disabled).toBe(false);
 	save().click();
@@ -472,4 +539,126 @@ test('returning retries notes that could not load, and keeps them when a later l
 	await settle();
 	expect(area()!.value).toBe('Back');
 	expect(text()).not.toContain('Could not load notes');
+});
+
+const garmin = (o: object) => ({
+	...base,
+	garmin: {
+		configured: true,
+		last_success_at: null,
+		last_error: null,
+		last_error_at: null,
+		auth_failed: false,
+		...o
+	}
+});
+const garminLine = () =>
+	document.querySelector('.garmin')!.textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ');
+
+test('Garmin connected shows the last successful read', async () => {
+	// spec: garmin-sync / Garmin status in Settings / Connected
+	await render(
+		api(garmin({ last_success_at: new Date(2026, 11, 27, 7, 10).toISOString() })),
+		/Garmin/
+	);
+	expect(garminLine()).toContain('Garmin: read');
+	expect(garminLine()).toMatch(/0?7:10/);
+});
+
+test('Garmin not configured names the setting', async () => {
+	// spec: garmin-sync / Garmin status in Settings / Not configured
+	await render(api(garmin({ configured: false })), /Garmin/);
+	expect(garminLine()).toContain('Not configured');
+	expect(garminLine()).toContain('TB_GARMIN_API_KEY');
+});
+
+test('a Garmin error leaves the sync state Up to date', async () => {
+	// spec: garmin-sync / Garmin failures stay isolated / Garmin down
+	await render(api(garmin({ last_error: 'Garmin key rejected or expired' })), /Garmin/);
+	expect(garminLine()).toContain('Garmin key rejected or expired');
+	expect(text()).toContain('Up to date');
+});
+
+test('Garmin before its first read says so', async () => {
+	// spec: garmin-sync / Garmin status in Settings / Connected (not read yet)
+	await render(api(garmin({})), /Garmin/);
+	expect(garminLine()).toContain('Garmin: not read yet');
+});
+
+const krakow = {
+	name: 'Kraków',
+	region: 'Lesser Poland',
+	country: 'Poland',
+	lat: 50.06,
+	lon: 19.94
+};
+const weather = async (towns: object[]) => {
+	let place: object | null = null;
+	const other = api(base);
+	const f = vi.fn((url: string, init?: RequestInit) => {
+		if (url === '/api/place') {
+			if (init?.method === 'PUT') place = JSON.parse(init.body as string) as object;
+			if (init?.method === 'DELETE') place = null;
+			return json(place);
+		}
+		return url.startsWith('/api/places') ? json(towns) : other(url);
+	});
+	await render(f);
+	const box = card('Weather');
+	await vi.waitFor(() => expect(box.textContent).toContain('No town chosen'));
+	const input = box.querySelector('input')!;
+	input.value = 'Krak';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	box.querySelector('form')!.requestSubmit();
+	return { f, box };
+};
+const button = (box: Element, label: string) =>
+	[...box.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!;
+
+test('Pick a town shows it on the card, and it can be removed', async () => {
+	// spec: daily-briefing / Weather place / Pick a town
+	const { f, box } = await weather([krakow]);
+	const label = 'Kraków, Lesser Poland, Poland';
+	await vi.waitFor(() => expect(button(box, label)).toBeTruthy());
+	expect(f.mock.calls.some(([u]) => u === '/api/places?q=Krak')).toBe(true);
+	button(box, label).click();
+	await vi.waitFor(() => expect(box.querySelector('strong')?.textContent).toBe('Kraków'));
+	const sent = f.mock.calls.find(([, init]) => init?.method === 'PUT')![1]!.body as string;
+	expect(JSON.parse(sent)).toEqual({ name: 'Kraków', lat: 50.06, lon: 19.94 });
+	button(box, 'Remove').click();
+	await vi.waitFor(() => expect(box.textContent).toContain('No town chosen'));
+});
+
+test('No match says that no town was found', async () => {
+	// spec: daily-briefing / Weather place / No match
+	const { box } = await weather([]);
+	await vi.waitFor(() => expect(box.textContent).toContain('No town found'));
+});
+
+test.each([
+	['search', 'Could not search'],
+	['PUT', 'Could not save the town']
+])('a failed town %s says so', async (failing, message) => {
+	// spec: daily-briefing / Weather place / Pick a town (edge: failure)
+	const other = api(base);
+	const f = vi.fn((url: string, init?: RequestInit) => {
+		if (init?.method === failing || (failing === 'search' && url.startsWith('/api/places')))
+			return Promise.resolve({ ok: false, status: 502 });
+		return url.startsWith('/api/places') ? json([krakow]) : other(url);
+	});
+	await render(f);
+	const box = card('Weather');
+	await vi.waitFor(() => expect(box.textContent).toContain('No town chosen'));
+	const input = box.querySelector('input')!;
+	input.value = 'Krak';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	box.querySelector('form')!.requestSubmit();
+	if (failing === 'PUT') {
+		await vi.waitFor(() => expect(box.querySelector('li button')).not.toBeNull());
+		box.querySelector<HTMLButtonElement>('li button')!.click();
+	}
+	await vi.waitFor(() => expect(box.textContent).toContain(message));
+	expect(box.textContent).toContain('No town chosen');
 });

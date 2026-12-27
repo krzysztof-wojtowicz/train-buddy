@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     intervals_athlete_id: str | None = None
     intervals_api_key: SecretStr | None = None
     intervals_poll_minutes: int = 15
+    garmin_api_key: SecretStr | None = None
 
     @property
     def sync_configured(self) -> bool:
