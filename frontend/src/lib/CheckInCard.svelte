@@ -19,12 +19,11 @@
 		{ key: 'mood', label: 'Mood', low: 'Bad', high: 'Great' }
 	] as const;
 	const STEPS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }));
-	const pick = ({ energy, soreness, stress, mood, unwell, note }: CheckInIn): CheckInIn => ({
+	const pick = ({ energy, soreness, stress, mood, note }: CheckInIn): CheckInIn => ({
 		energy,
 		soreness,
 		stress,
 		mood,
-		unwell,
 		note
 	});
 
@@ -108,10 +107,6 @@
 				</div>
 			</div>
 		{/each}
-		<label class="unwell">
-			<input type="checkbox" role="switch" bind:checked={draft.unwell} onchange={save} />
-			Ill or injured
-		</label>
 		<textarea
 			aria-label="Note"
 			rows="2"
@@ -153,18 +148,6 @@
 	}
 	small:first-child {
 		text-align: right;
-	}
-	.unwell {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin-bottom: var(--space-2);
-	}
-	.unwell input {
-		width: 1rem;
-		height: 1rem;
-		margin: 0;
-		accent-color: var(--primary);
 	}
 	textarea {
 		display: block;

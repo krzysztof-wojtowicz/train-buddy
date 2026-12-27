@@ -376,7 +376,7 @@ test('preview of skipped intervals', () => {
 				{ kind: 'repeat', count: 5, steps: [step('interval', 'm', 1000), step('rest', 's', 120)] },
 				step('cooldown', 's', 600)
 			],
-			estimate: { segments: [{ type: 'steady', duration_s: 60, intensity: 0.8 }] }
+			estimate: { segments: [{ type: 'interval', duration_s: 60, intensity: 0.8 }] }
 		},
 		'2026-12-23',
 		[RUN]

@@ -10,7 +10,6 @@ const EMPTY = {
 	soreness: null,
 	stress: null,
 	mood: null,
-	unwell: false,
 	note: ''
 };
 const workout = (id: number, name: string, over: Record<string, unknown> = {}) => ({
@@ -20,7 +19,7 @@ const workout = (id: number, name: string, over: Record<string, unknown> = {}) =
 	name,
 	duration_s: 3600,
 	load: 55,
-	estimate: { segments: [{ type: 'steady', duration_s: 3600, intensity: 0.7 }] },
+	estimate: { segments: [{ type: 'interval', duration_s: 3600, intensity: 0.7 }] },
 	status: 'planned',
 	activity: null,
 	...over
@@ -42,6 +41,7 @@ let stored: Record<string, unknown>;
 let puts: Record<string, unknown>[];
 let routes: Record<string, () => unknown>;
 let failSave: boolean;
+let ill: boolean; // an illness event covers today
 let hold: Promise<void> | null;
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
 	const ok = (body: unknown) => ({ ok: true, json: () => Promise.resolve(body) });
@@ -62,9 +62,11 @@ beforeEach(() => {
 	stored = { ...EMPTY };
 	puts = [];
 	failSave = false;
+	ill = false;
 	hold = null;
 	routes = {
-		'/api/readiness': () => readiness(stored.unwell ? { score: 24, level: 'Very low' } : {}),
+		'/api/readiness': () =>
+			readiness(ill ? { score: 24, level: 'Very low' } : stored.energy === 1 ? { score: 41 } : {}),
 		'/api/plan/weeks': () => week({ [today]: [workout(1, 'Easy run')] }),
 		'/api/sports': () => [{ key: 'run', name: 'Run', family: 'run' }],
 		'/api/check-in': () => ({ date: today, updated_at: null, ...stored }),
@@ -105,7 +107,6 @@ const answer = (name: string, n: number) => {
 };
 const picked = (name: string) =>
 	group(name).querySelector('button[aria-pressed=true]')?.textContent?.trim() ?? null;
-const ill = () => document.querySelector<HTMLInputElement>('input[role=switch]')!;
 const note = () => document.querySelector('textarea')!;
 const typeNote = (value: string) => {
 	note().value = value;
@@ -118,7 +119,7 @@ test('Open Today shows readiness, the run, the check-in and the weather', async 
 	// manual: daily-briefing / Today screen / Phone (viewport width, task 12.2)
 	await render();
 	const t = text();
-	const order = ['Readiness', 'Easy run', 'Ill or injured', 'Weather'].map((s) => t.indexOf(s));
+	const order = ['Readiness', 'Easy run', 'Soreness', 'Weather'].map((s) => t.indexOf(s));
 	expect(order).toEqual([...order].sort((a, b) => a - b));
 	expect(order[0]).toBeGreaterThan(-1);
 	expect(t).toContain('79');
@@ -287,14 +288,28 @@ test('Save fails: it says so and shows the last saved answer, keeping the note',
 	expect(note().value).toBe('keep me');
 });
 
-test('Report illness: readiness drops without a reload', async () => {
+test('Report illness: an illness event lowers readiness on the next open', async () => {
 	// spec: check-in / Check-in updates readiness / Report illness
 	await render();
 	expect(text()).toContain('79');
-	ill().click();
+	expect(document.querySelector('input[role=switch]')).toBeNull();
+	mounted.forEach((m) => void unmount(m));
+	ill = true;
+	await render();
 	await vi.waitFor(() => expect(text()).toContain('Very low'));
 	expect(text()).toContain('24');
-	expect(stored.unwell).toBe(true);
+});
+
+test('Answer changes the score: readiness drops without a reload', async () => {
+	// spec: check-in / Check-in updates readiness / Answer changes the score
+	await render();
+	expect(text()).toContain('79');
+	answer('Energy', 1);
+	answer('Soreness', 5);
+	answer('Stress', 5);
+	answer('Mood', 1);
+	await vi.waitFor(() => expect(text()).toContain('41'));
+	expect(text()).not.toContain('79');
 });
 
 test.each([

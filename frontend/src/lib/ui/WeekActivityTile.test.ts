@@ -71,7 +71,7 @@ test('tile shows the planned line', () => {
 	expect(t.getAttribute('title')).toBe('Planned 30 min');
 });
 
-const seg = { type: 'steady', duration_s: 60, intensity: 0.8 };
+const seg = { type: 'interval', duration_s: 60, intensity: 0.8 };
 
 test('Week tile profile', () => {
 	// spec: planner / Activity tiles in the week / Week tile profile

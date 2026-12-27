@@ -131,7 +131,7 @@ export type Feedback = {
 
 export type Device = { name: string | null; kind: string };
 export type Zone = { zone: number; low: number; high: number | null; secs: number };
-export type SegmentType = 'warmup' | 'interval' | 'steady' | 'rest' | 'cooldown' | 'other';
+export type SegmentType = 'warmup' | 'interval' | 'rest' | 'cooldown' | 'other';
 export type SegmentRow = {
 	idx: number;
 	type: SegmentType;
@@ -294,7 +294,7 @@ export type Target = {
 };
 export type Step = {
 	kind: 'step';
-	type: 'warmup' | 'interval' | 'rest' | 'cooldown' | 'steady' | 'other';
+	type: 'warmup' | 'interval' | 'rest' | 'cooldown' | 'other';
 	length: { unit: 's' | 'm' | 'lap'; value: number };
 	target: Target | null;
 };
@@ -679,7 +679,6 @@ export type CheckInIn = {
 	soreness: number | null;
 	stress: number | null;
 	mood: number | null;
-	unwell: boolean;
 	note: string;
 };
 export type CheckIn = CheckInIn & { date: string; updated_at: string | null };

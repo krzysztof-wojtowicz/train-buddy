@@ -76,7 +76,7 @@ beforeEach(() => {
 						[48, 10],
 						[96, 32]
 					],
-					profile: [{ type: 'steady', duration_s: 60, intensity: 0.8 }],
+					profile: [{ type: 'interval', duration_s: 60, intensity: 0.8 }],
 					load: 64,
 					load_method: 'hr'
 				}
@@ -961,7 +961,7 @@ const workout = (date: string, over: Record<string, unknown> = {}) => ({
 	estimate: {
 		duration_s: 3600,
 		load: 70,
-		segments: [{ type: 'steady', duration_s: 3600, intensity: 0.8 }]
+		segments: [{ type: 'interval', duration_s: 3600, intensity: 0.8 }]
 	},
 	duration_s: 3600,
 	load: 70,

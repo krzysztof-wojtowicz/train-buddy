@@ -28,7 +28,6 @@
 	const TYPES: [SegmentType, string][] = [
 		['warmup', 'Warm up'],
 		['interval', 'Interval'],
-		['steady', 'Steady'],
 		['rest', 'Rest'],
 		['cooldown', 'Cool down'],
 		['other', 'Other']

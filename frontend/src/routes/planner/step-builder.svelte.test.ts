@@ -394,9 +394,16 @@ test('Steady step type', () => {
 	// spec: workout-editor / Step rows / Steady step type
 	render([st('warmup')]);
 	click(document.querySelector('.summary')!);
-	click(btn('Steady'));
-	expect((box.steps[0] as Step).type).toBe('steady');
-	expect(document.querySelector('.summary.steady .type')!.textContent).toBe('Steady');
+	const toggle = document.querySelector('[role=group][aria-label="Step type"]')!;
+	expect([...toggle.querySelectorAll('button')].map((x) => x.textContent.trim())).toEqual([
+		'Warm up',
+		'Interval',
+		'Rest',
+		'Cool down',
+		'Other'
+	]);
+	// one row where the labels fit, wrapping only where they do not: no fixed grid
+	expect(toggle.classList.contains('grid')).toBe(false);
 });
 
 test('Other step type', () => {

@@ -39,7 +39,6 @@
 		{ value: 'interval', label: 'Interval' },
 		{ value: 'rest', label: 'Rest' },
 		{ value: 'cooldown', label: 'Cool down' },
-		{ value: 'steady', label: 'Steady' },
 		{ value: 'other', label: 'Other' }
 	] as const;
 	const UNITS = [
@@ -308,7 +307,7 @@
 	</div>
 	{#if same(open, p)}
 		<div class="editor">
-			<Segmented label="Step type" options={[...TYPES]} columns={3} bind:value={s.type} />
+			<Segmented label="Step type" options={[...TYPES]} bind:value={s.type} />
 			<div class="line len">
 				<Segmented
 					label="Length unit"
@@ -515,9 +514,6 @@
 	}
 	.cooldown {
 		--bar: var(--step-cooldown, var(--success));
-	}
-	.steady {
-		--bar: var(--step-steady, var(--warning));
 	}
 	.other {
 		--bar: var(--step-other, var(--muted));

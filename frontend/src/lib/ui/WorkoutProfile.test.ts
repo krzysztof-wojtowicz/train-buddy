@@ -78,13 +78,20 @@ test('Interval color by zone', () => {
 
 test('Steady color by zone', () => {
 	// spec: workout-editor / Workout profile / Steady color by zone
-	const [z2] = render([seg('steady', 60, 0.65)]);
+	const [z2] = render([seg('interval', 60, 0.65)]);
 	expect(z2.getAttribute('fill')).toBe('var(--zone-2)');
 	expect(h(z2)).toBeCloseTo((2 / 7) * 100);
 });
 
-test('Steady without intensity is grey and minimal', () => {
-	const [r] = render([seg('steady', 60, null)]);
+test('Easy run as one warm-up', () => {
+	// spec: workout-editor / Workout profile / Easy run as one warm-up
+	const [r] = render([seg('warmup', 3600, 0.65)]);
+	expect(r.getAttribute('fill')).toBe('var(--step-warmup)');
+	expect(h(r)).toBeCloseTo((2 / 7) * 100);
+});
+
+test('Interval without intensity is grey and minimal', () => {
+	const [r] = render([seg('interval', 60, null)]);
 	expect(r.getAttribute('fill')).toBe('var(--step-rest)');
 	expect(h(r)).toBe(10);
 });

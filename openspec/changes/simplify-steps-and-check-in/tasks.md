@@ -15,14 +15,14 @@ Each group is one implementer run on the model named in its heading. Read only t
 ## 3. Migration (implementer: sonnet, reviewer: opus) (D3)
 
 - [x] 3.1 Migration `0023` for steps, templates, segments, corrections and check-ins; delete the placeholder `unwell` line in `domain/check_in.py` with it. Tests on a database at `0022` with rows of every kind: training-plan / Stored steady steps are converted; activity-segments / Stored steady segments are converted; check-in / Former illness reports are kept in the note; the converted segment type equals `classify` for a lone segment of every zone. Verify with the migration tests and BE gates
-- [ ] 3.2 `docs` and `README.md`: no mention of the removed type or flag. Verify: `grep -rni "steady\|unwell" backend/app frontend/src docs README.md` finds only migrations and unrelated words, listed here (the frontend part after group 4)
+- [x] 3.2 `docs` and `README.md`: no mention of the removed type or flag. Verify: `grep -rni "steady\|unwell" backend/app frontend/src docs README.md` finds only migrations and unrelated words, listed here (the frontend part after group 4)
   - Backend, docs, README (after 3.1): `grep -rni "steady\|unwell" backend/app docs README.md` finds nothing; the only mentions in code are in `backend/migrations` and tests. No docs or README edit was needed.
-  - Note for group 4: run the grep on `frontend/src`, list what remains here, then tick 3.2.
+  - Frontend (after group 4): `grep -rni "steady\|unwell" frontend/src` finds only two tests named after spec scenarios, "Steady color by zone" (`lib/ui/WorkoutProfile.test.ts`) and "Steady step type" (`routes/planner/step-builder.svelte.test.ts`).
 
 ## 4. Frontend (implementer: sonnet, reviewer: sonnet) (D1)
 
-- [ ] 4.1 Types, builder toggle, chips, profile colors, `--step-steady` removed. Tests: workout-editor / Step rows, Workout profile; activity-analysis / Segment type chips. Verify with FE gates
-- [ ] 4.2 `CheckInCard` and `lib/api.ts` without the flag. Tests: check-in / Check-in form, Check-in updates readiness. Verify with FE gates
+- [x] 4.1 Types, builder toggle, chips, profile colors, `--step-steady` removed. Tests: workout-editor / Step rows, Workout profile; activity-analysis / Segment type chips. Verify with FE gates
+- [x] 4.2 `CheckInCard` and `lib/api.ts` without the flag. Tests: check-in / Check-in form, Check-in updates readiness. Verify with FE gates
 
 ## 5. Final check (implementer: sonnet, reviewer: sonnet)
 

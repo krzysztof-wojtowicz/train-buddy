@@ -9,7 +9,6 @@ const LABEL = {
 	interval: 'Interval',
 	rest: 'Rest',
 	cooldown: 'Cool down',
-	steady: 'Steady',
 	other: 'Other'
 };
 const UNIT = { hr: 'HR', pace: 'pace', power: '' };

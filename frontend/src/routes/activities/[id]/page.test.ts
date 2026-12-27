@@ -557,7 +557,7 @@ test('failed delete shows a delete error, not a load error', async () => {
 
 const lap = (idx: number, over: Record<string, unknown> = {}) => ({
 	idx,
-	type: 'steady',
+	type: 'warmup',
 	start_offset_s: idx * 300,
 	duration_s: 300,
 	moving_s: 300,
@@ -749,6 +749,19 @@ test('chips of an interval run show type and zone in step colors', async () => {
 	expect(style).toContain('--step-interval');
 });
 
+test('every segment type has its label and step color', async () => {
+	// spec: activity-analysis / Segment type chips / Chips of an interval run (all five types)
+	const types = ['warmup', 'interval', 'rest', 'cooldown', 'other'];
+	const device = types.map((type, i) => lap(i, { type, zone: null }));
+	routes['GET /api/activities/a1'] = () => detail({ segments: { device, detected: [] } });
+	render();
+	await vi.waitFor(() =>
+		expect(chips()).toEqual(['Warm up', 'Interval', 'Rest', 'Cool down', 'Other'])
+	);
+	const colors = [...document.querySelectorAll('tbody .chip')].map((c) => c.getAttribute('style'));
+	types.forEach((t, i) => expect(colors[i]).toContain(`var(--step-${t})`));
+});
+
 test('correcting a type saves it and redraws the row as corrected', async () => {
 	// spec: activity-analysis / Segment type chips / Correct a type
 	routes['GET /api/activities/a1'] = () => detail({ segments: { device: segs(3), detected: [] } });
@@ -763,10 +776,21 @@ test('correcting a type saves it and redraws the row as corrected', async () => 
 	await vi.waitFor(() => expect(chips()).toHaveLength(3));
 	document.querySelectorAll<HTMLButtonElement>('tbody .trigger')[2].click();
 	await vi.waitFor(() => expect(document.querySelector('[role=option]')).not.toBeNull());
+	expect([...document.querySelectorAll('[role=option]')].map((o) => o.textContent.trim())).toEqual([
+		'Auto',
+		'Warm up',
+		'Interval',
+		'Rest',
+		'Cool down',
+		'Other'
+	]);
 	byText('[role=option]', 'Interval').click();
 	await vi.waitFor(() => expect(chips()[2]).toBe('Interval Z3'));
 	expect(bodyOf('PUT', '/api/activities/a1/segments/device/2')).toEqual({ type: 'interval' });
 	expect(document.querySelectorAll('tbody .chip.corrected')).toHaveLength(1);
+	// the profile redraws the warm-up lap as an interval in its zone color
+	const fills = [...document.querySelectorAll('svg rect')].map((r) => r.getAttribute('fill'));
+	expect(fills).toEqual(['var(--step-warmup)', 'var(--step-warmup)', 'var(--zone-3)']);
 });
 
 test('picking Auto clears the correction', async () => {
@@ -782,7 +806,7 @@ test('picking Auto clears the correction', async () => {
 	byText('[role=option]', 'Auto').click();
 	await vi.waitFor(() => expect(document.querySelector('.chip.corrected')).toBeNull());
 	expect(bodyOf('PUT', '/api/activities/a1/segments/device/0')).toEqual({ type: null });
-	expect(chips()).toEqual(['Steady Z3']);
+	expect(chips()).toEqual(['Warm up Z3']);
 });
 
 test('power column only when a lap has power', async () => {

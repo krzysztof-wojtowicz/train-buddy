@@ -45,7 +45,7 @@ const run: ActivitySummary = {
 		[96, 32]
 	],
 	profile: [
-		{ type: 'steady', duration_s: 1800, intensity: 0.8 },
+		{ type: 'interval', duration_s: 1800, intensity: 0.8 },
 		{ type: 'rest', duration_s: 300, intensity: null }
 	],
 	load: 64,
