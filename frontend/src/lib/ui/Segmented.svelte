@@ -6,12 +6,14 @@
 		options,
 		value = $bindable(),
 		clearable = false,
+		disabled = false,
 		label,
 		content
 	}: {
 		options: Option[];
 		value: T | null;
 		clearable?: boolean;
+		disabled?: boolean;
 		label: string;
 		content?: Snippet<[Option]>; // replaces the text label, e.g. with a face
 	} = $props();
@@ -63,6 +65,7 @@
 	{#each options as o (o.value)}
 		<button
 			type="button"
+			{disabled}
 			class:on={o.value === value}
 			aria-pressed={o.value === value}
 			title={o.title}
@@ -123,6 +126,10 @@
 	}
 	button.on {
 		color: var(--text);
+	}
+	button:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 	button:focus-visible {
 		outline: 2px solid var(--primary);

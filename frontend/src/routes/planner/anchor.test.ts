@@ -3,26 +3,65 @@ import { keepInPlace } from '#lib/anchor.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function setup(reduced: boolean) {
-	vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+function setup(reduced: boolean, wide = true) {
+	vi.stubGlobal('matchMedia', (q: string) => ({
+		matches: q.includes('reduced-motion') ? reduced : wide
+	}));
 	const scrollBy = vi.fn();
 	vi.stubGlobal('scrollBy', scrollBy);
 	window.scrollBy = scrollBy;
 	let top = 100;
-	const header = document.createElement('div');
+	const row = document.createElement('section');
+	row.dataset.week = '2026-12-28';
+	const header = row.appendChild(document.createElement('div'));
+	const into = vi.fn();
+	row.scrollIntoView = into;
 	header.getBoundingClientRect = () => ({ top, bottom: top + 10 }) as DOMRect;
-	return { header, scrollBy, move: (t: number) => (top = t) };
+	return { row, header, scrollBy, into, move: (t: number) => (top = t) };
 }
 
 test('Reduced motion: the correction runs once', async () => {
 	/** spec: planner / Switching animation / Reduced motion */
-	const { header, scrollBy, move } = setup(true);
+	const { header, scrollBy, into, move } = setup(true);
 	await keepInPlace(header, () => {
 		move(140);
 		return Promise.resolve();
 	});
 	expect(scrollBy).toHaveBeenCalledTimes(1);
 	expect(scrollBy).toHaveBeenCalledWith(0, 40);
+	expect(into).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' });
+});
+
+test('One movement on a phone: one correction before paint, then one smooth scroll', async () => {
+	/** spec: planner / Switching animation / One movement on a phone */
+	const { header, scrollBy, into, move } = setup(false, false);
+	const frame = vi.fn();
+	vi.stubGlobal('requestAnimationFrame', frame);
+	await keepInPlace(header, () => {
+		move(140);
+		return Promise.resolve();
+	});
+	expect(frame).not.toHaveBeenCalled();
+	expect(scrollBy).toHaveBeenCalledTimes(1);
+	expect(scrollBy).toHaveBeenCalledWith(0, 40);
+	expect(into).toHaveBeenCalledTimes(1);
+	expect(into).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
+});
+
+test.each([
+	['taller than the screen is scrolled to its header', 900, 'start'],
+	['that only fits without its margins counts as tall', innerHeight - 20, 'start'],
+	['that fits is scrolled no further than needed', 300, 'nearest']
+])('Header fully visible: a week %s', async (_, height, block) => {
+	/** spec: planner / Switching animation / Header fully visible */
+	const { row, header, into } = setup(false, false);
+	row.style.scrollMarginTop = '16px';
+	row.style.scrollMarginBottom = '16px';
+	row.getBoundingClientRect = () => ({ height }) as DOMRect;
+	document.body.append(row);
+	await keepInPlace(header, () => Promise.resolve());
+	expect(into).toHaveBeenCalledWith({ block, behavior: 'smooth' });
+	row.remove();
 });
 
 test('Header stays in place: a wheel event stops the correction', async () => {

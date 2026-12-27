@@ -24,12 +24,11 @@
 	import EventLane from '#lib/EventLane.svelte';
 	import PlannedTile from '#lib/PlannedTile.svelte';
 	import SummaryBar from '#lib/SummaryBar.svelte';
-	import WeekRow from '#lib/WeekRow.svelte';
+	import WeekRow, { placeholder } from '#lib/WeekRow.svelte';
 	import { keepInPlace } from '#lib/anchor.js';
 	import { onReturn } from '#lib/on-return.js';
 	import { trackPointer } from '#lib/pointer-drag.js';
 	import Button from '#lib/ui/Button.svelte';
-	import Card from '#lib/ui/Card.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import WorkoutForm from '#lib/WorkoutForm.svelte';
@@ -37,7 +36,7 @@
 	const now = new Date();
 	const today = isoDate(now);
 	const thisWeek = mondayOf(now);
-	const FIRST = 6; // weeks loaded at the start, from the week before the active one
+	const FIRST = 6; // weeks loaded at the start, the active one first
 	const MORE = 4; // weeks added by one scroll or "Load earlier weeks"
 	const BATCH = 12; // the API's largest range
 
@@ -50,7 +49,7 @@
 	let active = $state(fromUrl());
 	let weeks = $state<PlanWeek[]>([]);
 	let events = $state<SeasonEvent[]>([]);
-	let summary = $state<Summary>();
+	let summary = $state<Summary | null>(); // undefined while loading, null on failure
 	let eventForm = $state<{
 		event: SeasonEvent | null;
 		range: { from: string; to: string };
@@ -58,6 +57,7 @@
 	let sports = $state<Sport[]>([]);
 	let configured = $state(true);
 	let failed = $state('');
+	let weeksFailed = $state(false); // the first load: no weeks will replace the placeholders
 	let form = $state<{ workout: WeekWorkout | null; date: string }>();
 	let loading = false;
 	let busy = $state<'earlier' | 'later' | null>(null); // which end is loading
@@ -108,16 +108,19 @@
 			summary = await getSeasonSummary(today);
 		} catch {
 			failed = 'Could not load the season summary';
+			summary ??= null;
 		}
 	}
 
 	async function init() {
+		failed = ''; // before the await: a failure of another load stays reported
+		weeksFailed = false;
 		try {
-			weeks = await listPlanWeeks(addDays(active, -7), FIRST, today);
-			failed = '';
+			weeks = await listPlanWeeks(active, FIRST, today);
 			await loadEvents();
 		} catch {
 			failed = 'Could not load the week';
+			weeksFailed = true;
 		}
 	}
 	onMount(() => {
@@ -380,12 +383,6 @@
 	);
 </script>
 
-{#snippet rowSkeletons(n: number)}
-	{#each { length: n }, i (i)}
-		<Card compact aria-busy="true"><Skeleton h="3rem" /></Card>
-	{/each}
-{/snippet}
-
 {#snippet pushButton()}
 	<Button
 		variant="primary"
@@ -399,7 +396,15 @@
 <div class="weekview">
 	<header>
 		<h1>Planner</h1>
-		{#if summary}<SummaryBar {summary} {today} />{/if}
+		{#if summary}
+			<SummaryBar {summary} {today} />
+		{:else if summary === undefined}
+			<div class="summaryph" aria-busy="true">
+				{#each ['14rem', '7rem', '6rem', '9rem'] as w, i (i)}
+					<Skeleton {w} h="calc(1.5em + 2 * var(--space-1) + 2px)" />
+				{/each}
+			</div>
+		{/if}
 	</header>
 
 	{#if failed}<Message kind="error">{failed}</Message>{/if}
@@ -412,20 +417,24 @@
 		<Message kind="error">Not sent: {pushFailed.map((f) => f.name).join(', ')}</Message>
 	{/if}
 
-	{#if !weeks.length && !failed}
+	{#if weeks.length || !weeksFailed}
+		<Button
+			variant="ghost"
+			disabled={!weeks.length || busy === 'earlier'}
+			onclick={() => more(true)}
+		>
+			Load earlier weeks
+		</Button>
+	{/if}
+	{#if !weeks.length && !weeksFailed}
 		<div class="list">
-			<Card aria-busy="true">
-				<div class="days">
-					{#each { length: 7 }, i (i)}<Skeleton h="8rem" />{/each}
-				</div>
-			</Card>
-			{@render rowSkeletons(3)}
+			{#each [true, false, false, false] as full, i (i)}
+				<!-- eslint-disable-next-line @typescript-eslint/no-unsafe-call -- typed linting cannot see a snippet export; svelte-check does -->
+				{@render placeholder(full)}
+			{/each}
 		</div>
 	{/if}
 	{#if weeks.length}
-		<Button variant="ghost" disabled={busy === 'earlier'} onclick={() => more(true)}>
-			Load earlier weeks
-		</Button>
 		<div class="list" bind:this={list}>
 			{#each weeks as w (w.week_start)}
 				{@const on = w.week_start === active}
@@ -455,7 +464,14 @@
 				</WeekRow>
 			{/each}
 		</div>
-		{#if busy === 'later'}<div class="list">{@render rowSkeletons(MORE)}</div>{/if}
+		{#if busy === 'later'}
+			<div class="list">
+				{#each { length: MORE }, i (i)}
+					<!-- eslint-disable-next-line @typescript-eslint/no-unsafe-call -- typed linting cannot see a snippet export; svelte-check does -->
+					{@render placeholder(false)}
+				{/each}
+			</div>
+		{/if}
 		<div bind:this={sentinel}></div>
 	{/if}
 </div>
@@ -508,10 +524,11 @@
 		gap: var(--space-2);
 		overflow-anchor: none; /* the scroll fix in more() is exact in every browser */
 	}
-	.days {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
-		gap: var(--space-2);
+	.summaryph {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-2);
+		font-size: var(--text-sm);
 	}
 	.float {
 		position: fixed;

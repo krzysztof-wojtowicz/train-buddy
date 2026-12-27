@@ -1,3 +1,10 @@
+<script module lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+
+	// The loading week: same grid as a loaded one.
+	export { placeholder };
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { ActivityRef, PlanWeek, SeasonEvent, WeekWorkout } from '#lib/api.js';
@@ -78,6 +85,18 @@
 			month: 'short'
 		});
 </script>
+
+{#snippet placeholder(active: boolean)}
+	<section class="row" class:active aria-busy="true">
+		<div class="head"><Skeleton h={active ? '20rem' : '3.5rem'} /></div>
+		<div class="lane"></div>
+		<div class="days">
+			{#each { length: 7 }, i (i)}
+				<div class="day"><Skeleton h={active ? '5rem' : 'var(--ct-h)'} /></div>
+			{/each}
+		</div>
+	</section>
+{/snippet}
 
 {#snippet meta(seconds: number | null, load: number | null)}
 	{#if seconds}<Num value={formatMinutes(seconds)} />{/if}
@@ -204,6 +223,30 @@
 		display: grid;
 		gap: var(--space-2);
 		min-width: 0;
+		scroll-margin-top: calc(1rem + env(safe-area-inset-top));
+		scroll-margin-bottom: 1rem;
+	}
+	/* the bottom bar covers the end of the screen */
+	@media (max-width: 767px) {
+		.row {
+			scroll-margin-bottom: calc(var(--bar-height) + 1rem);
+		}
+	}
+	/* below the wide layout a switch changes sizes at once; the new tiles fade in */
+	@media (max-width: 1099.98px) and (prefers-reduced-motion: no-preference) {
+		.row.active:not([aria-busy]) .days {
+			animation: fade-in 150ms;
+		}
+	}
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+	}
+	div.head {
+		padding: var(--space-2);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
 	}
 	.bars {
 		position: absolute;

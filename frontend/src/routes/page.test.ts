@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 
 vi.mock('#lib/FitnessChart.svelte', async () => ({
 	default: (await import('./ChartStub.test.svelte')).default
@@ -447,6 +447,7 @@ test('no activities', async () => {
 	render();
 	await vi.waitFor(() => expect(text()).toContain('No activities yet'));
 	expect(charts()).toHaveLength(0);
+	expect(document.querySelector('[aria-label=Range]')).toBeNull();
 	expect(urls('/api/load')).toHaveLength(0);
 });
 
@@ -1097,4 +1098,32 @@ test('Check-in done leaves the Today button unmarked', async () => {
 	expect(urls('/api/check-in')).toHaveLength(1);
 	expect(todayButton().getAttribute('aria-label')).toBeNull();
 	expect(todayButton().querySelector('.dot')).toBeNull();
+});
+
+test('Dashboard loads: the range toggle is there from the start, disabled until the data arrives', async () => {
+	// spec: dashboard / Header stays in place while loading / Dashboard loads (positions measured in group 7)
+	const gate = deferred<unknown>();
+	const daily = routes['/api/load/daily'];
+	routes['/api/load/daily'] = () => gate.promise;
+	render();
+	flushSync();
+	const range = () => [
+		...document.querySelectorAll<HTMLButtonElement>('[aria-label=Range] button')
+	];
+	expect(range()).toHaveLength(3);
+	expect(range().every((b) => b.disabled)).toBe(true);
+	gate.resolve(daily('/api/load/daily?start=2026-01-01&end=2026-02-01'));
+	await vi.waitFor(() => expect(range().some((b) => b.disabled)).toBe(false));
+	expect(range()).toHaveLength(3);
+});
+
+test('a failed load hides the range toggle and keeps Today', async () => {
+	// spec: dashboard / Header stays in place while loading (edge: failed load)
+	routes['/api/load/daily'] = () => {
+		throw new Error('boom');
+	};
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Could not load the dashboard.'));
+	expect(document.querySelector('[aria-label=Range]')).toBeNull();
+	expect(document.querySelector('header .btn')!.textContent).toContain('Today');
 });

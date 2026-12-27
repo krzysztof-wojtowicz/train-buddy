@@ -270,9 +270,15 @@
 		display: grid;
 		grid-template-rows: 0fr;
 		opacity: 0;
-		transition:
-			grid-template-rows 200ms ease-out,
-			opacity 150ms;
+		transition: opacity 150ms;
+	}
+	/* the height animates only in the wide layout (lib/anchor.ts) */
+	@media (min-width: 1100px) {
+		.more {
+			transition:
+				grid-template-rows 200ms ease-out,
+				opacity 150ms;
+		}
 	}
 	.active .more {
 		grid-template-rows: 1fr;

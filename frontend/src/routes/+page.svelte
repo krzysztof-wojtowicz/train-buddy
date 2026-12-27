@@ -165,9 +165,10 @@
 <header>
 	<h1>Dashboard</h1>
 	<div class="actions">
-		{#if ready && !empty && !failed}
+		{#if !empty && !failed}
 			<Segmented
 				label="Range"
+				disabled={!ready && !days.length}
 				options={RANGES}
 				bind:value={() => rangeDays, (n) => n !== null && void pick(n)}
 			/>
@@ -282,7 +283,14 @@
 		align-items: center;
 		gap: var(--space-2);
 	}
+	.actions :global(.btn) {
+		position: relative;
+	}
+	/* out of flow: the mark arrives late and must not move the header */
 	.dot {
+		position: absolute;
+		top: 3px;
+		right: 3px;
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;

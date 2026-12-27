@@ -186,9 +186,9 @@ test('opens on the current week', async () => {
 	// spec: planner / Week list / Opens on the current week
 	await render();
 	expect(fetchMock).toHaveBeenCalledWith(
-		'/api/plan/weeks?from=2026-12-14&count=6&today=2026-12-23'
+		'/api/plan/weeks?from=2026-12-21&count=6&today=2026-12-23'
 	);
-	expect(rows().slice(0, 3)).toEqual(['2026-12-14', '2026-12-21', '2026-12-28']);
+	expect(rows().slice(0, 3)).toEqual(['2026-12-21', '2026-12-28', '2027-01-04']);
 	expect(document.querySelector('.row.active')!.getAttribute('data-week')).toBe('2026-12-21');
 	expect(days()[2].getAttribute('aria-current')).toBe('date');
 });
@@ -197,7 +197,7 @@ test('deep link to a week', async () => {
 	// spec: planner / Week list / Deep link to a week
 	url.current = new URL('http://x/planner?week=2027-01-04');
 	await render();
-	expect(rows()[0]).toBe('2026-12-28');
+	expect(rows()[0]).toBe('2027-01-04');
 	expect(document.querySelector('.row.active')!.getAttribute('data-week')).toBe('2027-01-04');
 });
 
@@ -788,7 +788,7 @@ test('the later weeks are refetched after a save', async () => {
 	await settle();
 	const urls = fetchMock.mock.calls.slice(before).map((c) => c[0]);
 	expect(urls).toContain('/api/plan/weeks/2026-12-21?today=2026-12-23');
-	expect(urls).toContain('/api/plan/weeks?from=2026-12-28&count=4&today=2026-12-23');
+	expect(urls).toContain('/api/plan/weeks?from=2026-12-28&count=5&today=2026-12-23');
 });
 
 const observers: ((e: { isIntersecting: boolean }[]) => void)[] = [];
@@ -816,8 +816,8 @@ test('scroll down adds the next four weeks once', async () => {
 	fire([{ isIntersecting: true }]);
 	await settle();
 	expect(rows()).toHaveLength(10);
-	expect(rows()[6]).toBe('2027-01-25');
-	const asked = fetchMock.mock.calls.filter((c) => c[0].includes('from=2027-01-25'));
+	expect(rows()[6]).toBe('2027-02-01');
+	const asked = fetchMock.mock.calls.filter((c) => c[0].includes('from=2027-02-01'));
 	expect(asked).toHaveLength(1);
 	expect(asked[0][0]).toContain('count=4');
 });
@@ -828,7 +828,7 @@ function rowTop(before: number, after: number) {
 	return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
 		this: Element
 	) {
-		const first = this.getAttribute('data-week') === '2026-12-14';
+		const first = this.getAttribute('data-week') === '2026-12-21';
 		return { top: first ? (n++ ? after : before) : 0 } as DOMRect;
 	});
 }
@@ -841,14 +841,14 @@ test('load earlier weeks inserts four weeks and keeps the first row in place', a
 	btn('Load earlier weeks').click();
 	await settle();
 	expect(fetchMock).toHaveBeenCalledWith(
-		'/api/plan/weeks?from=2026-11-16&count=4&today=2026-12-23'
+		'/api/plan/weeks?from=2026-11-23&count=4&today=2026-12-23'
 	);
 	expect(rows().slice(0, 5)).toEqual([
-		'2026-11-16',
 		'2026-11-23',
 		'2026-11-30',
 		'2026-12-07',
-		'2026-12-14'
+		'2026-12-14',
+		'2026-12-21'
 	]);
 	expect(scroll).toHaveBeenCalledTimes(1);
 	expect(scroll).toHaveBeenCalledWith(0, 400);
@@ -902,6 +902,9 @@ test('a save in a compact earlier week refetches that week', async () => {
 	url.current = new URL('http://x/planner?week=2026-12-28');
 	weeks['2026-12-21'] = week('2026-12-21', {}, { 3: { workouts: [wk()] } });
 	await render();
+	vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+	btn('Load earlier weeks').click();
+	await settle();
 	document.querySelector<HTMLElement>('[data-week="2026-12-21"] .ct.planned')!.click();
 	await settle();
 	weeks['2026-12-21'] = week('2026-12-21');
@@ -917,12 +920,30 @@ test('planner loading shows day tiles for the active week and compact rows', asy
 	// spec: app-shell / Skeleton placeholders / Planner loading
 	mounted.push(mount(Page, { target: document.body }));
 	flushSync();
-	expect(document.querySelectorAll('.days .skeleton')).toHaveLength(7);
-	expect(document.querySelectorAll('[aria-busy=true]').length).toBeGreaterThan(3);
-	expect(rows()).toHaveLength(0);
+	const placeholders = [...document.querySelectorAll('.row[aria-busy=true]')];
+	expect(placeholders).toHaveLength(4);
+	expect(placeholders.map((p) => p.classList.contains('active'))).toEqual([
+		true,
+		false,
+		false,
+		false
+	]);
+	expect(document.querySelector('[data-week]')).toBeNull();
 	await settle();
 	expect(document.querySelector('.skeleton')).toBeNull();
 	expect(rows()).toHaveLength(6);
+});
+
+test('phone and desktop placeholder: the grid of a week, under the same controls', () => {
+	// spec: planner / Planner placeholder / Desktop placeholder, Phone placeholder (measured in group 7)
+	mounted.push(mount(Page, { target: document.body }));
+	flushSync();
+	for (const p of document.querySelectorAll('.row[aria-busy=true]')) {
+		expect(p.querySelector(':scope > .head .skeleton')).not.toBeNull();
+		expect(p.querySelectorAll(':scope > .days > .day')).toHaveLength(7);
+	}
+	expect(btn('Load earlier weeks').disabled).toBe(true);
+	expect(document.querySelector('header [aria-busy=true]')).not.toBeNull(); // the summary bar
 });
 
 test('earlier weeks load without placeholders above and a busy button', async () => {
@@ -983,8 +1004,8 @@ test('Week planned by Claude', async () => {
 	expect(scroll).not.toHaveBeenCalled();
 	// every loaded week is read again, with events and the season summary
 	expect(planCalls()).toEqual([
-		'/api/plan/weeks/2026-12-14?today=2026-12-23',
-		'/api/plan/weeks?from=2026-12-21&count=5&today=2026-12-23'
+		'/api/plan/weeks/2026-12-21?today=2026-12-23',
+		'/api/plan/weeks?from=2026-12-28&count=5&today=2026-12-23'
 	]);
 	expect(fetchMock.mock.calls.some((c) => c[0].startsWith('/api/season/events?'))).toBe(true);
 	expect(fetchMock.mock.calls.some((c) => c[0].startsWith('/api/season/summary'))).toBe(true);
@@ -1027,7 +1048,7 @@ test('a return during a drag refreshes after the drop is saved', async () => {
 	expect(dateOf('2026-12-26').querySelector('.open')).not.toBeNull();
 	release();
 	await tock();
-	expect(planCalls()).toContain('/api/plan/weeks/2026-12-14?today=2026-12-23');
+	expect(planCalls()).toContain('/api/plan/weeks/2026-12-21?today=2026-12-23');
 });
 
 test('Refresh fails', async () => {
@@ -1229,4 +1250,45 @@ test('weeks loading while a workout is moved do not keep the state from before i
 	late();
 	await tock();
 	expect(document.querySelector('[data-week="2027-01-25"]')!.textContent).toContain('77');
+});
+
+const failOn = (prefix: string) => {
+	const base = fetchMock.getMockImplementation()!;
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((u: string, init?: RequestInit) =>
+			u.startsWith(prefix) ? Promise.reject(new Error('boom')) : base(u, init)
+		)
+	);
+};
+
+test('a failed first load leaves no placeholder and no "Load earlier weeks"', async () => {
+	// spec: planner / Planner placeholder (edge: failed load)
+	failOn('/api/plan/weeks?');
+	await render();
+	expect(text()).toContain('Could not load the week');
+	expect(document.querySelector('[aria-busy=true]')).toBeNull();
+	expect(btn('Load earlier weeks')).toBeUndefined();
+});
+
+test('a failed season summary leaves no placeholder once the weeks are in', async () => {
+	// spec: planner / Planner placeholder (edge: the summary fails before the weeks arrive)
+	failOn('/api/season/summary');
+	await render();
+	await settle();
+	expect(rows()).toHaveLength(6);
+	expect(document.querySelector('header [aria-busy=true]')).toBeNull();
+});
+
+test('later weeks load behind compact placeholders', async () => {
+	// spec: app-shell / Skeleton placeholders (edge: scroll to the end of the Planner)
+	stubObserver();
+	await render();
+	observers.at(-1)!([{ isIntersecting: true }]);
+	flushSync();
+	const busy = [...document.querySelectorAll('.row[aria-busy=true]')];
+	expect(busy).toHaveLength(4);
+	expect(busy.some((p) => p.classList.contains('active'))).toBe(false);
+	await settle();
+	expect(document.querySelector('.row[aria-busy=true]')).toBeNull();
 });

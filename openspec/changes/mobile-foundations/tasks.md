@@ -39,10 +39,10 @@ Groups of one wave overlap only in `lib/tokens.css`. Running all groups in numer
 
 ## 5. Planner list and Dashboard header (implementer: sonnet, reviewer: opus) (D8, D9, D11)
 
-- [ ] 5.1 The active week comes first; earlier weeks only on request. Tests: planner / Week list, Loading weeks. Verify with `routes/planner` tests
-- [ ] 5.2 Switching below 1100 px as one movement, scroll margin, `lib/anchor.ts` reduced to what the wide layout needs. Tests: planner / Switching animation. Verify with `routes/planner` and `lib/anchor` tests
-- [ ] 5.3 Planner skeleton on the grid of `WeekRow`. Tests: planner / Planner placeholder; app-shell / Skeleton placeholders. Verify with FE gates
-- [ ] 5.4 Range toggle present from the start. Tests: dashboard / Header stays in place while loading. Verify with FE gates
+- [x] 5.1 The active week comes first; earlier weeks only on request. Tests: planner / Week list, Loading weeks. Verify with `routes/planner` tests
+- [x] 5.2 Switching below 1100 px as one movement, scroll margin, `lib/anchor.ts` reduced to what the wide layout needs. Tests: planner / Switching animation. Verify with `routes/planner` and `lib/anchor` tests
+- [x] 5.3 Planner skeleton on the grid of `WeekRow`. Tests: planner / Planner placeholder; app-shell / Skeleton placeholders. Verify with FE gates
+- [x] 5.4 Range toggle present from the start. Tests: dashboard / Header stays in place while loading. Verify with FE gates
 
 ## 6. Workout dialog on a phone (implementer: sonnet, reviewer: sonnet) (D10)
 

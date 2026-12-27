@@ -2,7 +2,11 @@ const MS = 220; // a little over the 200 ms grid-rows transition
 
 let cancel = () => {};
 
-/** Runs `change` (which switches the active week) while keeping `header` where it is on screen. */
+/**
+ * Runs `change` (which switches the active week) while keeping `header` where it is on screen.
+ * From 1100 px the sizes animate, so the correction runs every frame; below it they change at
+ * once and a single correction before paint does it.
+ */
 export async function keepInPlace(header: Element, change: () => Promise<void>) {
 	cancel(); // a quick second press replaces the running correction
 	const top = header.getBoundingClientRect().top;
@@ -12,7 +16,7 @@ export async function keepInPlace(header: Element, change: () => Promise<void>) 
 		if (d) window.scrollBy(0, d);
 	};
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-	if (reduced) fix();
+	if (reduced || !matchMedia('(min-width: 1100px)').matches) fix();
 	else {
 		let stopped = false;
 		const stop = () => (stopped = true);
@@ -32,9 +36,12 @@ export async function keepInPlace(header: Element, change: () => Promise<void>) 
 		removeEventListener('touchmove', stop);
 		if (stopped) return;
 	}
-	// bring the expanded week into view, but never push its header off the top
-	const bottom = header.closest('[data-week]')?.getBoundingClientRect().bottom ?? 0;
-	const room = header.getBoundingClientRect().top - 8;
-	const want = Math.min(bottom - innerHeight + 16, room);
-	if (want > 0) window.scrollBy({ top: want, behavior: reduced ? 'auto' : 'smooth' });
+	// bring the expanded week into view; its scroll margins keep the header off the top edge
+	const row = header.closest('[data-week]');
+	if (!row) return;
+	const s = getComputedStyle(row);
+	const margins = (parseFloat(s.scrollMarginTop) || 0) + (parseFloat(s.scrollMarginBottom) || 0);
+	// 'nearest' does nothing for a week that spans the whole screen, even with its header cut off
+	const tall = row.getBoundingClientRect().height + margins > innerHeight;
+	row.scrollIntoView({ block: tall ? 'start' : 'nearest', behavior: reduced ? 'auto' : 'smooth' });
 }
