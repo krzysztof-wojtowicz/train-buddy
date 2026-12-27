@@ -45,7 +45,7 @@
 	import { GROUPS, groupTotals, familyOf as familyOfKey } from '#lib/form.js';
 
 	const RANGES = [
-		{ label: '6 weeks', value: 42 },
+		{ label: '4 weeks', value: 28 },
 		{ label: '3 months', value: 91 },
 		{ label: '1 year', value: 365 }
 	];
@@ -205,12 +205,12 @@
 				{#if last}
 					<LastActivity activity={last} family={familyOf(last.sport_key)} />
 				{:else if !ready}
-					<TileSkeleton />
+					<TileSkeleton label />
 				{/if}
 				{#if plan}
 					<NextWorkout workout={next} {sports} />
 				{:else if plan === undefined}
-					<TileSkeleton />
+					<TileSkeleton label />
 				{/if}
 			</div>
 			<Card class="dash-week">

@@ -196,7 +196,12 @@ test('finished goals are shown on request, each labelled', async () => {
 		'Achieved',
 		'Dropped'
 	]);
-	expect(button('Show finished (3)')!.getAttribute('aria-expanded')).toBe('true');
+	// spec: goals / Finished goals / Hide finished goals
+	expect(button('Show finished (3)')).toBeUndefined();
+	expect(button('Hide finished (3)')!.getAttribute('aria-expanded')).toBe('true');
+	const shownRows = rows().length;
+	await press('Hide finished (3)');
+	expect(rows()).toHaveLength(shownRows - 3);
 });
 
 test('returning shows a goal saved elsewhere, without placeholders', async () => {

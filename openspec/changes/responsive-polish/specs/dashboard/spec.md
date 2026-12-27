@@ -68,7 +68,7 @@ The Dashboard SHALL show a Recovery card that opens the Health screen. Its main 
 - **THEN** the card still shows HRV, resting HR and sleep
 
 ### Requirement: Last activity card
-The Dashboard SHALL show a card with the newest activity, linking as a whole to it: name, sport family marker and sport icon in the family color, local date, moving time, distance (omitted if missing), load, and RPE and feel, or "RPE and feel not set" when both are missing. Its values SHALL follow activity-log / Activity values stay whole. On the right it SHALL show a small activity profile and, with GPS, the track thumbnail (line only, family color, no map).
+The Dashboard SHALL show a card with the newest activity, linking as a whole to it: name, sport family marker and sport icon in the family color, local date, moving time, distance (omitted if missing), load, and RPE and feel, or "RPE and feel not set" when both are missing. Its values SHALL follow activity-log / Activity values stay whole. It SHALL show a small activity profile and, with GPS, the track thumbnail (line only, family color, no map).
 
 #### Scenario: Newest activity shown
 - **WHEN** the newest activity is "Morning Run" on 20 December 2026 with 52 min, 10.2 km and load 64
@@ -84,11 +84,11 @@ The Dashboard SHALL show a card with the newest activity, linking as a whole to 
 
 #### Scenario: Track thumbnail
 - **WHEN** the newest activity has a GPS track
-- **THEN** the card shows its profile and, right of it, its line without a map background
+- **THEN** the card shows its profile and its line without a map background
 
 #### Scenario: No track
 - **WHEN** the newest activity has no GPS track
-- **THEN** the card shows its profile on the right and no thumbnail
+- **THEN** the card shows its profile and no thumbnail
 
 #### Scenario: Feedback shown
 - **WHEN** the newest activity has RPE 6 and feel 4
@@ -105,3 +105,16 @@ The Dashboard SHALL show a card with the newest activity, linking as a whole to 
 #### Scenario: Gravel icon on Last activity
 - **WHEN** the newest activity is a `gravel_ride`
 - **THEN** the card shows the gravel ride icon in the ride color next to the ride-colored marker
+
+## ADDED Requirements
+
+### Requirement: Activity card layout
+An activity card SHALL place its profile and track thumbnail by its own width. In a card narrower than 34rem the thumbnail SHALL be on the right beside the date and the profile SHALL span the card below the values; from 34rem the profile and then the thumbnail SHALL be on the right of the text.
+
+#### Scenario: Narrow card
+- **WHEN** the card of an activity with GPS is narrower than 34rem
+- **THEN** the thumbnail is beside the date and the profile spans the card below the values
+
+#### Scenario: Wide card
+- **WHEN** the same card is at least 34rem wide
+- **THEN** the profile and then the thumbnail are on the right of the text

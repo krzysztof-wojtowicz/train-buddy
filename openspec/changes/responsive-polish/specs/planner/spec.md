@@ -39,3 +39,18 @@ Every week but the active one SHALL be compact: its rows lower than the active w
 #### Scenario: Open from a compact week
 - **WHEN** the user presses a planned tile in a compact week
 - **THEN** the workout dialog opens for that workout
+
+### Requirement: Activity tiles in the week
+In the active week each activity SHALL be a tile with sport icon and name, a small profile of the activity (activity-segments / Activity profile), time and distance on one line, and load (muted), RPE as "n/10" and the feel face on the next, each value only when present. A week tile SHALL link to the activity's detail. The Activities list and Last activity have their own layout (activity-log / Activity tiles).
+
+#### Scenario: Tile of a run
+- **WHEN** a day of the active week has a run of 3720 s, 12.1 km, load 64, RPE 7 and feel 4
+- **THEN** its tile shows 62 min and 12.1 km on one line and 64, 7/10 and the feel 4 face on the next, and opens the run's detail
+
+#### Scenario: Tile without feedback
+- **WHEN** an indoor ride has no distance, RPE or feel
+- **THEN** its tile shows moving time and, on the next line, load only
+
+#### Scenario: Week tile profile
+- **WHEN** a day of the active week has a ride with 10 device segments
+- **THEN** its tile shows a small profile of 10 segments drawn like a planned workout's profile

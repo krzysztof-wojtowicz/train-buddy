@@ -480,11 +480,11 @@ test('stale range response is dropped', async () => {
 	render();
 	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 	clickRange('1 year'); // slow
-	clickRange('6 weeks'); // fast, newer
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('42')));
+	clickRange('4 weeks'); // fast, newer
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('28')));
 	release();
 	await flush();
-	expect(sizes()).toEqual(Array(1).fill('42'));
+	expect(sizes()).toEqual(Array(1).fill('28'));
 });
 
 test('range change failure keeps data and buttons, then recovers', async () => {
@@ -504,9 +504,9 @@ test('range change failure keeps data and buttons, then recovers', async () => {
 	expect(document.querySelectorAll('[aria-label=Range] button')).toHaveLength(3);
 	expect(sizes()).toEqual(Array(1).fill('91'));
 	fail = false;
-	clickRange('6 weeks');
+	clickRange('4 weeks');
 	await vi.waitFor(() => expect(text()).not.toContain('Could not load this range.'));
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('42')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('28')));
 });
 
 test('stale range failure is ignored', async () => {
@@ -519,12 +519,12 @@ test('stale range failure is ignored', async () => {
 	render();
 	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 	clickRange('1 year'); // slow, will fail
-	clickRange('6 weeks');
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('42')));
+	clickRange('4 weeks');
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('28')));
 	fail();
 	await flush();
 	expect(text()).not.toContain('Could not load this range.');
-	expect(sizes()).toEqual(Array(1).fill('42'));
+	expect(sizes()).toEqual(Array(1).fill('28'));
 });
 
 test('pick a chart range', async () => {

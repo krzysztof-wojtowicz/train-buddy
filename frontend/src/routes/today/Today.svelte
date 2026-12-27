@@ -15,6 +15,8 @@
 	import { familyOf, READINESS_TONES } from '#lib/form.js';
 	import { formatLocalDate, mondayOf } from '#lib/locale.js';
 	import ActivityMeta from '#lib/ui/ActivityMeta.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { weatherIcon } from '#lib/weather.js';
 	import Card from '#lib/ui/Card.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
@@ -154,7 +156,15 @@
 		{:else if weather === null}
 			<p>No town chosen. <a href={resolve('/settings')}>Choose one in Settings</a></p>
 		{:else}
-			<p><strong>{weather.place}</strong> <span>{weather.condition ?? ''}</span></p>
+			<p class="place">
+				<strong>{weather.place}</strong>
+				{#if weather.condition}
+					{@const icon = weatherIcon(weather.condition)}
+					<span class="condition">
+						{#if icon}<Icon name={icon} size={20} />{/if}{weather.condition}
+					</span>
+				{/if}
+			</p>
 			<dl>
 				<div>
 					<dt>Temperature</dt>
@@ -196,6 +206,16 @@
 		color: var(--muted);
 		font-size: var(--text-sm);
 		font-weight: 400;
+	}
+	.place,
+	.condition {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.place {
+		column-gap: var(--space-2);
 	}
 	.score {
 		display: flex;

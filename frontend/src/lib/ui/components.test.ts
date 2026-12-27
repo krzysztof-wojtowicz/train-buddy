@@ -509,3 +509,17 @@ test.each(['5x', '1 h 5 min', '-3.5 km', 'Zm\u0119czenie 12:30', '-', ''])(
 		expect(document.body.firstElementChild!.textContent).toBe(value.replaceAll(' ', '\u00a0'));
 	}
 );
+
+test('Tile with feedback', () => {
+	// spec: activity-log / Activity tiles / Tile with feedback
+	render(ActivityTile, { activity: { ...run, rpe: 7, feel: 4 }, family: 'run' });
+	const a = document.querySelector('a')!;
+	expect(a.textContent).toContain('7/10');
+	expect(a.querySelector('[data-feel="4"]')).not.toBeNull();
+});
+
+test('a list tile without feedback says nothing about it', () => {
+	// spec: activity-log / Activity tiles (RPE and feel when set)
+	render(ActivityTile, { activity: { ...run, rpe: null, feel: null }, family: 'run' });
+	expect(document.querySelector('a')!.textContent).not.toMatch(/not set|\/10/);
+});

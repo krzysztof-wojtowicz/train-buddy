@@ -3,16 +3,17 @@
 	import type { Segment } from '../api';
 	import Card from './Card.svelte';
 	import SportIcon from './SportIcon.svelte';
+	import TileGrid from './TileGrid.svelte';
 	import WorkoutProfile from './WorkoutProfile.svelte';
 
-	// The box of an activity or workout card: label, name, date and meta left, profile right.
+	// The box of an activity or workout card.
 	let {
 		href,
 		label,
-		name,
+		name: title,
 		sportKey,
 		family,
-		date,
+		date: when,
 		profile,
 		children,
 		side
@@ -25,73 +26,43 @@
 		date: string;
 		profile: Segment[];
 		children: Snippet; // meta lines
-		side?: Snippet; // right of the profile
+		side?: Snippet; // the track
 	} = $props();
 </script>
 
 <Card class="activity-tile" {href}>
-	<div class="text">
-		{#if label}<small>{label}</small>{/if}
-		<strong>
+	<TileGrid label={label ? heading : undefined} profile={profile.length ? chart : undefined} {side}>
+		{#snippet icon()}
 			<i style:background="var(--sport-{family})"></i><span
-				class="icon"
+				class="sport"
 				style:color="var(--sport-{family})"
 			>
 				<SportIcon key={sportKey} size={18} />
-			</span><span>{name}</span>
-		</strong>
-		<small>{date}</small>
-		{@render children()}
-	</div>
-	{#if profile.length}
-		<div class="profile"><WorkoutProfile segments={profile} height={32} /></div>
-	{/if}
-	{@render side?.()}
+			</span>
+		{/snippet}
+		{#snippet name()}<strong>{title}</strong>{/snippet}
+		{#snippet date()}<small>{when}</small>{/snippet}
+		{#snippet meta()}{@render children()}{/snippet}
+	</TileGrid>
 </Card>
+
+{#snippet heading()}<small>{label}</small>{/snippet}
+{#snippet chart()}<WorkoutProfile segments={profile} height={32} />{/snippet}
 
 <style>
 	/* a.card.* outranks Card's scoped .card rule (display: block) */
 	:global(a.card.activity-tile) {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
+		flex-direction: column;
+		justify-content: center;
 		padding: var(--space-2) var(--space-3);
-	}
-	.text {
-		display: grid;
-		gap: var(--space-1);
-		min-width: 0;
-	}
-	.profile {
-		flex: 1;
-		min-width: 3rem;
-		max-width: 8rem;
-		margin-left: auto;
-	}
-	:global(a.card.activity-tile > svg) {
-		flex: none;
-		overflow: visible;
-	}
-	strong {
-		display: flex;
-		align-items: center;
-		min-width: 0;
-	}
-	strong span:not(.icon) {
-		min-width: 0;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 	small {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
-	.icon {
+	.sport {
 		display: flex;
-		flex: none;
-		margin-right: var(--space-1);
 	}
 	i {
 		flex: none;

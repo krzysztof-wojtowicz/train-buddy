@@ -125,7 +125,7 @@
 					aria-expanded={showFinished}
 					onclick={() => (showFinished = !showFinished)}
 				>
-					Show finished ({finished.length})
+					{showFinished ? 'Hide' : 'Show'} finished ({finished.length})
 				</Button>
 			</div>
 		{/if}

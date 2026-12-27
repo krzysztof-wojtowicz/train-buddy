@@ -20,10 +20,10 @@ Running all groups in numeric order is always correct.
 
 ## 2. Activity tiles, goals, weather icons, ranges (implementer: sonnet, reviewer: sonnet) (D4, D9)
 
-- [ ] 2.1 One tile layout for Last activity and Activities, RPE and feel on Activities, `TileSkeleton` in the same shape. Tests: activity-log / Activity tiles, Activity values stay whole; dashboard / Last activity card. Verify with FE gates
-- [ ] 2.2 "Hide finished (n)". Tests: goals / Finished goals. Verify with `GoalsCard` tests
-- [ ] 2.3 Weather icons. Tests: daily-briefing / Today's weather, every condition of `domain/weather.py` has an icon. Verify with `routes/today` tests
-- [ ] 2.4 Range "4 weeks". Tests: dashboard / Fitness chart, Animated range change. Verify with FE gates
+- [x] 2.1 One tile layout for Last activity and Activities, RPE and feel on Activities, `TileSkeleton` in the same shape. Tests: activity-log / Activity tiles, Activity values stay whole; dashboard / Last activity card, Activity card layout. Verify with FE gates
+- [x] 2.2 "Hide finished (n)". Tests: goals / Finished goals. Verify with `GoalsCard` tests
+- [x] 2.3 Weather icons. Tests: daily-briefing / Today's weather, every condition of `domain/weather.py` has an icon. Verify with `routes/today` tests
+- [x] 2.4 Range "4 weeks". Tests: dashboard / Fitness chart, Animated range change. Verify with FE gates
 
 ## 3. Performance and athlete profile in the backend (implementer: sonnet, reviewer: opus) (D6, D7)
 

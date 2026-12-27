@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { formatLocalDate } from '#lib/locale.js';
 import { addDays, isoDate } from '#lib/locale.js';
+import { WEATHER_ICONS } from '#lib/weather.js';
+import weatherSource from '../../../../backend/app/domain/weather.py?raw';
 import Page from './+page.svelte';
 
 const today = isoDate(new Date());
@@ -184,6 +186,31 @@ test('Forecast shows the town, both temperatures, rain and wind', async () => {
 	// spec: daily-briefing / Today's weather / Forecast
 	await render();
 	for (const s of ['Warszawa', 'Rain', '-2° to 3°', '40%', '18 km/h']) expect(text()).toContain(s);
+});
+
+test('Weather icon beside the condition', async () => {
+	// spec: daily-briefing / Today's weather / Weather icon
+	const forecast = routes['/api/weather']() as object;
+	routes['/api/weather'] = () => ({ ...forecast, condition: 'Partly cloudy' });
+	await render();
+	await vi.waitFor(() => expect(text()).toContain('Partly cloudy'));
+	expect(document.querySelector('.condition [data-icon=partly]')).not.toBeNull();
+});
+
+test('Unknown condition is shown alone', async () => {
+	// spec: daily-briefing / Today's weather / Unknown condition
+	const forecast = routes['/api/weather']() as object;
+	routes['/api/weather'] = () => ({ ...forecast, condition: 'Sandstorm' });
+	await render();
+	await vi.waitFor(() => expect(text()).toContain('Sandstorm'));
+	expect(document.querySelector('.condition [data-icon]')).toBeNull();
+});
+
+test('every condition of domain/weather.py has an icon', () => {
+	// spec: daily-briefing / Today's weather / Weather icon (all conditions)
+	const texts = [...weatherSource.matchAll(/^\s+\(\d+, "([^"]+)"\),$/gm)].map((m) => m[1]);
+	expect(texts).toHaveLength(10);
+	expect(Object.keys(WEATHER_ICONS).sort()).toEqual([...texts].sort());
 });
 
 test('No place links to Settings', async () => {

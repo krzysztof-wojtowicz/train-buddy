@@ -20,15 +20,15 @@ On the Last activity card and the activity tiles, time, distance, load, RPE and 
 ## MODIFIED Requirements
 
 ### Requirement: Activity tiles
-Each activity SHALL be a tile linking to its detail with a sport family marker, sport icon, name, local date, distance, moving time, load, and RPE and feel when set, and on the right a small activity profile followed by the track thumbnail as a line in the family color without a map. Missing values SHALL be omitted.
+Each activity SHALL be a tile linking to its detail with a sport family marker, sport icon, name, local date, distance, moving time, load, and RPE and feel when set, a small activity profile and, with GPS, the track thumbnail as a line in the family color without a map, placed as on the Last activity card (dashboard / Activity card layout). Missing values SHALL be omitted.
 
 #### Scenario: Tile of a run
 - **WHEN** the list shows "Morning Run" of 20 December 2026, 10.2 km, 52 min, load 64 from HR, with a GPS track
-- **THEN** its tile shows a run-colored marker and icon, "Morning Run", the date, 10.2 km, 52 min, 64 HR and, on the right, its profile left of the track line
+- **THEN** its tile shows a run-colored marker and icon, "Morning Run", the date, 10.2 km, 52 min, 64 HR, its profile and its track line
 
 #### Scenario: Tile without track
 - **WHEN** the list shows an indoor ride without GPS
-- **THEN** its tile shows its profile on the right and no thumbnail
+- **THEN** its tile shows its profile and no thumbnail
 
 #### Scenario: Tile with feedback
 - **WHEN** the list shows a run with RPE 7 and feel 4
