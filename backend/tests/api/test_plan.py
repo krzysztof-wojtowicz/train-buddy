@@ -260,9 +260,18 @@ def test_other_step_saved(client: TestClient) -> None:
 
 def test_steady_step_saved(client: TestClient) -> None:
     """spec: training-plan / Workout steps / Steady step saved"""
-    w = add(client, steps=[{**step(7200, "power", 2), "type": "steady"}])
-    assert w["steps"][0]["type"] == "steady"
-    assert [s["type"] for s in w["estimate"]["segments"]] == ["steady"]
+    w = add(client, steps=[{**step(1, "hr", 2), "length": {"unit": "m", "value": 6000}}])
+    assert w["steps"][0]["type"] == "interval"
+    assert [s["type"] for s in w["estimate"]["segments"]] == ["interval"]
+
+
+def test_steady_is_unknown(client: TestClient) -> None:
+    """spec: training-plan / Workout steps / Steady is unknown"""
+    body = {"date": "2026-12-22", "sport_key": "run", "name": "Easy"}
+    body["steps"] = [step(600, "hr", 2, "steady")]
+    r = client.post("/api/plan/workouts", params={"today": "2026-12-21"}, json=body)
+    assert r.status_code == 422
+    assert day(client, "2026-12-22")["workouts"] == []
 
 
 def test_estimate_is_effective(client: TestClient) -> None:

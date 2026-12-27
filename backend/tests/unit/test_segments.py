@@ -126,7 +126,7 @@ def _types(zones: list[tuple[int, int | None]]) -> list[str]:
 
 def test_steady_run():
     """spec: activity-segments / Segment classification / Steady run"""
-    assert _types([(1800, 2), (600, 2)]) == ["steady", "steady"]
+    assert _types([(1800, 2), (600, 2)]) == ["warmup", "warmup"]
 
 
 def test_intervals():
@@ -137,17 +137,35 @@ def test_intervals():
 
 def test_single_tempo_block():
     """spec: activity-segments / Segment classification / Single tempo block"""
-    assert _types([(600, 1), (1200, 3), (600, 1)]) == ["warmup", "steady", "cooldown"]
+    assert _types([(600, 1), (1200, 3), (600, 1)]) == ["warmup", "interval", "cooldown"]
 
 
 def test_long_easy_start():
     """spec: activity-segments / Segment classification / Long easy start"""
-    assert _types([(2700, 2), (300, 5), (600, 2)]) == ["steady", "interval", "cooldown"]
+    assert _types([(2700, 2), (300, 5), (600, 2)]) == ["warmup", "interval", "cooldown"]
 
 
 def test_unknown_intensity():
     """spec: activity-segments / Segment classification / Unknown intensity"""
     assert _types([(3000, None)]) == ["other"]
+
+
+@pytest.mark.parametrize(
+    ("segments", "types"),
+    [
+        ([], []),
+        ([(600, 0.72), (600, 0.73), (600, 0.72)], ["warmup", "interval", "cooldown"]),
+        ([(600, 0.5), (600, None)], ["warmup", "other"]),
+        (
+            [(600, None), (600, 0.5), (600, 0.8), (60, None), (600, 0.5), (600, 0.8), (3600, 0.5)],
+            ["other", "warmup", "interval", "other", "rest", "interval", "cooldown"],
+        ),
+    ],
+    ids=["empty", "zone-2-3-boundary", "no-work-with-unknown", "unknown-and-long-edges"],
+)
+def test_classification_edges(segments: list[tuple[float, float | None]], types: list[str]):
+    """spec: activity-segments / Segment classification (edges)"""
+    assert classify(segments) == types
 
 
 PLAN = (
@@ -226,12 +244,6 @@ def test_planned_segments_without_duration_dropped():
     """spec: activity-segments / Plan match score (planned segments without duration left out)"""
     m = match([seg(600), Segment("rest", None, None)], [seg(600)], [])
     assert m is not None and (m.score, m.approximate) == (100, False)
-
-
-def test_long_edges_are_steady():
-    """spec: activity-segments / Segment classification (edge runs over 30 min are steady)"""
-    assert _types([(1801, 1), (300, 5), (1801, 1)]) == ["steady", "interval", "steady"]
-    assert _types([(1800, 1), (300, 5), (1800, 1)]) == ["warmup", "interval", "cooldown"]
 
 
 def test_match_overshoot_and_zero_done_clamp_to_zero():

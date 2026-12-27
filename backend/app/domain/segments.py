@@ -13,8 +13,7 @@ SMOOTH_S = 30
 MIN_S = 60
 MERGE_IF = 0.05
 PAUSE_S = 10
-EDGE_MAX_S = 1800
-DETECT_VERSION = 1
+DETECT_VERSION = 2
 MIN_GAP_SPEED = 1.2  # m/s; slower samples are standing, as in the frontend's pace
 MAX_GRADE = 0.45  # the Minetti polynomial is only fitted up to here
 PARTS = 100
@@ -172,28 +171,20 @@ def detect(channels: Channels, sig: Sequence[float | None]) -> list[Span]:
 
 def classify(segments: Sequence[tuple[float | None, float | None]]) -> list[StepType]:
     """Types from (duration_s, intensity) pairs (design D2)."""
-    zones: list[int | None] = [None if i is None else zone_of(i) for _, i in segments]
+    zones = [None if i is None else zone_of(i) for _, i in segments]
     work = [k for k, z in enumerate(zones) if z is not None and z >= 3]
-    types: list[StepType] = ["other" if z is None else "steady" for z in zones]
-    if not work:
-        return types
-    first, last = work[0], work[-1]
-    edges: list[tuple[int, int, StepType]] = [
-        (0, first, "warmup"),
-        (last + 1, len(zones), "cooldown"),
-    ]
-    for lo, hi, name in edges:
-        run = [k for k in range(lo, hi) if zones[k] is not None]
-        if sum(segments[k][0] or 0 for k in run) <= EDGE_MAX_S:
-            for k in run:
-                types[k] = name
-    rests = [k for k, z in enumerate(zones) if first < k < last and z is not None and z < 3]
-    for k in rests:
-        types[k] = "rest"
-    for k in work:
-        if rests or (zones[k] or 0) >= 4:
-            types[k] = "interval"
-    return types
+    first, last = (work[0], work[-1]) if work else (len(zones), len(zones))
+
+    def of(k: int, z: int | None) -> StepType:
+        if z is None:
+            return "other"
+        if z >= 3:
+            return "interval"
+        if k < first:
+            return "warmup"
+        return "cooldown" if k > last else "rest"
+
+    return [of(k, z) for k, z in enumerate(zones)]
 
 
 def plan_types(planned: Sequence[Segment], n: int) -> list[StepType] | None:

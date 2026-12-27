@@ -157,6 +157,20 @@ def test_new_threshold_recomputes(engine: Engine, tmp_path: Path, run: dict[str,
     assert _rows(engine, "device")[0].intensity == pytest.approx(2 * (before or 0))
 
 
+def test_old_detect_version_recomputes(engine: Engine, tmp_path: Path, run: dict[str, Any]) -> None:
+    """spec: activity-segments / Segments kept as derived data (old rule version recomputed)"""
+    _import(engine, tmp_path, run, make_fit(2, lap_s=60))
+    before = _snapshot(engine)
+    with Session(engine) as s, s.begin():
+        key = s.get_one(Activity, run["id"]).segments_key or ""
+        old = "1:" + key.partition(":")[2]
+        s.execute(update(Activity).values(segments_key=old))
+        s.execute(update(ActivitySegment).values(type="other"))
+    with Session(engine) as s, s.begin():
+        fill_segments(s)
+    assert _snapshot(engine) == before
+
+
 def test_recomputed_equals_computed(engine: Engine, tmp_path: Path, run: dict[str, Any]) -> None:
     """spec: activity-segments / Segments kept as derived data / Recomputed equals computed"""
     _settings(engine, 170)

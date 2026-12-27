@@ -23,7 +23,7 @@ def feed(settings: Settings) -> Iterator[TestClient]:
 
 
 def step(seconds: int) -> dict[str, Any]:
-    return {"kind": "step", "type": "steady", "length": {"unit": "s", "value": seconds}}
+    return {"kind": "step", "type": "warmup", "length": {"unit": "s", "value": seconds}}
 
 
 def add(c: TestClient, day: str, today: str = TODAY, **kw: Any) -> int:
@@ -59,7 +59,7 @@ def test_planned_run(feed: TestClient) -> None:
     assert e["DTEND;VALUE=DATE"] == "20270105"
     assert e["SUMMARY"] == "Run: Tempo (60 min)"
     assert e["DESCRIPTION"].startswith("60 min, load ")
-    assert e["DESCRIPTION"].endswith("\nSteady 1 h")
+    assert e["DESCRIPTION"].endswith("\nWarm up 1 h")
     assert re.fullmatch(r"\d{8}T\d{6}Z", e["DTSTAMP"])
     assert e["LAST-MODIFIED"] == e["DTSTAMP"]
 
@@ -133,7 +133,7 @@ def test_skipped_starts_at_local_midnight(settings: Settings) -> None:
 
 def test_planned_run_with_unknown_distance_time(feed: TestClient) -> None:
     """spec: calendar-feed / Calendar feed / Planned run (no known speed: no partial minutes)"""
-    far = {"kind": "step", "type": "steady", "length": {"unit": "m", "value": 5000}}
+    far = {"kind": "step", "type": "warmup", "length": {"unit": "m", "value": 5000}}
     add(feed, "2027-01-04", steps=[step(600), far])
     (e,) = events(feed)
     assert e["SUMMARY"] == "Run: Tempo"

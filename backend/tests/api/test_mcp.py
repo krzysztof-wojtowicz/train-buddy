@@ -250,7 +250,7 @@ def test_no_profile_segments(mcp: TestClient) -> None:
     add(
         mcp,
         "2026-12-29",
-        steps=[{"kind": "step", "type": "steady", "length": {"unit": "s", "value": 600}}],
+        steps=[{"kind": "step", "type": "warmup", "length": {"unit": "s", "value": 600}}],
     )
     _seed(mcp, _payload("n1", "Run", 0, start_date="2026-12-28T08:00:00+00:00"))
     text_ = call(mcp, "get_weeks", start=MONDAY, count=2)["content"]
@@ -317,7 +317,7 @@ def test_step_pace_in_min_s(
     """spec: mcp-server / Read weeks / Today's workout (every step and target)"""
     step = {
         "kind": "step",
-        "type": "steady",
+        "type": "warmup",
         "length": {"unit": "s", "value": 600},
         "target": target,
     }
@@ -397,7 +397,7 @@ def test_weeks_before_a_race(mcp: TestClient) -> None:
     event(mcp, "Mazury Cup", "2027-04-03")
     event(mcp, "Later", "2027-04-05")
     week_plan(mcp, MONDAY, focus="Base", target_time_s=7200)
-    add(mcp, "2026-12-29", steps=[{"kind": "step", "type": "steady", "length": LENGTH_1H}])
+    add(mcp, "2026-12-29", steps=[{"kind": "step", "type": "warmup", "length": LENGTH_1H}])
     _seed(mcp, _payload("n1", "Run", 0, moving_time=1800, icu_training_load=30, **local(MONDAY)))
 
     season = ok(mcp, "get_season", start=MONDAY, count=14)
@@ -477,7 +477,7 @@ def test_compare_with_the_plan(mcp: TestClient) -> None:
     """spec: mcp-server / Read activities / Compare with the plan"""
     store_settings(mcp)
     target = {"kind": "hr", "mode": "zone", "low": 2}
-    steps = [{"kind": "step", "type": "steady", "length": LENGTH_1H, "target": target}]
+    steps = [{"kind": "step", "type": "warmup", "length": LENGTH_1H, "target": target}]
     add(mcp, "2026-12-28", name="Long run", steps=steps)
     hr = {"icu_hr_zones": [140, 160], "icu_hr_zone_times": [100, 3500], "lthr": 170}
     _seed(mcp, _payload("n1", "Run", 0, moving_time=3600, **hr, **local("2026-12-28")))
@@ -490,7 +490,7 @@ def test_compare_with_the_plan(mcp: TestClient) -> None:
     plan = detail["plan"]
     assert (plan["workout_name"], plan["planned_time_s"]) == ("Long run", 3600)
     (step_,) = plan["steps"]
-    assert (step_["type"], step_["time_s"], step_["target"]) == ("steady", 3600, "Z2 HR")
+    assert (step_["type"], step_["time_s"], step_["target"]) == ("warmup", 3600, "Z2 HR")
     assert detail["zones"]["hr"][1] == {"zone": 2, "low_bpm": 140, "high_bpm": None, "time_s": 3500}
     assert plan["compared_with"] == "device" and detail["laps"][0]["time_s"] == 3600
     assert step_["score"] is not None and plan["score"] is not None
@@ -600,7 +600,7 @@ def test_sync_configured(settings: Settings, clock: Clock) -> None:
 def test_season_agrees_with_the_week_view(mcp: TestClient) -> None:
     """spec: mcp-server / Read the season (planned and done per week, overlapping events)"""
     event(mcp, "Camp", "2026-12-20", type="camp", end_date=MONDAY, priority=None)
-    steps = [{"kind": "step", "type": "steady", "length": LENGTH_1H}]
+    steps = [{"kind": "step", "type": "warmup", "length": LENGTH_1H}]
     add(mcp, "2026-12-28", steps=steps)  # skipped by now
     add(mcp, "2026-12-30", steps=steps)
     add(mcp, "2026-12-31", steps=steps)
@@ -662,7 +662,7 @@ def test_compare_without_laps_or_steps(mcp: TestClient) -> None:
 def test_unrecorded_comparison_is_of_the_fulfilled_workout(mcp: TestClient) -> None:
     """spec: mcp-server / Read activities / Compare with the plan (nothing recorded)"""
     pace = {"kind": "pace", "mode": "absolute", "low": 1.0}
-    steps = [{"kind": "step", "type": "steady", "length": LENGTH_1H, "target": pace}]
+    steps = [{"kind": "step", "type": "warmup", "length": LENGTH_1H, "target": pace}]
     add(mcp, "2026-12-28", name="Bike", sport_key="ride", steps=steps)
     add(mcp, "2026-12-28", name="Pool", sport_key="swim", steps=steps)
     add(mcp, "2026-12-27", sport_key="ride", steps=steps)
@@ -794,10 +794,10 @@ def test_activity_detail_fields_are_described(mcp: TestClient) -> None:
     assert all(defs["ReadFeedback"]["properties"][k]["description"] for k in ("rpe", "feel"))
 
 
-STEADY = [
+EASY = [
     {
         "kind": "step",
-        "type": "steady",
+        "type": "warmup",
         "length": LENGTH_1H,
         "target": {"kind": "hr", "mode": "zone", "low": 3},
     }
@@ -820,7 +820,7 @@ def names(week: dict[str, Any]) -> list[list[str]]:
 
 def test_plan_a_week(mcp: TestClient) -> None:
     """spec: mcp-server / Change workouts as one batch / Plan a week"""
-    changes = [new(f"2027-01-0{d}", name=f"W{d}", steps=STEADY) for d in range(4, 9)]
+    changes = [new(f"2027-01-0{d}", name=f"W{d}", steps=EASY) for d in range(4, 9)]
     out = ok(mcp, "change_workouts", changes=changes, save=True)
     assert out["saved"] is True and out["without_load"] == []
     (week,) = out["weeks"]
@@ -835,8 +835,8 @@ def test_plan_a_week(mcp: TestClient) -> None:
 def test_rearrange_a_week(mcp: TestClient) -> None:
     """spec: mcp-server / Change workouts as one batch / Rearrange a week"""
     add(mcp, "2027-01-05", name="Tuesday")
-    add(mcp, "2027-01-07", name="Long", note="Easy", steps=STEADY)
-    disc = new("2027-01-07", sport_key="disc_golf", name="Disc golf", steps=STEADY)
+    add(mcp, "2027-01-07", name="Long", note="Easy", steps=EASY)
+    disc = new("2027-01-07", sport_key="disc_golf", name="Disc golf", steps=EASY)
     changes = [
         {"action": "delete", "id": 1},
         {"action": "update", "id": 2, "date": "2027-01-06"},
@@ -872,7 +872,7 @@ def test_change_in_the_past(mcp: TestClient, change: dict[str, Any]) -> None:
 
 def test_preview_by_default(mcp: TestClient) -> None:
     """spec: mcp-server / Preview of workout changes / Preview by default"""
-    changes = [new("2027-01-04", steps=STEADY), new("2027-01-05", steps=STEADY)]
+    changes = [new("2027-01-04", steps=EASY), new("2027-01-05", steps=EASY)]
     out = ok(mcp, "change_workouts", changes=changes)
     (week,) = out["weeks"]
     assert out["saved"] is False and week["planned"]["load"] > 0
@@ -883,8 +883,8 @@ def test_preview_by_default(mcp: TestClient) -> None:
 
 def test_preview_then_save(mcp: TestClient) -> None:
     """spec: mcp-server / Preview of workout changes / Preview then save"""
-    add(mcp, "2027-01-05", steps=STEADY)
-    changes = [{"action": "delete", "id": 1}, new("2027-01-06", steps=STEADY * 2)]
+    add(mcp, "2027-01-05", steps=EASY)
+    changes = [{"action": "delete", "id": 1}, new("2027-01-06", steps=EASY * 2)]
     preview = ok(mcp, "change_workouts", changes=changes)["weeks"][0]
     assert [len(x) for x in names(planned_week(mcp))] == [0, 1, 0, 0, 0, 0, 0]
     saved = ok(mcp, "change_workouts", changes=changes, save=True)["weeks"][0]
@@ -895,7 +895,7 @@ def test_preview_then_save(mcp: TestClient) -> None:
 
 def test_workout_without_load(mcp: TestClient) -> None:
     """spec: mcp-server / Preview of workout changes / Workout without load"""
-    changes = [new("2027-01-04", steps=STEADY), new("2027-01-05", name="Padel")]
+    changes = [new("2027-01-04", steps=EASY), new("2027-01-05", name="Padel")]
     out = ok(mcp, "change_workouts", changes=changes)
     assert out["without_load"] == [{"id": None, "date": "2027-01-05", "name": "Padel"}]
 
@@ -909,7 +909,7 @@ def test_unknown_workout(mcp: TestClient) -> None:
 
 def test_update_keeps_fields_not_given(mcp: TestClient) -> None:
     """spec: mcp-server / Change workouts as one batch (an update changes only given fields)"""
-    add(mcp, "2027-01-05", name="Long", note="Easy", steps=STEADY)
+    add(mcp, "2027-01-05", name="Long", note="Easy", steps=EASY)
     change = {"action": "update", "id": 1, "name": "Longer"}
     ok(mcp, "change_workouts", changes=[change], save=True)
     (w,) = planned_week(mcp)["days"][1]["workouts"]
@@ -1039,7 +1039,7 @@ def intervals(mcp: TestClient) -> FakePush:
 
 def test_push_after_saving(mcp: TestClient, intervals: FakePush) -> None:
     """spec: mcp-server / Push on request / Push after saving"""
-    changes = [new(f"2027-01-0{d}", steps=STEADY) for d in (4, 5, 6)]
+    changes = [new(f"2027-01-0{d}", steps=EASY) for d in (4, 5, 6)]
     ok(mcp, "change_workouts", changes=changes, save=True)
     out = ok(mcp, "push_week", week_start=NEXT)
     assert (out["push_state"], out["failed"]) == ("pushed", [])
@@ -1084,7 +1084,7 @@ def dump(c: TestClient) -> dict[str, list[Any]]:
 
 
 BATCH = [
-    new("2027-01-05", steps=STEADY),
+    new("2027-01-05", steps=EASY),
     {"action": "update", "id": 1, "date": "2027-01-12", "name": "Moved"},
     {"action": "delete", "id": 2},  # sent to intervals.icu: would become a tombstone
     {"action": "delete", "id": 3},
@@ -1104,7 +1104,7 @@ BATCH = [
 def test_nothing_is_left_behind(mcp: TestClient, last: dict[str, Any] | None) -> None:
     """spec: mcp-server / Preview of workout changes, Change workouts as one batch (all or none)"""
     for day in ("2027-01-04", "2027-01-04", "2027-01-04", "2027-01-04"):
-        add(mcp, day, steps=STEADY)
+        add(mcp, day, steps=EASY)
     with _engine(mcp).begin() as db:
         db.execute(text("UPDATE planned_workout SET event_id = 'ev1' WHERE id = 2"))
         db.execute(
@@ -1202,7 +1202,7 @@ def test_unknown_field_refused(mcp: TestClient, tool: str, args: dict[str, Any])
 
 def test_step_without_a_target_is_without_load(mcp: TestClient) -> None:
     """spec: mcp-server / Preview of workout changes / Workout without load"""
-    steps = [{"kind": "step", "type": "steady", "length": LENGTH_1H}]
+    steps = [{"kind": "step", "type": "warmup", "length": LENGTH_1H}]
     out = ok(mcp, "change_workouts", changes=[new("2027-01-05", name="Padel", steps=steps)])
     assert out["without_load"] == [{"id": None, "date": "2027-01-05", "name": "Padel"}]
 
@@ -1356,7 +1356,7 @@ def test_answers_match_their_output_schemas(mcp: TestClient, intervals: FakePush
         state = s.get(SyncState, 1) or SyncState(id=1, history_complete=False, auth_failed=False)
         state.last_success_at = datetime.now(UTC)
         s.add(state)
-    add(mcp, "2026-12-28", name="Long run", steps=STEADY)  # fulfilled by the first activity
+    add(mcp, "2026-12-28", name="Long run", steps=EASY)  # fulfilled by the first activity
     _seed(mcp, _payload("n1", "Run", 0, moving_time=3600, **local("2026-12-28")))
     _seed(mcp, _payload("r1", "Ride", 0, **local("2026-12-28", 18)))  # unplanned
     add_lap(mcp, "n1", 3600)
@@ -1371,7 +1371,7 @@ def test_answers_match_their_output_schemas(mcp: TestClient, intervals: FakePush
         ("set_season_weeks", {"weeks": [{"week_start": NEXT, "focus": "Build"}]}),
         (
             "change_workouts",  # the second change brings this week, with its activities, along
-            {"changes": [new("2027-01-05", steps=STEADY), new("2026-12-29")], "save": True},
+            {"changes": [new("2027-01-05", steps=EASY), new("2026-12-29")], "save": True},
         ),
         ("push_week", {"week_start": NEXT}),
         ("get_training_context", {}),

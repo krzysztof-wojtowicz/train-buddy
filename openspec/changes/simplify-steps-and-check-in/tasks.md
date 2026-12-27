@@ -4,8 +4,8 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 1. Step types and segments in the backend (implementer: sonnet, reviewer: opus) (D1, D2)
 
-- [ ] 1.1 `domain/workout_steps.py`: five types, cues, intensity part. Tests: training-plan / Workout steps; plan-push / Workout text from steps. Verify with their test files
-- [ ] 1.2 `domain/segments.py`: the rule of D2, test first, `DETECT_VERSION` 2, `EDGE_MAX_S` deleted. Tests: activity-segments / Segment classification (all). Verify with BE gates
+- [x] 1.1 `domain/workout_steps.py`: five types, cues, intensity part. Tests: training-plan / Workout steps; plan-push / Workout text from steps. Verify with their test files
+- [x] 1.2 `domain/segments.py`: the rule of D2, test first, `DETECT_VERSION` 2, `EDGE_MAX_S` deleted. Tests: activity-segments / Segment classification (all). Verify with BE gates
 
 ## 2. Check-in, illness and MCP (implementer: sonnet, reviewer: sonnet) (D4, D5)
 
