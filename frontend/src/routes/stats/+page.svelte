@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { getStatsWeeks, getThresholds, type StatsWeek, type Thresholds } from '#lib/api.js';
+	import ActivityHeatmap from '#lib/ActivityHeatmap.svelte';
+	import { getStatsWeeks, type StatsWeek } from '#lib/api.js';
 	import { isoDate } from '#lib/locale.js';
 	import { hasTraining, presetRange, PRESETS } from '#lib/stats.js';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import SportSplit from '#lib/SportSplit.svelte';
-	import ThresholdCards from '#lib/ThresholdCards.svelte';
 	import WeeklyTable from '#lib/WeeklyTable.svelte';
 	import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
@@ -14,8 +14,6 @@
 	let from = $state(presetRange(30, today).from);
 	let to = $state(presetRange(30, today).to);
 	let weeks = $state<StatsWeek[] | null>(null);
-	let thresholds = $state<Thresholds | null>(null);
-	let shown = $state(presetRange(30, today)); // the range `thresholds` was loaded for, so old values never sit on new dates
 	let loading = $state(true);
 	let failed = $state(false);
 	let gen = 0; // a slower, older request never overwrites a newer range
@@ -33,10 +31,10 @@
 		// a reload keeps the current content until the new data arrives
 		failed = false;
 		loading = true;
-		Promise.all([getStatsWeeks(f, t, today), getThresholds(f, t)]).then(
-			([w, v]) => {
+		getStatsWeeks(f, t, today).then(
+			(w) => {
 				if (g !== gen) return;
-				[weeks, thresholds, shown, loading] = [w, v, { from: f, to: t }, false];
+				[weeks, loading] = [w, false];
 			},
 			() => g === gen && (failed = true)
 		);
@@ -61,13 +59,16 @@
 	</div>
 </header>
 
+<div class="heat">
+	<ActivityHeatmap />
+</div>
+
 {#if failed}
 	<Message kind="error">Could not load the stats.</Message>
 {:else if empty}
 	<p>No training in this range</p>
 {:else}
 	<div class="sections" aria-busy={loading}>
-		<ThresholdCards {thresholds} from={shown.from} to={shown.to} />
 		<div class="pair">
 			<SportSplit {weeks} />
 			<WeeklyVolume {weeks} />
@@ -89,6 +90,9 @@
 	}
 	header {
 		margin-bottom: var(--space-4);
+	}
+	.heat {
+		margin-bottom: var(--space-3);
 	}
 	.range {
 		display: flex;

@@ -1,5 +1,5 @@
-import type { StatsPoint, StatsWeek } from './api';
-import { addDays, formatClock } from './locale';
+import type { StatsWeek } from './api';
+import { addDays } from './locale';
 
 export const PRESETS = [
 	{ value: '30d', label: '30 days', days: 30 },
@@ -45,36 +45,9 @@ export const splitTotals = (weeks: StatsWeek[]): SplitRow[] => {
 		.sort((a, b) => b.moving_time_s - a.moving_time_s);
 };
 
-export type Threshold = 'ftp' | 'eftp' | 'lthr' | 'threshold_pace';
-const unit = { ftp: 'W', eftp: 'W', lthr: 'bpm', threshold_pace: '/km' };
-const label = { ftp: 'FTP', eftp: 'eFTP', lthr: 'LTHR', threshold_pace: 'Threshold pace' };
-export const THRESHOLDS = Object.keys(unit) as Threshold[];
-
-export type ThresholdView = { label: string; latest: string; change: string; tone: string };
-
-/** Latest value, change since the first one and its tone; null without values. */
-export function thresholdView(kind: Threshold, points: StatsPoint[]): ThresholdView | null {
-	if (!points.length) return null;
-	const first = points[0].value;
-	const last = points.at(-1)!.value;
-	// pace is stored as m/s: show seconds per km, where lower is better
-	const pace = kind === 'threshold_pace';
-	const [a, b] = pace ? [1000 / first, 1000 / last] : [first, last];
-	const diff = Math.round(b) - Math.round(a);
-	const text = pace ? formatClock(Math.abs(diff)) : String(Math.abs(diff));
-	const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
-	return {
-		label: label[kind],
-		latest: `${pace ? formatClock(b) : Math.round(b)} ${unit[kind]}`,
-		change: `${sign}${text}${pace ? '' : ` ${unit[kind]}`}`,
-		tone:
-			diff === 0 || kind === 'lthr'
-				? '--muted'
-				: (pace ? diff < 0 : diff > 0)
-					? '--success'
-					: '--danger'
-	};
-}
+/** Heatmap step 0-4 of a day's moving time: none, up to 45, 90, 150 min, more. */
+export const heatLevel = (seconds: number): number =>
+	seconds <= 0 ? 0 : seconds <= 2700 ? 1 : seconds <= 5400 ? 2 : seconds <= 9000 ? 3 : 4;
 
 /** Tint strength in percent of a zone color: 10 for none, 60 for the column maximum. */
 export const heatPct = (value: number, max: number): number =>

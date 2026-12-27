@@ -3,41 +3,19 @@ import type { StatsWeek } from './api';
 import {
 	compliancePct,
 	complianceTone,
+	heatLevel,
 	heatPct,
 	hm,
 	hms,
 	presetRange,
-	splitTotals,
-	thresholdView
+	splitTotals
 } from './stats';
-
-const p = (...v: number[]) => v.map((value, i) => ({ date: `2026-12-0${i + 1}`, value }));
 
 test('default range is the last 30 days ending today', () => {
 	// spec: stats / Stats screen range / Default range
 	expect(presetRange(30, '2026-12-23')).toEqual({ from: '2026-11-24', to: '2026-12-23' });
 	expect(presetRange(90, '2026-12-23').from).toBe('2026-09-25');
 	expect(presetRange(365, '2026-12-23').from).toBe('2025-12-24');
-});
-
-test('FTP card values', () => {
-	// spec: stats / Threshold cards / FTP card
-	expect(thresholdView('ftp', p(255, 265))).toMatchObject({
-		latest: '265 W',
-		change: '+10 W',
-		tone: '--success'
-	});
-});
-
-test('faster threshold pace is green and shown as m:ss', () => {
-	// spec: stats / Threshold cards / Faster threshold pace
-	const v = thresholdView('threshold_pace', p(1000 / 252, 1000 / 245))!;
-	expect(v).toMatchObject({ latest: '4:05 /km', change: '-0:07', tone: '--success' });
-});
-
-test('series without values has no card', () => {
-	// spec: stats / Threshold cards / Series without values
-	expect(thresholdView('lthr', [])).toBeNull();
 });
 
 test('heat tint grows from 10 to 60 percent of the column maximum', () => {
@@ -91,4 +69,12 @@ test('compliance tone thresholds are inclusive and a plan of no workouts has no 
 		'--danger'
 	]);
 	expect(compliancePct({ plan: { planned: 0, done: 0 } } as StatsWeek)).toBeNull();
+});
+
+test('heatmap square strength grows in five steps', () => {
+	// spec: stats / Training heatmap / Square strength
+	expect([0, 30, 90, 91, 200].map((min) => heatLevel(min * 60))).toEqual([0, 1, 2, 3, 4]);
+	// both sides of every step
+	const edges = [1, 2700, 2701, 5400, 5401, 9000, 9001];
+	expect(edges.map(heatLevel)).toEqual([1, 1, 2, 2, 3, 3, 4]);
 });

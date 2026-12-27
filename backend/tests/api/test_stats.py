@@ -1,10 +1,8 @@
 from typing import Any
 
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
 
-from app.sync.store import upsert_wellness
-from tests.api.test_activities import NOW, _engine, _payload, _seed
+from tests.api.test_activities import _payload, _seed
 from tests.api.test_plan import HOUR_Z2, act, add
 
 # NOW is Saturday 2026-12-19 00:00 UTC; hours_ago 84 is Tuesday 12-15 12:00, 60 is Wednesday 12-16
@@ -54,10 +52,9 @@ def test_hidden_activity_counts_nowhere(client: TestClient) -> None:
 
 def test_range_too_long_or_reversed(client: TestClient) -> None:
     """spec: stats / Weekly stats API / Range too long"""
-    for path in ("weeks", "thresholds"):
-        for kw in ({"from": "2024-01-01"}, {"to": "2026-12-01"}):
-            r = client.get(f"/api/stats/{path}", params={**WEEK, **kw})
-            assert r.status_code == 422 and r.json()["detail"]
+    for kw in ({"from": "2024-01-01"}, {"to": "2026-12-01"}):
+        r = client.get("/api/stats/weeks", params={**WEEK, **kw})
+        assert r.status_code == 422 and r.json()["detail"]
 
 
 def planned_week(client: TestClient, *days: str) -> None:
@@ -83,41 +80,6 @@ def test_future_workouts_not_counted(client: TestClient) -> None:
     _seed(client, act("r1", "VirtualRide", -60, 3600, 50), act("r2", "VirtualRide", -84, 3600, 50))
     p = week_plan(client)
     assert (p["planned"], p["done"]) == (2, 2)
-
-
-# --- thresholds -----------------------------------------------------------------------
-
-
-def thresholds(c: TestClient) -> Any:
-    r = c.get("/api/stats/thresholds", params={"from": "2026-10-01", "to": "2026-12-31"})
-    assert r.status_code == 200, r.text
-    return r.json()
-
-
-def test_ftp_raised(client: TestClient) -> None:
-    """spec: stats / Threshold history API / FTP raised"""
-    _seed(
-        client,
-        _payload("r1", "Ride", 24 * 47, icu_ftp=255),
-        _payload("r2", "Ride", 10, icu_ftp=265),
-    )
-    ftp = thresholds(client)["ftp"]
-    assert [p["value"] for p in ftp] == [255, 265] and ftp[0]["date"] < ftp[1]["date"]
-
-
-def test_eftp_from_wellness(client: TestClient) -> None:
-    """spec: stats / Threshold history API / eFTP from wellness"""
-    raw = {"id": "2026-12-17", "sportInfo": [{"type": "Ride", "eftp": 156.6}]}
-    with Session(_engine(client)) as s, s.begin():
-        upsert_wellness(s, raw, NOW)
-    assert thresholds(client)["eftp"] == [{"date": "2026-12-17", "value": 156.6}]
-
-
-def test_no_values(client: TestClient) -> None:
-    """spec: stats / Threshold history API / No values"""
-    _seed(client, _payload("r1", "Ride", 10, icu_ftp=265, lthr=None))
-    t = thresholds(client)
-    assert t["lthr"] == [] and t["eftp"] == [] and len(t["ftp"]) == 1
 
 
 def test_week_without_plan_has_no_compliance(client: TestClient) -> None:

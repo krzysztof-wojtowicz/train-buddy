@@ -1,13 +1,8 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-
-vi.mock('#lib/WellnessChart.svelte', async () => ({
-	default: (await import('../ChartStub.test.svelte')).default
-}));
 
 import type { StatsGroup, StatsWeek } from '#lib/api.js';
 import SportSplit from '#lib/SportSplit.svelte';
-import ThresholdCards from '#lib/ThresholdCards.svelte';
 import WeeklyVolume from '#lib/WeeklyVolume.svelte';
 
 let m: object;
@@ -20,46 +15,6 @@ const show = (C: never, props: Record<string, unknown>) => {
 	flushSync();
 };
 const text = () => (document.body.textContent ?? '').replaceAll('\u00a0', ' ');
-
-const pts = (...v: number[]) => v.map((value, i) => ({ date: `2026-1${i}-01`, value }));
-const NONE = { ftp: [], eftp: [], lthr: [], threshold_pace: [] };
-
-test('FTP card shows latest, change and a trend line', () => {
-	// spec: stats / Threshold cards / FTP card
-	show(ThresholdCards as never, {
-		from: '2026-10-01',
-		to: '2026-12-31',
-		thresholds: { ...NONE, ftp: pts(255, 265) }
-	});
-	expect(text()).toContain('FTP 265 W');
-	expect(text()).toContain('+10 W');
-	// the trend line spans every day of the range (spec: stats / Threshold cards)
-	expect(document.querySelector('[data-testid="chart"]')!.getAttribute('data-n')).toBe('92');
-});
-
-test('faster threshold pace is shown in the success color', () => {
-	// spec: stats / Threshold cards / Faster threshold pace
-	show(ThresholdCards as never, {
-		from: '2026-10-01',
-		to: '2026-12-31',
-		thresholds: { ...NONE, threshold_pace: pts(1000 / 252, 1000 / 245) }
-	});
-	expect(text()).toContain('4:05 /km');
-	const change = document.querySelector<HTMLElement>('.change')!;
-	expect(change.textContent).toBe('-0:07');
-	expect(change.style.color).toBe('var(--success)');
-});
-
-test('a series without values has no card', () => {
-	// spec: stats / Threshold cards / Series without values
-	show(ThresholdCards as never, {
-		from: '2026-10-01',
-		to: '2026-12-31',
-		thresholds: { ...NONE, ftp: pts(255, 265) }
-	});
-	expect(text()).not.toContain('LTHR');
-	expect(document.querySelectorAll('h2')).toHaveLength(1);
-});
 
 const grp = (group: string, h: number, over: Partial<StatsGroup> = {}): StatsGroup => ({
 	group,

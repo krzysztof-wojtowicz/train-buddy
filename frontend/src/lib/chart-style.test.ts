@@ -162,7 +162,7 @@ test.each([
 	expect(q.size).toBe(0);
 });
 
-test('spec: stats / Smooth range change on Stats / Reduced motion on Stats', () => {
+test('spec: stats / Smooth range change of the Stats sections / Reduced motion on Stats', () => {
 	// Stats charts zoom through zoomTo, so reduced motion shows the new range at once
 	const { u, q, setData, setScale } = setup(true, 1000, 1300, 31);
 	zoomTo(u, days(11));

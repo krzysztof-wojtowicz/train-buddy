@@ -1,12 +1,9 @@
-"""Weekly statistics and threshold history over stored activities (design D1-D3). Pure."""
+"""Weekly statistics over stored activities (design D1-D3). Pure."""
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
-from typing import Any
-
-Series = list[tuple[date, float]]
+from datetime import date, timedelta
 
 
 def group_of(sport_key: str, family: str) -> str:
@@ -108,38 +105,3 @@ def weekly_stats(rows: Iterable[StatsActivity], first: date, last: date) -> list
         )
         monday += timedelta(days=7)
     return out[::-1]
-
-
-def threshold_series(
-    activities: Iterable[tuple[date, datetime, str, Mapping[str, Any]]],
-    wellness: Iterable[tuple[date, Mapping[str, Any]]],
-    first: date,
-    last: date,
-) -> dict[str, Series]:
-    """Dated thresholds from (day, start, sport family, raw payload); the last of a day wins."""
-    wanted = {
-        "ftp": ("ride", "icu_ftp"),
-        "lthr": ("run", "lthr"),
-        "threshold_pace": ("run", "threshold_pace"),
-    }
-    out: dict[str, Series] = {}
-    for name, (family, key) in wanted.items():
-        by_day: dict[date, tuple[datetime, float]] = {}
-        for day, start, fam, raw in activities:
-            v = raw.get(key)
-            if (
-                fam == family
-                and v
-                and first <= day <= last
-                and (day not in by_day or start > by_day[day][0])
-            ):
-                by_day[day] = (start, v)
-        out[name] = sorted((d, v) for d, (_, v) in by_day.items())
-    out["eftp"] = sorted(
-        (day, e["eftp"])
-        for day, raw in wellness
-        if first <= day <= last
-        for e in raw.get("sportInfo") or []
-        if e.get("type") == "Ride" and e.get("eftp")
-    )
-    return out

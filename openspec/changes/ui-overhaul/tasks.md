@@ -45,9 +45,9 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 8. Training heatmap, thresholds removed (D11)
 
-- [ ] 8.1 Delete `ThresholdCards.svelte`, `getThresholds`, the threshold helpers in `lib/stats.ts`, their tests, and `/stats/thresholds` with `threshold_series` and its tests. Move the spec references of the kept tests to stats / Smooth range change of the Stats sections. Verify: `grep -rniE "ThresholdCards|threshold_series|stats/thresholds|getThresholds" backend/app backend/tests frontend/src` is empty, then FE and BE gates
-- [ ] 8.2 `heatLevel` in `lib/stats.ts`, test first: stats / Training heatmap / Square strength
-- [ ] 8.3 `lib/ActivityHeatmap.svelte` above the range sections, with skeleton, totals, hover, links and failure message. Tests in `routes/stats/heatmap.test.ts`: stats / Training heatmap (Independent of the range, Current week, Several activities on a day), Heatmap details and links (both), Heatmap on narrow screens / Heatmap unavailable; Stats loading and empty states / Empty range keeps the heatmap. README: Stats line. Verify with FE gates
+- [x] 8.1 Delete `ThresholdCards.svelte`, `getThresholds`, the threshold helpers in `lib/stats.ts`, their tests, and `/stats/thresholds` with `threshold_series` and its tests. Move the spec references of the kept tests to stats / Smooth range change of the Stats sections. Verify: `grep -rniE "ThresholdCards|threshold_series|stats/thresholds|getThresholds" backend/app backend/tests frontend/src` is empty, then FE and BE gates
+- [x] 8.2 `heatLevel` in `lib/stats.ts`, test first: stats / Training heatmap / Square strength
+- [x] 8.3 `lib/ActivityHeatmap.svelte` above the range sections, with skeleton, totals, hover, links and failure message. Tests in `routes/stats/heatmap.test.ts`: stats / Training heatmap (Independent of the range, Current week, Several activities on a day), Heatmap details and links (both), Heatmap on narrow screens / Heatmap unavailable; Stats loading and empty states / Empty range keeps the heatmap. README: Stats line. Verify with FE gates
 
 ## 9. Backdrop and final check (D12)
 

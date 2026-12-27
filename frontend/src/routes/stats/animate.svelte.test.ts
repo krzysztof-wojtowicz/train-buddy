@@ -33,7 +33,7 @@ const wk = (groups: StatsGroup[]): StatsWeek => ({
 });
 
 test('sport split segments and rows update in place when the range changes', () => {
-	// spec: stats / Smooth range change on Stats / Every section animates
+	// spec: stats / Smooth range change of the Stats sections / Every section animates
 	const s = $state({ weeks: [wk([grp('all_run', 10), grp('all_ride', 10)])] });
 	m = mount(SportSplit, {
 		target: document.body,

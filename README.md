@@ -5,7 +5,7 @@ Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on to
 - Dashboard: training load with a two-week projection, recovery, last activity, next workout, week totals, compact calendar and goals with progress.
 - Planner: a scrolling list of weeks with event ribbons, week plans, plan-vs-done match and push to intervals.icu.
 - Activities: log and analysis (charts, zones, running dynamics, feedback) with typed laps, detected or from the device, a workout profile per activity and a step-by-step plan-vs-actual view.
-- Stats: threshold trends (FTP, eFTP, LTHR, threshold pace), sport split, weekly volume and a weekly table with heart-rate zones and plan compliance.
+- Stats: training-days heatmap of the last 53 weeks, sport split, weekly volume and a weekly table with heart-rate zones and plan compliance.
 - Health: HRV, resting HR, sleep, steps and floors over time, with 7-day averages and baselines.
 - Settings (opened from the navigation): sync status, the thresholds read from intervals.icu and athlete notes.
 - Workouts: structured step builder and templates.

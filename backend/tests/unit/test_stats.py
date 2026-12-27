@@ -1,8 +1,8 @@
-from datetime import date, datetime, time
+from datetime import date
 
 import pytest
 
-from app.domain.stats import StatsActivity, group_of, threshold_series, weekly_stats
+from app.domain.stats import StatsActivity, group_of, weekly_stats
 
 MON = date(2026, 12, 14)
 
@@ -79,40 +79,6 @@ def test_feel_and_rpe_means_ignore_missing() -> None:
     assert (w.feel, w.rpe) == (3, 4)
     (empty,) = weekly_stats([act(MON, "all_run")], MON, MON)
     assert (empty.feel, empty.rpe) == (None, None)
-
-
-def ride(day: date, hour: int, ftp: float | None, group: str = "ride") -> tuple:  # type: ignore[type-arg]
-    return (day, datetime.combine(day, time(hour)), group, {"icu_ftp": ftp} if ftp else {})
-
-
-def test_ftp_raised() -> None:
-    """spec: stats / Threshold history API / FTP raised"""
-    acts = [ride(date(2026, 11, 2), 8, 255), ride(date(2026, 12, 1), 8, 265)]
-    s = threshold_series(acts, [], date(2026, 10, 1), date(2026, 12, 31))
-    assert s["ftp"] == [(date(2026, 11, 2), 255), (date(2026, 12, 1), 265)]
-
-
-def test_last_activity_of_the_day_wins() -> None:
-    """spec: stats / Threshold history API (a day with several activities takes the last one)"""
-    d = date(2026, 12, 1)
-    s = threshold_series([ride(d, 18, 265), ride(d, 8, 255)], [], d, d)
-    assert s["ftp"] == [(d, 265)]
-
-
-def test_run_thresholds_and_missing_values() -> None:
-    """spec: stats / Threshold history API / No values"""
-    d = date(2026, 12, 1)
-    run = (d, datetime.combine(d, time(8)), "run", {"threshold_pace": 4.0})
-    s = threshold_series([run], [], d, d)
-    assert s["threshold_pace"] == [(d, 4.0)] and s["lthr"] == [] and s["ftp"] == []
-
-
-def test_eftp_from_wellness_ride_entry() -> None:
-    """spec: stats / Threshold history API / eFTP from wellness"""
-    d = date(2026, 12, 17)
-    well = [(d, {"sportInfo": [{"type": "Run"}, {"type": "Ride", "eftp": 156.6}]}), (MON, {})]
-    s = threshold_series([], well, MON, d)
-    assert s["eftp"] == [(d, 156.6)]
 
 
 def test_sunday_and_monday_fall_in_adjacent_weeks() -> None:

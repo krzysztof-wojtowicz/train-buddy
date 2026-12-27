@@ -1,13 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-vi.mock('#lib/WellnessChart.svelte', async () => ({
-	default: (await import('../ChartStub.test.svelte')).default
-}));
-
 import Page from './+page.svelte';
 
-const NO_TH = { ftp: [], eftp: [], lthr: [], threshold_pace: [] };
 const week = (week_start: string, sessions = 1) => ({
 	week_start,
 	moving_time_s: sessions * 3600,
@@ -36,7 +31,7 @@ beforeEach(() => {
 	pending = false;
 	routes = {
 		'/api/stats/weeks': () => [week('2026-12-21')],
-		'/api/stats/thresholds': () => NO_TH
+		'/api/load/daily': () => []
 	};
 	fetchMock.mockClear();
 	vi.stubGlobal('fetch', fetchMock);
@@ -56,10 +51,9 @@ const urls = (p: string) => fetchMock.mock.calls.map((c) => c[0]).filter((u) => 
 test('default range', async () => {
 	// spec: stats / Stats screen range / Default range
 	render();
-	await vi.waitFor(() => expect(urls('/api/stats/thresholds')).toHaveLength(1));
+	await vi.waitFor(() => expect(urls('/api/stats/weeks')).toHaveLength(1));
 	const q = 'from=2026-11-24&to=2026-12-23';
 	expect(urls('/api/stats/weeks')).toEqual([`/api/stats/weeks?${q}&today=2026-12-23`]);
-	expect(urls('/api/stats/thresholds')).toEqual([`/api/stats/thresholds?${q}`]);
 });
 
 test('pick one year reloads every section', async () => {
@@ -71,7 +65,6 @@ test('pick one year reloads every section', async () => {
 		.click();
 	await vi.waitFor(() => expect(urls('/api/stats/weeks')).toHaveLength(2));
 	expect(urls('/api/stats/weeks')[1]).toContain('from=2025-12-24&to=2026-12-23');
-	expect(urls('/api/stats/thresholds')[1]).toContain('from=2025-12-24&to=2026-12-23');
 });
 
 test('pick 90 days reloads every section', async () => {
@@ -91,7 +84,7 @@ test('custom range deselects the presets', async () => {
 	await vi.waitFor(() => expect(urls('/api/stats/weeks')).toHaveLength(1));
 	document.querySelector<HTMLElement>('.trigger')!.click();
 	await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull());
-	const day = (iso: string) => document.querySelector<HTMLElement>(`[data-date="${iso}"]`)!;
+	const day = (iso: string) => document.querySelector<HTMLElement>(`.pop [data-date="${iso}"]`)!;
 	for (let i = 0; i < 5; i++)
 		document.querySelector<HTMLElement>('[aria-label="Previous month"]')!.click();
 	await vi.waitFor(() => expect(day('2026-06-01')).not.toBeNull());
@@ -111,6 +104,7 @@ test('loading shows placeholders in the section shapes', () => {
 	pending = true;
 	render();
 	expect(document.querySelectorAll('.skeleton').length).toBeGreaterThan(3);
+	expect(document.querySelector('.heatmap .skeleton')).not.toBeNull();
 	expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
 });
 
@@ -123,15 +117,12 @@ test('empty range says so and keeps the range control', async () => {
 	expect(document.querySelector('.skeleton')).toBeNull();
 });
 
-test('a range change keeps the content and the charts, then updates them in place', async () => {
-	// spec: stats / Smooth range change on Stats / No flash on range change
-	// spec: stats / Smooth range change on Stats / Charts animate
-	routes['/api/stats/thresholds'] = () => ({ ...NO_TH, ftp: [{ date: '2026-12-01', value: 250 }] });
+test('a range change keeps the content and the bars, then updates them in place', async () => {
+	// spec: stats / Smooth range change of the Stats sections / No flash on range change
+	// spec: stats / Smooth range change of the Stats sections / Charts animate
 	render();
-	await vi.waitFor(() => expect(document.querySelector('[data-testid="chart"]')).not.toBeNull());
-	const chart = document.querySelector('[data-testid="chart"]')!;
+	await vi.waitFor(() => expect(document.querySelector('.col')).not.toBeNull());
 	const col = document.querySelector('.col')!;
-	const n = chart.getAttribute('data-n');
 	let release!: () => void;
 	const gate = new Promise<void>((r) => (release = r));
 	const weeksRoute = routes['/api/stats/weeks'];
@@ -147,9 +138,7 @@ test('a range change keeps the content and the charts, then updates them in plac
 	expect(document.querySelector('.skeleton')).toBeNull();
 	expect(document.querySelector('.sections')!.getAttribute('aria-busy')).toBe('true');
 	release();
-	await vi.waitFor(() => expect(chart.getAttribute('data-n')).not.toBe(n));
-	expect(document.querySelector('[data-testid="chart"]')).toBe(chart); // same instance: it zooms
-	expect(document.querySelectorAll('.col')).toHaveLength(2);
+	await vi.waitFor(() => expect(document.querySelectorAll('.col')).toHaveLength(2));
 	expect(document.querySelectorAll('.col')[1]).toBe(col); // keyed bar kept
 	await vi.waitFor(() =>
 		expect(document.querySelector('.sections')!.getAttribute('aria-busy')).toBe('false')

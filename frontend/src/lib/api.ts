@@ -560,23 +560,12 @@ export type StatsWeek = {
 	groups: StatsGroup[];
 	plan: StatsPlan | null;
 };
-export type StatsPoint = { date: string; value: number };
-export type Thresholds = {
-	ftp: StatsPoint[];
-	eftp: StatsPoint[];
-	lthr: StatsPoint[];
-	threshold_pace: StatsPoint[];
-};
-
 export const getStatsWeeks = async (
 	from: string,
 	to: string,
 	today: string
 ): Promise<StatsWeek[]> =>
 	json(await fetch(`/api/stats/weeks?from=${from}&to=${to}&today=${today}`), 'stats weeks');
-
-export const getThresholds = async (from: string, to: string): Promise<Thresholds> =>
-	json(await fetch(`/api/stats/thresholds?from=${from}&to=${to}`), 'thresholds');
 
 export type WellnessDay = {
 	date: string;

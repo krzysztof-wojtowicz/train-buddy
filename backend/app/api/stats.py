@@ -1,7 +1,7 @@
 import json
 from dataclasses import asdict
 from datetime import date, timedelta
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -11,8 +11,8 @@ from app.api.deps import SessionDep
 from app.api.load import activity_rows
 from app.api.plan import weeks as plan_weeks
 from app.domain.sports import Sport
-from app.domain.stats import StatsActivity, group_of, threshold_series, weekly_stats
-from app.domain.training import Activity, WellnessDay, zones_from_payload
+from app.domain.stats import StatsActivity, group_of, weekly_stats
+from app.domain.training import Activity, zones_from_payload
 
 router = APIRouter()
 
@@ -47,18 +47,6 @@ class StatsWeekOut(BaseModel):
     rpe: float | None
     groups: list[GroupOut]
     plan: PlanOut | None
-
-
-class PointOut(BaseModel):
-    date: date
-    value: float
-
-
-class ThresholdsOut(BaseModel):
-    ftp: list[PointOut]
-    eftp: list[PointOut]
-    lthr: list[PointOut]
-    threshold_pace: list[PointOut]
 
 
 def _check(from_: date, to: date) -> None:
@@ -120,26 +108,3 @@ def stats_weeks(
     return [
         StatsWeekOut.model_validate(asdict(w) | {"plan": plans.get(w.week_start)}) for w in stats
     ]
-
-
-@router.get("/stats/thresholds", response_model=ThresholdsOut)
-def stats_thresholds(
-    session: SessionDep, from_: Annotated[date, Query(alias="from")], to: date
-) -> ThresholdsOut:
-    _check(from_, to)
-    families = {s.key: s.family for s in session.scalars(select(Sport))}
-    rows = {a.id: a for a in activity_rows(session) if from_ <= a.day <= to}
-    raws: list[tuple[Any, ...]] = [
-        (rows[i].day, rows[i].start, families.get(rows[i].sport_key, "other"), json.loads(raw))
-        for i, raw in session.execute(
-            select(Activity.id, Activity.raw_json).where(Activity.id.in_(list(rows)))
-        )
-    ]
-    wellness = [
-        (w.date, json.loads(w.raw_json))
-        for w in session.scalars(select(WellnessDay).where(WellnessDay.date.between(from_, to)))
-    ]
-    series = threshold_series(raws, wellness, from_, to)
-    return ThresholdsOut(
-        **{k: [PointOut(date=d, value=v) for d, v in s] for k, s in series.items()}
-    )
