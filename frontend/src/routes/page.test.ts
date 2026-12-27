@@ -34,10 +34,7 @@ beforeEach(() => {
 			goals: []
 		}),
 		'/api/season/events': () => [],
-		'/api/plan/weeks': (url) =>
-			url.includes('from=')
-				? [] // the 3 weeks behind the form widget
-				: { week_start: url.match(/weeks\/([\d-]+)/)![1], days: [] },
+		'/api/plan/weeks': () => [], // the form widget's 3 weeks and the calendar's 6
 		'/api/wellness/recovery': () => ({
 			hrv_7d: 52.2,
 			hrv_mean_60d: 52,
@@ -701,17 +698,14 @@ const isoDay = (n: number) => new Date(Date.UTC(2026, 11, n)).toISOString().slic
 const past = (first: number) =>
 	Array.from({ length: 28 - first }, (_, i) => day(isoDay(first + i), { load: 10 }));
 const planDays = (over: Record<string, Record<string, unknown>> = {}) => {
-	const base = routes['/api/plan/weeks'];
-	routes['/api/plan/weeks'] = (url) =>
-		url.includes('from=')
-			? [0, 1, 2].map((w) => ({
-					week_start: isoDay(21 + 7 * w),
-					days: Array.from({ length: 7 }, (_, i) => {
-						const date = isoDay(21 + 7 * w + i);
-						return { date, load: 0, ctl: 40, atl: 30, tsb: 10, ...over[date] };
-					})
-				}))
-			: base(url);
+	routes['/api/plan/weeks'] = () =>
+		[0, 1, 2].map((w) => ({
+			week_start: isoDay(21 + 7 * w),
+			days: Array.from({ length: 7 }, (_, i) => {
+				const date = isoDay(21 + 7 * w + i);
+				return { date, load: 0, ctl: 40, atl: 30, tsb: 10, ...over[date] };
+			})
+		}));
 };
 const hover = (date: string | null) =>
 	charts()[0].dispatchEvent(new CustomEvent('hover', { detail: date }));
@@ -725,9 +719,10 @@ const readout = () =>
 	document.querySelector('.readout')!.textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ');
 const projection = () =>
 	JSON.parse(charts()[0].dataset.projection!) as { date: string; atl: number }[];
+const planUrls = () => urls('/api/plan/weeks?').filter((u) => u.includes('count=3'));
 const widget = async () => {
 	render();
-	await vi.waitFor(() => expect(urls('/api/plan/weeks?')).toHaveLength(1));
+	await vi.waitFor(() => expect(planUrls()).toHaveLength(1));
 	await vi.waitFor(() => expect(charts()).toHaveLength(1));
 	await flush();
 };
@@ -750,9 +745,7 @@ test('the plan of 3 weeks reaches the chart as the 14 days after today', async (
 	routes['/api/load/daily'] = () => past(1);
 	planDays({ '2026-12-28': { load: 80, atl: 66 } });
 	await widget();
-	expect(urls('/api/plan/weeks?')).toEqual([
-		'/api/plan/weeks?from=2026-12-21&count=3&today=2026-12-27'
-	]);
+	expect(planUrls()).toEqual(['/api/plan/weeks?from=2026-12-21&count=3&today=2026-12-27']);
 	expect(projection()).toHaveLength(14);
 	expect(projection()[0]).toMatchObject({ date: '2026-12-28', load: 80, atl: 66 });
 	expect(projection().at(-1)!.date).toBe('2027-01-10');
@@ -782,10 +775,9 @@ test('a range picked after midnight does not repeat the first projected day', as
 
 test('plan unavailable shows the past only and today', async () => {
 	// spec: dashboard / Projected form on the chart / Plan unavailable
-	const base = routes['/api/plan/weeks'];
 	routes['/api/plan/weeks'] = (url) => {
-		if (url.includes('from=')) throw new Error('boom');
-		return base(url);
+		if (url.includes('count=3')) throw new Error('boom'); // the calendar's own request still works
+		return [];
 	};
 	await widget();
 	expect(projection()).toEqual([]);

@@ -24,8 +24,8 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 4. Compact calendar (D5)
 
-- [ ] 4.1 Week rows as links, compact cells, one plan request; drop `Cell.href` from `lib/calendar.ts`. Tests in `routes/MonthCalendar.test.ts` and `lib/calendar.test.ts`: dashboard / Calendar week links (all). Verify with those files
-- [ ] 4.2 Event ribbons. Tests: dashboard / Calendar event ribbons (all). Verify with FE gates
+- [x] 4.1 Week rows as links, compact cells, one plan request; drop `Cell.href` from `lib/calendar.ts`. Tests in `routes/MonthCalendar.test.ts` and `lib/calendar.test.ts`: dashboard / Calendar week links (all). Verify with those files
+- [x] 4.2 Event ribbons. Tests: dashboard / Calendar event ribbons (all). Verify with FE gates
 
 ## 5. Dashboard columns, Last activity, Next workout (D6, D7)
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import MonthCalendar from '#lib/MonthCalendar.svelte';
+import source from '#lib/MonthCalendar.svelte?raw';
 import type { Sport } from '#lib/api.js';
 import Host from './MonthCalendarHost.test.svelte';
 
@@ -24,6 +25,28 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+const mondaysFrom = (url: string) => {
+	const first = url.match(/from=([\d-]+)/)![1];
+	return Array.from({ length: 6 }, (_, i) =>
+		new Date(Date.parse(first) + 7 * i * 86400000).toISOString().slice(0, 10)
+	);
+};
+const ok = (body: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+/** Answers both requests of the calendar; `days` maps a Monday to the days of that week. */
+const serve = (days: Record<string, unknown[]> = {}, events: unknown[] | null = []) => {
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((url: string) => {
+			urls.push(url);
+			if (url.startsWith('/api/season/events'))
+				return events ? ok(events) : Promise.resolve({ ok: false, status: 500 });
+			return ok(mondaysFrom(url).map((m) => week(m, days[m])));
+		})
+	);
+};
+const render = () =>
+	mounted.push(mount(MonthCalendar as never, { target: document.body, props: { sports } }));
+
 let deferring = false;
 const pending: (() => void)[] = [];
 const setup = () => {
@@ -31,19 +54,20 @@ const setup = () => {
 		'fetch',
 		vi.fn((url: string) => {
 			urls.push(url);
-			const monday = url.match(/weeks\/([\d-]+)/)![1];
+			if (url.startsWith('/api/season/events')) return ok([]);
 			const leak = {
 				date: '2026-12-30',
 				workouts: [],
 				unplanned: [{ id: 'z', name: 'Leak', sport_key: 'Run' }]
 			};
-			const body = week(monday, deferring ? [leak] : []); // decided at request time
+			const late = deferring; // decided at request time
+			const body = mondaysFrom(url).map((m) => week(m, late ? [leak] : []));
 			const res = { ok: true, json: () => Promise.resolve(body) };
-			if (!deferring) return Promise.resolve(res);
+			if (!late) return Promise.resolve(res);
 			return new Promise((r) => pending.push(() => r(res))); // each request has its own resolver
 		})
 	);
-	mounted.push(mount(MonthCalendar as never, { target: document.body, props: { sports } }));
+	render();
 };
 const tick = async () => {
 	for (let i = 0; i < 30; i++) await Promise.resolve();
@@ -60,8 +84,9 @@ test('spec: dashboard / Month calendar / Next month', async () => {
 	next();
 	await tick();
 	expect(document.body.textContent).toContain('January 2027');
-	expect(urls.at(-1)).toContain('weeks/2027-02-01');
-	expect(urls.some((u) => u.includes('weeks/2026-12-28'))).toBe(true);
+	expect(urls.filter((u) => u.startsWith('/api/plan/')).at(-1)).toBe(
+		'/api/plan/weeks?from=2026-12-28&count=6&today=2026-12-21'
+	);
 });
 
 test('a stale response of a previous month is ignored', async () => {
@@ -81,24 +106,9 @@ test('a stale response of a previous month is ignored', async () => {
 });
 
 test('dots carry accessible names', async () => {
-	vi.stubGlobal(
-		'fetch',
-		vi.fn((url: string) => {
-			const monday = url.match(/weeks\/([\d-]+)/)![1];
-			const days =
-				monday === '2026-12-14'
-					? [
-							{
-								date: '2026-12-20',
-								workouts: [],
-								unplanned: [{ id: 'x', name: 'Morning run', sport_key: 'Run' }]
-							}
-						]
-					: [];
-			return Promise.resolve({ ok: true, json: () => Promise.resolve(week(monday, days)) });
-		})
-	);
-	mounted.push(mount(MonthCalendar as never, { target: document.body, props: { sports } }));
+	const run = { id: 'x', name: 'Morning run', sport_key: 'Run' };
+	serve({ '2026-12-14': [{ date: '2026-12-20', workouts: [], unplanned: [run] }] });
+	render();
 	await tick();
 	expect(document.querySelector('[aria-label="Morning run"]')).not.toBeNull();
 });
@@ -116,15 +126,8 @@ test('a failed load shows an error and an empty grid', async () => {
 
 test('more than three entries show +n', async () => {
 	const unplanned = [1, 2, 3, 4, 5].map((i) => ({ id: `${i}`, name: `r${i}`, sport_key: 'Run' }));
-	vi.stubGlobal(
-		'fetch',
-		vi.fn((url: string) => {
-			const monday = url.match(/weeks\/([\d-]+)/)![1];
-			const days = monday === '2026-12-14' ? [{ date: '2026-12-20', workouts: [], unplanned }] : [];
-			return Promise.resolve({ ok: true, json: () => Promise.resolve(week(monday, days)) });
-		})
-	);
-	mounted.push(mount(MonthCalendar as never, { target: document.body, props: { sports } }));
+	serve({ '2026-12-14': [{ date: '2026-12-20', workouts: [], unplanned }] });
+	render();
 	await tick();
 	expect(document.body.textContent).toContain('+2');
 	expect(document.querySelectorAll('.cell i').length).toBe(3);
@@ -147,47 +150,56 @@ test('spec: dashboard / Month calendar / Back to today', async () => {
 });
 
 test('spec: dashboard / Calendar day dots / Single entry shows only its dot', async () => {
-	const act = (id: string, sport_key: string) => ({ id, name: `a${id}`, sport_key });
-	vi.stubGlobal(
-		'fetch',
-		vi.fn((url: string) => {
-			const monday = url.match(/weeks\/([\d-]+)/)![1];
-			const days =
-				monday === '2026-12-14'
-					? [{ date: '2026-12-20', workouts: [], unplanned: [act('1', 'gravel_ride')] }]
-					: [];
-			return Promise.resolve({ ok: true, json: () => Promise.resolve(week(monday, days)) });
-		})
-	);
-	mounted.push(mount(MonthCalendar as never, { target: document.body, props: { sports } }));
+	const act = { id: '1', name: 'a1', sport_key: 'gravel_ride' };
+	serve({ '2026-12-14': [{ date: '2026-12-20', workouts: [], unplanned: [act] }] });
+	render();
 	await tick();
 	const cell = [...document.querySelectorAll('.cell')].find((c) =>
 		c.textContent.trim().startsWith('20')
 	)!;
 	expect(cell.querySelectorAll('i').length).toBe(1);
 	expect(document.querySelector('[data-sport-icon]')).toBeNull();
-	expect(cell.getAttribute('href')).toBe('/planner?week=2026-12-14');
-	const empty = [...document.querySelectorAll('.cell')].find((c) =>
-		c.textContent.trim().startsWith('10')
-	)!;
-	expect(empty.getAttribute('href')).toBeNull();
+});
+
+const link = (label: string) =>
+	document.querySelector<HTMLAnchorElement>(`a[aria-label="Week of ${label}"]`)!;
+const css = () => source.replace(/\s+/g, ' ');
+
+test('spec: dashboard / Calendar week links / Press an empty day', async () => {
+	serve();
+	render();
+	await tick();
+	const row = link('21 Dec').closest('.week')!;
+	expect([...row.querySelectorAll('.cell')].map((c) => c.textContent.trim())).toContain('24');
+	expect(link('21 Dec').getAttribute('href')).toBe('/planner?week=2026-12-21');
+	// the link covers the whole row and nothing above it takes the press
+	expect(css()).toMatch(/\.link \{ position: absolute; inset: 0;/);
+	expect(css()).toMatch(/\.cell, \.ribbon \{ pointer-events: none;/);
+});
+
+test('spec: dashboard / Calendar week links / Week without entries', async () => {
+	serve();
+	render();
+	await tick();
+	const links = [...document.querySelectorAll('.week > a')];
+	expect(links).toHaveLength(6);
+	expect(links[0].getAttribute('href')).toBe('/planner?week=2026-11-30');
+	expect(document.querySelectorAll('.cell a, a.cell')).toHaveLength(0);
+});
+
+test('spec: dashboard / Calendar week links / Hover a week', async () => {
+	serve();
+	render();
+	await tick();
+	expect(document.querySelectorAll('.week')[0].querySelectorAll('.cell')).toHaveLength(7);
+	expect(css()).toContain('.week:hover {');
+	expect(css()).not.toContain('.cell:hover');
 });
 
 test('dots take their sport color when the sports arrive after the weeks', async () => {
 	// spec: dashboard / Calendar day dots / Done and planned days
-	vi.stubGlobal(
-		'fetch',
-		vi.fn((url: string) => {
-			const monday = url.match(/weeks\/([\d-]+)/)![1];
-			const day = {
-				date: '2026-12-21',
-				workouts: [],
-				unplanned: [{ id: 'a', name: 'Run', sport_key: 'Run' }]
-			};
-			const body = week(monday, monday === '2026-12-21' ? [day] : []);
-			return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
-		})
-	);
+	const run = { id: 'a', name: 'Run', sport_key: 'Run' };
+	serve({ '2026-12-21': [{ date: '2026-12-21', workouts: [], unplanned: [run] }] });
 	const host: { set: (s: Sport[]) => void } = mount(Host, { target: document.body });
 	mounted.push(host);
 	await tick();
@@ -196,4 +208,82 @@ test('dots take their sport color when the sports arrive after the weeks', async
 	host.set([{ key: 'Run', name: 'Run', family: 'run', has_gps: true, indoor: false }]);
 	flushSync();
 	expect(dot().style.getPropertyValue('--c')).toBe('var(--sport-run)');
+});
+
+const event = (name: string, start: string, end: string, type = 'camp', priority?: string) => ({
+	id: name.length,
+	name,
+	type,
+	priority: priority ?? null,
+	start_date: start,
+	end_date: end
+});
+const ribbonsOf = (label: string) => [
+	...link(label).closest('.week')!.querySelectorAll<HTMLElement>('.ribbon')
+];
+
+test('spec: dashboard / Calendar event ribbons / Event across two weeks', async () => {
+	serve({}, [event('Alps', '2026-12-18', '2026-12-22')]);
+	render();
+	await tick();
+	expect(urls).toContain('/api/season/events?from=2026-11-30&to=2027-01-10');
+	const [first] = ribbonsOf('14 Dec');
+	const [second] = ribbonsOf('21 Dec');
+	expect(first.style.gridColumn).toBe('5 / 8');
+	expect(second.style.gridColumn).toBe('1 / 3');
+	expect(first.style.background).toBe('var(--event-camp)');
+	expect(document.querySelectorAll('.ribbon')).toHaveLength(2);
+});
+
+test('spec: dashboard / Calendar event ribbons / No visible name', async () => {
+	serve({}, [event('City Half', '2026-12-20', '2026-12-20', 'race', 'A')]);
+	render();
+	await tick();
+	const [ribbon] = ribbonsOf('14 Dec');
+	expect(ribbon.style.gridColumn).toBe('7 / 8');
+	expect(ribbon.style.background).toBe('var(--event-race-a)');
+	expect(ribbon.textContent).toBe('');
+	expect(ribbon.getAttribute('role')).toBe('img');
+	expect(ribbon.getAttribute('aria-label')).toBe('City Half');
+});
+
+test('overlapping events are layered as in the Planner', async () => {
+	// spec: dashboard / Calendar event ribbons / Event across two weeks (edge: overlap)
+	serve({}, [
+		event('City Half', '2026-12-19', '2026-12-19', 'race', 'A'),
+		event('Alps', '2026-12-18', '2026-12-20')
+	]);
+	render();
+	await tick();
+	// one lane, the shortest drawn last and so on top
+	expect(ribbonsOf('14 Dec').map((r) => r.getAttribute('aria-label'))).toEqual([
+		'Alps',
+		'City Half'
+	]);
+});
+
+test('spec: dashboard / Calendar event ribbons / Events unavailable', async () => {
+	const run = { id: 'x', name: 'Morning run', sport_key: 'Run' };
+	serve({ '2026-12-14': [{ date: '2026-12-20', workouts: [], unplanned: [run] }] }, null);
+	render();
+	await tick();
+	expect(document.querySelector('[aria-label="Morning run"]')).not.toBeNull();
+	expect(document.querySelectorAll('.ribbon')).toHaveLength(0);
+	expect(document.body.textContent).not.toContain('Could not load the calendar');
+});
+
+test('a long event fills every row, and a failed reload leaves no old ribbons', async () => {
+	// spec: dashboard / Calendar event ribbons / Events unavailable (edge: month change)
+	serve({}, [event('Winter', '2026-11-01', '2027-03-01')]);
+	render();
+	await tick();
+	expect(
+		[...document.querySelectorAll<HTMLElement>('.ribbon')].map((r) => r.style.gridColumn)
+	).toEqual(Array(6).fill('1 / 8'));
+	serve({}, null);
+	next();
+	await tick();
+	expect(urls).toContain('/api/season/events?from=2026-12-28&to=2027-02-07');
+	expect(document.querySelectorAll('.ribbon')).toHaveLength(0);
+	expect(document.body.textContent).not.toContain('Could not load the calendar');
 });

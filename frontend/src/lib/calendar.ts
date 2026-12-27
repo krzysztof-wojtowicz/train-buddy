@@ -12,7 +12,6 @@ export type Cell = {
 	inMonth: boolean;
 	today: boolean;
 	dots: Dot[];
-	href: string | null;
 };
 
 const local = (iso: string) => new Date(`${iso}T00:00:00`);
@@ -59,8 +58,7 @@ export function calendarDays(
 				date,
 				inMonth: date.slice(0, 7) === month.slice(0, 7),
 				today: date === today,
-				dots,
-				href: dots.length ? `/planner?week=${monday}` : null
+				dots
 			};
 		})
 	);

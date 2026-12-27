@@ -1,9 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { getPlanWeek, type PlanWeek, type Sport } from '#lib/api.js';
+	import {
+		listPlanWeeks,
+		listSeasonEvents,
+		type PlanWeek,
+		type SeasonEvent,
+		type Sport
+	} from '#lib/api.js';
 	import { calendarDays, monthMondays } from '#lib/calendar.js';
-	import { addMonths, isoDate, monthLabel, monthStart } from '#lib/locale.js';
+	import { addDays, addMonths, isoDate, monthLabel, monthStart } from '#lib/locale.js';
+	import { eventShade, ribbons } from '#lib/season.js';
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -15,6 +22,8 @@
 	const today = isoDate(new Date());
 	let month = $state(monthStart(today));
 	let weeks = $state<PlanWeek[]>([]);
+	let events = $state<SeasonEvent[]>([]);
+	const mondays = $derived(monthMondays(month));
 	// derived, so the dots recolor when `sports` arrives after the weeks
 	const cells = $derived(calendarDays(weeks, month, today, sports));
 	let failed = $state(false);
@@ -25,11 +34,17 @@
 		month = m;
 		loading = true;
 		weeks = [];
+		events = [];
 		const mine = ++latest;
 		try {
-			const got = await Promise.all(monthMondays(m).map((mo) => getPlanWeek(mo, today)));
+			const first = monthMondays(m)[0];
+			const [got, found] = await Promise.all([
+				listPlanWeeks(first, 6, today),
+				listSeasonEvents(first, addDays(first, 41)).catch(() => []) // no ribbons on failure
+			]);
 			if (mine !== latest) return; // drop stale responses
 			weeks = got;
+			events = found;
 			failed = false;
 			loading = false;
 		} catch {
@@ -39,6 +54,13 @@
 			}
 		}
 	}
+
+	const shortDate = (iso: string) =>
+		new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+			timeZone: 'UTC',
+			day: 'numeric',
+			month: 'short'
+		});
 
 	onMount(() => show(month));
 </script>
@@ -69,41 +91,44 @@
 	</div>
 	{#if failed}<Message kind="error">Could not load the calendar</Message>{/if}
 	<div class="grid">
-		{#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as d, i (i)}<small>{d}</small>{/each}
-		{#each cells as c (c.date)}
-			{@const body = c.dots.slice(0, 3)}
-			<svelte:element
-				this={c.href ? 'a' : 'div'}
-				class="cell"
-				class:out={!c.inMonth}
-				class:today={c.today}
-				href={c.href ? resolve(c.href as '/') : undefined}
-			>
-				<span>{Number(c.date.slice(8))}</span>
-				<span class="dots">
-					{#if loading}<Skeleton w="8px" h="8px" radius="50%" />{/if}
-					{#each body as d, i (i)}
-						<i
-							class={d.kind}
-							style:--c="var(--sport-{d.family})"
-							title={d.name}
-							role="img"
-							aria-label={d.name}
-						></i>
-					{/each}
-					{#if c.dots.length > 3}<small>+{c.dots.length - 3}</small>{/if}
-				</span>
-			</svelte:element>
+		<div class="days">
+			{#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as d, i (i)}<small>{d}</small>{/each}
+		</div>
+		{#each mondays as monday, w (monday)}
+			<div class="week">
+				{#each cells.slice(7 * w, 7 * w + 7) as c (c.date)}
+					<div class="cell" class:out={!c.inMonth} class:today={c.today}>
+						<span>{Number(c.date.slice(8))}</span>
+						<span class="dots">
+							{#if loading}<Skeleton w="8px" h="8px" radius="50%" />{/if}
+							{#each c.dots.slice(0, 3) as d, i (i)}
+								<i class={d.kind} style:--c="var(--sport-{d.family})" role="img" aria-label={d.name}
+								></i>
+							{/each}
+							{#if c.dots.length > 3}<small>+{c.dots.length - 3}</small>{/if}
+						</span>
+					</div>
+				{/each}
+				{#each ribbons(events, monday) as r (r.event.id)}
+					<span
+						class="ribbon"
+						style:grid-column="{r.start} / {r.end + 1}"
+						style:background="var(--event-{eventShade(r.event)})"
+						role="img"
+						aria-label={r.event.name}
+					></span>
+				{/each}
+				<a
+					class="link"
+					href={resolve(`/planner?week=${monday}`)}
+					aria-label="Week of {shortDate(monday)}"
+				></a>
+			</div>
 		{/each}
 	</div>
 </Card>
 
 <style>
-	:global(.month-cal) {
-		height: 100%; /* fills the stretched column, natural height when stacked */
-		display: flex;
-		flex-direction: column;
-	}
 	.head {
 		display: flex;
 		flex-wrap: wrap; /* "Today" moves under the month when the column is narrow */
@@ -131,31 +156,48 @@
 		display: block;
 	}
 	.grid {
-		flex: 1;
-		grid-template-rows: auto;
-		grid-auto-rows: 1fr; /* weekday header keeps its height, week rows spread */
 		display: grid;
-		grid-template-columns: repeat(7, minmax(0, 1fr));
 		gap: 2px;
 		text-align: center;
+	}
+	.days,
+	.week {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
 	}
 	small {
 		color: var(--muted);
 		font-size: var(--text-sm);
+	}
+	.week {
+		position: relative;
+		grid-template-rows: auto 4px; /* the ribbon lane is kept in weeks without events */
+		border-radius: var(--radius-sm);
+	}
+	.week:hover {
+		background: var(--surface-2);
 	}
 	.cell {
 		display: grid;
 		gap: 2px;
 		justify-items: center;
 		align-content: start;
-		min-height: 3rem;
-		padding: var(--space-1) 0;
+		min-height: 2.25rem;
+		padding: 2px 0;
 		border-radius: var(--radius-sm);
-		color: inherit;
-		text-decoration: none;
 	}
-	a.cell:hover {
-		background: var(--surface-2);
+	.cell,
+	.ribbon {
+		pointer-events: none;
+	}
+	.ribbon {
+		grid-row: 2;
+		border-radius: 2px;
+	}
+	.link {
+		position: absolute;
+		inset: 0;
+		border-radius: var(--radius-sm);
 	}
 	.out {
 		opacity: 0.4;

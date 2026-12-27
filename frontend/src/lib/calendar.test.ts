@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PlanDay, PlanWeek, Sport } from './api';
-import { calendarDays } from './calendar';
+import { calendarDays, monthMondays } from './calendar';
 
 const sports = [
 	{ key: 'Run', family: 'run' },
@@ -58,34 +58,18 @@ test('spec: dashboard / Calendar day dots / Skipped workout', () => {
 	);
 });
 
-test('spec: dashboard / Calendar day links / Single activity day', () => {
-	expect(cell([day('2026-12-20', { unplanned: [act('7')] })], '2026-12-20').href).toBe(
-		'/planner?week=2026-12-14'
-	);
+test('spec: dashboard / Calendar week links / Press an empty day', () => {
+	// each row of 7 cells starts on the Monday its link opens
+	const cells = calendarDays([], '2026-12-01', '2026-12-21', sports);
+	monthMondays('2026-12-01').forEach((monday, i) => expect(cells[7 * i].date).toBe(monday));
 });
 
-test('a fulfilled plan alone links to its planner week', () => {
-	const c = cell([day('2026-12-18', { workouts: [wo('done', 'Run', act('2'))] })], '2026-12-18');
-	expect(c.href).toBe('/planner?week=2026-12-14');
-});
-
-test('spec: dashboard / Calendar day links / Day with plans', () => {
-	expect(cell([day('2026-12-23', { workouts: [wo('planned')] })], '2026-12-23').href).toBe(
-		'/planner?week=2026-12-21'
-	);
-});
-
-test('spec: dashboard / Calendar day links / Empty day', () => {
-	expect(cell([], '2026-12-10').href).toBeNull();
-});
-
-test('two activities link to the planner and keep all dots', () => {
+test('several activities keep all dots', () => {
 	const c = cell(
 		[day('2026-12-20', { unplanned: [act('1'), act('2'), act('3'), act('4')] })],
 		'2026-12-20'
 	);
 	expect(c.dots.length).toBe(4);
-	expect(c.href).toBe('/planner?week=2026-12-14');
 });
 
 test('spec: dashboard / Calendar day dots / Single entry shows only its dot', () => {
