@@ -743,6 +743,10 @@
 	legend {
 		margin-bottom: var(--space-1);
 	}
+	/* or the ten RPE parts wrap on a 402 px phone */
+	fieldset :global(.track button) {
+		padding-inline: 8px;
+	}
 	.comment,
 	.field {
 		display: grid;

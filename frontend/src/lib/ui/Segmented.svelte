@@ -8,8 +8,7 @@
 		clearable = false,
 		disabled = false,
 		label,
-		content,
-		columns
+		content
 	}: {
 		options: Option[];
 		value: T | null;
@@ -17,7 +16,6 @@
 		disabled?: boolean;
 		label: string;
 		content?: Snippet<[Option]>; // replaces the text label, e.g. with a face
-		columns?: number; // a fixed grid of equal parts instead of one row
 	} = $props();
 
 	let track: HTMLElement;
@@ -31,6 +29,13 @@
 	let prev = -1;
 	const idx = $derived(options.findIndex((o) => o.value === value));
 
+	// every part as wide as the widest label, so wrapped rows stay equal
+	function fit() {
+		track.style.removeProperty('--w'); // natural widths
+		const w = Math.max(...[...track.querySelectorAll('button')].map((b) => b.offsetWidth));
+		// +1: offsetWidth rounds down as often as up, and half a pixel short breaks the label
+		if (w) track.style.setProperty('--w', `${w + 1}px`); // 0: not laid out yet
+	}
 	function measure() {
 		const b = track?.querySelectorAll('button')[idx];
 		if (!b) return;
@@ -39,6 +44,14 @@
 		t = b.offsetTop;
 		u = track.clientHeight - b.offsetTop - b.offsetHeight;
 	}
+	function refit() {
+		if (!track) return; // unmounted before the fonts arrived
+		fit();
+		measure();
+	}
+	$effect(() => {
+		if (options.length) fit();
+	});
 	$effect(() => {
 		dir = idx < prev ? 'back' : 'fwd';
 		snap = prev < 0; // no previous marker to slide from
@@ -48,8 +61,10 @@
 	onMount(() => {
 		// ready only after the first measure is painted, so the thumb does not fly in
 		const f = requestAnimationFrame(() => (ready = true));
-		const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+		const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refit);
 		ro?.observe(track);
+		// the fixed parts hide a late web font from the observer
+		void document.fonts?.ready.then(refit);
 		return () => {
 			cancelAnimationFrame(f);
 			ro?.disconnect();
@@ -59,14 +74,7 @@
 	const pick = (v: T) => (value = v === value && clearable ? null : v);
 </script>
 
-<div
-	class="track"
-	class:grid={columns}
-	style:--cols={columns}
-	role="group"
-	aria-label={label}
-	bind:this={track}
->
+<div class="track" role="group" aria-label={label} bind:this={track}>
 	<span
 		class="thumb {dir}"
 		class:ready={ready && !snap}
@@ -94,7 +102,7 @@
 
 <style>
 	.track {
-		/* parts share the width evenly and wrap before a label would be cut */
+		/* equal parts that wrap before a label would be cut */
 		display: inline-flex;
 		flex-wrap: wrap;
 		max-width: 100%;
@@ -104,10 +112,6 @@
 		background: var(--surface-2);
 		border-radius: var(--radius);
 		position: relative;
-	}
-	.track.grid {
-		display: grid;
-		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 	}
 	.thumb {
 		position: absolute;
@@ -151,8 +155,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		flex: 1 1 0;
-		min-width: max-content;
+		flex: 0 0 var(--w, auto);
 	}
 	button.on {
 		color: var(--text);

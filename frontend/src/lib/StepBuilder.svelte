@@ -405,6 +405,10 @@
 		grid-template-columns: minmax(0, 1fr); /* or a wide field widens the dialog */
 		gap: var(--space-1);
 	}
+	/* or the five step types do not fit one row on desktop */
+	.editor :global(.track button) {
+		padding-inline: 5px;
+	}
 	.editor {
 		padding: var(--space-2);
 		background: var(--surface-2);
@@ -556,7 +560,7 @@
 		}
 		/* the toggle keeps its labels in one row, the field takes the rest */
 		.len > :global(.track) {
-			flex: 1 0 auto;
+			flex: 0 0 auto;
 		}
 		.len .in {
 			flex: 1 1 5em;

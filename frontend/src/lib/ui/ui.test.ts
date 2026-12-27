@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { type Component, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import Button from './Button.svelte';
 import Segmented from './Segmented.svelte';
+import segmentedSource from './Segmented.svelte?raw';
 import Message from './Message.svelte';
 import Icon from './Icon.svelte';
 import Num from './Num.svelte';
@@ -537,13 +538,35 @@ test('Step types on a phone', () => {
 			const key = k.slice(6).toLowerCase() as 'top' | 'left' | 'height' | 'width';
 			return boxes[i]?.[key] ?? 0;
 		});
-	const spies = (
-		['offsetTop', 'offsetLeft', 'offsetHeight', 'offsetWidth', 'clientHeight'] as const
-	).map(spy);
-	render(Segmented, { options, value: '1y', label: 'Range', columns: 3 });
+	const spies = (['offsetTop', 'offsetLeft', 'offsetHeight', 'clientHeight'] as const).map(spy);
+	// the label "1y" is the widest one
+	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+		this: HTMLElement
+	) {
+		return this.textContent?.trim() === '1y' ? 90 : 60;
+	});
+	render(Segmented, { options, value: '1y', label: 'Range' });
 	const thumb = document.querySelector<HTMLElement>('[data-testid=thumb]')!;
 	expect(thumb.style.getPropertyValue('--t')).toBe('28px');
 	expect(thumb.style.getPropertyValue('--b')).toBe('2px');
-	expect(thumb.parentElement!.style.getPropertyValue('--cols')).toBe('3');
+	// every part gets the widest width and none grows, so wrapped rows stay equal
+	expect(thumb.parentElement!.style.getPropertyValue('--w')).toBe('91px');
+	expect(segmentedSource).toContain('flex: 0 0 var(--w, auto);');
 	spies.forEach((s) => s.mockRestore());
+});
+
+test('a toggle measured before the web font arrived is measured again', async () => {
+	// spec: app-shell / Toggle fits its container / Step types on a phone (no label cut or broken)
+	let arrive!: () => void;
+	const ready = new Promise<void>((r) => (arrive = r));
+	Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } });
+	const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(60);
+	render(Segmented, { options, value: '1y', label: 'Range' });
+	const track = document.querySelector<HTMLElement>('.track')!;
+	expect(track.style.getPropertyValue('--w')).toBe('61px');
+	width.mockReturnValue(90); // the wider font
+	arrive();
+	await ready;
+	expect(track.style.getPropertyValue('--w')).toBe('91px');
+	delete (document as { fonts?: unknown }).fonts;
 });
