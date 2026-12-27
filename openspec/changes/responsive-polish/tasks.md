@@ -26,9 +26,9 @@ Running all groups in numeric order is always correct.
 
 ## 3. Performance and athlete profile in the backend (implementer: sonnet, reviewer: opus) (D6, D7)
 
-- [ ] 3.1 Migration `0024`, `athlete_profile`, its API; `app/db/README.md` lists the table as user data. Tests: settings / Athlete profile (all, and that the training context holds neither value). Verify with BE gates
-- [ ] 3.2 Ratings, test first: every limit of the table in D6, one step below it, ages 19, 20, 29, 30, 79, 80 and a birthday. Tests: health / VO2 max rating. Verify with the domain tests
-- [ ] 3.3 Earlier values and the new fields in `GET /performance`. Tests: health / Performance API (all). Verify with BE gates
+- [x] 3.1 Migration `0024`, `athlete_profile`, its API; `app/db/README.md` lists the table as user data. Tests: settings / Athlete profile (all, and that the training context holds neither value). Verify with BE gates
+- [x] 3.2 Ratings, test first: every limit of the table in D6, one step below it, ages 19, 20, 29, 30, 79, 80 and a birthday. Tests: health / VO2 max rating. Verify with the domain tests
+- [x] 3.3 Earlier values and the new fields in `GET /performance`. Tests: health / Performance API (all). Verify with BE gates
 
 ## 4. Gauges and Health (implementer: sonnet, reviewer: sonnet) (D5, D6, D9)
 

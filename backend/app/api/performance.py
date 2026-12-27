@@ -6,23 +6,45 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from app.api.athlete_profile import Profile, get_profile
 from app.api.deps import SessionDep
-from app.db.thresholds import thresholds
-from app.domain.performance import VO2MAX_DAYS, newest, race_times
+from app.db.thresholds import run_pace_between, thresholds
+from app.domain.performance import (
+    TREND_DAYS,
+    VO2MAX_DAYS,
+    Rating,
+    newest,
+    race_times,
+    rate,
+)
 from app.domain.training import GarminDay, WellnessDay
 
 router = APIRouter()
 
+Source = Literal["Garmin", "intervals.icu"]
 
-class Vo2maxOut(BaseModel):
+
+class Vo2maxReading(BaseModel):
     value: float
     date: date
-    source: Literal["Garmin", "intervals.icu"]
+    source: Source
+
+
+class Vo2maxEarlier(BaseModel):
+    value: float
+    date: date
+
+
+class Vo2maxOut(Vo2maxReading):
+    previous: Vo2maxEarlier | None
+    rating: Rating | None
+    limits: list[float] | None
 
 
 class RaceOut(BaseModel):
     distance_m: float
     seconds: int
+    previous_seconds: int | None
 
 
 class PerformanceOut(BaseModel):
@@ -35,27 +57,46 @@ def _number(v: object) -> float | None:
     return v if isinstance(v, int | float) else None
 
 
+def _vo2max(
+    values: list[tuple[date, float | None]], source: Source, today: date, profile: Profile
+) -> Vo2maxOut | None:
+    best = newest(values, today)
+    if best is None:
+        return None
+    day, value = best
+    earlier = newest(values, today - timedelta(days=TREND_DAYS))
+    rating, limits = None, None
+    if profile.birth_date and profile.sex:
+        rating, found = rate(value, profile.sex, profile.birth_date, today)
+        limits = list(found)
+    return Vo2maxOut(
+        value=value,
+        date=day,
+        source=source,
+        previous=Vo2maxEarlier(date=earlier[0], value=earlier[1]) if earlier else None,
+        rating=rating,
+        limits=limits,
+    )
+
+
 @router.get("/performance", response_model=PerformanceOut)
 def performance(session: SessionDep, today: date) -> PerformanceOut:
+    profile = get_profile(session)
     garmin = session.scalars(select(GarminDay)).all()
-    run = newest(((g.date, g.vo2max_run) for g in garmin), today)
-    ride = newest(((g.date, g.vo2max_ride) for g in garmin), today)
-    other = None
+    run = _vo2max([(g.date, g.vo2max_run) for g in garmin], "Garmin", today, profile)
+    ride = _vo2max([(g.date, g.vo2max_ride) for g in garmin], "Garmin", today, profile)
+    oldest = today - timedelta(days=TREND_DAYS + VO2MAX_DAYS - 1)  # of an earlier value
     if run is None:
-        since = today - timedelta(days=VO2MAX_DAYS - 1)
         rows = session.execute(
-            select(WellnessDay.date, WellnessDay.raw_json).where(WellnessDay.date >= since)
+            select(WellnessDay.date, WellnessDay.raw_json).where(WellnessDay.date >= oldest)
         )
-        other = newest(((d, _number(json.loads(raw).get("vo2max"))) for d, raw in rows), today)
+        values = [(d, _number(json.loads(raw).get("vo2max"))) for d, raw in rows]
+        run = _vo2max(values, "intervals.icu", today, profile)
+    races = race_times(thresholds(session, "run", today).threshold_pace)
+    pace = run_pace_between(session, oldest, today - timedelta(days=TREND_DAYS))
+    earlier = dict(race_times(pace))
     return PerformanceOut(
-        vo2max_run=Vo2maxOut(date=run[0], value=run[1], source="Garmin")
-        if run
-        else Vo2maxOut(date=other[0], value=other[1], source="intervals.icu")
-        if other
-        else None,
-        vo2max_ride=Vo2maxOut(date=ride[0], value=ride[1], source="Garmin") if ride else None,
-        races=[
-            RaceOut(distance_m=d, seconds=s)
-            for d, s in race_times(thresholds(session, "run", today).threshold_pace)
-        ],
+        vo2max_run=run,
+        vo2max_ride=ride,
+        races=[RaceOut(distance_m=d, seconds=s, previous_seconds=earlier.get(d)) for d, s in races],
     )

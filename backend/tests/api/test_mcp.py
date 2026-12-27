@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.domain.goals import Goal
-from app.domain.training import ActivitySegment, AthleteSettings, SyncState
+from app.domain.training import ActivitySegment, AthleteSettings, GarminDay, SyncState
 from app.integrations.intervals import IntervalsClient
 from app.main import create_app
 from app.sync.store import upsert_wellness
@@ -1438,3 +1438,25 @@ def test_pace_goals_from_the_chat(mcp: TestClient) -> None:
     assert "run" in error(mcp, "save_goal", goal_id=None, fields=pace | {"family": "swim"})
     assert goals(mcp) == []
     assert ok(mcp, "save_goal", goal_id=None, fields=pace)["family"] == "run"
+
+
+def test_context_holds_no_athlete_profile(mcp: TestClient) -> None:
+    """spec: settings / Athlete profile (neither value is given to Claude)"""
+    profile = {"birth_date": "1992-05-10", "sex": "male"}
+    assert mcp.put("/api/athlete-profile", json=profile).status_code == 200
+    with Session(_engine(mcp)) as s, s.begin():
+        s.add(
+            GarminDay(
+                date=date(2026, 12, 29),
+                vo2max_run=52,
+                vo2max_ride=39,
+                raw_json="{}",
+                fetched_at=datetime.now(UTC),
+            )
+        )
+    c = ok(mcp, "get_training_context")
+    # the rating and its limits would give the sex and the age decade away
+    for key in ("vo2max_run", "vo2max_ride"):
+        assert set(c[key]) == {"value", "date", "source"}
+    text = json.dumps(c)
+    assert not any(w in text for w in ("1992", "male", "birth", "Excellent", "Superior"))

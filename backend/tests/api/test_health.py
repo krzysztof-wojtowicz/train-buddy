@@ -9,7 +9,7 @@ def test_health_healthy_service(client: TestClient) -> None:
     """spec: service-operations / Health endpoint / Healthy service"""
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"version": __version__, "database": "ok", "schema_revision": "0023"}
+    assert r.json() == {"version": __version__, "database": "ok", "schema_revision": "0024"}
 
 
 def test_health_database_unavailable(client: TestClient, settings: Settings) -> None:

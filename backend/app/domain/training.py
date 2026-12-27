@@ -221,6 +221,15 @@ class AthleteSettings(Base):
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class AthleteProfile(Base):
+    """Entered by the user (single row), never written by sync."""
+
+    __tablename__ = "athlete_profile"
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    birth_date: Mapped[date | None] = mapped_column(Date)
+    sex: Mapped[str | None]
+
+
 class WellnessDay(Base):
     __tablename__ = "wellness_daily"
     date: Mapped[date] = mapped_column(Date, primary_key=True)
