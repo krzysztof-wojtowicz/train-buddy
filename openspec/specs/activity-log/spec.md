@@ -7,7 +7,7 @@ Browse the imported activities: a filterable list, a detail view (summary, map, 
 ## Requirements
 
 ### Requirement: Activity list API
-The service SHALL return non-hidden activities newest first, in pages of a client-chosen size (default 50, max 200), each with ID, name, UTC start time, local UTC offset, effective sport, distance, moving time, elevation gain, average heart rate, track thumbnail and profile (activity-segments / Activity profile).
+The service SHALL return non-hidden activities newest first, in pages of a client-chosen size (default 50, max 200), each with ID, name, UTC start time, local UTC offset, effective sport, distance, moving time, elevation gain, average heart rate, effective RPE and feel (empty when not set), track thumbnail and profile (activity-segments / Activity profile).
 
 #### Scenario: Newest first in pages
 - **WHEN** a client requests the first page of 2 activities while 3 are stored
@@ -28,6 +28,10 @@ The service SHALL return non-hidden activities newest first, in pages of a clien
 #### Scenario: Profile in the list
 - **WHEN** a stored run without laps has 3 detected segments
 - **THEN** its entry holds a profile of 3 segments with type, duration and intensity
+
+#### Scenario: Feedback in the list
+- **WHEN** a stored run has a source RPE of 5, a user RPE of 7 and no feel
+- **THEN** its entry has RPE 7 and an empty feel
 
 ### Requirement: Filter activities by sport
 The list API SHALL accept a sport key or a sport family and return only activities whose effective sport (after any override) is that sport or in that family. Giving both SHALL be a validation error.

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Training statistics over weeks and months: volume per sport, time in heart-rate zones, plan compliance and threshold trends, to support analysis beyond the current week.
+Training statistics over weeks and months: volume per sport, time in heart-rate zones, plan compliance and a heatmap of training days, to support analysis beyond the current week.
 
 ## Requirements
 
@@ -47,23 +47,8 @@ Each week SHALL report its planned workouts up to and including today, how many 
 - **WHEN** the current week has 2 workouts before today, both done, and 3 after today
 - **THEN** it reports 2 of 2
 
-### Requirement: Threshold history API
-`GET /stats/thresholds?from&to` SHALL return dated series for the range: FTP (ride family) and LTHR and threshold pace (run family) as recorded on each activity, and eFTP from the daily wellness sport info for rides. A day with several activities SHALL take the last one; days without a value SHALL be absent.
-
-#### Scenario: FTP raised
-- **WHEN** rides on 2026-11-02 and 2026-12-01 carry FTP 255 and 265
-- **THEN** the FTP series holds both dates with 255 and 265
-
-#### Scenario: eFTP from wellness
-- **WHEN** the wellness of 2026-12-17 has a Ride sport info with eFTP 156.6
-- **THEN** the eFTP series holds 2026-12-17 with 156.6
-
-#### Scenario: No values
-- **WHEN** no activity in the range carries an LTHR
-- **THEN** the LTHR series is empty
-
 ### Requirement: Stats screen range
-The Stats screen SHALL load for a page-wide range chosen in the header: 30 days (default), 90 days, 1 year, or a custom range from a date range picker, ending today for the presets. Every section SHALL cover the weeks overlapping the range. Changing the range SHALL reload every section.
+The Stats screen SHALL load for a page-wide range chosen in the header: 30 days (default), 90 days, 1 year, or a custom range from a date range picker, ending today for the presets. Every section but the training heatmap SHALL cover the weeks overlapping the range. Changing the range SHALL reload those sections.
 
 #### Scenario: Default range
 - **WHEN** Stats is opened on 2026-12-23
@@ -80,21 +65,6 @@ The Stats screen SHALL load for a page-wide range chosen in the header: 30 days 
 #### Scenario: Custom range
 - **WHEN** the user picks 2026-06-01 to 2026-08-31 in the range picker
 - **THEN** all sections cover the weeks overlapping that range
-
-### Requirement: Threshold cards
-A Thresholds section SHALL show one card for each series with values: FTP and eFTP in W, LTHR in bpm, and threshold pace in min/km. Each card SHALL show the latest value, the change since the first value in the range, and a trend line over the range.
-
-#### Scenario: FTP card
-- **WHEN** FTP went from 255 to 265 W in the range
-- **THEN** the FTP card shows "265 W", "+10 W" and a trend line
-
-#### Scenario: Faster threshold pace
-- **WHEN** threshold pace went from 4:12 to 4:05 /km
-- **THEN** the card shows "4:05 /km" and "-0:07" in the success color
-
-#### Scenario: Series without values
-- **WHEN** the range has no LTHR values
-- **THEN** no LTHR card is shown
 
 ### Requirement: Sport split
 A Sport split card SHALL list the sport groups with time in the range, highest first, each with its color marker, share of total time in percent, time, distance (when any) and session count, and a horizontal bar of the shares in the group colors. Each row SHALL read like the Dashboard week card's sport rows: the group label as the primary text, time as the main figure, and share, distance and sessions as smaller muted values.
@@ -135,7 +105,7 @@ A Weekly volume card SHALL show one stacked bar per week in the range, oldest le
 - **THEN** the bar of a week in both ranges keeps its element and its position and width change over the animation instead of switching
 
 ### Requirement: Weekly table
-A Weekly table SHALL list the weeks newest first with week number, start date, time, sessions, average feel and plan compliance, and always the zone columns Z1 to Z7. A group toggle (All, All run, All ride, the other groups with time in the range, Other last) SHALL choose the group whose time, share, distance, ascent and zone times are shown, and on the phone layout the Time value. Pressing a row SHALL open the Planner at that week.
+A Weekly table SHALL list the weeks newest first with week number, start date, sessions (column "Units"), average feel, planned workouts done ("4/5", without a percentage), and always the zone columns Z1 to Z7. A group toggle (All, All run, All ride, the other groups with time in the range, Other last) SHALL choose the group whose time (the only time column), share, distance, ascent and zone times are shown, on the phone layout too. Pressing a row SHALL open the Planner at that week.
 
 #### Scenario: Pick a group
 - **WHEN** the user picks "All run"
@@ -150,8 +120,8 @@ A Weekly table SHALL list the weeks newest first with week number, start date, t
 - **THEN** the Planner opens at `/planner?week=2026-12-14`
 
 #### Scenario: Compliance colors
-- **WHEN** weeks have 95%, 80% and 50% of planned time done
-- **THEN** their compliance is in the success, warning and danger color respectively, and a week without plan shows a dash
+- **WHEN** weeks have 19 of 20, 4 of 5 and 1 of 2 planned workouts done
+- **THEN** their plan values "19/20", "4/5" and "1/2" are in the success, warning and danger color respectively, and a week without plan shows a dash
 
 #### Scenario: Always seven zones
 - **WHEN** the picked group has time only in zones 1 and 2
@@ -160,6 +130,10 @@ A Weekly table SHALL list the weeks newest first with week number, start date, t
 #### Scenario: Phone time of the picked group
 - **WHEN** the table is shown on a 390 px viewport with "All run" picked for a week with 1 h of running and 2 h in total
 - **THEN** the row's Time shows 1:00
+
+#### Scenario: One time column
+- **WHEN** the group is All
+- **THEN** the table has one Time column, with the total time of each week
 
 ### Requirement: Zone heat cells
 On viewports at least 768 px wide, each zone column SHALL show the time as h:mm:ss with a background in that zone's color whose strength grows with the value relative to the column's maximum in the range, and the gap between the Ascent column and the first zone column SHALL be larger than between other columns. Below 768 px the zone columns SHALL be replaced by one stacked bar per row of the zone shares in the zone colors.
@@ -181,7 +155,7 @@ On viewports at least 768 px wide, each zone column SHALL show the time as h:mm:
 - **THEN** the space between the Ascent and Z1 columns is larger than between Dist and Ascent
 
 ### Requirement: Stats loading and empty states
-The Stats sections SHALL show skeleton placeholders until their data first arrives; later range changes keep the shown content while loading. A range without activities SHALL show "No training in this range" instead of the sections, with the range control still shown.
+The Stats sections SHALL show skeleton placeholders until their data first arrives; later range changes keep the shown content while loading. A range without activities SHALL show "No training in this range" instead of the range sections, with the range control and the training heatmap still shown.
 
 #### Scenario: Loading
 - **WHEN** Stats is opened and the requests have not resolved
@@ -190,29 +164,6 @@ The Stats sections SHALL show skeleton placeholders until their data first arriv
 #### Scenario: Empty range
 - **WHEN** the chosen range holds no activities
 - **THEN** "No training in this range" is shown and the range can be changed
-
-### Requirement: Smooth range change on Stats
-After the first load, changing the Stats range SHALL keep every section showing its current content until the new data arrives, then animate every section to the new data in under 400 ms, as "Data changes animate in place" describes: threshold trend lines and weekly volume bars zoom along the x axis like the Dashboard and Health charts, and sport split segments and weekly table values tween. No section SHALL jump when its animation ends. Under reduced motion the update SHALL be immediate.
-
-#### Scenario: No flash on range change
-- **WHEN** Stats shows 30 days and the user picks 1 year
-- **THEN** the sections keep their 30-day content, without placeholders, until the 1-year data arrives and then show it
-
-#### Scenario: Charts animate
-- **WHEN** the 1-year data has arrived after a switch from 30 days
-- **THEN** the threshold trend lines and the weekly volume bars animate to the new range
-
-#### Scenario: Threshold charts zoom
-- **WHEN** the 1-year data has arrived after a switch from 30 days
-- **THEN** a threshold card present in both ranges keeps its chart, which zooms to the new window
-
-#### Scenario: Every section animates
-- **WHEN** the 1-year data has arrived after a switch from 30 days
-- **THEN** the threshold charts' y axes, the sport split bar segments and the weekly table values also move to their new values over the animation instead of switching at once
-
-#### Scenario: Reduced motion on Stats
-- **WHEN** the user prefers reduced motion and picks another range
-- **THEN** the sections show the new range without animation
 
 ### Requirement: Weekly table header alignment
 Each Weekly table column header SHALL share its column's alignment: numeric columns right-aligned with their values, text columns left-aligned, all headers on one baseline.
@@ -238,3 +189,78 @@ In each Sport split row, the share, distance and session count SHALL each stay t
 #### Scenario: Values grouped with their units
 - **WHEN** the "All run" row shows 33%, 30 km and 5 sessions
 - **THEN** each of "33%", "30 km" and "5 sessions" is one unbreakable group, and the groups are separated from each other
+
+### Requirement: Training heatmap
+Stats SHALL show a Training days card with one square per day of the current week and the 52 weeks before it, whatever range is chosen: a column per week, oldest left, and a row per weekday from Monday. A square SHALL be colored by the total moving time of its day in five steps: none, up to 45 min, up to 90 min, up to 150 min and more. Month labels, weekday labels and a "Less" to "More" key SHALL be shown.
+
+#### Scenario: Square strength
+- **WHEN** days have 0, 30, 90, 91 and 200 minutes of moving time
+- **THEN** their squares have steps 0, 1, 2, 3 and 4, each stronger than the one before
+
+#### Scenario: Independent of the range
+- **WHEN** the user picks 90 days
+- **THEN** the heatmap still shows 53 weeks and is not loaded again
+
+#### Scenario: Current week
+- **WHEN** today is Wednesday
+- **THEN** the last column has squares for Monday to Wednesday only
+
+#### Scenario: Several activities on a day
+- **WHEN** a day has a run of 40 min and a ride of 60 min
+- **THEN** its square counts 100 min
+
+### Requirement: Heatmap details and links
+The Training days card SHALL show the number of active days and the total time of the shown weeks. Hovering a square SHALL show its date and time in place of these totals. Pressing a week SHALL open the Planner at that week; each week SHALL be one link with an accessible name of its start date and total time.
+
+#### Scenario: Hover a day
+- **WHEN** the user hovers 16 December with 1 h 20 min
+- **THEN** the card shows "Wed 16 Dec" and "1 h 20 min"
+
+#### Scenario: Open a week from the heatmap
+- **WHEN** the user presses a square of the week of 14 December
+- **THEN** the Planner opens at `/planner?week=2026-12-14`
+
+### Requirement: Heatmap on narrow screens
+Where the 53 weeks do not fit, the heatmap SHALL scroll inside its card, starting at the current week, without widening the page. A failed request SHALL show "Could not load training days" in the card and leave the other sections working.
+
+#### Scenario: Phone heatmap
+- **WHEN** Stats is opened on a 390 px viewport
+- **THEN** the newest weeks are visible, older ones are reached by scrolling the card, and the page does not scroll horizontally
+
+#### Scenario: Heatmap unavailable
+- **WHEN** the daily series request fails
+- **THEN** the card shows "Could not load training days" and the other sections show their data
+
+### Requirement: Equal zone cells
+All zone cells of the Weekly table SHALL have one width, at least that of "0:00:00" with its padding, so no value extends past its tinted cell. The Week, Units and Plan columns SHALL only be as wide as their content needs. From a 1280 px viewport the table SHALL fit without horizontal scrolling.
+
+#### Scenario: Same badge size
+- **WHEN** the table is shown on a 1280 px viewport
+- **THEN** the tinted cells Z1 to Z7 have the same width and height
+
+#### Scenario: Longest time fits
+- **WHEN** a week has 12 h 34 min 56 s in zone 2
+- **THEN** "12:34:56" is inside its tinted cell
+
+#### Scenario: Table fits
+- **WHEN** Stats is opened on a 1280 px viewport
+- **THEN** the weekly table does not scroll horizontally
+
+### Requirement: Smooth range change of the Stats sections
+After the first load, changing the Stats range SHALL keep every range section showing its current content until the new data arrives, then animate each of them to the new data in under 400 ms, as "Data changes animate in place" describes: weekly volume bars zoom along the x axis like the Dashboard and Health charts, and sport split segments and weekly table values tween. No section SHALL jump when its animation ends. Under reduced motion the update SHALL be immediate.
+
+#### Scenario: No flash on range change
+- **WHEN** Stats shows 30 days and the user picks 1 year
+- **THEN** the sections keep their 30-day content, without placeholders, until the 1-year data arrives and then show it
+
+#### Scenario: Charts animate
+- **WHEN** the 1-year data has arrived after a switch from 30 days
+- **THEN** the weekly volume bars animate to the new range
+
+#### Scenario: Every section animates
+- **WHEN** the 1-year data has arrived after a switch from 30 days
+- **THEN** the sport split bar segments and the weekly table values also move to their new values over the animation instead of switching at once
+
+#### Scenario: Reduced motion on Stats
+- **WHEN** the user prefers reduced motion and picks another range
+- **THEN** the sections show the new range without animation

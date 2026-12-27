@@ -2,12 +2,12 @@
 
 ## Purpose
 
-The start screen: current fitness, fatigue and form and their history, recovery markers, the last activity, recent weeks per sport and a month calendar.
+The start screen: current fitness, fatigue and form with their history and projection, recovery markers, the last activity, the next workout, recent weeks per sport, goals and a month calendar.
 
 ## Requirements
 
 ### Requirement: Current form
-The Dashboard SHALL show today's (browser local date) fitness (CTL), fatigue (ATL) and form (TSB) as whole numbers, each in its own tile with its signed whole-number change against 7 days earlier labelled "vs 7d", right of the value (below it under 768 px when it does not fit). Without a series entry 7 days earlier no change SHALL be shown. The Form tile SHALL also show today's form zone.
+The Dashboard SHALL show today's (browser local date) fitness (CTL), fatigue (ATL) and form (TSB) as whole numbers, each in its own tile of the form widget with a marker in its chart color, with its signed whole-number change against 7 days earlier labelled "vs 7d", right of the value or below it when it does not fit. Without a series entry 7 days earlier no change SHALL be shown. The Form tile SHALL also show today's form zone.
 
 #### Scenario: Today's values
 - **WHEN** today's entry has CTL 48.6, ATL 61.2 and TSB -12.6
@@ -19,7 +19,7 @@ The Dashboard SHALL show today's (browser local date) fitness (CTL), fatigue (AT
 
 #### Scenario: Change reference shown
 - **WHEN** a tile shows a change on a viewport at least 768 px wide
-- **THEN** the change is right of the value and labelled "vs 7d"
+- **THEN** the change is next to the value and labelled "vs 7d"
 
 #### Scenario: No change
 - **WHEN** today's ATL differs from 7 days earlier by less than 0.5
@@ -41,11 +41,11 @@ The form zone SHALL be derived from TSB: above 20 "Transition", above 5 up to 20
 - **THEN** the zone is respectively "Transition", "Fresh", "Grey zone", "Grey zone", "Optimal", "Optimal" and "High risk"
 
 ### Requirement: Fitness chart
-The Dashboard SHALL chart daily CTL, ATL and TSB over 6 weeks, 3 months (default) or 1 year ending today. Hovering a day SHALL show its date, values and daily load. Dates SHALL never show a time of day.
+The Dashboard SHALL chart daily CTL, ATL and TSB with daily load bars over 6 weeks, 3 months (default) or 1 year ending today, followed by the projection, in one card with the form tiles above it (the form widget) and without a legend. Dates SHALL never show a time of day.
 
 #### Scenario: Default range
 - **WHEN** the user opens the Dashboard
-- **THEN** the chart covers the last 3 months
+- **THEN** the past part of the chart covers the last 3 months
 
 #### Scenario: Change range
 - **WHEN** the user picks 1 year
@@ -54,6 +54,10 @@ The Dashboard SHALL chart daily CTL, ATL and TSB over 6 weeks, 3 months (default
 #### Scenario: Dates without time
 - **WHEN** the user hovers a day at any range
 - **THEN** the shown date and axis labels contain no time of day
+
+#### Scenario: One widget without legend
+- **WHEN** the Dashboard is opened
+- **THEN** the three tiles and the chart are in one card and no legend is shown
 
 ### Requirement: Dashboard empty state
 With no stored activities the Dashboard SHALL show a short message linking to Settings instead of charts and cards.
@@ -169,7 +173,7 @@ On window resize the tiles, cards and charts SHALL refit to the new width.
 - **THEN** everything shrinks to fit and nothing extends past the screen
 
 ### Requirement: Last activity card
-The Dashboard SHALL show a card with the newest activity: name, sport family marker, local date, moving time, distance (omitted if missing) and load, linking as a whole to the activity, with a small activity profile on the right, left of the track thumbnail (line only, family color, no map) when it has GPS.
+The Dashboard SHALL show a card with the newest activity: name, sport family marker, local date, moving time, distance (omitted if missing), load, and RPE and feel, or "RPE and feel not set" when both are missing, linking as a whole to the activity, with a small activity profile on the right, left of the track thumbnail (line only, family color, no map) when it has GPS.
 
 #### Scenario: Newest activity shown
 - **WHEN** the newest activity is "Morning Run" on 20 December 2026 with 52 min, 10.2 km and load 64
@@ -190,6 +194,18 @@ The Dashboard SHALL show a card with the newest activity: name, sport family mar
 #### Scenario: No track
 - **WHEN** the newest activity has no GPS track
 - **THEN** the card shows its profile on the right and no thumbnail
+
+#### Scenario: Feedback shown
+- **WHEN** the newest activity has RPE 6 and feel 4
+- **THEN** the card shows 6/10 and the face of feel 4
+
+#### Scenario: Feedback partly set
+- **WHEN** the newest activity has RPE 6 and no feel
+- **THEN** the card shows 6/10 only
+
+#### Scenario: Feedback not set
+- **WHEN** the newest activity has neither RPE nor feel
+- **THEN** the card shows "RPE and feel not set"
 
 ### Requirement: Month calendar
 The Dashboard SHALL show a month calendar card, by default today's month, as 6 Monday-Sunday weeks starting with the week of the 1st. The header SHALL show the month name with previous/next arrows on the left and a Today button on the right. Today SHALL be outlined in the primary color; days outside the month dimmed.
@@ -217,40 +233,6 @@ The month name SHALL keep one width for every month so the arrows never move.
 - **WHEN** the user moves from May 2027 to September 2027
 - **THEN** both arrows stay in place
 
-### Requirement: Calendar day links
-A day with entries SHALL link to the Planner with its week as the active week; an empty day SHALL not be a link.
-
-#### Scenario: Single activity day
-- **WHEN** the user clicks 20 December with one activity and no plan
-- **THEN** the Planner opens with the week of 14 December active
-
-#### Scenario: Day with plans
-- **WHEN** the user clicks 23 December, which has a planned workout
-- **THEN** the Planner opens with the week of 21 December active
-
-#### Scenario: Empty day
-- **WHEN** a day has no entries
-- **THEN** it is not a link
-
-### Requirement: Dashboard widget layout
-From 768 px, below the tiles and fitness chart, the Dashboard SHALL show two equal columns: Recovery, Last activity and the week card on the left, the calendar on the right, and below them the Goals card over the full width. Below 768 px they SHALL stack as Recovery, Last activity, week card, calendar, Goals. It SHALL be usable from 360 px without horizontal scrolling.
-
-#### Scenario: Desktop widget columns
-- **WHEN** the Dashboard is opened at least 768 px wide
-- **THEN** Recovery, Last activity and the week card share the left half and the calendar fills the right
-
-#### Scenario: Goals below the columns
-- **WHEN** the Dashboard is opened at least 768 px wide with three active goals
-- **THEN** the Goals card spans both columns below them and shows its goals two in a row
-
-#### Scenario: Phone viewport
-- **WHEN** the Dashboard is opened 390 px wide
-- **THEN** the form tiles share one row above the chart, the cards stack as Recovery, Last activity, week card, calendar, Goals, and nothing scrolls horizontally
-
-#### Scenario: Desktop tile column
-- **WHEN** the Dashboard is opened at least 768 px wide
-- **THEN** the Fitness, Fatigue and Form tiles are stacked left of the fitness chart
-
 ### Requirement: Week picker controls
 The week card SHALL offer previous/next arrows and a button showing the selected week that opens a list of recent weeks, newest first, labelled "This week", "Last week" or the date range. Picking an entry or an arrow SHALL load that week; next SHALL be disabled on the current week. The list SHALL be keyboard-operable and close on Escape or an outside click.
 
@@ -269,13 +251,6 @@ The week card SHALL offer previous/next arrows and a button showing the selected
 #### Scenario: Close by keyboard
 - **WHEN** the list is open and the user presses Escape
 - **THEN** it closes, focus returns to the week button and the week is unchanged
-
-### Requirement: Level widget columns
-From 768 px the left column SHALL be as tall as the calendar, the week card filling the space below Last activity, so its height does not depend on the week.
-
-#### Scenario: Week change keeps height
-- **WHEN** the user picks a one-sport week after a four-sport week, at least 768 px wide
-- **THEN** the week card keeps its height, its bottom level with the calendar's
 
 ### Requirement: Week sport groups
 The week card SHALL group sports as "All run" (run, trail run), "All ride" (every ride sport, indoor included), "Orienteering", "Padel", "Disc golf" and "Other", listed by load, highest first. Each group SHALL have its own color for its row marker and its segment of a horizontal load bar sized by its share of the week's load.
@@ -369,24 +344,138 @@ Each day SHALL show one dot per entry in its sport family color: filled per acti
 - **WHEN** a workout on 15 December is `skipped`
 - **THEN** 15 December shows a muted outlined dot
 
-### Requirement: Settings button on the Dashboard
-The Dashboard header SHALL show a gear icon button right of the "Dashboard" title, labelled "Settings" for assistive technology, that opens Settings. It SHALL be a square icon button with a border in the shared button style, vertically centered with the title. It SHALL be shown in every Dashboard state, the empty state included.
-
-#### Scenario: Open Settings
-- **WHEN** the user presses the gear next to the Dashboard title
-- **THEN** the Settings screen opens at its URL
-
-#### Scenario: Gear in the empty state
-- **WHEN** the Dashboard has no activities
-- **THEN** the gear button is still shown
-
-#### Scenario: Gear looks like a button
-- **WHEN** the Dashboard header is rendered
-- **THEN** the gear is a square bordered button in the shared button style, vertically centered with the "Dashboard" title
-
 ### Requirement: Recovery card opens Health
 The Recovery card SHALL be a clickable card with the shared hover state that opens the Health screen.
 
 #### Scenario: Open Health from the Dashboard
 - **WHEN** the user presses the Recovery card
 - **THEN** the Health screen opens at `/health`
+
+### Requirement: Projected form on the chart
+The fitness chart SHALL continue CTL, ATL and TSB for the 14 days after today as dashed lines in the series colors, joined to today's values, for every range. The projection SHALL count planned workouts by their estimated load and days without a plan as no load. When the plan cannot be loaded, the chart SHALL be shown without a projection.
+
+#### Scenario: Two weeks ahead
+- **WHEN** the Dashboard is opened on 27 December 2026
+- **THEN** solid lines end on 27 December and dashed lines run to 10 January 2027
+
+#### Scenario: Planned load counts
+- **WHEN** a workout with load 80 is planned for tomorrow
+- **THEN** the projected fatigue of tomorrow is higher than without it
+
+#### Scenario: Nothing planned
+- **WHEN** no workout is planned in the next 14 days
+- **THEN** projected fitness falls every day
+
+#### Scenario: Plan unavailable
+- **WHEN** the plan request fails
+- **THEN** the chart shows the past only and the tiles show today
+
+### Requirement: Chart hover drives the tiles
+While a day of the fitness chart is hovered, the tiles SHALL show that day's values, changes against 7 days earlier and form zone, and a line above the chart SHALL show its date and load. Values of a projected day SHALL be in italics and its load named planned. Without a hovered day the tiles SHALL show today. The tiles SHALL NOT change size or position while values change.
+
+#### Scenario: Hover a past day
+- **WHEN** the user hovers 16 December with CTL 45.2, ATL 50.4, TSB -5.2 and load 84
+- **THEN** the tiles show 45, 50 and -5, and the line shows "Wed 16 Dec" and load 84
+
+#### Scenario: Hover a projected day
+- **WHEN** the user hovers a day after today
+- **THEN** the tiles show its projected values in italics and the line shows its planned load
+
+#### Scenario: Pointer leaves the chart
+- **WHEN** the pointer leaves the chart
+- **THEN** the tiles show today's values again
+
+#### Scenario: No day a week earlier
+- **WHEN** the user hovers the third day of the range
+- **THEN** the tiles show its values without a change
+
+### Requirement: Calendar week links
+Each week row of the calendar SHALL be one link that opens the Planner with that week active, wherever in the row it is pressed and whether or not the week has entries. The row SHALL show one shared hover state and have an accessible name with its start date.
+
+#### Scenario: Press an empty day
+- **WHEN** the user presses 24 December, a day without entries
+- **THEN** the Planner opens with the week of 21 December active
+
+#### Scenario: Week without entries
+- **WHEN** the user presses a week without activities, plans or events
+- **THEN** the Planner opens with that week active
+
+#### Scenario: Hover a week
+- **WHEN** the pointer is over any day
+- **THEN** its whole week row is highlighted
+
+### Requirement: Calendar event ribbons
+The calendar SHALL show each season event as a thin ribbon in its event color across its days, continued on every week row it overlaps, without a visible name. Overlapping events SHALL be layered as in the Planner. Each ribbon SHALL have an accessible name with the event's name. When events cannot be loaded, the calendar SHALL be shown without ribbons.
+
+#### Scenario: Event across two weeks
+- **WHEN** a camp runs from Friday 18 to Tuesday 22 December
+- **THEN** a camp-colored ribbon covers Friday to Sunday in one row and Monday and Tuesday in the next
+
+#### Scenario: No visible name
+- **WHEN** a race "City Half" is on 20 December
+- **THEN** 20 December shows a race-colored ribbon without text, named "City Half" for assistive technology
+
+#### Scenario: Events unavailable
+- **WHEN** the events request fails
+- **THEN** the calendar shows its dots and no ribbons
+
+### Requirement: Next workout card
+The Dashboard SHALL show a Next workout card with the first `planned` workout from today to the end of the second week after the current one: name, sport icon in its family color, date ("Today", "Tomorrow" or the date), planned duration and load when known, and its workout profile. The card SHALL open the Planner at its week. Without such a workout it SHALL say "Nothing planned".
+
+#### Scenario: Workout today
+- **WHEN** today has a planned run "Tempo" of 60 min and load 70 that is not done
+- **THEN** the card shows "Tempo", the run icon, "Today", 60 min, 70 and its profile
+
+#### Scenario: Today's workout is done
+- **WHEN** today's planned workout is done and a ride is planned tomorrow
+- **THEN** the card shows the ride with "Tomorrow"
+
+#### Scenario: Open the plan
+- **WHEN** the user presses the card
+- **THEN** the Planner opens with the week of the workout active
+
+#### Scenario: Workout without steps
+- **WHEN** the next workout has no steps
+- **THEN** the card shows its name and date without duration, load and profile
+
+#### Scenario: Nothing planned
+- **WHEN** no workout is planned in that time
+- **THEN** the card says "Nothing planned" and opens the Planner
+
+### Requirement: Animated backdrop
+Behind the Dashboard a dark gradient in the palette colors SHALL move slowly, and the cards SHALL be slightly translucent so that it shows through. It SHALL NOT react to input, SHALL be hidden from assistive technology and SHALL stand still under reduced motion. Text on cards SHALL keep the contrast of the dark theme (app-shell / Dark theme). Other pages SHALL have no backdrop.
+
+#### Scenario: Backdrop on the Dashboard
+- **WHEN** the Dashboard is shown
+- **THEN** a moving gradient is behind the cards and shows through them
+
+#### Scenario: Other pages
+- **WHEN** the user opens the Planner
+- **THEN** the background is plain and cards are opaque
+
+#### Scenario: Reduced motion backdrop
+- **WHEN** the user prefers reduced motion
+- **THEN** the gradient stands still
+
+#### Scenario: Contrast on the backdrop
+- **WHEN** muted text is on a translucent card over the brightest part of the gradient
+- **THEN** its contrast is at least 4.5:1
+
+### Requirement: Dashboard column layout
+From 1024 px the Dashboard SHALL have a wide left column with the form widget, Recovery, Last activity and Next workout side by side, and the week card, and a narrow right column with the compact calendar and below it the Goals card. Below 1024 px everything SHALL stack in that order, left column first; Last activity and Next workout SHALL stay side by side from 768 px. It SHALL be usable from 360 px without horizontal scrolling.
+
+#### Scenario: Calendar beside the form widget
+- **WHEN** the Dashboard is opened 1280 px wide
+- **THEN** the calendar is right of the form widget and narrower than it
+
+#### Scenario: Goals in the right column
+- **WHEN** the Dashboard is opened 1280 px wide with three active goals
+- **THEN** the goals are listed one below another under the calendar
+
+#### Scenario: Tablet viewport
+- **WHEN** the Dashboard is opened 800 px wide
+- **THEN** the cards are in one column, with Last activity and Next workout sharing a row
+
+#### Scenario: Stacked on a phone
+- **WHEN** the Dashboard is opened 390 px wide
+- **THEN** the cards stack as form widget, Recovery, Last activity, Next workout, week card, calendar, Goals, the three tiles share one row, and nothing scrolls horizontally

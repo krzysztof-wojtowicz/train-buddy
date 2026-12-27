@@ -85,7 +85,7 @@ For each day the service SHALL compute CTL and ATL as `previous + (daily load - 
 - **THEN** its first day carries CTL and ATL built from the whole prior history, not restarted from 0
 
 ### Requirement: Daily series API
-The service SHALL return, for an inclusive range of at most 400 days, one entry per day with date, daily load, CTL, ATL, TSB and that day's HRV, resting HR and sleep duration (empty without wellness value).
+The service SHALL return, for an inclusive range of at most 400 days, one entry per day with date, daily load, total moving time, CTL, ATL, TSB and that day's HRV, resting HR and sleep duration (empty without wellness value).
 
 #### Scenario: Series for a range
 - **WHEN** a client requests 2026-12-01 to 2026-12-14
@@ -102,6 +102,14 @@ The service SHALL return, for an inclusive range of at most 400 days, one entry 
 #### Scenario: No activities stored
 - **WHEN** no activities are stored
 - **THEN** every entry has load, CTL, ATL and TSB 0
+
+#### Scenario: Moving time per day
+- **WHEN** a day has a run of 40 min, a ride of 60 min and a hidden walk of 30 min
+- **THEN** its moving time is 6000 s
+
+#### Scenario: Day without activities
+- **WHEN** a day has no activities
+- **THEN** its moving time is 0
 
 ### Requirement: Weekly totals API
 The service SHALL return, for 1 to 52 weeks ending with the week containing a given date, one Monday-Sunday entry per week, newest first, with total moving time, distance and load and those per effective sport, counting only non-hidden activities. A distance SHALL be null when no counted activity has one.

@@ -178,6 +178,10 @@ Write tools SHALL create a goal or update one by ID, status included, changing o
 - **WHEN** a client saves notes with the new line "No training on Fridays"
 - **THEN** Settings and the next training context show the new text
 
+#### Scenario: Race goal from the chat
+- **WHEN** a client saves a `race` goal linked to an event, with or without a target finish time in seconds
+- **THEN** it is stored and listed among the active goals
+
 ### Requirement: Push on request
 A push tool SHALL push one week to intervals.icu by the rules of plan push and report the push state and any failed workouts. No other tool SHALL send anything to intervals.icu.
 
