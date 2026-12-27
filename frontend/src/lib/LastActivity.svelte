@@ -5,4 +5,4 @@
 	let { activity, family }: { activity: ActivitySummary; family: string } = $props();
 </script>
 
-<ActivityTile {activity} {family} label="Last activity" />
+<ActivityTile {activity} {family} label="Last activity" feedback />

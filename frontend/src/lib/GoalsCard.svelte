@@ -153,12 +153,6 @@
 		list-style: none;
 		align-items: start;
 	}
-	@media (min-width: 768px) {
-		ul,
-		.skeletons {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
 	.skeletons div {
 		display: grid;
 		gap: var(--space-1);

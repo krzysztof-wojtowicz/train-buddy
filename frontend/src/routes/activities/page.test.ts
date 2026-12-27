@@ -452,3 +452,11 @@ test('a filter with no results keeps the list until the empty message replaces i
 	await vi.waitFor(() => expect(document.body.textContent).toContain('No activity matches'));
 	expect(entries()).toHaveLength(0);
 });
+
+test('the list shows no missing feedback text', async () => {
+	// spec: dashboard / Last activity card / Feedback not set (only the Dashboard card says so)
+	pages['/api/activities?offset=0&limit=50'] = { items: [item({ id: 'a' })], has_more: false };
+	render();
+	await vi.waitFor(() => expect(entries()).toHaveLength(1));
+	expect(document.body.textContent).not.toContain('RPE and feel not set');
+});

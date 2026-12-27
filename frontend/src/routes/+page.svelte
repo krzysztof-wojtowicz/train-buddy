@@ -22,6 +22,7 @@
 	import MonthCalendar from '#lib/MonthCalendar.svelte';
 	import FormWidget from '#lib/FormWidget.svelte';
 	import GoalsCard from '#lib/GoalsCard.svelte';
+	import NextWorkout from '#lib/NextWorkout.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import TileSkeleton from '#lib/ui/TileSkeleton.svelte';
@@ -64,12 +65,16 @@
 
 	const dist = (m: number | null) => (m === null ? '–' : formatDistance(m));
 	const todayIso = isoDate(new Date());
-	let plan = $state<PlanWeek[]>([]);
+	let plan = $state<PlanWeek[] | null>(); // undefined while loading, null on failure
+	const planDays = $derived((plan ?? []).flatMap((w) => w.days));
 	const projection = $derived(
-		plan
-			.flatMap((w) => w.days)
-			.filter((d) => d.date > (days.at(-1)?.date ?? todayIso))
-			.slice(0, 14)
+		planDays.filter((d) => d.date > (days.at(-1)?.date ?? todayIso)).slice(0, 14)
+	);
+	const next = $derived(
+		planDays
+			.filter((d) => d.date >= todayIso)
+			.flatMap((d) => d.workouts ?? [])
+			.find((w) => w.status === 'planned') ?? null
 	);
 	const familyOf = (key: string) => familyOfKey(key, sports);
 	async function loadDaily(n: number) {
@@ -123,7 +128,7 @@
 				.finally(() => (recoveryPending = false));
 			listPlanWeeks(current, 3, todayIso)
 				.then((w) => (plan = w))
-				.catch(() => {}); // no projection on failure
+				.catch(() => (plan = null)); // no projection, no next workout
 			[
 				,
 				,
@@ -167,12 +172,9 @@
 {:else}
 	{#if rangeFailed}<Message kind="error">Could not load this range.</Message>{/if}
 
-	<div class="overview">
-		<FormWidget {days} {projection} {ready} />
-	</div>
-
 	<div class="widgets">
 		<div class="left">
+			<FormWidget {days} {projection} {ready} />
 			{#if recovery}
 				<RecoveryCard {recovery} />
 			{:else if recoveryPending}
@@ -181,11 +183,18 @@
 					<Skeleton h="2.5rem" />
 				</Card>
 			{/if}
-			{#if last}
-				<LastActivity activity={last} family={familyOf(last.sport_key)} />
-			{:else if !ready}
-				<TileSkeleton />
-			{/if}
+			<div class="pair">
+				{#if last}
+					<LastActivity activity={last} family={familyOf(last.sport_key)} />
+				{:else if !ready}
+					<TileSkeleton />
+				{/if}
+				{#if plan}
+					<NextWorkout workout={next} {sports} />
+				{:else if plan === undefined}
+					<TileSkeleton />
+				{/if}
+			</div>
 			<Card class="dash-week">
 				<div class="row head">
 					<strong>{weekLabel(week?.week_start ?? weekStart, current)}</strong>
@@ -232,8 +241,10 @@
 				{/if}
 			</Card>
 		</div>
-		<div class="right"><MonthCalendar {sports} /></div>
-		<div class="goals"><GoalsCard /></div>
+		<div class="right">
+			<MonthCalendar {sports} />
+			<GoalsCard />
+		</div>
 	</div>
 {/if}
 
@@ -249,24 +260,28 @@
 	header h1 {
 		margin: 0;
 	}
-	.overview {
-		margin-bottom: var(--space-3);
-	}
-	.widgets {
+	.widgets,
+	.pair {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);
 	}
-	.left {
+	.left,
+	.right {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
+		min-width: 0;
 	}
 	@media (min-width: 768px) {
-		.widgets {
+		.pair {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
-		.goals {
-			grid-column: 1 / -1; /* below both columns, which stay level */
+	}
+	@media (min-width: 1024px) {
+		.widgets {
+			grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+			align-items: start;
 		}
 	}
 	i {
@@ -282,11 +297,6 @@
 		border-radius: var(--radius-sm);
 		overflow: hidden;
 		margin-bottom: var(--space-1);
-	}
-	@media (min-width: 768px) {
-		.left :global(.dash-week) {
-			flex: 1; /* as tall as the calendar, whatever the week holds */
-		}
 	}
 	.name {
 		display: flex;

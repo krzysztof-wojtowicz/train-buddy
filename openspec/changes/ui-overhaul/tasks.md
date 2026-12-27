@@ -29,9 +29,9 @@ Each group is one implementer run. Read only the design decisions and spec requi
 
 ## 5. Dashboard columns, Last activity, Next workout (D6, D7)
 
-- [ ] 5.1 `feedback` on `ActivityTile`, set by `LastActivity`. Tests: dashboard / Last activity card / Feedback shown, Feedback partly set, Feedback not set; the Activities screen shows no such text. Verify with `routes/page.test.ts` and `routes/activities/page.test.ts`
-- [ ] 5.2 `lib/NextWorkout.svelte` and its pick in the page. Tests: dashboard / Next workout card (all). Verify with `routes/page.test.ts`
-- [ ] 5.3 Column layout. Tests: dashboard / Dashboard column layout, the DOM order of Stacked on a phone; the other scenarios are `manual` in 9.2. README: Dashboard line. Verify with FE gates
+- [x] 5.1 `feedback` on `ActivityTile`, set by `LastActivity`. Tests: dashboard / Last activity card / Feedback shown, Feedback partly set, Feedback not set; the Activities screen shows no such text. Verify with `routes/page.test.ts` and `routes/activities/page.test.ts`
+- [x] 5.2 `lib/NextWorkout.svelte` and its pick in the page. Tests: dashboard / Next workout card (all). Verify with `routes/page.test.ts`
+- [x] 5.3 Column layout. Tests: dashboard / Dashboard column layout, the DOM order of Stacked on a phone; the other scenarios are `manual` in 9.2. README: Dashboard line. Verify with FE gates
 
 ## 6. Goals (D8, D9)
 

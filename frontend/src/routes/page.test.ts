@@ -247,23 +247,27 @@ test('recovery card opens Health', async () => {
 	// spec: dashboard / Recovery card opens Health / Open Health from the Dashboard
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Balanced'));
-	const card = document.querySelector('.widgets .left')!.children[0];
+	const card = document.querySelector('.widgets .left')!.children[1];
 	expect(card.tagName).toBe('A');
 	expect(card.getAttribute('href')).toBe('/health');
 });
 
-test('widgets keep phone order Recovery, Last activity, week card, calendar', async () => {
-	// manual: dashboard / Dashboard widget layout (DOM order only, columns checked in 5.2)
+test('stacked on a phone: the DOM order is the reading order', async () => {
+	// spec: dashboard / Dashboard column layout / Stacked on a phone (DOM order; widths manual in 9.2)
 	render();
 	await vi.waitFor(() => expect(text()).toContain('Balanced'));
-	const left = document.querySelector('.widgets .left')!;
-	expect(left.children[0].textContent).toContain('HRV');
-	expect(left.children[1].getAttribute('href')).toBe('/activities/a1');
-	expect(left.children[2].classList).toContain('dash-week');
-	expect(document.querySelector('.widgets')!.children[0].classList).toContain('left');
-	expect(document.querySelector('.widgets')!.children[1].classList).toContain('right');
-	// spec: dashboard / Dashboard widget layout (Goals after the calendar, over the full width)
-	expect(document.querySelector('.widgets')!.children[2].classList).toContain('goals');
+	await vi.waitFor(() => expect(document.querySelector('.pair')!.children).toHaveLength(2));
+	const [left, right] = document.querySelector('.widgets')!.children;
+	expect(left.classList).toContain('left');
+	expect(right.classList).toContain('right');
+	const [form, recovery, pair, weekly] = left.children;
+	expect(form.classList).toContain('form-widget');
+	expect(recovery.textContent).toContain('HRV');
+	expect(pair.children[0].getAttribute('href')).toBe('/activities/a1');
+	expect(pair.children[1].textContent).toContain('Next workout');
+	expect(weekly.classList).toContain('dash-week');
+	expect(right.children[0].classList).toContain('month-cal');
+	expect(right.children[1].textContent).toContain('Goals');
 });
 
 const bySeg = () =>
@@ -839,4 +843,150 @@ test('no day a week earlier', async () => {
 	expect(values()).toEqual(['49', '61', '-13']);
 	expect(document.querySelectorAll('.change')).toHaveLength(0);
 	expect(document.querySelectorAll('.tiles .delta')).toHaveLength(3); // the space stays
+});
+
+const lastCard = () => document.querySelector('.left a[href^="/activities"]')!;
+const feedback = async (over: Record<string, unknown>) => {
+	const base = routes['/api/activities']('') as { items: object[] };
+	routes['/api/activities'] = () => ({ items: [{ ...base.items[0], ...over }] });
+	render();
+	await vi.waitFor(() => expect(lastCard()).not.toBeNull());
+};
+
+test('feedback shown', async () => {
+	// spec: dashboard / Last activity card / Feedback shown
+	await feedback({ rpe: 6, feel: 4 });
+	expect(lastCard().textContent).toContain('6/10');
+	expect(lastCard().querySelector('[data-feel="4"]')).not.toBeNull();
+	expect(lastCard().textContent).not.toContain('not set');
+});
+
+test.each([
+	['RPE only', 6, null],
+	['feel only', null, 4]
+])('feedback partly set: %s', async (_, rpe, feel) => {
+	// spec: dashboard / Last activity card / Feedback partly set
+	await feedback({ rpe, feel });
+	expect(lastCard().textContent.includes('6/10')).toBe(rpe !== null);
+	expect(lastCard().querySelector('[data-feel]') !== null).toBe(feel !== null);
+	expect(lastCard().textContent).not.toContain('not set');
+});
+
+test('feedback not set', async () => {
+	// spec: dashboard / Last activity card / Feedback not set
+	await feedback({ rpe: null, feel: null });
+	expect(lastCard().textContent).toContain('RPE and feel not set');
+});
+
+const workout = (date: string, over: Record<string, unknown> = {}) => ({
+	id: 1,
+	date,
+	sport_key: 'run',
+	name: 'Tempo',
+	note: '',
+	steps: [],
+	estimate: {
+		duration_s: 3600,
+		load: 70,
+		segments: [{ type: 'steady', duration_s: 3600, intensity: 0.8 }]
+	},
+	duration_s: 3600,
+	load: 70,
+	pushed: false,
+	status: 'planned',
+	activity: null,
+	...over
+});
+const nextCard = () =>
+	[...document.querySelectorAll<HTMLElement>('.pair > a')].find((a) =>
+		a.textContent.includes('Next workout')
+	)!;
+const nextText = () => nextCard().textContent.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ');
+const withPlan = async (over: Record<string, unknown[]>) => {
+	sunday();
+	planDays(
+		Object.fromEntries(Object.entries(over).map(([date, workouts]) => [date, { workouts }]))
+	);
+	const base = routes['/api/plan/weeks'];
+	routes['/api/plan/weeks'] = (url) =>
+		(base(url) as { days: object[] }[]).map((w) => ({
+			...w,
+			days: w.days.map((d) => ({ workouts: [], unplanned: [], ...d }))
+		}));
+	render();
+	await vi.waitFor(() => expect(nextCard()).toBeDefined());
+};
+
+test('workout today', async () => {
+	// spec: dashboard / Next workout card / Workout today
+	await withPlan({ '2026-12-27': [workout('2026-12-27')] });
+	expect(nextText()).toMatch(/Tempo ?Today ?60 min ?70/);
+	const icon = nextCard().querySelector<HTMLElement>('[data-sport-icon]')!;
+	expect(icon.dataset.sportIcon).toBe('run');
+	expect(icon.parentElement!.style.color).toBe('var(--sport-run)');
+	expect(nextCard().querySelector('svg[aria-label="Workout profile"]')).not.toBeNull();
+	expect(nextCard().getAttribute('href')).toBe('/planner?week=2026-12-21'); // a Sunday's Monday
+});
+
+test("today's workout is done", async () => {
+	// spec: dashboard / Next workout card / Today's workout is done
+	await withPlan({
+		'2026-12-27': [workout('2026-12-27', { status: 'done' })],
+		'2026-12-28': [workout('2026-12-28', { sport_key: 'ride', name: 'Endurance' })]
+	});
+	expect(nextText()).toMatch(/Endurance ?Tomorrow/);
+});
+
+test('the first planned workout wins, in date then API order', async () => {
+	// spec: dashboard / Next workout card (edge: skipped and modified are not planned)
+	await withPlan({
+		'2026-12-27': [
+			workout('2026-12-27', { name: 'Skipped', status: 'skipped' }),
+			workout('2026-12-27', { name: 'Modified', status: 'modified' })
+		],
+		'2026-12-29': [
+			workout('2026-12-29', { name: 'Zażółć 🏃' }),
+			workout('2026-12-29', { name: 'Second' })
+		],
+		'2026-12-30': [workout('2026-12-30', { name: 'Later' })]
+	});
+	expect(nextText()).toContain('Zażółć 🏃');
+	expect(nextText()).not.toMatch(/Skipped|Modified|Second|Later/);
+});
+
+test('open the plan', async () => {
+	// spec: dashboard / Next workout card / Open the plan
+	await withPlan({ '2027-01-06': [workout('2027-01-06')] });
+	expect(nextCard().getAttribute('href')).toBe('/planner?week=2027-01-04');
+	expect(nextText()).toContain('Wed, 6 Jan 2027');
+});
+
+test('workout without steps', async () => {
+	// spec: dashboard / Next workout card / Workout without steps
+	await withPlan({
+		'2026-12-27': [workout('2026-12-27', { estimate: null, duration_s: null, load: null })]
+	});
+	expect(nextText()).toContain('Tempo');
+	expect(nextText()).toContain('Today');
+	expect(nextText()).not.toMatch(/min|70/);
+	expect(nextCard().querySelector('svg[aria-label="Workout profile"]')).toBeNull();
+});
+
+test('nothing planned', async () => {
+	// spec: dashboard / Next workout card / Nothing planned
+	await withPlan({ '2026-12-22': [workout('2026-12-22')] }); // past days do not count
+	expect(nextText()).toContain('Nothing planned');
+	expect(nextCard().getAttribute('href')).toBe('/planner');
+});
+
+test('a failed plan shows no next workout card', async () => {
+	// spec: dashboard / Next workout card (edge: plan unavailable, never "Nothing planned")
+	routes['/api/plan/weeks'] = () => {
+		throw new Error('boom');
+	};
+	render();
+	await vi.waitFor(() => expect(document.querySelector('.pair > a')).not.toBeNull());
+	await flush();
+	expect(document.querySelector('.pair')!.children).toHaveLength(1);
+	expect(text()).not.toContain('Nothing planned');
 });
