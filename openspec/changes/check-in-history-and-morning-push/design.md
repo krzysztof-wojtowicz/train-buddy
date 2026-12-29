@@ -43,7 +43,7 @@ The card is full width below Sleep. Under the chart: notes newest first, date an
 
 The fill shows how good the answer is, in `--rating-1` to `--rating-5`: energy and mood as answered, soreness and stress reversed (`6 - n`). So soreness 5 is red with a 5, and red is always bad. Alternative: color by the digit alone. Rejected: severe soreness would look like full energy.
 
-Pressing opens `ui/Popover` with the four names, answers and the note; it is also where the phone explains the order. Place: next to the date in the active week and in compact days from 1100 px (the fixed height stays); below 1100 px at the right end of the tile line, wrapping under it when there is no room.
+Pressing opens `ui/Popover` with the four names, answers and the note; it is also where the phone explains the order. Place: next to the date in the active week, under it when the column is too narrow, and next to the date in compact days from 1100 px (the fixed height stays); below 1100 px at the right end of the tile line, wrapping under it when there is no room.
 
 ### D6. MCP
 `get_health_history(start, end)`, read-only, at most 366 days: one row per day that has wellness or a check-in, with HRV, resting heart rate, sleep time and score, and the four answers and the note. It joins the wellness series and `check_ins()`. Its description repeats the direction of the scales. The instructions name it for questions about how the athlete felt. Season weeks (focus, load) come from `get_season`; Claude joins them by date.
