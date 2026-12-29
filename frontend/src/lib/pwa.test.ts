@@ -7,11 +7,14 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 test('manifest is installable and dark', () => {
 	// spec: app-shell / Installable web app / Add to home screen
 	const m = JSON.parse(read('../../static/manifest.webmanifest')) as {
+		name: string;
+		short_name: string;
 		display: string;
 		start_url: string;
 		theme_color: string;
 		icons: { src: string; sizes: string }[];
 	};
+	expect([m.name, m.short_name]).toEqual(['runtime', 'runtime']);
 	expect(m.display).toBe('standalone');
 	expect(m.start_url).toBe('/');
 	const sizes = m.icons.map((i: { sizes: string }) => i.sizes);
@@ -95,9 +98,11 @@ test.each([
 	]
 ])('a push %s still shows a notification', async (_, data) => {
 	// spec: notifications / Opening the notification / App closed (design D10: Safari needs one)
+	// spec: app-shell / Product name / Notification without a title
 	const { handlers, self } = loadSw();
 	await dispatch(handlers.push, { data });
 	expect(self.registration.showNotification).toHaveBeenCalledTimes(1);
+	expect(self.registration.showNotification).toHaveBeenCalledWith('runtime', expect.anything());
 });
 
 const press = async (windows: Win[]) => {

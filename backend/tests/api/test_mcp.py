@@ -105,7 +105,7 @@ def store_settings(c: TestClient) -> None:
 
 
 def test_connect_and_list_tools(mcp: TestClient) -> None:
-    """spec: mcp-server / MCP endpoint / Connect and list tools"""
+    """spec: mcp-server / MCP endpoint / Connect and list tools; Server name / Client connects"""
     init = rpc(
         mcp,
         "initialize",
@@ -115,7 +115,8 @@ def test_connect_and_list_tools(mcp: TestClient) -> None:
             "clientInfo": {"name": "test", "version": "1"},
         },
     )
-    assert init["serverInfo"]["name"] == "train-buddy"
+    assert init["serverInfo"]["name"] == "runtime"
+    assert init["instructions"].startswith("runtime holds")
     tools = rpc(mcp, "tools/list")["tools"]
     assert {t["name"] for t in tools} == TOOLS
     assert all(t["description"] and t["inputSchema"]["type"] == "object" for t in tools)

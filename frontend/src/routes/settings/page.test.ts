@@ -274,11 +274,12 @@ test('Subscribe opens the feed with the webcal scheme', async () => {
 
 test('Copy puts the claude mcp add command on the clipboard', async () => {
 	// spec: settings / Claude card / Copy the command
+	// spec: app-shell / Product name / Command for Claude
 	const writeText = vi.fn(() => Promise.resolve());
 	await copy('Claude', writeText);
 	await vi.waitFor(() => expect(card('Claude').textContent).toContain('Copied'));
 	expect(writeText).toHaveBeenCalledWith(
-		'claude mcp add --transport http --scope user train-buddy http://localhost:8420/mcp'
+		'claude mcp add --transport http --scope user runtime http://localhost:8420/mcp'
 	);
 });
 

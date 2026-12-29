@@ -58,6 +58,14 @@ const menu = () => $<HTMLButtonElement>('nav button.menu');
 const menuIcon = () => menu().querySelector('svg')!.getAttribute('data-icon');
 const more = () => $('nav .more');
 const thumb = () => $('nav .thumb');
+
+test('every page has the product name and icons', () => {
+	// spec: app-shell / Product name / Page title
+	render();
+	expect(document.title).toBe('runtime');
+	expect($('link[rel="icon"]').getAttribute('href')).toContain('ff9479'); // inlined SVG
+	expect($('link[rel="apple-touch-icon"]').getAttribute('href')).toBe('/icon-192.png');
+});
 const at = (path: string) => (url.current = new SvelteURL(`http://x${path}`));
 const phone = () =>
 	vi.stubGlobal('matchMedia', (q: string) => ({

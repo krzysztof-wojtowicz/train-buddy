@@ -1,4 +1,4 @@
-# train-buddy
+# runtime
 
 Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on top of intervals.icu:
 
@@ -12,6 +12,8 @@ Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on to
 - MCP server: Claude reads training data and saves plans, goals and notes (see [Connect Claude](#connect-claude)).
 
 What each part does in detail: `openspec/specs/`.
+
+The product is called `runtime`. `train-buddy`, the former name, remains the internal identifier (repository, database, Docker volume, IDs).
 
 ## Development (macOS, no containers)
 
@@ -65,7 +67,7 @@ Recording its fixtures: from `backend/` run `PYTHONPATH=. uv run python scripts/
 The backend offers an MCP server at `/mcp`, on localhost only. With it running, add it to Claude Code:
 
 ```
-claude mcp add --transport http --scope user train-buddy http://localhost:8420/mcp
+claude mcp add --transport http --scope user runtime http://localhost:8420/mcp
 ```
 
 When Claude Code asks for permission, allow only the read tools (`get_training_context`, `get_weeks`, `get_season`, `list_activities`, `get_activity`, `get_zones`, `get_health_history`) for good, so it still asks before any change.

@@ -105,6 +105,14 @@ def test_moved_workout(feed: TestClient) -> None:
     assert before["UID"] == after["UID"] == f"workout-{wid}@train-buddy"
 
 
+def test_calendar_name(feed: TestClient) -> None:
+    """spec: calendar-feed / Calendar name / Subscribed calendar; Subscribed before the rename"""
+    wid = add(feed, "2027-01-05")
+    lines = feed.get("/api/calendar.ics").text.split("\r\n")
+    assert "X-WR-CALNAME:runtime" in lines
+    assert f"UID:workout-{wid}@train-buddy" in lines  # the old name: a new UID would duplicate
+
+
 def test_deleted_workout(feed: TestClient) -> None:
     """spec: calendar-feed / Stable calendar events / Deleted workout"""
     wid = add(feed, "2027-01-05")

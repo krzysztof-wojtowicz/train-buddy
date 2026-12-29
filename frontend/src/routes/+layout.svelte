@@ -35,9 +35,10 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<link rel="apple-touch-icon" href="/icon-192.png" />
 	<link rel="manifest" href="/manifest.webmanifest" />
 	<meta name="theme-color" content="#0c0a0a" />
-	<title>train-buddy</title>
+	<title>runtime</title>
 </svelte:head>
 
 <Offline />

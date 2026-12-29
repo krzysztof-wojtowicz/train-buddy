@@ -269,7 +269,7 @@
 			<p>Add the app's MCP server to Claude Code.</p>
 			<CopyField
 				label="Command"
-				value="claude mcp add --transport http --scope user train-buddy {MCP}"
+				value="claude mcp add --transport http --scope user runtime {MCP}"
 			/>
 			<p class="muted">
 				Claude can read your plan, season, activities, zones, goals, recovery, check-ins and notes.

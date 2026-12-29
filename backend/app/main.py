@@ -99,7 +99,7 @@ def create_app(
             worker.stop()
         engine.dispose()
 
-    app = FastAPI(title="train-buddy", lifespan=lifespan)
+    app = FastAPI(title="runtime", lifespan=lifespan)
     app.state.settings = settings
     app.state.clock = clock
     app.state.weather = weather_client or OpenMeteoClient()

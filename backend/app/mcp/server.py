@@ -26,7 +26,7 @@ READ = ToolAnnotations(
 
 # spec: mcp-server / Working guidance. Read on every connection, so kept short (design D7).
 INSTRUCTIONS = """\
-train-buddy holds the athlete's training plan, season and completed activities.
+runtime holds the athlete's training plan, season and completed activities.
 - Call get_training_context first, before answering about training or proposing changes.
 - Respect an illness event, or a check-in note that reports illness or injury: while it \
 applies, plan rest or only very easy training.
@@ -67,7 +67,7 @@ class McpEndpoint:
 
 
 def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
-    mcp = MCPServer("train-buddy", instructions=INSTRUCTIONS)
+    mcp = MCPServer("runtime", instructions=INSTRUCTIONS)
 
     @contextmanager
     def refusals() -> Iterator[None]:

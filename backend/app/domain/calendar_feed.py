@@ -110,8 +110,8 @@ def calendar(workouts: Iterable[FeedWorkout]) -> str:
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//train-buddy//Planned workouts//EN",
-        "X-WR-CALNAME:train-buddy",
+        "PRODID:-//runtime//Planned workouts//EN",
+        "X-WR-CALNAME:runtime",
         "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
         *(line for w in workouts for line in _event(w)),
         "END:VCALENDAR",

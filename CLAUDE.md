@@ -1,4 +1,6 @@
-# train-buddy
+# runtime
+
+Product name: `runtime`, always in lower case; `train-buddy`, the former name, remains the internal identifier (repository, database, Docker volume, event and push IDs).
 
 Single-user training companion: FastAPI + SQLite (`backend/`, Python 3.12, uv, SQLAlchemy 2 + Alembic) and a SvelteKit static SPA (`frontend/`) served by the backend. Data comes from intervals.icu, optionally Garmin (HRV range, VO2 max) and Open-Meteo (weather); runs on a home Ubuntu server behind Tailscale. Dev and deploy commands: `README.md`.
 

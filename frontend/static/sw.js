@@ -41,7 +41,7 @@ self.addEventListener('push', (e) => {
 		// unreadable: the default title below
 	}
 	e.waitUntil(
-		self.registration.showNotification(data.title ?? 'train-buddy', {
+		self.registration.showNotification(data.title ?? 'runtime', {
 			body: data.body ?? '',
 			icon: '/icon-192.png'
 		})

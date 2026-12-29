@@ -1,6 +1,6 @@
 {
-	"name": "train-buddy",
-	"short_name": "train-buddy",
+	"name": "runtime",
+	"short_name": "runtime",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",

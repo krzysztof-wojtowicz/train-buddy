@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The sports train-buddy knows and how external activity types map onto them, so every activity has exactly one known sport.
+The sports runtime knows and how external activity types map onto them, so every activity has exactly one known sport.
 
 ## Requirements
 
