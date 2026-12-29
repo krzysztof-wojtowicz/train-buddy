@@ -9,6 +9,7 @@
 	import NotesCard from '#lib/NotesCard.svelte';
 	import AthleteCard from '#lib/AthleteCard.svelte';
 	import WeatherCard from '#lib/WeatherCard.svelte';
+	import NotificationsCard from '#lib/NotificationsCard.svelte';
 	import CopyField from '#lib/CopyField.svelte';
 	import {
 		getSyncStatus,
@@ -252,6 +253,7 @@
 		</Card>
 		<AthleteCard />
 		<WeatherCard />
+		<NotificationsCard />
 		<Card class="sc">
 			<h2>Calendar</h2>
 			<p>Planned workouts as a read-only calendar.</p>
@@ -262,7 +264,7 @@
 			<p class="muted">The device must be on the tailnet.</p>
 			<p class="muted">The calendar app decides how often it refreshes.</p>
 		</Card>
-		<Card class="sc">
+		<Card class="sc full">
 			<h2>Claude</h2>
 			<p>Add the app's MCP server to Claude Code.</p>
 			<CopyField
@@ -270,7 +272,7 @@
 				value="claude mcp add --transport http --scope user train-buddy {MCP}"
 			/>
 			<p class="muted">
-				Claude can read your plan, season, activities, zones, goals, recovery and notes.
+				Claude can read your plan, season, activities, zones, goals, recovery, check-ins and notes.
 			</p>
 			<p class="muted">
 				It can change workouts, week plans, events, goals, activity feedback and athlete notes, and

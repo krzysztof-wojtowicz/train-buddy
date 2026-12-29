@@ -35,16 +35,16 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 6. Notifications in the app (implementer: sonnet, reviewer: opus) (D10)
 
-- [ ] 6.1 `push` and `notificationclick` in `static/sw.js`. Tests in `pwa.test.ts`: notifications / Opening the notification (both); a push without data still shows a notification. Verify with FE gates
-- [ ] 6.2 Notifications card, layout of Settings, "check-ins" in the text of the Claude card. Tests: notifications / Notifications card (all); settings / Settings layout, Connection cards. Verify with FE gates
-- [ ] 6.3 `README.md`: section Notifications (HTTPS, Home Screen, `TZ`, what leaves the server). Verify: every step is true for `compose.yaml`
+- [x] 6.1 `push` and `notificationclick` in `static/sw.js`. Tests in `pwa.test.ts`: notifications / Opening the notification (both); a push without data still shows a notification. Verify with FE gates
+- [x] 6.2 Notifications card, layout of Settings, "check-ins" in the text of the Claude card. Tests: notifications / Notifications card (all); settings / Settings layout, Connection cards. Verify with FE gates
+- [x] 6.3 `README.md`: section Notifications (HTTPS, Home Screen, `TZ`, what leaves the server). Verify: every step is true for `compose.yaml`
 
 ## 7. Final check (implementer: sonnet, reviewer: sonnet)
 
 - [ ] 7.1 All gates of CLAUDE.md, `docker build`, and `openspec validate check-in-history-and-morning-push --strict`. Verify: all pass after the last edit
-- [ ] 7.2 On a throwaway database upgraded from `0024`, with check-ins over a year: Health, Planner, Settings and Today at 402x874, 874x402 and 1512x982 in WebKit and Chromium: no page error, no horizontal scrolling. Verify: the results are listed here
+- [ ] 7.2 On a throwaway database upgraded from `0024`, with check-ins over a year: Health, Planner, Settings and Today at 402x874, 874x402 and 1512x982 in WebKit and Chromium: no page error, no horizontal scrolling; at 402 px the long command on the Claude card scrolls inside its box. Verify: the results are listed here
 - [ ] 7.3 On the same database, save check-ins and workouts in a loop while a fake sync writes: no error, nothing lost. Verify: the counts are listed here
-- [ ] 7.4 **User** (does not block archiving): back up and deploy; in the installed app on the iPhone turn notifications on, send a test, press it, and wait for the next morning's one
+- [ ] 7.4 **User** (does not block archiving): back up and deploy; in the installed app on the iPhone turn notifications on, send a test, press it, change the time, and wait for the next morning's one
 - [ ] 7.5 **User** (does not block archiving): on the iPhone look at the circles in the Planner and the chart on Health; ask Claude how stress and sleep went together
 
 ## Workflow follow-up

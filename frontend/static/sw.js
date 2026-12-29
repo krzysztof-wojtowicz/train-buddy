@@ -11,6 +11,8 @@ self.addEventListener('activate', (e) => {
 		caches
 			.keys()
 			.then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+			// so that a press on a notification can also move the window of the first visit
+			.then(() => self.clients.claim())
 	);
 });
 
@@ -27,5 +29,32 @@ self.addEventListener('fetch', (e) => {
 				return res;
 			})
 			.catch(() => caches.match(e.request).then((r) => r ?? caches.match('/')))
+	);
+});
+
+// Always shows something: Safari withdraws the permission after a push without a notification.
+self.addEventListener('push', (e) => {
+	let data = {};
+	try {
+		data = e.data?.json() ?? {};
+	} catch {
+		// unreadable: the default title below
+	}
+	e.waitUntil(
+		self.registration.showNotification(data.title ?? 'train-buddy', {
+			body: data.body ?? '',
+			icon: '/icon-192.png'
+		})
+	);
+});
+
+self.addEventListener('notificationclick', (e) => {
+	e.notification.close();
+	const open = () => self.clients.openWindow('/today');
+	e.waitUntil(
+		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(([win]) =>
+			// navigate() rejects for a window this worker does not control
+			win ? win.focus().then((w) => w.navigate('/today')).catch(open) : open()
+		)
 	);
 });

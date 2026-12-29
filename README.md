@@ -7,7 +7,7 @@ Self-hosted, single-user training companion (FastAPI + SQLite + SvelteKit) on to
 - Activities: log and analysis (charts, zones, running dynamics, feedback) with typed laps, detected or from the device, a workout profile per activity and a step-by-step plan-vs-actual view.
 - Stats: training-days heatmap of the last 53 weeks, sport split, weekly volume and a weekly table with heart-rate zones and plan compliance.
 - Health: HRV, resting HR, sleep, steps and floors over time, with 7-day averages and baselines; VO2 max and race time estimates.
-- Settings (opened from the navigation): sync and Garmin status, the thresholds read from intervals.icu, athlete notes, the calendar subscription and how to connect Claude.
+- Settings (opened from the navigation): sync and Garmin status, the thresholds read from intervals.icu, athlete notes, notifications, the calendar subscription and how to connect Claude.
 - Workouts: structured step builder and templates.
 - MCP server: Claude reads training data and saves plans, goals and notes (see [Connect Claude](#connect-claude)).
 
@@ -38,6 +38,21 @@ Recording intervals.icu fixtures: set `TB_INTERVALS_ATHLETE_ID` and `TB_INTERVAL
 `/today` (the "Today" button on the Dashboard) shows readiness, the day's workouts, a short check-in and the weather. The check-in button carries a dot until today is filled in.
 
 Weather needs a town: search for it in Settings, on the Weather card. The forecast comes from [Open-Meteo](https://open-meteo.com) without a key. Only the typed town name and the picked town's coordinates, rounded to two decimals, leave the server.
+
+## Notifications
+
+Once a day, at 07:00 by default, the server sends your devices a notification with readiness and today's planned workouts. There is nothing to configure on the server apart from the time zone:
+
+1. Set `TZ` (e.g. `TZ=Europe/Warsaw`) in the server's `.env` and run `docker compose up -d`. Without it the set time is read as UTC.
+2. Open the app over HTTPS, at the address `tailscale serve` prints (see [Deployment](#deployment-ubuntu-server-docker)). Browsers do not offer notifications over plain HTTP, except on localhost.
+3. On an iPhone, add the app to the Home Screen (Safari > Share > Add to Home Screen) and open it from there.
+4. In Settings > Notifications turn "This device" on, allow notifications and press "Send a test".
+
+The time is shared by all devices; each one is turned on by itself. A device added after today's time, or after today's notification was sent, gets its first one the next day.
+
+What leaves the server: each notification goes through the push service of the browser's maker (Apple, Google, Mozilla), so the server needs outbound internet access. The text is encrypted for the device and the service cannot read it. It does see the device's push address, the time and size of each message, the server's public key and a fixed placeholder contact address, never your name, email or host.
+
+The key the devices subscribed with is stored in the database, so a backup keeps them working. After a lost database, open Settings on each device once; if the switch is off, turn it on again.
 
 ## Garmin (optional)
 

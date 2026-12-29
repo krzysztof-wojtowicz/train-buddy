@@ -22,12 +22,20 @@ test('manifest is installable and dark', () => {
 	expect(read('../routes/+layout.svelte')).toContain(`<meta name="theme-color" content="${bg}"`);
 });
 
-function loadSw() {
+type Win = { focus: () => Promise<Win>; navigate: (url: string) => Promise<unknown> };
+
+function loadSw(windows: Win[] = []) {
 	const handlers: Record<string, (e: unknown) => void> = {};
 	const cache = { put: vi.fn(), add: vi.fn() };
 	const self = {
 		addEventListener: (t: string, h: (e: unknown) => void) => (handlers[t] = h),
-		skipWaiting: vi.fn()
+		skipWaiting: vi.fn(),
+		registration: { showNotification: vi.fn(() => Promise.resolve()) },
+		clients: {
+			matchAll: vi.fn(() => Promise.resolve(windows)),
+			openWindow: vi.fn(() => Promise.resolve()),
+			claim: vi.fn()
+		}
 	};
 	runInNewContext(read('../../static/sw.js'), {
 		self,
@@ -36,7 +44,7 @@ function loadSw() {
 		location: { origin: 'http://x' },
 		fetch: () => Promise.resolve({ ok: true, clone: () => ({}) })
 	});
-	return { handlers, cache };
+	return { handlers, cache, self };
 }
 
 test.each([
@@ -55,4 +63,73 @@ test.each([
 	await Promise.resolve();
 	await Promise.resolve();
 	expect(cache.put).toHaveBeenCalledTimes(intercepted ? 1 : 0);
+});
+
+// Runs a handler and waits for what it passed to waitUntil.
+async function dispatch(handler: (e: unknown) => void, event: object) {
+	const waitUntil = vi.fn();
+	handler({ ...event, waitUntil });
+	await (waitUntil.mock.calls[0] as [Promise<unknown>])[0];
+}
+
+test('a push shows its title and text', async () => {
+	// spec: notifications / Notification content / Both known
+	const { handlers, self } = loadSw();
+	const data = { json: () => ({ title: 'Readiness 78, Ready', body: 'Easy run, 45 min' }) };
+	await dispatch(handlers.push, { data });
+	expect(self.registration.showNotification).toHaveBeenCalledWith(
+		'Readiness 78, Ready',
+		expect.objectContaining({ body: 'Easy run, 45 min' })
+	);
+});
+
+test.each([
+	['without data', null],
+	[
+		'with unreadable data',
+		{
+			json: () => {
+				throw new SyntaxError();
+			}
+		}
+	]
+])('a push %s still shows a notification', async (_, data) => {
+	// spec: notifications / Opening the notification / App closed (design D10: Safari needs one)
+	const { handlers, self } = loadSw();
+	await dispatch(handlers.push, { data });
+	expect(self.registration.showNotification).toHaveBeenCalledTimes(1);
+});
+
+const press = async (windows: Win[]) => {
+	const sw = loadSw(windows);
+	const close = vi.fn();
+	await dispatch(sw.handlers.notificationclick, { notification: { close } });
+	expect(close).toHaveBeenCalled();
+	return sw.self.clients.openWindow;
+};
+
+test('pressing it with the app closed opens Today', async () => {
+	// spec: notifications / Opening the notification / App closed
+	expect(await press([])).toHaveBeenCalledWith('/today');
+});
+
+test('pressing it with the app on another screen shows Today in that window', async () => {
+	// spec: notifications / Opening the notification / App open elsewhere
+	const win: Win = {
+		focus: vi.fn(() => Promise.resolve(win)),
+		navigate: vi.fn(() => Promise.resolve())
+	};
+	const open = await press([win]);
+	expect(win.focus).toHaveBeenCalled();
+	expect(win.navigate).toHaveBeenCalledWith('/today');
+	expect(open).not.toHaveBeenCalled();
+});
+
+test('a window that cannot be moved leads to a new one', async () => {
+	// spec: notifications / Opening the notification / App open elsewhere (uncontrolled window)
+	const win: Win = {
+		focus: vi.fn(() => Promise.resolve(win)),
+		navigate: vi.fn(() => Promise.reject(new TypeError()))
+	};
+	expect(await press([win])).toHaveBeenCalledWith('/today');
 });

@@ -237,10 +237,11 @@ test('the cards come in the phone order, Thresholds across both columns', async 
 		'Thresholds',
 		'Athlete',
 		'Weather',
+		'Notifications',
 		'Calendar',
 		'Claude'
 	]);
-	expect(cards.filter((c) => c.classList.contains('full'))).toEqual([cards[2]]);
+	expect(cards.filter((c) => c.classList.contains('full'))).toEqual([cards[2], cards[7]]);
 });
 
 const card = (title: string) =>
@@ -287,7 +288,9 @@ test('the Claude card says the server answers only on its own machine', async ()
 	const t = card('Claude').textContent.replace(/\s+/g, ' ');
 	expect(t).toContain('MCP server');
 	expect(t).toContain('http://localhost:8420/mcp');
-	expect(t).toContain('can read your plan, season, activities, zones, goals, recovery and notes');
+	expect(t).toContain(
+		'can read your plan, season, activities, zones, goals, recovery, check-ins and notes'
+	);
 	expect(t).toContain('works only on the server itself');
 });
 

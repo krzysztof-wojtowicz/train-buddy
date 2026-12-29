@@ -733,3 +733,25 @@ export async function removePlace(): Promise<void> {
 // null while no place is set
 export const getWeather = async (): Promise<Weather | null> =>
 	json(await fetch('/api/weather'), 'weather');
+
+export type NotificationSettings = { time: string; public_key: string };
+
+const done = (r: Response, what: string) => {
+	if (!r.ok) throw new Error(`${what} ${r.status}`);
+};
+
+export const getNotifications = async (): Promise<NotificationSettings> =>
+	json(await fetch('/api/notifications'), 'notifications');
+
+export const saveNotificationTime = async (time: string): Promise<NotificationSettings> =>
+	json(await put('/api/notifications', { time }), 'save notification time');
+
+export const saveDevice = async (device: PushSubscriptionJSON): Promise<void> =>
+	done(await put('/api/notifications/device', device), 'save device');
+
+export const removeDevice = async (endpoint: string): Promise<void> =>
+	done(await send('POST', '/api/notifications/device/remove', { endpoint }), 'remove device');
+
+// The status tells a device that is gone (404) from a push service that failed.
+export const testNotification = async (endpoint: string): Promise<number> =>
+	(await send('POST', '/api/notifications/device/test', { endpoint })).status;
