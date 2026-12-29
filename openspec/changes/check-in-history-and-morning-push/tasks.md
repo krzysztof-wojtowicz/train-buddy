@@ -4,9 +4,9 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 1. Database locks (implementer: opus, reviewer: opus) (D1, D2)
 
-- [ ] 1.1 Failing test first: a read-then-write transaction with another write in between. Then `BEGIN IMMEDIATE` by default, read-only sessions, 30 s timeout, short in tests; every `Session(` in `backend/app` marked or left as a write on purpose. Tests: data-store / Concurrent writes wait / Save during a sync, Read during a write; a write in a read-only session fails. Verify with BE gates
-- [ ] 1.2 `_fetch_details` downloads before its transaction. Test: data-store / Concurrent writes wait / Slow download, with a client that saves a check-in during the download; the activity deleted meanwhile. Verify with the sync tests
-- [ ] 1.3 `push` sends outside a transaction. Tests: plan-push / Edits during a push (both), existing push tests unchanged. Verify with BE gates
+- [x] 1.1 Failing test first: a read-then-write transaction with another write in between. Then `BEGIN IMMEDIATE` by default, read-only sessions, 30 s timeout, short in tests; every `Session(` in `backend/app` marked or left as a write on purpose. Tests: data-store / Concurrent writes wait / Save during a sync, Read during a write; a write in a read-only session fails. Verify with BE gates
+- [x] 1.2 `_fetch_details` downloads before its transaction. Test: data-store / Concurrent writes wait / Slow download, with a client that saves a check-in during the download; the activity deleted meanwhile. Verify with the sync tests
+- [x] 1.3 `push` sends outside a transaction. Tests: plan-push / Edits during a push (both), existing push tests unchanged. Verify with BE gates
 
 ## 2. Check-ins in the API and MCP (implementer: sonnet, reviewer: sonnet) (D3, D6)
 

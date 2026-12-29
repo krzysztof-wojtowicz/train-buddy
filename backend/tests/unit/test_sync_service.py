@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.engine import make_engine
 from app.db.migrate import upgrade_to_head
+from app.domain.check_in import CheckIn
 from app.domain.training import (
     Activity,
     ActivityAnnotation,
@@ -23,7 +24,7 @@ from app.domain.training import (
 )
 from app.integrations.intervals import IntervalsClient
 from app.sync.service import SyncService, sync_status
-from app.sync.store import STREAM_CHANNELS_VERSION
+from app.sync.store import STREAM_CHANNELS_VERSION, delete_activity
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "intervals"
 NOW = datetime(2026, 12, 19, 12, tzinfo=UTC)
@@ -53,6 +54,7 @@ class FakeIntervals:
         self.fail_wellness = False
         self.fail_athlete = False
         self.athlete = _load("athlete.json")
+        self.on_file: Callable[[str], None] = lambda activity_id: None
 
     def add(self, *items: dict[str, Any]) -> None:
         self.activities.update({a["id"]: a for a in items})
@@ -85,6 +87,7 @@ class FakeIntervals:
             return httpx.Response(500)
         if path.endswith("/file"):
             self.files.append(activity_id)
+            self.on_file(activity_id)
             return httpx.Response(200, content=b"\x00\x00\x00\x00.FIT-blob")
         self.streams_requests.append(activity_id)
         return httpx.Response(200, json=_load("streams_outdoor.json"))
@@ -528,3 +531,38 @@ def test_settings_read_fails(
     assert _settings(engine) == before
     with Session(engine) as s:
         assert sync_status(s, configured=True, running=False).last_error is None
+
+
+def test_check_in_saved_during_a_slow_download(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: data-store / Concurrent writes wait / Slow download"""
+
+    def save(_: str) -> None:
+        with Session(engine) as s, s.begin():
+            s.merge(CheckIn(date=NOW.date(), note="saved", updated_at=NOW))
+
+    server.on_file = save
+    make_service().run()
+    with Session(engine) as s:
+        assert s.get_one(CheckIn, NOW.date()).note == "saved"
+        assert sync_status(s, configured=True, running=False).last_error is None
+        assert s.get_one(Activity, "i-old-1").detail_status == "done"
+
+
+def test_activity_deleted_during_its_download(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals, tmp_path: Path
+) -> None:
+    """spec: data-store / Concurrent writes wait / Slow download (nothing is stored for it)"""
+
+    def delete(activity_id: str) -> None:
+        if activity_id == "i-old-1":
+            with Session(engine) as s:
+                delete_activity(s, tmp_path, activity_id)
+
+    server.on_file = delete
+    make_service().run()
+    with Session(engine) as s:
+        assert s.get(Activity, "i-old-1") is None
+        assert sync_status(s, configured=True, running=False).last_error is None
+    assert not list(tmp_path.rglob("i-old-1.*"))

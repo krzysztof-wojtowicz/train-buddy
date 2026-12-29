@@ -120,6 +120,18 @@ def test_connect_and_list_tools(mcp: TestClient) -> None:
     assert all(t["description"] and t["inputSchema"]["type"] == "object" for t in tools)
 
 
+def test_read_tools_during_a_write(mcp: TestClient) -> None:
+    """spec: data-store / Concurrent writes wait / Read during a write"""
+    with Session(_engine(mcp)) as s, s.begin():
+        s.connection()  # holds the write lock, as a sync does
+        ok(mcp, "get_training_context")
+        ok(mcp, "get_weeks", start="2026-12-21")
+        ok(mcp, "get_season", start="2026-12-21", count=1)
+        ok(mcp, "list_activities", start="2026-12-21", end="2026-12-27")
+        ok(mcp, "get_zones", sport_key="run")
+        assert "not found" in error(mcp, "get_activity", activity_id="x")
+
+
 def test_path_without_a_trailing_slash(mcp: TestClient) -> None:
     """spec: mcp-server / MCP endpoint / Path without a trailing slash"""
     assert rpc(mcp, "tools/list")["tools"]  # rpc posts to /mcp and follows no redirect

@@ -1,14 +1,18 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor, wait
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.engine import make_engine
+from app.db.engine import make_engine, read_session
 from app.db.migrate import MIGRATIONS_DIR, upgrade_to_head
+from app.domain.check_in import CheckIn
 from app.main import create_app
 
 
@@ -111,3 +115,52 @@ def test_restart_is_idempotent_and_keeps_data(settings: Settings) -> None:
         assert c.get("/api/health").json()["schema_revision"] == "0024"
         with c.app.state.engine.connect() as conn:  # type: ignore[attr-defined]
             assert conn.execute(text("SELECT id FROM keep")).scalar() == 7
+
+
+DAY = date(2026, 12, 22)
+
+
+def _check_in(day: date, note: str = "") -> CheckIn:
+    return CheckIn(date=day, note=note, updated_at=datetime.now(UTC))
+
+
+def test_save_during_a_sync(tmp_path: Path) -> None:
+    """spec: data-store / Concurrent writes wait / Save during a sync"""
+    engine = make_engine(tmp_path / "t.db")
+    upgrade_to_head(engine)
+
+    def sync() -> None:
+        with Session(engine) as s, s.begin():
+            s.add(_check_in(date(2026, 12, 21), "sync"))
+
+    with ThreadPoolExecutor(1) as pool:
+        with Session(engine) as save, save.begin():
+            assert save.get(CheckIn, DAY) is None
+            other = pool.submit(sync)
+            wait([other], timeout=0.1)  # without the lock it commits here and the save fails
+            save.add(_check_in(DAY, "save"))
+        other.result()
+    with read_session(engine) as s:
+        assert s.scalars(text("SELECT note FROM check_in ORDER BY date")).all() == ["sync", "save"]
+
+
+@pytest.mark.parametrize("path", [f"check-in/{DAY}", "sync/status", "health"])
+def test_read_during_a_write(client: TestClient, path: str) -> None:
+    """spec: data-store / Concurrent writes wait / Read during a write"""
+    before = client.get(f"/api/{path}").json()
+    with Session(client.app.state.engine) as s, s.begin():  # type: ignore[attr-defined]
+        s.add(_check_in(DAY, "not committed"))
+        s.flush()
+        r = client.get(f"/api/{path}")
+    assert r.status_code == 200 and r.json() == before
+
+
+def test_write_in_a_read_only_session_fails(tmp_path: Path) -> None:
+    """spec: data-store / Concurrent writes wait (a write marked as a read cannot go unnoticed)"""
+    engine = make_engine(tmp_path / "t.db")
+    upgrade_to_head(engine)
+    with read_session(engine) as s, pytest.raises(OperationalError, match="readonly"):
+        s.add(_check_in(DAY))
+        s.flush()
+    with Session(engine) as s, s.begin():  # the same pooled connection writes again
+        s.add(_check_in(DAY))

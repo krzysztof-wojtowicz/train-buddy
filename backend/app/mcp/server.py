@@ -15,6 +15,7 @@ from starlette.datastructures import State
 from starlette.types import Receive, Scope, Send
 
 from app.api import athlete_notes, plan, season
+from app.db.engine import read_session
 from app.mcp import read, write
 
 # Every hint is set: the protocol's defaults assume the worst case.
@@ -76,9 +77,10 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
             raise ToolError(e.detail) from e
 
     @contextmanager
-    def session() -> Iterator[Session]:
+    def session(read_only: bool = False) -> Iterator[Session]:
         """One transaction per tool call."""
-        with refusals(), Session(state.engine) as s, s.begin():
+        new = read_session if read_only else Session
+        with refusals(), new(state.engine) as s, s.begin():
             yield s
 
     @mcp.tool(annotations=READ)
@@ -87,7 +89,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
         readiness, the last 7 days of check-ins, VO2 max, athlete notes, active goals, events from
         today on, sports, the last 6 completed weeks and the current and next week in full."""
         today = clock().date()
-        with session() as s:
+        with session(read_only=True) as s:
             return read.training_context(s, today, state.worker is not None)
 
     @mcp.tool(annotations=READ)
@@ -98,7 +100,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
         """The season in short: each week's focus, target time and planned and done time and
         load, plus the events in that range."""
         today = clock().date()
-        with session() as s:
+        with session(read_only=True) as s:
             return read.season_view(s, start, count, today)
 
     @mcp.tool(annotations=READ)
@@ -108,7 +110,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
         sport_key: Annotated[str | None, Field(description="Only this sport")] = None,
     ) -> list[read.ListedActivity]:
         """Completed activities of a date range, newest first, with load and feedback."""
-        with session() as s:
+        with session(read_only=True) as s:
             return read.list_activities(s, start, end, sport_key)
 
     @mcp.tool(annotations=READ)
@@ -117,7 +119,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
     ) -> read.ActivityDetail:
         """One activity in detail: zones, laps, feedback and comparison with the planned
         workout."""
-        with session() as s:
+        with session(read_only=True) as s:
             return read.activity(s, activity_id)
 
     @mcp.tool(annotations=READ)
@@ -129,7 +131,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
         totals, and each day's fitness, fatigue, form, planned workouts with their steps and
         activities."""
         today = clock().date()
-        with session() as s:
+        with session(read_only=True) as s:
             return read.weeks(s, start, count, today)
 
     @mcp.tool(annotations=READ)
@@ -138,7 +140,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
     ) -> read.Zones:
         """Thresholds and heart-rate, power and pace zones of a sport."""
         today = clock().date()
-        with session() as s:
+        with session(read_only=True) as s:
             return read.zones(s, sport_key, today)
 
     @mcp.tool(annotations=REPLACE)

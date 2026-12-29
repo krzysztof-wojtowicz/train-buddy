@@ -184,3 +184,17 @@ def test_unusable_forecast(c: TestClient, meteo: Meteo, body: Any) -> None:
 def test_condition(code: int | None, text: str | None) -> None:
     """spec: daily-briefing / Today's weather / Forecast (the condition wording)"""
     assert condition(code) == text
+
+
+def test_check_in_saved_during_a_slow_forecast(c: TestClient, meteo: Meteo) -> None:
+    """spec: data-store / Concurrent writes wait (no write waits for an external service)"""
+    c.put("/api/place", json=WARSAW).raise_for_status()
+    saved: list[int] = []
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        saved.append(c.put(f"/api/check-in/{NOW.date()}", json={"energy": 3}).status_code)
+        return meteo(request)
+
+    transport = httpx.MockTransport(slow)
+    c.app.state.weather = OpenMeteoClient(transport=transport)  # type: ignore[attr-defined]
+    assert c.get("/api/weather").status_code == 200 and saved == [200]

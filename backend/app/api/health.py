@@ -20,7 +20,7 @@ class Health(BaseModel):
 @router.get("/health", response_model=Health)
 def health(request: Request) -> Health | JSONResponse:
     try:
-        with request.app.state.engine.connect() as conn:
+        with request.app.state.engine.connect().execution_options(read_only=True) as conn:
             row = conn.execute(text("SELECT version_num FROM alembic_version")).fetchone()
     except SQLAlchemyError:
         body = Health(version=__version__, database="error")

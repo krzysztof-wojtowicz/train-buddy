@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app.db.engine import read_session
 from app.domain.training import GarminDay, GarminState
 from app.integrations.garmin import (
     GarminAuthError,
@@ -67,7 +68,7 @@ class GarminService:
         """
         try:
             now = self._clock()
-            with Session(self._engine) as s:
+            with read_session(self._engine) as s:
                 state = s.get(GarminState, 1)
                 success = state.last_success_at if state else None
                 if state and not (manual and state.auth_failed):

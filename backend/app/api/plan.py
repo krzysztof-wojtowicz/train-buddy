@@ -1,3 +1,4 @@
+import threading
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import SessionDep
 from app.api.load import ActivityRow, activity_rows
 from app.api.segments import PlanMatchOut, ProfileSegment, Stored
+from app.db.engine import read_session
 from app.db.thresholds import thresholds
 from app.domain.load import daily_series
 from app.domain.plan import (
@@ -47,6 +49,8 @@ from app.integrations.intervals import (
 )
 
 router = APIRouter()
+# One push at a time: an overlapping one would send the same changes again.
+_push_lock = threading.Lock()
 
 
 class WorkoutIn(BaseModel):
@@ -515,53 +519,78 @@ def push_week(monday: date, request: Request) -> PushOut:
     return push(request.app.state.engine, request.app.state.intervals, monday)
 
 
+def _delete_event(client: IntervalsClient, event_id: str) -> None:
+    try:
+        client.delete_event(event_id)
+    except EventNotFound:
+        pass  # already gone: the deletion counts as done
+
+
+def _send_event(client: IntervalsClient, event_id: str | None, body: dict[str, object]) -> str:
+    if event_id is not None:
+        try:
+            client.update_event(event_id, body)
+            return event_id
+        except EventNotFound:
+            pass  # deleted by hand: create it again
+    return client.create_event(body)
+
+
 def push(engine: Engine, client: IntervalsClient | None, monday: date) -> PushOut:
     """Send a week to intervals.icu; shared by the route and the MCP tool."""
     if monday.weekday() != 0:
         raise HTTPException(status_code=422, detail="Week must start on a Monday")
     if client is None:
         raise HTTPException(status_code=409, detail="Sync is not configured")
-    with Session(engine) as s:
+    with _push_lock:  # callers hold no transaction here, so a waiting push blocks no save
+        return _push(engine, client, monday)
+
+
+def _push(engine: Engine, client: IntervalsClient, monday: date) -> PushOut:
+    with read_session(engine) as s:
         ops = push_ops(_week_rows(s, monday), monday)
     failed: list[FailedOp] = []
     cache: dict[str, Thresholds] = {}  # once per family (design D3)
-    for op in ops:  # one short transaction per op: a failure keeps what was already sent
-        with Session(engine) as s, s.begin():
-            w = s.get(PlannedWorkout, op.workout_id)
-            if w is None:  # row vanished since push_ops
+    for op in ops:  # each op is stored on its own: a failure keeps what was already sent
+        with read_session(engine) as s:
+            sent = s.get(PlannedWorkout, op.workout_id)
+            if sent is None:  # row vanished since push_ops
                 continue
-            try:
-                if op.kind == "delete":
-                    assert w.event_id  # push_ops: a delete or an update has an event
-                    try:
-                        client.delete_event(w.event_id)
-                    except EventNotFound:
-                        pass  # already gone: the deletion counts as done
-                    s.delete(w)
-                    continue
-                sport = s.get_one(Sport, w.sport_key)
+            if op.kind != "delete":
+                sport = s.get_one(Sport, sent.sport_key)
                 if sport.family not in cache:
                     cache[sport.family] = thresholds(s, sport.family, datetime.now(UTC).date())
-                body = event_body(w, sport, cache[sport.family])
-                if op.kind == "update":
-                    assert w.event_id
-                    try:
-                        client.update_event(w.event_id, body)
-                    except EventNotFound:
-                        w.event_id = client.create_event(body)
-                else:
-                    w.event_id = client.create_event(body)
-                w.pushed_revision, w.pushed_date = w.revision, w.date
-            except IntervalsAuthError as e:
-                raise HTTPException(
-                    status_code=502, detail="intervals.icu rejected the credentials"
-                ) from e
-            except IntervalsError as e:
-                failed.append(FailedOp(workout_id=w.id, name=w.name, detail=str(e)))
-            except httpx.TransportError:  # message could carry the URL, so keep it generic
-                failed.append(
-                    FailedOp(workout_id=w.id, name=w.name, detail=f"{op.kind} -> network error")
-                )
+                body = event_body(sent, sport, cache[sport.family])
+        try:  # no transaction is open while intervals.icu answers (design D2)
+            if op.kind == "delete":
+                assert sent.event_id  # push_ops: a delete has an event
+                _delete_event(client, sent.event_id)
+                with Session(engine) as s, s.begin():
+                    if (w := s.get(PlannedWorkout, sent.id)) is not None:
+                        s.delete(w)
+                continue
+            event_id = _send_event(client, sent.event_id, body)
+            with Session(engine) as s, s.begin():
+                w = s.get(PlannedWorkout, sent.id)
+                # created_at too: SQLite gives a new row the ID of a deleted last one
+                gone = w is None or w.created_at != sent.created_at
+                if w is not None and not gone:
+                    w.event_id = event_id
+                    w.pushed_revision, w.pushed_date = sent.revision, sent.date
+            if gone:
+                # shortcut: if this fails it is reported under `failed` but never retried, store
+                # orphaned event IDs if that ever happens
+                _delete_event(client, event_id)
+        except IntervalsAuthError as e:
+            raise HTTPException(
+                status_code=502, detail="intervals.icu rejected the credentials"
+            ) from e
+        except IntervalsError as e:
+            failed.append(FailedOp(workout_id=sent.id, name=sent.name, detail=str(e)))
+        except httpx.TransportError:  # message could carry the URL, so keep it generic
+            failed.append(
+                FailedOp(workout_id=sent.id, name=sent.name, detail=f"{op.kind} -> network error")
+            )
     with Session(engine) as s, s.begin():
         if not failed:
             now = datetime.now(UTC)

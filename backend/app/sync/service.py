@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
+from app.db.engine import read_session
 from app.domain.training import Activity, AthleteSettings, SyncState, WellnessDay
 from app.integrations.intervals import (
     IntervalsAuthError,
@@ -59,19 +60,21 @@ def _midnight(d: date) -> datetime:
     return datetime.combine(d, time.min, tzinfo=UTC)
 
 
+def _read_state(session: Session) -> SyncState:
+    """A missing row means the defaults; it is not added, so a read session can use this."""
+    return session.get(SyncState, 1) or SyncState(id=1, history_complete=False, auth_failed=False)
+
+
 def _state(session: Session) -> SyncState:
-    state = session.get(SyncState, 1)
-    if state is None:
-        state = SyncState(id=1, history_complete=False, auth_failed=False)
-        session.add(state)
+    state = _read_state(session)
+    session.add(state)
     return state
 
 
 def sync_status(
     session: Session, configured: bool, running: bool, garmin_configured: bool = False
 ) -> SyncStatus:
-    # read-only: the API must not write while the worker does; a missing row means defaults
-    state = session.get(SyncState, 1) or SyncState(history_complete=False, auth_failed=False)
+    state = _read_state(session)
     pending = select(func.count()).select_from(Activity).where(Activity.detail_status == "pending")
     pending_count = session.scalar(pending) or 0
     return SyncStatus(
@@ -108,8 +111,8 @@ class SyncService:
         After an auth failure only a manual pass retries (design D8).
         """
         try:
-            with Session(self._engine) as s:
-                state = _state(s)
+            with read_session(self._engine) as s:
+                state = _read_state(s)
                 if not manual and state.auth_failed:
                     return
                 initial_done = state.initial_completed_at is not None
@@ -180,8 +183,8 @@ class SyncService:
     def list_history(self) -> None:
         """Yearly windows backwards from the initial window; the cursor makes it resumable."""
         while True:
-            with Session(self._engine) as s:
-                state = _state(s)
+            with read_session(self._engine) as s:
+                state = _read_state(s)
                 if state.history_complete or state.history_listed_before is None:
                     return
                 cursor = state.history_listed_before
@@ -203,7 +206,7 @@ class SyncService:
         # The source filters by local date: skip both window edges (lower +1 day, upper tomorrow).
         cutoff = _midnight(window_start + timedelta(days=1))
         upper = _midnight(tomorrow)
-        with Session(self._engine) as s:
+        with read_session(self._engine) as s:
             gone = [
                 i
                 for i in s.scalars(
@@ -222,9 +225,9 @@ class SyncService:
     def refresh_wellness(self) -> None:
         """Re-read all wellness once a day after the backfill: late uploads can be any age."""
         now = self._clock()
-        with Session(self._engine) as s:
-            done = _state(s).history_complete
-            refreshed = _state(s).wellness_refreshed_at
+        with read_session(self._engine) as s:
+            state = _read_state(s)
+            done, refreshed = state.history_complete, state.wellness_refreshed_at
             oldest = [
                 s.scalar(select(func.min(WellnessDay.date))),
                 s.scalar(select(func.min(Activity.start_time))),
@@ -251,7 +254,7 @@ class SyncService:
             query = select(Activity.id).where(Activity.detail_status == "pending")
             if since is not None:
                 query = query.where(Activity.start_time >= since)
-            with Session(self._engine) as s:
+            with read_session(self._engine) as s:
                 activity_id = s.scalar(query.order_by(Activity.start_time.desc()).limit(1))
             if activity_id is None:
                 return
@@ -260,7 +263,7 @@ class SyncService:
     def refresh_streams(self, should_stop: Callable[[], bool] = lambda: False) -> None:
         """Streams only, newest first, for activities fetched with an older channel set (D5)."""
         while not should_stop():
-            with Session(self._engine) as s:
+            with read_session(self._engine) as s:
                 activity_id = s.scalar(
                     select(Activity.id)
                     .where(
@@ -290,18 +293,21 @@ class SyncService:
         return self._optional(lambda: [p.model_dump() for p in self._client.streams(activity_id)])
 
     def _fetch_details(self, activity_id: str) -> None:
+        failed = False
+        original = streams = None
+        try:  # no transaction is open while the source answers (design D2)
+            original = self._optional(lambda: self._client.original_file(activity_id))
+            streams = self._fetch_streams(activity_id)
+        except IntervalsAuthError:
+            raise
+        except IntervalsError as e:
+            log.warning("details of %s failed: %s", activity_id, e)
+            failed = True
         with Session(self._engine) as s, s.begin():
             activity = s.get(Activity, activity_id)
-            assert activity is not None
-            try:
-                original = self._optional(lambda: self._client.original_file(activity_id))
-                streams = self._optional(
-                    lambda: [p.model_dump() for p in self._client.streams(activity_id)]
-                )
-            except IntervalsAuthError:
-                raise
-            except IntervalsError as e:
-                log.warning("details of %s failed: %s", activity_id, e)
+            if activity is None:  # deleted during the download
+                return
+            if failed:
                 activity.detail_attempts += 1
                 if activity.detail_attempts >= MAX_ATTEMPTS:
                     activity.detail_status = "failed"

@@ -11,6 +11,8 @@ Rules for new code:
 - Never write user-entered data into derived tables.
 - Schema changes go through Alembic migrations in `backend/migrations/versions/`; each runs in its own transaction at startup and a failure aborts startup.
 - The engine (`app.db.engine.make_engine`) enables WAL and foreign keys on every connection.
+- A transaction takes the write lock at its start and waits up to 30 s for another writer. Open one that only reads with `app.db.engine.read_session`: it never waits, and a write in it fails.
+- Never call an external service inside a write transaction: load, close, send, then store.
 
 ## User data tables
 

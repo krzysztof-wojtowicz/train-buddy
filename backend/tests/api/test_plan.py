@@ -1,4 +1,6 @@
 import json
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -556,6 +558,9 @@ class FakeIntervals:
         self.auth_error = False
         self.network_error = False
         self.n = 0
+        self.on_delete: Callable[[], object] = lambda: None
+        self.on_create: Callable[[], object] = lambda: None  # while intervals.icu answers
+        self.on_update: Callable[[], object] = lambda: None
 
     def create_event(self, body: dict[str, Any]) -> str:
         self.calls.append(("create", body))
@@ -565,6 +570,7 @@ class FakeIntervals:
             raise httpx.ConnectError("boom")
         if body["name"] in self.fail_create_on:
             raise IntervalsError("POST -> 422")
+        self.on_create()
         self.n += 1
         return f"ev{self.n}"
 
@@ -572,9 +578,11 @@ class FakeIntervals:
         self.calls.append(("update", (event_id, body)))
         if event_id in self.missing:
             raise EventNotFound("404")
+        self.on_update()
 
     def delete_event(self, event_id: str) -> None:
         self.calls.append(("delete", event_id))
+        self.on_delete()
         if event_id in self.missing:
             raise EventNotFound("404")
 
@@ -730,6 +738,96 @@ def test_credentials_rejected(client: TestClient, fake: FakeIntervals) -> None:
     assert r.status_code == 502 and "rejected the credentials" in r.json()["detail"]
     assert len(fake.calls) == 1  # stopped at the first request
     assert week(client)["push_state"] == "not_pushed"
+
+
+def test_workout_changed_while_it_is_sent(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Edits during a push / Workout changed while it is sent"""
+    w = add(client)
+    renamed = {**BODY, "name": "Renamed"}
+    fake.on_create = lambda: client.put(
+        f"/api/plan/workouts/{w['id']}", params=TODAY, json=renamed
+    ).raise_for_status()
+    assert push(client).json()["push_state"] == "not_pushed"
+    assert day(client, "2026-12-22")["workouts"][0]["name"] == "Renamed"
+    push(client)
+    assert [c[0] for c in fake.calls] == ["create", "update"]  # the event ID was kept
+    assert week(client)["push_state"] == "pushed"
+
+
+@pytest.mark.parametrize("replaced", [False, True])
+def test_workout_deleted_while_it_is_created(
+    client: TestClient, fake: FakeIntervals, replaced: bool
+) -> None:
+    """spec: plan-push / Edits during a push / Workout deleted while it is created"""
+    w = add(client)
+
+    def delete() -> None:
+        client.delete(f"/api/plan/workouts/{w['id']}").raise_for_status()
+        if replaced:  # SQLite gives the new workout the ID of the deleted one
+            assert add(client, name="New")["id"] == w["id"]
+
+    fake.on_create = delete
+    r = push(client).json()
+    assert [c[0] for c in fake.calls] == ["create", "delete"] and fake.calls[1][1] == "ev1"
+    assert r["failed"] == []
+    assert r["push_state"] == ("not_pushed" if replaced else "empty")
+
+
+@pytest.mark.parametrize("edit", ["move", "delete"])
+def test_workout_moved_or_deleted_while_it_is_updated(
+    client: TestClient, fake: FakeIntervals, edit: str
+) -> None:
+    """spec: plan-push / Edits during a push (what was sent is recorded, so the edit still goes)"""
+    w = add(client)
+    push(client)
+    url = f"/api/plan/workouts/{w['id']}"
+    client.put(url, params=TODAY, json={**BODY, "name": "renamed"}).raise_for_status()
+    moved = {**BODY, "date": "2026-12-29"}
+    fake.on_update = lambda: (
+        client.put(url, params=TODAY, json=moved) if edit == "move" else client.delete(url)
+    ).raise_for_status()
+    assert push(client).json()["failed"] == []
+    fake.on_update = lambda: None
+    fake.calls.clear()
+    push(client, "2026-12-28" if edit == "move" else WEEK)
+    assert [c[0] for c in fake.calls] == ["update" if edit == "move" else "delete"]
+
+
+def test_overlapping_pushes_create_one_event(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Only changes are sent / Second push without changes (at the same time)"""
+    add(client)
+    second: list[Future[Any]] = []
+
+    def overlap() -> None:
+        fake.on_create = lambda: None
+        second.append(pool.submit(push, client))
+        wait(second, timeout=0.2)  # without the lock it finishes here
+
+    with ThreadPoolExecutor(1) as pool:
+        fake.on_create = overlap
+        assert push(client).json()["push_state"] == "pushed"
+        assert second[0].result().json()["push_state"] == "pushed"
+    assert [c[0] for c in fake.calls] == ["create"]
+
+
+def test_overlapping_deletes_keep_a_new_workout(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Edits during a push (a new workout may reuse the ID of the deleted one)"""
+    w = add(client)
+    push(client)
+    client.delete(f"/api/plan/workouts/{w['id']}")
+    second: list[Future[Any]] = []
+
+    def overlap() -> None:
+        fake.on_delete = lambda: None
+        second.append(pool.submit(push, client))
+        wait(second, timeout=0.2)
+        add(client, name="New")
+
+    with ThreadPoolExecutor(1) as pool:
+        fake.on_delete = overlap
+        push(client)
+        assert second[0].result().json()["failed"] == []
+    assert [x["name"] for x in day(client, "2026-12-22")["workouts"]] == ["New"]
 
 
 def test_push_non_monday_is_422(client: TestClient, fake: FakeIntervals) -> None:

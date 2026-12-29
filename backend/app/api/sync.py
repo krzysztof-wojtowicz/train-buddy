@@ -2,8 +2,8 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy.orm import Session
 
+from app.db.engine import read_session
 from app.sync.service import SyncStatus, sync_status
 
 router = APIRouter()
@@ -12,7 +12,7 @@ router = APIRouter()
 @router.get("/sync/status", response_model=SyncStatus)
 def status(request: Request) -> SyncStatus:
     worker = request.app.state.worker
-    with Session(request.app.state.engine) as s:
+    with read_session(request.app.state.engine) as s:
         return sync_status(
             s,
             configured=worker is not None,
