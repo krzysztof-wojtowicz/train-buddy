@@ -250,15 +250,19 @@ Each list entry SHALL carry a GPS track thumbnail of at most 64 points scaled in
 - **THEN** its entry holds no thumbnail
 
 ### Requirement: Activity tiles
-Each activity SHALL be a tile linking to its detail with a sport family marker, sport icon, name, local date, distance, moving time and load, and on the right a small activity profile followed by the track thumbnail as a line in the family color without a map. Missing values SHALL be omitted.
+Each activity SHALL be a tile linking to its detail with a sport family marker, sport icon, name, local date, distance, moving time, load, and RPE and feel when set, a small activity profile and, with GPS, the track thumbnail as a line in the family color without a map, placed as on the Last activity card (dashboard / Activity card layout). Missing values SHALL be omitted.
 
 #### Scenario: Tile of a run
 - **WHEN** the list shows "Morning Run" of 20 December 2026, 10.2 km, 52 min, load 64 from HR, with a GPS track
-- **THEN** its tile shows a run-colored marker and icon, "Morning Run", the date, 10.2 km, 52 min, 64 HR and, on the right, its profile left of the track line
+- **THEN** its tile shows a run-colored marker and icon, "Morning Run", the date, 10.2 km, 52 min, 64 HR, its profile and its track line
 
 #### Scenario: Tile without track
 - **WHEN** the list shows an indoor ride without GPS
-- **THEN** its tile shows its profile on the right and no thumbnail
+- **THEN** its tile shows its profile and no thumbnail
+
+#### Scenario: Tile with feedback
+- **WHEN** the list shows a run with RPE 7 and feel 4
+- **THEN** its tile also shows "7/10" and the face of feel 4
 
 ### Requirement: Sport filter picker
 The sport filter SHALL be a single-choice picker with "All sports" and the catalog sports grouped under their family, each with icon and family color. Picking a family header SHALL filter by the family; picking a sport by that sport.
@@ -310,7 +314,7 @@ The active filters SHALL be kept in the Activities URL, so a reload or opening t
 - **THEN** the same filters and list are shown
 
 ### Requirement: Edit mode on the detail screen
-The detail screen SHALL show name, sport, RPE, feel and comment read-only. An edit button (pencil icon and "Edit") on the right of the header SHALL switch to edit mode with the name field, the sport picker (always fully visible), the feedback inputs, Save, Cancel and Delete. Cancel SHALL discard unsaved input and Save SHALL store it; both leave edit mode.
+The detail screen SHALL show name, sport, RPE, feel and comment read-only. An edit button (pencil icon and "Edit") on the right of the header SHALL open edit mode in the shared dialog, a sheet from the bottom edge on a phone, with the name field, the sport picker (always fully visible), the feedback inputs, Save, Cancel and Delete. Cancel SHALL discard unsaved input and Save SHALL store it; both leave edit mode.
 
 #### Scenario: Read-only by default
 - **WHEN** the user opens an activity's detail
@@ -323,6 +327,10 @@ The detail screen SHALL show name, sport, RPE, feel and comment read-only. An ed
 #### Scenario: Cancel discards input
 - **WHEN** the user changes the RPE in edit mode and clicks Cancel
 - **THEN** edit mode closes and the previous RPE is shown
+
+#### Scenario: Sheet on a phone
+- **WHEN** edit mode is opened on a 402 px viewport
+- **THEN** it is a sheet at the bottom of the screen, with RPE and feel each in one row and Delete, Cancel and Save equally high
 
 ### Requirement: Hide an activity
 The service SHALL let a client hide or unhide an activity. A hidden activity SHALL be left out of the list, the detail, the Dashboard and training load, and SHALL stay hidden when re-imported.
@@ -407,6 +415,10 @@ The detail screen SHALL keep its loading placeholders until everything it will s
 - **WHEN** the map of a GPS run is not ready 5 s after the streams arrived
 - **THEN** the detail is shown with the map still loading in its slot
 
+#### Scenario: Map cannot start
+- **WHEN** the browser cannot start the map of a GPS run, for example without WebGL
+- **THEN** the detail is shown with everything but the map
+
 ### Requirement: Track coloring
 The map SHALL offer, in its top right corner, a picker for the track color: Default (the sport color), Pace for the run family or Speed otherwise, and Heart rate, each only when recorded. A metric SHALL run from green for low to red for high, with fast as high, limited to the usual range of the activity. The lowest and highest color values SHALL be shown.
 
@@ -466,3 +478,18 @@ The detail screen SHALL show distance, moving time and pace or speed as main fig
 #### Scenario: No distance
 - **WHEN** a strength session is shown
 - **THEN** moving time is the main figure and no empty place is left
+
+### Requirement: Activity values stay whole
+On the Last activity card and the activity tiles, time, distance, load, RPE and feel SHALL be one group of equally styled values in this order. The group SHALL wrap only between values, with no separator at the start or end of a line. The name SHALL have the full width left by the icon on a phone and be shortened only when it does not fit there. Tiles with the same values SHALL align with each other.
+
+#### Scenario: All values on a phone
+- **WHEN** a tile with time, distance, load, RPE and feel is shown on a 402 px viewport
+- **THEN** no value is split over two lines or cut, and no line starts or ends with a separator
+
+#### Scenario: Long name on a phone
+- **WHEN** an activity is named "Warszawa Gravel Riding with friends"
+- **THEN** its name uses the whole width of the tile beside the icon before it is shortened
+
+#### Scenario: Desktop tile
+- **WHEN** the same tile is shown on a 1512 px viewport
+- **THEN** all values are on one line, with the profile and the track on the right

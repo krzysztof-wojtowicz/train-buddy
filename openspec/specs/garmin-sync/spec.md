@@ -59,7 +59,7 @@ A Garmin failure SHALL be recorded on its own and SHALL NOT change the result of
 - **THEN** the run stops and the next one is tried after the regular interval
 
 ### Requirement: Garmin status in Settings
-The Sync card SHALL show Garmin in one line: not configured with the name of the setting, the last successful read, or the last error.
+The Sync card SHALL show Garmin in one line named "Garmin", beside the one of intervals.icu and in the same form: not configured with the name of the setting, the last successful read, or the last error.
 
 #### Scenario: Connected
 - **WHEN** the last Garmin read succeeded at 07:10

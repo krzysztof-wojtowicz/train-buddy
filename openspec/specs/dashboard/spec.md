@@ -41,7 +41,7 @@ The form zone SHALL be derived from TSB: above 20 "Transition", above 5 up to 20
 - **THEN** the zone is respectively "Transition", "Fresh", "Grey zone", "Grey zone", "Optimal", "Optimal" and "High risk"
 
 ### Requirement: Fitness chart
-The Dashboard SHALL chart daily CTL, ATL and TSB with daily load bars over 6 weeks, 3 months (default) or 1 year ending today, followed by the projection, in one card with the form tiles above it (the form widget) and without a legend. The range toggle SHALL sit in the Dashboard header next to the title. Dates SHALL never show a time of day.
+The Dashboard SHALL chart daily CTL, ATL and TSB with daily load bars over 4 weeks, 3 months (default) or 1 year ending today, followed by the projection, in one card with the form tiles above it (the form widget) and without a legend. The range toggle SHALL sit in the Dashboard header next to the title; below 768 px the title and "Today" share the first row and the toggle spans the page below them. Dates SHALL never show a time of day.
 
 #### Scenario: Default range
 - **WHEN** the user opens the Dashboard
@@ -61,7 +61,11 @@ The Dashboard SHALL chart daily CTL, ATL and TSB with daily load bars over 6 wee
 
 #### Scenario: Toggle in the header
 - **WHEN** the user opens the Dashboard
-- **THEN** the range toggle is in the header row with the "Dashboard" title, not in a card
+- **THEN** the range toggle is in the header with the "Dashboard" title, not in a card
+
+#### Scenario: Header on a phone
+- **WHEN** the Dashboard is opened on a 402 px viewport
+- **THEN** "Today" is in the row of the title and the toggle is below them, as wide as the page
 
 ### Requirement: Dashboard empty state
 With no stored activities the Dashboard SHALL show a short message linking to Settings instead of charts and cards.
@@ -121,8 +125,8 @@ After new range data loads, the fitness chart SHALL animate its visible dates to
 - **THEN** the chart zooms out to the last year without a page reload
 
 #### Scenario: Range shrinks zooms in
-- **WHEN** the user switches from 1 year to 6 weeks
-- **THEN** the chart zooms in to the last 6 weeks
+- **WHEN** the user switches from 1 year to 4 weeks
+- **THEN** the chart zooms in to the last 4 weeks
 
 #### Scenario: Reduced motion
 - **WHEN** the user prefers reduced motion and picks another range
@@ -159,7 +163,7 @@ On window resize the tiles, cards and charts SHALL refit to the new width.
 - **THEN** everything shrinks to fit and nothing extends past the screen
 
 ### Requirement: Last activity card
-The Dashboard SHALL show a card with the newest activity, linking as a whole to it: name, sport family marker and sport icon in the family color, local date, moving time, distance (omitted if missing), load, and RPE and feel, or "RPE and feel not set" when both are missing. On the right it SHALL show a small activity profile and, with GPS, the track thumbnail (line only, family color, no map).
+The Dashboard SHALL show a card with the newest activity, linking as a whole to it: name, sport family marker and sport icon in the family color, local date, moving time, distance (omitted if missing), load, and RPE and feel, or "RPE and feel not set" when both are missing. Its values SHALL follow activity-log / Activity values stay whole. It SHALL show a small activity profile and, with GPS, the track thumbnail (line only, family color, no map).
 
 #### Scenario: Newest activity shown
 - **WHEN** the newest activity is "Morning Run" on 20 December 2026 with 52 min, 10.2 km and load 64
@@ -175,11 +179,11 @@ The Dashboard SHALL show a card with the newest activity, linking as a whole to 
 
 #### Scenario: Track thumbnail
 - **WHEN** the newest activity has a GPS track
-- **THEN** the card shows its profile and, right of it, its line without a map background
+- **THEN** the card shows its profile and its line without a map background
 
 #### Scenario: No track
 - **WHEN** the newest activity has no GPS track
-- **THEN** the card shows its profile on the right and no thumbnail
+- **THEN** the card shows its profile and no thumbnail
 
 #### Scenario: Feedback shown
 - **WHEN** the newest activity has RPE 6 and feel 4
@@ -279,7 +283,7 @@ The week card SHALL group sports as "All run" (run, trail run), "All ride" (ever
 - **THEN** one "Winter" row shows both
 
 ### Requirement: Recovery card
-The Dashboard SHALL show a Recovery card that opens the Health screen. Its main figure SHALL be the readiness score with its level, marked "Provisional" when it is. Below it SHALL be HRV in ms, resting HR in bpm and sleep duration in one layout: the newest value, the 7-day average under it, and its state: the HRV status, the whole-number resting HR difference to the 60-day mean labelled "vs normal", and the sleep score. Missing values SHALL show a dash.
+The Dashboard SHALL show a Recovery card that opens the Health screen. Its main figure SHALL be the readiness gauge (readiness / Readiness gauge). Beside it SHALL be HRV in ms, resting HR in bpm and sleep duration in one layout, as three columns in a wide card and three lines in a narrow one: the newest value, the 7-day average, and its state: the HRV status, the whole-number resting HR difference to the 60-day mean labelled "vs normal", and the sleep score. Missing values SHALL show a dash.
 
 #### Scenario: Recovery shown
 - **WHEN** last night had HRV 55, resting HR 50 and 6 h 35 min of sleep with score 77, and the 7-day averages are 52 ms within the normal range, 51.6 bpm with 60-day mean 49.4, and 7 h 10 min
@@ -300,6 +304,10 @@ The Dashboard SHALL show a Recovery card that opens the Health screen. Its main 
 #### Scenario: Provisional
 - **WHEN** readiness is 68 without an HRV range
 - **THEN** the card shows 68, "Moderate" and "Provisional"
+
+#### Scenario: Layout by width
+- **WHEN** the card is shown on a 1512 px and on a 402 px viewport
+- **THEN** the gauge and the three metrics are four equal columns on the first, and the gauge is left of three lines on the second
 
 #### Scenario: Readiness unavailable
 - **WHEN** the readiness request fails
@@ -507,3 +515,14 @@ The title, the "Today" button and the range toggle SHALL be in their final place
 #### Scenario: Dashboard loads
 - **WHEN** the Dashboard is opened on a 402 px viewport and its data arrives
 - **THEN** the "Today" button and the range toggle have the same position before and after
+
+### Requirement: Activity card layout
+An activity card SHALL place its profile and track thumbnail by its own width. In a card narrower than 34rem the thumbnail SHALL be on the right beside the date and the profile SHALL span the card below the values; from 34rem the profile and then the thumbnail SHALL be on the right of the text.
+
+#### Scenario: Narrow card
+- **WHEN** the card of an activity with GPS is narrower than 34rem
+- **THEN** the thumbnail is beside the date and the profile spans the card below the values
+
+#### Scenario: Wide card
+- **WHEN** the same card is at least 34rem wide
+- **THEN** the profile and then the thumbnail are on the right of the text

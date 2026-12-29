@@ -86,7 +86,7 @@ A Sport split card SHALL list the sport groups with time in the range, highest f
 - **THEN** each of "33%", "30 km" and "5 sessions" is one unbreakable group, and the groups are separated from each other
 
 ### Requirement: Weekly volume chart
-For ranges over 7 days a Weekly volume card SHALL show one stacked bar per week in the range, oldest left, with one segment per sport group in the group colors, and each week's start date on the x axis under its bar (rotated vertical when space is short). A toggle SHALL switch the value between Time (default), Distance and Load. Bar heights SHALL transition on a change, a range change SHALL zoom the bars, and hovering a bar SHALL show its week's date and values in a centered strip.
+For ranges over 7 days a Weekly volume card SHALL show one stacked bar per week in the range, oldest left, with one segment per sport group in the group colors, and start dates on the x axis under their bars, as many as fit (rotated vertical when space is short). A toggle SHALL switch the value between Time (default), Distance and Load. Bar heights SHALL transition on a change, a range change SHALL zoom the bars, and hovering a bar SHALL show its week's date and values in a centered strip.
 
 #### Scenario: Toggle distance
 - **WHEN** the user picks Distance
@@ -98,7 +98,7 @@ For ranges over 7 days a Weekly volume card SHALL show one stacked bar per week 
 
 #### Scenario: Dates on the axis
 - **WHEN** the chart shows 12 weeks
-- **THEN** each bar has its week's start date as an axis label under it, and the 52 bars of a 1-year range keep readable rotated labels without overlapping
+- **THEN** each bar has its week's start date as an axis label under it, and the 52 bars of a 1-year range keep readable labels, evenly spaced and never overlapping, on a 402 px viewport too
 
 #### Scenario: Centered hover summary
 - **WHEN** a week is hovered
@@ -138,6 +138,14 @@ A Weekly table SHALL list the weeks newest first with week number, start date, s
 #### Scenario: One time column
 - **WHEN** the group is All
 - **THEN** the table has one Time column, with the total time of each week
+
+#### Scenario: Many groups on a phone
+- **WHEN** the range has 8 groups and the card is narrower than 700 px
+- **THEN** the group is chosen from an option list showing the current group, and the page does not scroll horizontally
+
+#### Scenario: Many groups on a desktop
+- **WHEN** the same range is shown on a 1512 px viewport
+- **THEN** the groups are a toggle inside the card
 
 ### Requirement: Zone heat cells
 On viewports at least 768 px wide, each zone column SHALL show the time as h:mm:ss with a background in that zone's color whose strength grows with the value relative to the column's maximum in the range, and the gap between the Ascent column and the first zone column SHALL be larger than between other columns. Below 768 px the zone columns SHALL be replaced by one stacked bar per row of the zone shares in the zone colors.

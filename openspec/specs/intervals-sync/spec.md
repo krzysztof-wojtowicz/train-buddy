@@ -103,7 +103,7 @@ The API SHALL expose the sync status: configured, running, initial sync and back
 - **THEN** it reports initial sync complete, backfill in progress with the oldest date imported, and the counts
 
 ### Requirement: Settings screen shows sync
-Settings SHALL show the sync status in a "Sync" card: a state with a colored dot, the last successful sync time, the backfill progress while it runs, the last error when newer than the last success, the stored counts, and one "Sync now" action. When not configured it SHALL explain which settings to provide without asking for the key in the UI. The status SHALL refresh while the screen is open.
+Settings SHALL show the sync status in a "Sync" card: a state with a colored dot, the last successful sync time, the backfill progress while it runs, the last error when newer than the last success, the stored counts, and one "Sync now" action. It SHALL name its sources, each with its own last read, and say which ones "Sync now" reads. When not configured it SHALL explain which settings to provide without asking for the key in the UI. The status SHALL refresh while the screen is open.
 
 #### Scenario: Not configured
 - **WHEN** the user opens Settings without credentials configured
@@ -128,6 +128,14 @@ Settings SHALL show the sync status in a "Sync" card: a state with a colored dot
 #### Scenario: Backfill in progress
 - **WHEN** the backfill is not complete
 - **THEN** the card shows the oldest imported date and the number of pending activities
+
+#### Scenario: Both sources
+- **WHEN** intervals.icu and Garmin are configured
+- **THEN** the card lists "intervals.icu" and "Garmin", each with its last read, and says that "Sync now" reads both
+
+#### Scenario: Only intervals.icu
+- **WHEN** no Garmin key is set
+- **THEN** the card says that "Sync now" reads intervals.icu, and Garmin is listed as not configured
 
 ### Requirement: Daily wellness history refresh
 Once backfill is complete, the service SHALL re-read the wellness of the whole imported history (today back to the oldest imported activity or wellness day) at most once a day, replacing changed days as a whole. An interrupted refresh SHALL be retried on a later sync.

@@ -97,11 +97,15 @@ The Dashboard SHALL show a Goals card with an "Add goal" button and a row per ac
 - **THEN** the card shows "Could not load goals" and the rest of the Dashboard works
 
 ### Requirement: Finished goals
-Achieved and dropped goals SHALL be hidden behind a button as wide as the card, in the style of "Load earlier weeks" in the Planner, that names their number, and SHALL be told apart by a text label as well as color.
+Achieved and dropped goals SHALL be hidden behind a button as wide as the card, in the style of "Load earlier weeks" in the Planner, that names their number and reads "Show finished" or, while they are shown, "Hide finished", and SHALL be told apart by a text label as well as color.
 
 #### Scenario: Show finished goals
 - **WHEN** two goals are achieved and one dropped and the user presses "Show finished (3)"
 - **THEN** the three are listed below the active ones, labelled "Achieved" or "Dropped"
+
+#### Scenario: Hide finished goals
+- **WHEN** three finished goals are shown
+- **THEN** the button reads "Hide finished (3)", and pressing it hides them
 
 ### Requirement: Goal dialog
 "Add goal" and each goal row SHALL open the shared dialog. It SHALL ask only for the fields of the chosen type, show that type's unit inside the target field, and show the current value at the target. Type and target SHALL share one row, and deadline and linked event another; below 480 px they SHALL stack. In editing, the type SHALL be fixed, the status changeable in three equal parts across the dialog, and deletion confirmed by a second press.
