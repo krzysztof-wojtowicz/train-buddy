@@ -4,11 +4,14 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
+    "cryptography>=51.0.1",
     "fastapi>=0.168.3",
     "fitdecode>=0.11.0",
+    "http-ece>=1.2.3",
     "httpx>=0.29.0",
     "mcp>=2",
     "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.58.0",
 ]
@@ -35,7 +38,7 @@ strict = true
 packages = ["app"]
 
 [[tool.mypy.overrides]]
-module = "fitdecode"
+module = ["fitdecode", "http_ece"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

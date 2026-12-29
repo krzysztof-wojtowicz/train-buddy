@@ -467,6 +467,18 @@ wheels = [
 ]
 
 [[package]]
+name = "http-ece"
+version = "1.2.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/91/16/ab7b1c0a1fe8bd96deefdb864de0837506f6618d786af5029c20dc4d1ce7/http_ece-1.2.3.tar.gz", hash = "sha256:c8189e4452769d3fd25f4bbaeeeb13338f64ee6fc1188bb8cd8a992a3c69acdd", size = 10233, upload-time = "2026-12-17T10:40:03.189Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f8/49/799c9e3fc4d5fe3c4bd117127ae59573db97a09ad3dd77878cd581448e67/http_ece-1.2.3-py2.py3-none-any.whl", hash = "sha256:1c4ea1a0cdaf443a7eee581d6cf433731fefb7eb1124b4d06e865fa090522198", size = 9715, upload-time = "2026-12-17T10:40:01.846Z" },
+]
+
+[[package]]
 name = "httpcore"
 version = "1.0.9"
 source = { registry = "https://pypi.org/simple" }
@@ -1448,11 +1460,14 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "fitdecode" },
+    { name = "http-ece" },
     { name = "httpx" },
     { name = "mcp" },
     { name = "pydantic-settings" },
+    { name = "pyjwt" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
 ]
@@ -1471,11 +1486,14 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.1" },
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "fastapi", specifier = ">=0.168.3" },
     { name = "fitdecode", specifier = ">=0.11.0" },
+    { name = "http-ece", specifier = ">=1.2.3" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "mcp", specifier = ">=2" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]

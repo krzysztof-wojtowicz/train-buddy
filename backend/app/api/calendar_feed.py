@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
 
 from app.api.deps import SessionDep
-from app.api.plan import weeks
+from app.api.plan import known_duration, weeks
 from app.domain.calendar_feed import FeedWorkout, calendar
 from app.domain.plan import PlannedWorkout
 from app.domain.sports import Sport
@@ -38,10 +38,7 @@ def get_calendar(request: Request, session: SessionDep) -> Response:
             name=w.name,
             note=w.note,
             steps=w.steps,
-            # A distance step without a known speed leaves the total unknown.
-            duration_s=None
-            if w.estimate and any(s.duration_s is None for s in w.estimate.segments)
-            else w.duration_s,
+            duration_s=known_duration(w),
             load=w.load,
             updated_at=updated[w.id],
         )

@@ -157,6 +157,13 @@ def _workout_out(w: PlannedWorkout, th: Thresholds) -> WorkoutOut:
     )
 
 
+def known_duration(w: WorkoutOut) -> int | None:
+    """A distance step without a known speed leaves the total unknown."""
+    if w.estimate and any(s.duration_s is None for s in w.estimate.segments):
+        return None
+    return w.duration_s
+
+
 def _out(session: Session, w: PlannedWorkout, today: date) -> WorkoutOut:
     return _workout_out(w, thresholds(session, session.get_one(Sport, w.sport_key).family, today))
 

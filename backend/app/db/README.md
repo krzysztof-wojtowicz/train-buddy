@@ -16,4 +16,4 @@ Rules for new code:
 
 ## User data tables
 
-Entered by the user, never written by sync or rebuild: `activity_annotation`, `planned_workout`, `workout_template`, `plan_week_push`, `segment_correction`, `season_event` (races, trips and other events), `week_plan` (focus, target and note per week), `goal`, `athlete_notes` and `athlete_profile`.
+Entered by the user, never written by sync or rebuild: `activity_annotation`, `planned_workout`, `workout_template`, `plan_week_push`, `segment_correction`, `season_event` (races, trips and other events), `week_plan` (focus, target and note per week), `goal`, `athlete_notes`, `athlete_profile`, `push_settings` (with the key that signs notifications) and `push_device`.

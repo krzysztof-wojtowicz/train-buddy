@@ -35,13 +35,20 @@ def test_foreign_key_violation_rejected(tmp_path: Path) -> None:
         assert c.execute(text("SELECT count(*) FROM c")).scalar() == 0
 
 
+def test_error_text_holds_no_values(tmp_path: Path) -> None:
+    """spec: notifications / Private notifications / Failed send in the log (a failed write)"""
+    with pytest.raises(OperationalError) as e, make_engine(tmp_path / "t.db").begin() as c:
+        c.execute(text("INSERT INTO missing VALUES (:v)"), {"v": "SECRET"})
+    assert "SECRET" not in str(e.value)
+
+
 def test_fresh_start_creates_db_at_head(settings: Settings) -> None:
     """spec: data-store / Single-file relational database / Database created on first start"""
     assert not settings.data_dir.exists()
     with TestClient(create_app(settings)):
         pass
     with sqlite3.connect(settings.db_path) as db:
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0024",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0025",)
 
 
 def _scripts(tmp_path: Path, bad: bool) -> Path:
@@ -112,7 +119,7 @@ def test_restart_is_idempotent_and_keeps_data(settings: Settings) -> None:
             conn.execute(text("CREATE TABLE keep (id INTEGER)"))
             conn.execute(text("INSERT INTO keep VALUES (7)"))
     with TestClient(create_app(settings)) as c:
-        assert c.get("/api/health").json()["schema_revision"] == "0024"
+        assert c.get("/api/health").json()["schema_revision"] == "0025"
         with c.app.state.engine.connect() as conn:  # type: ignore[attr-defined]
             assert conn.execute(text("SELECT id FROM keep")).scalar() == 7
 

@@ -31,3 +31,5 @@ def configure_logging(settings: Settings) -> None:
         uv = logging.getLogger(name)
         uv.handlers.clear()
         uv.propagate = True
+    for name in ("httpx", "httpcore"):  # they log full URLs, and a push address is a secret
+        logging.getLogger(name).setLevel(logging.WARNING)

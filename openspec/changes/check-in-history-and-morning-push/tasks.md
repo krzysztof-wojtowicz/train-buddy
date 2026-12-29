@@ -25,9 +25,9 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 5. Notifications in the backend (implementer: opus, reviewer: opus) (D7, D8, D9)
 
-- [ ] 5.1 Migration `0025`, `domain/notifications.py` test first: `due` (set time, one hour, midnight, time changed) and `message`. Tests: notifications / Notification content (all). Verify with their test files
-- [ ] 5.2 `integrations/web_push.py`; `http-ece`, `cryptography`, `pyjwt` in `pyproject.toml` and the lock file. Contract test with a stubbed transport: the body decrypts with the device's key, the token verifies with the public key, 404 and 410 differ from other errors. Tests: notifications / Private notifications (both). Verify with BE gates
-- [ ] 5.3 `api/notifications.py`, the thread and its start and stop in `main.py`. Tests with an injected clock and no sleeps: notifications / Morning notification (all), Lost devices, Notifications card / Change the time, Send a test. Verify with BE gates
+- [x] 5.1 Migration `0025`, `domain/notifications.py` test first: `due` (set time, one hour, midnight, time changed) and `message`. Tests: notifications / Notification content (all). Verify with their test files
+- [x] 5.2 `integrations/web_push.py`; `http-ece`, `cryptography`, `pyjwt` in `pyproject.toml` and the lock file. Contract test with a stubbed transport: the body decrypts with the device's key, the token verifies with the public key, 404 and 410 differ from other errors. Tests: notifications / Private notifications (both). Verify with BE gates
+- [x] 5.3 `api/notifications.py`, the thread and its start and stop in `main.py`. Tests with an injected clock and no sleeps: notifications / Morning notification (all), Lost devices, Notifications card / Change the time, Send a test. Verify with BE gates
 
 ## 6. Notifications in the app (implementer: sonnet, reviewer: opus) (D10)
 

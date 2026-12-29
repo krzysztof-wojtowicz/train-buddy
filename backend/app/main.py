@@ -19,6 +19,7 @@ from app.api import (
     goals,
     health,
     load,
+    notifications,
     performance,
     plan,
     readiness,
@@ -36,7 +37,9 @@ from app.db.migrate import upgrade_to_head
 from app.integrations.garmin import GarminClient
 from app.integrations.intervals import IntervalsClient
 from app.integrations.open_meteo import OpenMeteoClient
+from app.integrations.web_push import WebPushClient
 from app.mcp.server import McpEndpoint, create_mcp, local_now
+from app.notify import Notifier
 from app.sync.garmin import GarminService
 from app.sync.service import SyncService
 from app.sync.store import fill_missing
@@ -49,6 +52,7 @@ def create_app(
     clock: Callable[[], datetime] = local_now,
     garmin: GarminClient | None = None,
     weather_client: OpenMeteoClient | None = None,
+    push_client: WebPushClient | None = None,
 ) -> FastAPI:
     if settings is None:
         try:
@@ -84,10 +88,13 @@ def create_app(
             worker.start()
         app.state.worker = worker
         app.state.intervals = api_client
+        notifier = Notifier(engine, app.state.push, clock)
+        notifier.start()
         # A session manager runs only once, so each startup builds a new one.
         mcp.streamable_http_app(stateless_http=True, json_response=True)
         async with mcp.session_manager.run():
             yield
+        notifier.stop()
         if worker:
             worker.stop()
         engine.dispose()
@@ -97,6 +104,7 @@ def create_app(
     app.state.clock = clock
     app.state.weather = weather_client or OpenMeteoClient()
     app.state.forecasts = {}
+    app.state.push = push_client or WebPushClient()
     app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     api = APIRouter(prefix="/api")
@@ -110,6 +118,7 @@ def create_app(
     api.include_router(check_in.router)
     api.include_router(goals.router)
     api.include_router(load.router)
+    api.include_router(notifications.router)
     api.include_router(performance.router)
     api.include_router(plan.router)
     api.include_router(readiness.router)

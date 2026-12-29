@@ -8,7 +8,11 @@ BUSY_TIMEOUT_S = 30.0  # how long a write waits for another one; longer than any
 
 
 def make_engine(db_path: Path) -> Engine:
-    engine = create_engine(f"sqlite:///{db_path}", connect_args={"timeout": BUSY_TIMEOUT_S})
+    engine = create_engine(
+        f"sqlite:///{db_path}",
+        connect_args={"timeout": BUSY_TIMEOUT_S},
+        hide_parameters=True,  # an error text could log a key or a push address
+    )
 
     @event.listens_for(engine, "connect")
     def on_connect(dbapi_conn: Any, _: Any) -> None:

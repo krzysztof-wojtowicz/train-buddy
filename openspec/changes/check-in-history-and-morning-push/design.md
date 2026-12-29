@@ -57,7 +57,7 @@ minute tick --> due? --> build the text --> for each device not served today
 ```
 - `notify.py`: one daemon thread like `SyncWorker`, independent of it, waking every minute with the app's local clock (`TZ`). `domain/notifications.py` holds the pure parts: `due(now, time, last_sent)` and `message(...)`.
 - Due from the set time for one hour, so a restart at that minute loses nothing, and a server off all morning sends nothing at noon.
-- Saving a time that has passed today, or adding a device after it, marks today as served. A later time sends today only if today was not served.
+- Saving a time that has passed today, or adding a device after it, marks today as served. A later time sends today only if today was not served. A device added after today's send waits until tomorrow, so that turning it off and on never gives a second message.
 - An empty message marks nothing: if the data arrives within that hour, it is sent then. This is the only waiting.
 - `integrations/web_push.py`: `http-ece` encrypts (`aes128gcm`, RFC 8291), `pyjwt` signs the VAPID token (ES256), `httpx` posts with `TTL` 4 h. Alternative: `pywebpush`. Rejected: it adds `requests` and `aiohttp` for the same few lines.
 - The VAPID `sub` is a fixed neutral address, never the user's. Logs hold the push host and the status, never the endpoint, the keys or the text.
@@ -68,7 +68,7 @@ minute tick --> due? --> build the text --> for each device not served today
 - Title "Readiness 78, Ready", body the workouts. Without readiness the title is "Today's training". Without both: no message.
 
 ### D9. Storage, migration `0025`
-`push_settings` (one row: time, default 07:00, and the VAPID private key, generated on first use) and `push_device` (endpoint as key, `p256dh`, `auth`, `last_sent`). The key is in the database so that there is nothing to configure and a backup keeps the devices working. "On" means that this device has a row; there is no second switch.
+`push_settings` (one row: time, default 07:00, the VAPID private key, generated on first use, and `last_sent`, the last day anything was sent) and `push_device` (endpoint as key, `p256dh`, `auth`, `last_sent`). The key is in the database so that there is nothing to configure and a backup keeps the devices working. "On" means that this device has a row; there is no second switch.
 
 API: `GET` and `PUT /notifications` (time, public key), `PUT /notifications/device`, `POST /notifications/device/remove` and `/test` with the endpoint in the body. Endpoints must be `https`.
 
