@@ -72,7 +72,11 @@ The UI SHALL be an installable PWA (manifest, icons, dark theme color) that open
 
 #### Scenario: Add to home screen
 - **WHEN** the user installs the app from a mobile browser over HTTPS
-- **THEN** it appears on the home screen with the train-buddy icon and opens without browser chrome
+- **THEN** it appears on the home screen as "runtime" with the runtime icon and opens without browser chrome
+
+#### Scenario: Masked icon
+- **WHEN** a platform crops the icon to a circle
+- **THEN** the whole mark stays visible
 
 ### Requirement: Backend connectivity indicator
 The shell SHALL show an unobtrusive indicator while the backend is unreachable (e.g. VPN down).
@@ -517,3 +521,18 @@ Every page and dialog SHALL be usable on an iPhone 18 Pro held upright and on it
 #### Scenario: Laptop
 - **WHEN** every page is opened on a 1512 x 982 px viewport
 - **THEN** nothing scrolls horizontally, overlaps or is cut
+
+### Requirement: Product name
+The UI SHALL call the product "runtime", in lower case, wherever it shows its name, including the page title, the install name and a notification that arrives without a title.
+
+#### Scenario: Page title
+- **WHEN** any page is open
+- **THEN** the browser tab is titled "runtime" and shows the runtime icon
+
+#### Scenario: Notification without a title
+- **WHEN** a notification arrives whose content cannot be read
+- **THEN** it is shown with the title "runtime"
+
+#### Scenario: Command for Claude
+- **WHEN** the user opens the Claude card in Settings
+- **THEN** the command adds the server under the name `runtime`

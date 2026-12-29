@@ -237,3 +237,10 @@ A read tool SHALL return, for a range of at most 366 days, one entry per day tha
 #### Scenario: Range too long
 - **WHEN** a client asks for 400 days
 - **THEN** it gets a tool error naming the limit
+
+### Requirement: Server name
+The MCP server SHALL introduce itself to clients as `runtime`, in its name and in its guidance.
+
+#### Scenario: Client connects
+- **WHEN** a client initializes a connection
+- **THEN** the server name is `runtime` and the guidance calls the product runtime
