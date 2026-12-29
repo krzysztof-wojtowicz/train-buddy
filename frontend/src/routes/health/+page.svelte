@@ -1,10 +1,19 @@
 <script lang="ts">
-	import { getRecovery, getWellnessSeries, type Recovery, type WellnessDay } from '#lib/api.js';
+	import {
+		getCheckIns,
+		getRecovery,
+		getWellnessSeries,
+		type CheckIn,
+		type Recovery,
+		type WellnessDay
+	} from '#lib/api.js';
+	import CheckInChart from '#lib/CheckInChart.svelte';
 	import { hrvStatus, rhrTone, sleepTone } from '#lib/form.js';
-	import { addDays, formatDuration, isoDate } from '#lib/locale.js';
+	import { addDays, formatDuration, formatLocalDate, isoDate } from '#lib/locale.js';
 	import { presetRange } from '#lib/stats.js';
 	import { HEALTH_METRICS, num, rolling7 } from '#lib/metrics.js';
 	import PerformanceCard from '#lib/PerformanceCard.svelte';
+	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
@@ -28,6 +37,9 @@
 	let to = $state(today);
 	let series = $state<WellnessDay[] | null>(null);
 	let recovery = $state<Recovery | null>(null);
+	// with its own range: the old answers stay on their days while a new range loads
+	let checkIns = $state<{ from: string; to: string; list: CheckIn[] } | null>(null);
+	let allNotes = $state(false);
 	let failed = $state(false);
 	let loading = $state(true);
 	let gen = 0; // a slower, older request never overwrites a newer range
@@ -38,7 +50,7 @@
 			return r.from === from && r.to === to;
 		})?.value ?? null
 	);
-	const ready = $derived(series !== null && recovery !== null);
+	const ready = $derived(series !== null && recovery !== null && checkIns !== null);
 
 	$effect(() => {
 		const [f, t, g] = [from, to, ++gen];
@@ -47,9 +59,11 @@
 		failed = false;
 		const fail = () => g === gen && (failed = true);
 		const done = () => g === gen && (loading = false);
-		Promise.all([getWellnessSeries(f, t), getRecovery(t)]).then(([s, r]) => {
+		Promise.all([getWellnessSeries(f, t), getRecovery(t), getCheckIns(f, t)]).then(([s, r, c]) => {
 			if (g !== gen) return;
 			[series, recovery] = [s, r];
+			checkIns = { from: f, to: t, list: c };
+			allNotes = false;
 			done();
 		}, fail);
 	});
@@ -78,6 +92,16 @@
 	const floors = $derived(recent((d) => d.floors));
 
 	const dates = $derived((series ?? []).map((d) => d.date));
+	const checkInDays = $derived.by(() => {
+		const days: string[] = [];
+		if (checkIns) for (let d = checkIns.from; d <= checkIns.to; d = addDays(d, 1)) days.push(d);
+		return days;
+	});
+	const checkInRows = $derived.by(() => {
+		const byDate = new Map(checkIns?.list.map((c) => [c.date, c]));
+		return checkInDays.map((d) => byDate.get(d));
+	});
+	const notes = $derived((checkIns?.list ?? []).filter((c) => c.note).reverse());
 </script>
 
 <header>
@@ -174,6 +198,30 @@
 					/>
 				{/if}
 			</Card>
+			{#if m.key === 'sleep'}
+				<Card class={['metric', 'wide']} data-metric="check_in">
+					<h2>Check-in</h2>
+					{#if !ready}
+						<Skeleton h="200px" />
+					{:else if checkIns!.list.length === 0}
+						<p class="muted">No check-ins in this range</p>
+					{:else}
+						<CheckInChart dates={checkInDays} rows={checkInRows} />
+						{#if notes.length}
+							<ul>
+								{#each allNotes ? notes : notes.slice(0, 5) as c (c.date)}
+									<li><small>{formatLocalDate(c.date, 0)}</small> {c.note}</li>
+								{/each}
+							</ul>
+							{#if !allNotes && notes.length > 5}
+								<div>
+									<Button variant="ghost" onclick={() => (allNotes = true)}>Show all</Button>
+								</div>
+							{/if}
+						{/if}
+					{/if}
+				</Card>
+			{/if}
 		{/each}
 	</div>
 {/if}
@@ -236,6 +284,14 @@
 	p {
 		margin: 0;
 	}
+	ul {
+		display: grid;
+		gap: var(--space-1);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		overflow-wrap: anywhere;
+	}
 	/* on a phone a legend value sits beside its name, and the picked day in the card's corner,
 	   so that nothing is kept blank while no day is picked */
 	@media (max-width: 767px), (max-height: 480px) {
@@ -255,6 +311,10 @@
 		}
 		.cards :global([data-metric='sleep'] .u-series:nth-child(3) .u-value) {
 			width: 2rem; /* a score */
+		}
+		/* four short answers, two to a row at most */
+		.cards :global([data-metric='check_in'] .u-series:not(:first-child) .u-value) {
+			width: 2rem;
 		}
 		.cards :global(.u-legend.u-inline .u-series:first-child) {
 			position: absolute;

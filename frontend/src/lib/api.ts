@@ -700,6 +700,8 @@ export type CheckIn = CheckInIn & { date: string; updated_at: string | null };
 export const getCheckIn = async (date: string): Promise<CheckIn> =>
 	json(await fetch(`/api/check-in/${date}`), 'check-in');
 
+export const getCheckIns = async (from: string, to: string): Promise<CheckIn[]> =>
+	json(await fetch(`/api/check-ins?from=${from}&to=${to}`), 'check-ins');
 export const saveCheckIn = async (date: string, body: CheckInIn): Promise<CheckIn> =>
 	json(await put(`/api/check-in/${date}`, body), 'save check-in');
 

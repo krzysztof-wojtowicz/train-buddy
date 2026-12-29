@@ -15,8 +15,8 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 3. Check-in card on Health (implementer: sonnet, reviewer: sonnet) (D4)
 
-- [ ] 3.1 `CheckInChart.svelte` and the card with loading, failure and range change. Tests: health / Check-in card (all), Health layout. Verify with FE gates
-- [ ] 3.2 Notes list. Tests: health / Check-in notes (both). Verify with FE gates
+- [x] 3.1 `CheckInChart.svelte` and the card with loading, failure and range change. Tests: health / Check-in card (all), Health layout. Verify with FE gates
+- [x] 3.2 Notes list. Tests: health / Check-in notes (both). Verify with FE gates
 
 ## 4. Circles in the Planner (implementer: sonnet, reviewer: sonnet) (D5)
 

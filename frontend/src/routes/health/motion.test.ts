@@ -74,9 +74,11 @@ beforeEach(() => {
 							? url.includes('from=2026-11-24')
 								? [day('2026-12-22'), day('2026-12-23')]
 								: [day('2025-12-25'), day('2026-12-22'), day('2026-12-23')]
-							: url.startsWith('/api/performance')
-								? { vo2max_run: null, vo2max_ride: null, races: [] }
-								: RECOVERY
+							: url.startsWith('/api/check-ins')
+								? []
+								: url.startsWith('/api/performance')
+									? { vo2max_run: null, vo2max_ride: null, races: [] }
+									: RECOVERY
 					)
 			})
 		)

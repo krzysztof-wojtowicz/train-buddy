@@ -7,6 +7,9 @@ vi.mock('#lib/WellnessChart.svelte', async () => ({
 vi.mock('#lib/SleepChart.svelte', async () => ({
 	default: (await import('../ChartStub.test.svelte')).default
 }));
+vi.mock('#lib/CheckInChart.svelte', async () => ({
+	default: (await import('../ChartStub.test.svelte')).default
+}));
 
 import Page from './+page.svelte';
 import { dateSeries } from '#lib/chart-style.js';
@@ -38,6 +41,15 @@ const SERIES = [
 	day('2026-12-23', { sleep_quality: 2 })
 ];
 
+const checkIn = (date: string, note = '') => ({
+	date,
+	energy: 4,
+	soreness: 2,
+	stress: 3,
+	mood: 4,
+	note,
+	updated_at: null
+});
 const NOTHING = { vo2max_run: null, vo2max_ride: null, races: [] };
 let routes: Record<string, (url: string) => unknown> = {};
 let pending = false;
@@ -53,6 +65,7 @@ beforeEach(() => {
 	pending = false;
 	routes = {
 		'/api/wellness/series': () => SERIES,
+		'/api/check-ins': () => [checkIn('2026-12-21')],
 		'/api/wellness/recovery': () => RECOVERY,
 		'/api/performance': () => NOTHING
 	};
@@ -119,7 +132,7 @@ test('loading shows placeholders for headlines and charts', async () => {
 	pending = true;
 	await render();
 	expect(document.querySelectorAll('.headline .skeleton')).toHaveLength(5);
-	expect(document.querySelectorAll('[data-metric] > .skeleton')).toHaveLength(5);
+	expect(document.querySelectorAll('[data-metric] > .skeleton')).toHaveLength(6);
 	expect(document.querySelector('[data-testid="chart"]')).toBeNull();
 });
 
@@ -130,12 +143,12 @@ test('empty range says so in every card', async () => {
 	expect(text().match(/No health data in this range/g)).toHaveLength(5);
 });
 
-test('five cards in order with their headlines', async () => {
+test('six cards in order with their headlines', async () => {
 	// spec: health / Metric cards / Headlines shown
 	await render();
 	expect(
 		[...document.querySelectorAll('[data-metric]')].map((c) => (c as HTMLElement).dataset.metric)
-	).toEqual(['hrv', 'resting_hr', 'sleep', 'steps', 'floors']);
+	).toEqual(['hrv', 'resting_hr', 'sleep', 'check_in', 'steps', 'floors']);
 	expect(head('hrv')).toContain('52 ms');
 	expect(head('hrv')).toContain('Balanced');
 	expect(head('resting_hr')).toContain('52 bpm');
@@ -209,10 +222,11 @@ test('a range change keeps the cards without placeholders until the data arrives
 test('layout: one column, sleep spans the full width on desktop', async () => {
 	// spec: health / Health layout / Phone layout
 	await render();
-	expect(document.querySelectorAll('.cards > [data-metric]')).toHaveLength(5);
+	expect(document.querySelectorAll('.cards > [data-metric]')).toHaveLength(6);
 	// spec: health / Health layout / Desktop layout
 	expect(card('sleep').classList.contains('wide')).toBe(true);
-	expect(document.querySelectorAll('.wide')).toHaveLength(1);
+	expect(card('check_in').classList.contains('wide')).toBe(true);
+	expect(document.querySelectorAll('.wide')).toHaveLength(2);
 });
 
 test('hovering a day shows its date', () => {
@@ -352,6 +366,84 @@ test.each([
 	await performance(data);
 	expect(trendText()).toBe(words);
 	expect(trends()[0].style.color).toBe(color);
+});
+
+const notes = () => [...card('check_in').querySelectorAll('li')].map((li) => li.textContent);
+
+test('the check-in card asks for the range and follows it', async () => {
+	// spec: health / Check-in card / Four lines
+	await render();
+	expect(urls('/api/check-ins')).toEqual(['/api/check-ins?from=2026-12-17&to=2026-12-23']);
+	expect(chart('check_in').dataset.n).toBe('7');
+	[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')]
+		.find((b) => b.textContent === '90 days')!
+		.click();
+	await vi.waitFor(() => expect(chart('check_in').dataset.n).toBe('90'));
+});
+
+test('a range without check-ins says so', async () => {
+	// spec: health / Check-in card / No check-ins
+	routes['/api/check-ins'] = () => [];
+	await render();
+	expect(card('check_in').textContent).toContain('No check-ins in this range');
+	expect(card('check_in').querySelector('[data-testid="chart"], ul')).toBeNull();
+});
+
+test('a failed check-in load fails like the metric cards', async () => {
+	// spec: health / Check-in card
+	delete routes['/api/check-ins'];
+	m = mount(Page, { target: document.body });
+	await vi.waitFor(() => expect(text()).toContain('Could not load the health data.'));
+});
+
+test('notes are listed with their dates, newest first', async () => {
+	// spec: health / Check-in notes / Notes listed
+	routes['/api/check-ins'] = () => [
+		checkIn('2026-12-19', 'Heavy legs'),
+		checkIn('2026-12-20'),
+		checkIn('2026-12-22', 'Slept well')
+	];
+	await render();
+	expect(notes()).toEqual([
+		expect.stringMatching(/22 Dec.*Slept well/),
+		expect.stringMatching(/19 Dec.*Heavy legs/)
+	]);
+	expect(card('check_in').querySelector('button')).toBeNull();
+});
+
+test('without a note there is no list', async () => {
+	// spec: health / Check-in notes
+	await render();
+	expect(card('check_in').querySelector('ul')).toBeNull();
+});
+
+test('five notes need no "Show all"', async () => {
+	// spec: health / Check-in notes / Many notes (boundary)
+	routes['/api/check-ins'] = () =>
+		[1, 2, 3, 4, 5].map((i) => checkIn(`2026-12-0${i}`, 'Zmęczone nogi 🦵'));
+	await render();
+	expect(notes()).toHaveLength(5);
+	expect(card('check_in').querySelector('button')).toBeNull();
+});
+
+test('many notes: five until "Show all"', async () => {
+	// spec: health / Check-in notes / Many notes
+	routes['/api/check-ins'] = () =>
+		Array.from({ length: 12 }, (_, i) =>
+			checkIn(`2026-12-${String(i + 1).padStart(2, '0')}`, `note ${i + 1}`)
+		);
+	await render();
+	expect(notes()).toHaveLength(5);
+	expect(notes()[0]).toContain('note 12');
+	card('check_in').querySelector<HTMLButtonElement>('button')!.click();
+	flushSync();
+	expect(notes()).toHaveLength(12);
+	expect(card('check_in').querySelector('button')).toBeNull();
+	// another range starts folded again
+	[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')]
+		.find((b) => b.textContent === '90 days')!
+		.click();
+	await vi.waitFor(() => expect(notes()).toHaveLength(5));
 });
 
 // manual: health / Health cards without empty strips / Legend on a phone (measured in a browser, group 7)

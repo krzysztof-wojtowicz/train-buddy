@@ -92,6 +92,6 @@ test('every uPlot chart follows a finger', () => {
 		.filter((f) => f.endsWith('.svelte'))
 		.map((f) => readFileSync(`src/${f}`, 'utf8'))
 		.filter((s) => s.includes('new uPlot('));
-	expect(charts).toHaveLength(5);
+	expect(charts).toHaveLength(6);
 	for (const s of charts) expect(s).toContain('plugins: [touch()]');
 });
