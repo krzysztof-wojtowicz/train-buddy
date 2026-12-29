@@ -1,11 +1,13 @@
 from datetime import UTC, date, datetime, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
+from app.api.wellness import MAX_DAYS
 from app.domain.check_in import CheckIn
 
 router = APIRouter()
@@ -34,10 +36,24 @@ class CheckInOut(BaseModel):
 
 
 def check_ins(session: Session, start: date, end: date) -> list[CheckInOut]:
+    answers = (CheckIn.energy, CheckIn.soreness, CheckIn.stress, CheckIn.mood)
+    # A check-in cleared again stays stored; it counts as none.
+    filled = or_(*(a.is_not(None) for a in answers), CheckIn.note != "")
     rows = session.scalars(
-        select(CheckIn).where(CheckIn.date.between(start, end)).order_by(CheckIn.date)
+        select(CheckIn).where(CheckIn.date.between(start, end), filled).order_by(CheckIn.date)
     )
     return [CheckInOut.model_validate(r) for r in rows]
+
+
+@router.get("/check-ins", response_model=list[CheckInOut])
+def history(
+    session: SessionDep,
+    start: Annotated[date, Query(alias="from")],
+    end: Annotated[date, Query(alias="to")],
+) -> list[CheckInOut]:
+    if end < start or (end - start).days >= MAX_DAYS:
+        raise HTTPException(status_code=422, detail=f"Range must be 1 to {MAX_DAYS} days")
+    return check_ins(session, start, end)
 
 
 @router.get("/check-in/{day}", response_model=CheckInOut)

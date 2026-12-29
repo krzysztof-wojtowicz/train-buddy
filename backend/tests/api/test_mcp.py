@@ -43,6 +43,7 @@ READ_TOOLS = {
     "list_activities",
     "get_activity",
     "get_zones",
+    "get_health_history",
 }
 TOOLS = READ_TOOLS | WRITE_TOOLS
 
@@ -130,6 +131,7 @@ def test_read_tools_during_a_write(mcp: TestClient) -> None:
         ok(mcp, "list_activities", start="2026-12-21", end="2026-12-27")
         ok(mcp, "get_zones", sport_key="run")
         assert "not found" in error(mcp, "get_activity", activity_id="x")
+        ok(mcp, "get_health_history", start="2026-12-21", end="2026-12-27")
 
 
 def test_path_without_a_trailing_slash(mcp: TestClient) -> None:
@@ -752,6 +754,70 @@ def test_no_check_ins(mcp: TestClient) -> None:
     assert c["check_ins"] == [] and c["readiness"]["score"] is None
 
 
+def test_check_in_on_a_day(mcp: TestClient) -> None:
+    """spec: mcp-server / Read weeks / Check-in on a day"""
+    mcp.put("/api/check-in/2026-12-30", json={"soreness": 4, "note": "Heavy legs"})
+    days = ok(mcp, "get_weeks", start=MONDAY)[0]["days"]
+    wednesday, thursday = days[2], days[3]
+    assert (wednesday["check_in"]["soreness"], wednesday["check_in"]["note"]) == (4, "Heavy legs")
+    assert thursday["check_in"] is None
+
+
+def test_relate_sleep_and_stress(mcp: TestClient) -> None:
+    """spec: mcp-server / Read health history / Relate sleep and stress"""
+    with Session(_engine(mcp)) as s, s.begin():
+        sleep = {"sleepSecs": 28000, "sleepScore": 80, "hrv": 55, "restingHR": 48}
+        upsert_wellness(s, {"id": "2026-12-28", **sleep}, NOW)
+        upsert_wellness(s, {"id": "2026-12-27", "sleepSecs": 20000}, NOW)
+        upsert_wellness(s, {"id": "2026-12-26", "ctl": 40}, NOW)  # nothing the tool reports
+    mcp.put("/api/check-in/2026-12-28", json={"stress": 2, "note": "Calm"})
+
+    days = ok(mcp, "get_health_history", start="2026-10-01", end="2026-12-29")
+
+    assert [d["date"] for d in days] == ["2026-12-27", "2026-12-28"]
+    assert days[1] == {
+        "date": "2026-12-28",
+        "hrv": 55,
+        "resting_hr": 48,
+        "sleep_s": 28000,
+        "sleep_score": 80,
+        "energy": None,
+        "soreness": None,
+        "stress": 2,
+        "mood": None,
+        "note": "Calm",
+    }
+    assert (days[0]["sleep_s"], days[0]["stress"], days[0]["note"]) == (20000, None, None)
+    tools = {t["name"]: t for t in rpc(mcp, "tools/list")["tools"]}
+    text_ = " ".join(tools["get_health_history"]["description"].split())
+    assert "Energy and mood 5 is best" in text_ and "soreness and stress 1 is best" in text_
+
+
+def test_only_a_check_in(mcp: TestClient) -> None:
+    """spec: mcp-server / Read health history / Only a check-in"""
+    with Session(_engine(mcp)) as s, s.begin():
+        upsert_wellness(s, {"id": "2026-12-28", "ctl": 40}, NOW)  # a row without health values
+    mcp.put("/api/check-in/2026-12-28", json={"energy": 4})
+    [day] = ok(mcp, "get_health_history", start=MONDAY, end="2026-12-29")
+    assert (day["date"], day["energy"]) == ("2026-12-28", 4)
+    assert [day[k] for k in ("hrv", "resting_hr", "sleep_s", "sleep_score")] == [None] * 4
+
+
+def test_health_history_range_too_long(mcp: TestClient) -> None:
+    """spec: mcp-server / Read health history / Range too long"""
+    assert "366" in error(mcp, "get_health_history", start="2025-11-25", end="2026-12-29")
+    assert "366" in error(mcp, "get_health_history", start="2025-12-28", end="2026-12-29")
+    assert "366" in error(mcp, "get_health_history", start="2026-12-29", end="2026-12-28")
+
+
+def test_health_history_at_the_limits(mcp: TestClient) -> None:
+    """spec: mcp-server / Read health history / Range too long (the values just inside)"""
+    assert ok(mcp, "get_health_history", start="2025-12-29", end="2026-12-29") == []
+    mcp.put("/api/check-in/2026-12-29", json={"note": "Zakwasy w łydkach 🤕"})  # no answers
+    [day] = ok(mcp, "get_health_history", start="2026-12-29", end="2026-12-29")
+    assert (day["note"], day["energy"]) == ("Zakwasy w łydkach 🤕", None)
+
+
 def test_instructions_delivered(mcp: TestClient) -> None:
     """spec: mcp-server / Working guidance / Instructions delivered"""
     params = {
@@ -767,6 +833,7 @@ def test_instructions_delivered(mcp: TestClient) -> None:
     assert "Push to intervals.icu only when the user asks" in text_
     assert "after saving, say when a week is not pushed" in text_
     assert "Respect an illness event, or a check-in note that reports illness or injury" in text_
+    assert "get_health_history" in text_
 
 
 def test_step_types_explained(mcp: TestClient) -> None:
@@ -1417,6 +1484,7 @@ def test_answers_match_their_output_schemas(mcp: TestClient, intervals: FakePush
         ("list_activities", {"start": MONDAY, "end": "2026-12-29"}),
         ("get_activity", {"activity_id": "n1"}),
         ("get_zones", {"sport_key": "run"}),
+        ("get_health_history", {"start": MONDAY, "end": "2026-12-29"}),
     ]
     assert {name for name, _ in calls} == TOOLS
     schemas = {t["name"]: t["outputSchema"] for t in rpc(mcp, "tools/list")["tools"]}

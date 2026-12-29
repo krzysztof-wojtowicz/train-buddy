@@ -19,6 +19,7 @@ from app.api import (
     sports,
     wellness,
 )
+from app.api.check_in import CheckInOut
 from app.api.load import activity_rows
 from app.api.readiness import ReadinessOut, get_readiness
 from app.api.segments import PlanCompareOut, Stored
@@ -90,6 +91,7 @@ class Day(BaseModel):
     fatigue: float
     form: float
     projected: bool
+    check_in: CheckInOut | None
     workouts: list[Workout]
     unplanned: list[Activity]
 
@@ -183,6 +185,7 @@ def week(w: plan.WeekOut, families: dict[str, str]) -> Week:
                 fatigue=d.atl,
                 form=d.tsb,
                 projected=d.projected,
+                check_in=d.check_in,
                 workouts=[_workout(x, families[x.sport_key]) for x in d.workouts],
                 unplanned=[_activity(a) for a in d.unplanned],
             )
@@ -195,6 +198,34 @@ def weeks(session: Session, start: date, count: int, today: date) -> list[Week]:
     out = plan.get_weeks(start, today, session, count)
     families = {s.key: s.family for s in session.scalars(select(Sport))}
     return [week(w, families) for w in out]
+
+
+class HealthDay(BaseModel):
+    date: date
+    hrv: float | None
+    resting_hr: float | None
+    sleep_s: int | None
+    sleep_score: float | None
+    energy: int | None
+    soreness: int | None
+    stress: int | None
+    mood: int | None
+    note: str | None
+
+
+def health_history(session: Session, start: date, end: date) -> list[HealthDay]:
+    fields = set(HealthDay.model_fields) - {"date"}
+    days: dict[date, dict[str, object]] = {}
+    for w in wellness.series(session, start, end):  # refuses a range over 366 days
+        days[w.date] = w.model_dump(include=fields)
+    for c in check_in.check_ins(session, start, end):
+        days.setdefault(c.date, {}).update(c.model_dump(include=fields), note=c.note or None)
+    # intervals.icu sends a wellness row for days without any of these values: skip those.
+    return [
+        HealthDay.model_validate(dict.fromkeys(fields) | values | {"date": day})
+        for day, values in sorted(days.items())
+        if any(v is not None for v in values.values())
+    ]
 
 
 class HrZone(BaseModel):

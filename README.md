@@ -53,7 +53,7 @@ The backend offers an MCP server at `/mcp`, on localhost only. With it running, 
 claude mcp add --transport http --scope user train-buddy http://localhost:8420/mcp
 ```
 
-When Claude Code asks for permission, allow only the read tools (`get_training_context`, `get_weeks`, `get_season`, `list_activities`, `get_activity`, `get_zones`) for good, so it still asks before any change.
+When Claude Code asks for permission, allow only the read tools (`get_training_context`, `get_weeks`, `get_season`, `list_activities`, `get_activity`, `get_zones`, `get_health_history`) for good, so it still asks before any change.
 
 ## Calendar subscription
 

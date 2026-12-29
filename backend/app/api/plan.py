@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from app.api.check_in import CheckInOut, check_ins
 from app.api.deps import SessionDep
 from app.api.load import ActivityRow, activity_rows
 from app.api.segments import PlanMatchOut, ProfileSegment, Stored
@@ -98,6 +99,7 @@ class PlanDay(BaseModel):
     atl: float
     tsb: float
     projected: bool
+    check_in: CheckInOut | None
     workouts: list[WeekWorkout]
     unplanned: list[ActivityRef]
 
@@ -400,6 +402,7 @@ def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOu
         p.week_start: p
         for p in session.scalars(select(WeekPlan).where(WeekPlan.week_start.between(first, last)))
     }
+    checks = {c.date: c for c in check_ins(session, first, last)}
     result = []
     for i in range(count):
         monday = first + timedelta(days=7 * i)
@@ -423,6 +426,7 @@ def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOu
                 days=[
                     PlanDay(
                         date=d.date,
+                        check_in=checks.get(d.date),
                         load=round(d.load, 2),
                         ctl=round(d.ctl, 2),
                         atl=round(d.atl, 2),

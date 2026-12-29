@@ -10,8 +10,8 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 2. Check-ins in the API and MCP (implementer: sonnet, reviewer: sonnet) (D3, D6)
 
-- [ ] 2.1 `GET /check-ins`, `check_in` on `PlanDay`, one query per range. Tests: check-in / Check-in history (all). Verify with BE gates
-- [ ] 2.2 `check_in` on MCP days, tool `get_health_history`, instructions, tool list in `README.md`. Tests: mcp-server / Read health history (all), Read weeks / Check-in on a day, Tool hints. Verify with the MCP tests
+- [x] 2.1 `GET /check-ins`, `check_in` on `PlanDay`, one query per range. Tests: check-in / Check-in history (all). Verify with BE gates
+- [x] 2.2 `check_in` on MCP days, tool `get_health_history`, instructions, tool list in `README.md`. Tests: mcp-server / Read health history (all), Read weeks / Check-in on a day, Tool hints. Verify with the MCP tests
 
 ## 3. Check-in card on Health (implementer: sonnet, reviewer: sonnet) (D4)
 

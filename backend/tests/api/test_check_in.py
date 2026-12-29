@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from app.core.config import Settings
 from app.main import create_app
@@ -75,3 +76,78 @@ def test_limits_are_accepted(c: TestClient) -> None:
     assert c.put(URL, json=body).status_code == 200
     b = c.get(URL).json()
     assert (b["energy"], b["soreness"], b["stress"], b["note"]) == (1, 5, None, note)
+
+
+def test_read_a_range(c: TestClient) -> None:
+    """spec: check-in / Check-in history / Read a range"""
+    c.put("/api/check-in/2026-12-22", json={"mood": 2})
+    c.put("/api/check-in/2026-12-20", json={"energy": 4, "note": "Heavy legs"})
+    c.put("/api/check-in/2026-12-18", json={"energy": 1})  # before the range
+    c.put("/api/check-in/2026-12-24", json={"energy": 1})  # after it
+    r = c.get("/api/check-ins", params={"from": "2026-12-19", "to": "2026-12-23"})
+    assert r.status_code == 200, r.text
+    assert [(x["date"], x["energy"], x["mood"], x["note"]) for x in r.json()] == [
+        ("2026-12-20", 4, None, "Heavy legs"),
+        ("2026-12-22", None, 2, ""),
+    ]
+    # both ends belong to the range, and days without a check-in have no entry
+    for start, end, days in [("20", "22", ["20", "22"]), ("22", "22", ["22"]), ("21", "21", [])]:
+        r = c.get("/api/check-ins", params={"from": f"2026-12-{start}", "to": f"2026-12-{end}"})
+        assert [x["date"][-2:] for x in r.json()] == days
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "status"),
+    [
+        ("2026-01-01", "2027-01-01", 200),  # 366 days
+        ("2026-01-01", "2027-01-02", 422),
+        ("2026-12-20", "2026-12-19", 422),
+    ],
+)
+def test_range_too_long(c: TestClient, start: str, end: str, status: int) -> None:
+    """spec: check-in / Check-in history / Range too long"""
+    r = c.get("/api/check-ins", params={"from": start, "to": end})
+    assert r.status_code == status
+
+
+def test_week_days_carry_the_check_in(c: TestClient) -> None:
+    """spec: check-in / Check-in history (the Planner's weeks carry each day's check-in)"""
+    c.put(URL, json={"soreness": 4})
+    r = c.get("/api/plan/weeks", params={"from": "2026-12-21", "today": str(TODAY)})
+    assert r.status_code == 200, r.text
+    days = [d for w in r.json() for d in w["days"]]
+    assert [d["check_in"] and d["check_in"]["soreness"] for d in days] == [None] * 6 + [4]
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/api/check-ins", {"from": "2026-01-01", "to": "2026-12-27"}),
+        ("/api/plan/weeks", {"from": "2026-10-05", "count": 12, "today": str(TODAY)}),
+    ],
+)
+def test_one_query_per_range(c: TestClient, path: str, params: dict[str, Any]) -> None:
+    """spec: check-in / Check-in history (task 2.1: one query, however many days or weeks)"""
+    for day in ("2026-12-14", "2026-12-21", str(TODAY)):
+        c.put(f"/api/check-in/{day}", json={"mood": 3})
+    queries: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        if "FROM check_in" in statement:
+            queries.append(statement)
+
+    event.listen(c.app.state.engine, "before_cursor_execute", record)  # type: ignore[attr-defined]
+    assert c.get(path, params=params).status_code == 200
+    assert len(queries) == 1, queries
+
+
+def test_cleared_check_in(c: TestClient) -> None:
+    """spec: check-in / Check-in history / Cleared check-in"""
+    c.put(URL, json={"energy": 3, "note": "a"})
+    c.put(URL, json={})  # everything cleared, the row stays
+    c.put("/api/check-in/2026-12-26", json={"note": "Only a note"})
+    r = c.get("/api/check-ins", params={"from": "2026-12-21", "to": str(TODAY)})
+    assert [x["date"] for x in r.json()] == ["2026-12-26"]
+    r = c.get("/api/plan/weeks", params={"from": "2026-12-21", "today": str(TODAY)})
+    days = r.json()[0]["days"]
+    assert days[6]["check_in"] is None and days[5]["check_in"]["note"] == "Only a note"

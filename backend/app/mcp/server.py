@@ -30,6 +30,7 @@ train-buddy holds the athlete's training plan, season and completed activities.
 - Call get_training_context first, before answering about training or proposing changes.
 - Respect an illness event, or a check-in note that reports illness or injury: while it \
 applies, plan rest or only very easy training.
+- For how the athlete felt, and how that relates to sleep or HRV, call get_health_history.
 - Preview workout changes and show the proposal. Save only after the user agrees.
 - Give sports without structure one step with a time and an intensity, so they carry load. \
 In steps, an easy continuous session is one warm-up step and any other continuous session one \
@@ -133,6 +134,17 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
         today = clock().date()
         with session(read_only=True) as s:
             return read.weeks(s, start, count, today)
+
+    @mcp.tool(annotations=READ)
+    def get_health_history(
+        start: Annotated[date, Field(description="First day, local")],
+        end: Annotated[date, Field(description="Last day; the range is at most 366 days")],
+    ) -> list[read.HealthDay]:
+        """Health and check-ins day by day, oldest first: HRV, resting heart rate, sleep time and
+        score, and the athlete's own answers 1-5 and note. Energy and mood 5 is best, soreness
+        and stress 1 is best. Days with neither are left out."""
+        with session(read_only=True) as s:
+            return read.health_history(s, start, end)
 
     @mcp.tool(annotations=READ)
     def get_zones(
