@@ -7,7 +7,7 @@ The Settings screen: sync and Garmin status, the thresholds the app computes wit
 ## Requirements
 
 ### Requirement: Settings layout
-Settings SHALL show its sections as shared cards under the "Settings" title: Sync, Athlete notes, Thresholds, Athlete, Weather, Calendar and Claude. When the page content is at least 700 px wide they SHALL sit in rows: Sync beside Athlete notes, Thresholds across the full width, Athlete beside Weather, Calendar beside Claude, both cards of a row equally wide and high; below that in one column.
+Settings SHALL show its sections as shared cards under the "Settings" title: Sync, Athlete notes, Thresholds, Athlete, Weather, Notifications, Calendar and Claude. When the page content is at least 700 px wide they SHALL sit in rows: Sync beside Athlete notes, Thresholds across the full width, Athlete beside Weather, Notifications beside Calendar, both cards of a row equally wide and high, and Claude across the full width; below that in one column.
 
 #### Scenario: Desktop columns
 - **WHEN** Settings is opened on a 1280 px viewport
@@ -15,7 +15,7 @@ Settings SHALL show its sections as shared cards under the "Settings" title: Syn
 
 #### Scenario: Phone column
 - **WHEN** Settings is opened on a 390 px viewport
-- **THEN** the cards are stacked as Sync, Athlete notes, Thresholds, Athlete, Weather, Calendar, Claude, without horizontal scrolling
+- **THEN** the cards are stacked as Sync, Athlete notes, Thresholds, Athlete, Weather, Notifications, Calendar, Claude, without horizontal scrolling
 
 ### Requirement: Thresholds card
 A "Thresholds" card SHALL show, for Ride, Run and Swim, the values the app uses: FTP in W (Ride), LTHR in bpm, and threshold pace (min/km for Run, min/100 m for Swim), each with its zone bounds. Each zone bound chip SHALL be tinted in its zone's color, without a side bar. A family with no values SHALL be left out; a missing single value SHALL show a dash. The card SHALL say the values come from intervals.icu and offer no editing.
@@ -97,7 +97,7 @@ Settings SHALL show an "Athlete" card with the birth date and the sex, saved whe
 The Calendar and Claude cards SHALL share one layout: a sentence on what the card is for, the address or command in a copy field with its copy action inside, the further action, and the conditions as short muted lines below. Long addresses SHALL NOT widen the card.
 
 #### Scenario: Same layout
-- **WHEN** both cards are shown side by side
+- **WHEN** both cards are shown
 - **THEN** their copy fields look the same and start with the same distance from the title
 
 #### Scenario: Long command on a phone
