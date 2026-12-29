@@ -111,10 +111,6 @@ The step builder SHALL show each step as a collapsed block: a bar in its type's 
 - **WHEN** the user expands a block and picks the type "Other"
 - **THEN** the step has the type other and its block shows "Other" with a grey bar
 
-#### Scenario: Steady step type
-- **WHEN** the user expands a block and picks the type "Steady"
-- **THEN** the step has the type steady and its block shows "Steady" with the steady bar
-
 #### Scenario: Expand one row
 - **WHEN** a warm-up block is expanded and the user presses the interval block
 - **THEN** the interval block is expanded and the warm-up block collapses
@@ -122,6 +118,10 @@ The step builder SHALL show each step as a collapsed block: a bar in its type's 
 #### Scenario: Remove a step
 - **WHEN** the user removes the rest step from an expanded block
 - **THEN** it is gone from the list and the estimate updates
+
+#### Scenario: Steady step type
+- **WHEN** the user expands a block
+- **THEN** the type toggle offers Warm up, Interval, Rest, Cool down and Other, and no "Steady"
 
 ### Requirement: Step length in the builder
 An expanded step SHALL offer the length as time, distance or lap; a lap step SHALL have a planned time, 10 minutes by default. Time and distance SHALL be typed in a field that can be cleared and retyped freely; the value is kept when the field holds a valid number above zero, and an invalid or empty field returns to the last valid value when left.
@@ -210,7 +210,7 @@ Steps SHALL be reorderable by dragging a block's handle and by up and down butto
 - **THEN** a greyed placeholder stands first, the warm-up has moved down, and nothing is changed until release
 
 ### Requirement: Workout profile
-Between the "Steps" heading and the step list the dialog SHALL show a profile bar: one segment per expanded step, its width proportional to duration. Warm-ups SHALL be blue, cool-downs green, rests and other steps grey. Intervals and steady steps SHALL take the color and height of their intensity's zone, higher zones taller and warmer; other steps' heights follow their intensity. Segments without duration or intensity SHALL be drawn minimal. Activity profiles SHALL be drawn the same way.
+Between the "Steps" heading and the step list the dialog SHALL show a profile bar: one segment per expanded step, its width proportional to duration. Warm-ups SHALL be blue, cool-downs green, rests and other steps grey. Intervals SHALL take the color and height of their intensity's zone, higher zones taller and warmer; other steps' heights follow their intensity. Segments without duration or intensity SHALL be drawn minimal. Activity profiles SHALL be drawn the same way.
 
 #### Scenario: Profile of intervals
 - **WHEN** the workout is a warm-up, 10x interval and rest, and a cool-down
@@ -225,8 +225,12 @@ Between the "Steps" heading and the step list the dialog SHALL show a profile ba
 - **THEN** the zone 5 interval is taller and drawn in the zone 5 color
 
 #### Scenario: Steady color by zone
-- **WHEN** the workout has one steady step at power zone 2
+- **WHEN** the workout is one continuous interval at power zone 2
 - **THEN** its segment is drawn in the zone 2 color at the zone 2 height
+
+#### Scenario: Easy run as one warm-up
+- **WHEN** the workout has one warm-up at heart-rate zone 2
+- **THEN** its segment is blue at the zone 2 height
 
 ### Requirement: Missing threshold hint
 When the estimate lists an unknown value, the dialog SHALL say which one is missing and where it comes from.

@@ -7,7 +7,7 @@ The athlete's short daily self-report of how the body and mind feel, kept as use
 ## Requirements
 
 ### Requirement: Daily check-in record
-The service SHALL store at most one check-in per date with energy, soreness, stress and mood from 1 to 5, each optional, an illness-or-injury flag and a note of at most 500 characters. Saving SHALL replace the day. It is user data, never changed by sync.
+The service SHALL store at most one check-in per date with energy, soreness, stress and mood from 1 to 5, each optional, and a note of at most 500 characters. Saving SHALL replace the day. It is user data, never changed by sync.
 
 #### Scenario: Save and read
 - **WHEN** a client saves energy 4, soreness 2 and the note "Slept badly" for today
@@ -26,7 +26,7 @@ The service SHALL store at most one check-in per date with energy, soreness, str
 - **THEN** the service answers with a validation error
 
 ### Requirement: Check-in form
-The Today screen SHALL offer the four questions as five-step choices with both ends named, an "Ill or injured" switch and a note field. An answer SHALL be saved when picked, picking it again SHALL clear it, and the note SHALL be saved when the field is left.
+The Today screen SHALL offer the four questions as five-step choices with both ends named and a note field. An answer SHALL be saved when picked, picking it again SHALL clear it, and the note SHALL be saved when the field is left.
 
 #### Scenario: Answer a question
 - **WHEN** the user picks 4 for energy
@@ -48,5 +48,16 @@ The Today screen SHALL offer the four questions as five-step choices with both e
 After a check-in is saved, the readiness shown on the same screen SHALL be updated without a reload.
 
 #### Scenario: Report illness
-- **WHEN** the user turns on "Ill or injured"
-- **THEN** the shown readiness drops to at most 24
+- **WHEN** the user adds an illness event covering today and opens the Today screen again
+- **THEN** the shown readiness is at most 24
+
+#### Scenario: Answer changes the score
+- **WHEN** the user picks the worst answers on a day with a readiness score
+- **THEN** the shown readiness drops without a reload
+
+### Requirement: Former illness reports are kept in the note
+When the service is upgraded, a stored check-in with the former illness-or-injury flag SHALL have "Ill or injured" in its note, before the text already there, within 500 characters.
+
+#### Scenario: Flag with a note
+- **WHEN** a stored check-in has the flag and the note "Fever"
+- **THEN** its note reads "Ill or injured. Fever"

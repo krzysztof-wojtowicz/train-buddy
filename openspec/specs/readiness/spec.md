@@ -56,11 +56,15 @@ The score SHALL be marked provisional while the HRV, sleep, load or resting hear
 - **THEN** the score is not provisional
 
 ### Requirement: Illness or injury limits readiness
-When the check-in reports illness or injury, the score SHALL be at most 24.
+While a season event of type `illness` covers the day, the score SHALL be at most 24.
 
 #### Scenario: Ill with good values
-- **WHEN** the parts give 82 and the check-in reports illness
+- **WHEN** the parts give 82 and an illness event covers today
 - **THEN** the score is 24 and the level "Very low"
+
+#### Scenario: Illness over
+- **WHEN** an illness event ended yesterday
+- **THEN** the score is not limited
 
 ### Requirement: Readiness levels
 The score SHALL have a level: "Ready" from 75, "Moderate" from 50, "Low" from 25 and "Very low" below, shown as text as well as color.

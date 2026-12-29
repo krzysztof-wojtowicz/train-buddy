@@ -219,7 +219,7 @@ Every activity SHALL show a laps card under a "Laps" heading, set apart from the
 - **THEN** the toggle offers only Device and Detected
 
 ### Requirement: Segment type chips
-Each segment row SHALL show its type as a chip in the type's step color: Warm up, Interval, Steady, Rest, Cool down or Other, with the zone ("Z4") after it when known. Pressing the chip SHALL open a picker of the six types and "Auto"; picking a type sets the correction, "Auto" clears it. A corrected chip SHALL be marked as corrected.
+Each segment row SHALL show its type as a chip in the type's step color: Warm up, Interval, Rest, Cool down or Other, with the zone ("Z4") after it when known. Pressing the chip SHALL open a picker of the five types and "Auto"; picking a type sets the correction, "Auto" clears it. A corrected chip SHALL be marked as corrected.
 
 #### Scenario: Chips of an interval run
 - **WHEN** the laps card shows a warm-up lap and an interval lap at zone 5

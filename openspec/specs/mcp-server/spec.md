@@ -46,6 +46,10 @@ The server SHALL give the client instructions to: read the training context firs
 - **WHEN** a client connects
 - **THEN** it receives instructions covering each of those rules
 
+#### Scenario: Step types explained
+- **WHEN** a client connects
+- **THEN** the instructions say that an easy continuous session is one warm-up step and any other continuous session one interval step, and name no other type for them
+
 ### Requirement: Today on the server
 Tools SHALL use the server's local date as today, and the training context SHALL state that date and its weekday.
 
@@ -205,11 +209,11 @@ A refused tool call SHALL return a tool error with a reason the model can act on
 - **THEN** the tool error says that workout was not found
 
 ### Requirement: Daily state in the training context
-The training context SHALL also hold the readiness score with its level, parts and provisional mark, the check-ins of the last 7 days, and the newest VO2 max. Its guidance SHALL tell the client to respect illness or injury when planning.
+The training context SHALL also hold the readiness score with its level, parts and provisional mark, the check-ins of the last 7 days, and the newest VO2 max. Its guidance SHALL tell the client to respect an illness event, or a check-in note that reports illness or injury, when planning.
 
 #### Scenario: Ill athlete
-- **WHEN** today's check-in reports illness with the note "Fever"
-- **THEN** the context holds the flag, the note and a readiness of at most 24
+- **WHEN** an illness event covers today and today's check-in has the note "Fever"
+- **THEN** the context holds the event, the note and a readiness of at most 24
 
 #### Scenario: No check-ins
 - **WHEN** nothing was checked in
