@@ -277,7 +277,11 @@ The sport filter SHALL be a single-choice picker with "All sports" and the catal
 
 #### Scenario: Popup stays in the viewport
 - **WHEN** the user opens a sport or date-range picker near the bottom or right edge
-- **THEN** its popup opens upward, scrolls or aligns right to stay inside the viewport, and is always exactly as wide as its trigger
+- **THEN** on a desktop its popup opens upward, scrolls or aligns right to stay inside the viewport and is at least as wide as its trigger, and on a phone it is a bottom sheet
+
+#### Scenario: Last sport on a phone
+- **WHEN** the user opens the sport picker of the filter or of an activity's edit mode on a 402 px viewport and scrolls to its end
+- **THEN** the last sport is above the navigation and can be picked
 
 ### Requirement: Date range and name filters on screen
 The Activities screen SHALL offer a date-range picker (start and end day on a month calendar, clearable) and a name field that filters as the user types. The date-range and sport pickers SHALL always share one row, both with left-aligned text. When the filter bar wraps to two rows, the search field SHALL be exactly as wide as the pickers row, at any viewport or sidebar state.

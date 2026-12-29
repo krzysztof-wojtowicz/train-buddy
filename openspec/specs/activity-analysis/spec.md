@@ -81,6 +81,10 @@ Hovering or touching a point in any chart SHALL show the values at that point in
 - **WHEN** the user hovers a point in the combined chart of an activity with GPS
 - **THEN** every per-metric chart shows its value there and the map marks the position
 
+#### Scenario: Drag a finger along a chart
+- **WHEN** the user drags a finger sideways on the combined chart
+- **THEN** the other charts and the map position follow the finger
+
 ### Requirement: Zones API
 The detail API SHALL return time in heart-rate, power and pace zones as the source reports them, each zone with number, bounds and seconds. A zone kind the source does not report SHALL be absent.
 
@@ -343,3 +347,14 @@ Up to 480 px wide the plan step table SHALL show length and target under the ste
 #### Scenario: Narrow step row
 - **WHEN** a step of 5:00 at 250-265 W is shown 390 px wide
 - **THEN** "5:00" and "250-265w" are under its chip and the row holds time, heart rate, speed and score
+
+### Requirement: Lap rows on a touch screen
+On a touch screen, pressing a row of the laps card SHALL highlight it and shade its segment on the combined chart until the same row or another one is pressed. Scrolling over rows SHALL NOT highlight them.
+
+#### Scenario: Press a lap
+- **WHEN** the user presses the third lap and then the fourth
+- **THEN** the third segment is shaded, then only the fourth
+
+#### Scenario: Press again
+- **WHEN** the user presses the highlighted lap again
+- **THEN** no segment is shaded

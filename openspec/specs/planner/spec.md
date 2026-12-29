@@ -173,15 +173,15 @@ In the active week's header the labels (Time, Fitness...) SHALL be small and mut
 - **THEN** Time, Focus and Target carry small muted labels and Fitness, Fatigue and Form sit in stat blocks
 
 ### Requirement: Week list
-The Planner SHALL show a vertical list of Monday-Sunday weeks. From 1100 px each week SHALL be a row with its week header on the left and its seven days as equal columns across the remaining width, the same in every week. It SHALL open with last week at the top, the current week below it as the active week, and later weeks after them. The active week SHALL be in the URL, and opening that URL SHALL show the week before it at the top and it as the active week. Today SHALL be highlighted.
+The Planner SHALL show a vertical list of Monday-Sunday weeks. From 1100 px each week SHALL be a row with its week header on the left and its seven days as equal columns across the remaining width, the same in every week. It SHALL open with the active week, by default the current one, at the top and later weeks after it. The active week SHALL be in the URL. Today SHALL be highlighted.
 
 #### Scenario: Opens on the current week
 - **WHEN** the user opens the Planner on Wednesday 2026-12-23
-- **THEN** the first row is 2026-12-14 to 2026-12-20, the second is 2026-12-21 to 2026-12-27 and is active, later weeks follow, and 23 Dec is highlighted
+- **THEN** the first row is 2026-12-21 to 2026-12-27 and is active, later weeks follow, and 23 Dec is highlighted
 
 #### Scenario: Deep link to a week
 - **WHEN** the user reloads on the URL of the active week of 2027-01-04
-- **THEN** the first row is 2026-12-28 to 2027-01-03 and the week of 2027-01-04 below it is active
+- **THEN** the first row is the week of 2027-01-04 and it is active
 
 #### Scenario: Same columns in every week
 - **WHEN** the Planner is opened 1280 px wide with an active and a compact week
@@ -214,7 +214,7 @@ Exactly one week of the list SHALL be active. Pressing a compact week's header (
 - **THEN** it stays active, nothing else changes and the header has no pointer cursor
 
 ### Requirement: Switching animation
-Switching the active week SHALL animate the old week collapsing and the new one expanding together, in about 200 ms, without loading data first. The pressed header SHALL stay where it was on screen. When the expanded week does not fit below its header, the page SHALL scroll smoothly to bring as much of it into view as fits. With reduced motion requested the switch SHALL be immediate.
+From 1100 px, switching the active week SHALL animate the old week collapsing and the new one expanding together, in about 200 ms; below that the sizes SHALL change at once. The pressed header SHALL stay where it was on screen. When the expanded week does not fit below its header, the page SHALL scroll smoothly, once, to bring as much of it into view as fits, its header at least 16 px below the top edge. With reduced motion requested the switch SHALL be immediate.
 
 #### Scenario: Header stays in place
 - **WHEN** the current week is active and the user presses the header of the week two rows below it
@@ -223,6 +223,14 @@ Switching the active week SHALL animate the old week collapsing and the new one 
 #### Scenario: Reduced motion
 - **WHEN** the browser requests reduced motion and the user switches the active week
 - **THEN** the weeks change size without animation
+
+#### Scenario: One movement on a phone
+- **WHEN** the user switches from an active week to the one below it on a 402 x 874 px viewport
+- **THEN** the pressed header does not jump, and at most one scroll in one direction follows
+
+#### Scenario: Header fully visible
+- **WHEN** the page has scrolled to a newly active week taller than the screen
+- **THEN** its header is fully visible, at least 16 px below the top edge
 
 ### Requirement: Compact weeks
 Every week but the active one SHALL be compact: its rows lower than the active week's, each day having the same fixed height, sized for two stacked tiles, and showing its day number and, per tile, stacked vertically, the sport color and icon with duration and load when present. Planned tiles SHALL keep their dashed outline and skipped ones their muted look. An activity tile SHALL link to its activity and a planned tile SHALL open its dialog. Compact tiles SHALL NOT be draggable.
@@ -274,8 +282,8 @@ Later weeks SHALL load without limit as the user scrolls near the end of the lis
 - **THEN** the following weeks are added below it
 
 #### Scenario: Load earlier weeks
-- **WHEN** the first row is 2026-12-14 and the user presses "Load earlier weeks"
-- **THEN** the weeks of 2026-11-16 to 2026-12-07 are added above, and the week of 2026-12-14 stays at the same height on screen
+- **WHEN** the first row is 2026-12-21 and the user presses "Load earlier weeks"
+- **THEN** the weeks of 2026-11-23 to 2026-12-14 are added above, and the week of 2026-12-21 stays at the same height on screen
 
 ### Requirement: Week plan in the week header
 In the active week's header, the focus SHALL be picked from a custom dropdown picker and the target time from one field with minus and plus, in 30-minute steps from 0 to 20 h (0 reads "Not set" and means no target), and an always visible clear action that does nothing when no target is set. Both SHALL be keyboard accessible, never clipped, and save at once. The dropdown SHALL close on Escape or Tab without saving. There SHALL be no note field. Plans of past weeks SHALL stay editable.
@@ -409,3 +417,14 @@ When the user returns to the Planner's window, the loaded weeks, events and seas
 #### Scenario: Refresh fails
 - **WHEN** the refresh request fails
 - **THEN** the weeks shown before stay and an error message appears
+
+### Requirement: Planner placeholder
+While the weeks load, the Planner SHALL show the summary bar, one full week and compact weeks below it as placeholders with the columns, header position and approximate heights the weeks will have at the current width.
+
+#### Scenario: Desktop placeholder
+- **WHEN** the Planner loads on a 1512 px viewport
+- **THEN** each placeholder week has its header on the left and seven day columns with the same edges as the loaded weeks
+
+#### Scenario: Phone placeholder
+- **WHEN** the Planner loads on a 402 px viewport
+- **THEN** each placeholder week has its header above its stacked days, and the first loaded week appears in the same place
