@@ -39,11 +39,15 @@
 		flex: 1;
 		min-width: 0;
 		padding: 0 var(--space-2);
-		overflow-x: auto;
+		overflow-x: auto; /* scrolls without a bar: the cut end shows there is more */
+		scrollbar-width: none;
 		white-space: nowrap;
 		user-select: all;
 		font-family: var(--font-mono);
 		font-size: var(--text-sm);
+	}
+	code::-webkit-scrollbar {
+		display: none; /* Safari before 18.2 */
 	}
 	button {
 		flex: none;

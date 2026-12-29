@@ -144,8 +144,6 @@
 		{/if}
 	</section>
 
-	<CheckInCard date={today} onsaved={loadReadiness} />
-
 	<Card aria-busy={weather === undefined && !weatherFailed}>
 		<h2>Weather</h2>
 		{#if weatherFailed}
@@ -182,6 +180,8 @@
 			</dl>
 		{/if}
 	</Card>
+
+	<CheckInCard date={today} onsaved={loadReadiness} />
 </div>
 
 <style>

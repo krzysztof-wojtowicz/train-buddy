@@ -74,3 +74,11 @@ Running all groups in numeric order is always correct.
 ## Workflow follow-up
 
 - Archive the three changes in order: `mobile-foundations`, `simplify-steps-and-check-in`, `responsive-polish`.
+
+## 8. Feedback after the first use on an iPhone (D2, D5, D7)
+
+- [x] 8.1 `Segmented`: one row, or two equal rows, in Safari too (it left the flex basis out of the width of the toggle, so each one wrapped). Tests: app-shell / Toggle fits its container; measured in WebKit and Chromium at 360, 402, 874 and 1512 px
+- [x] 8.2 Recovery and Performance side by side, headers of Dashboard, Stats and Health on a phone. Tests: dashboard / Recovery card, Fitness chart; health / Performance card
+- [x] 8.3 Edit mode in the shared dialog. Tests: activity-log / Edit mode on the detail screen
+- [x] 8.4 Own date picker for the birth date, no scrollbar in copy fields, town search only without a town, weather above the check-in, heatmap only scrolls. Tests: settings / Athlete card; daily-briefing / Weather place, Today screen; stats / Heatmap on a touch screen
+- [ ] 8.5 **User**: the same on the iPhone

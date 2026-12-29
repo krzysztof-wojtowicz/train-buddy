@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { isoDate } from '#lib/locale.js';
 	import Card from '#lib/ui/Card.svelte';
+	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
@@ -16,20 +18,15 @@
 	let sex = $state<AthleteProfile['sex']>(null);
 	let loadFailed = $state(false);
 	let saveFailed = $state(false);
-	let input = $state<HTMLInputElement>();
 	let queue = Promise.resolve(); // saves go out in the order they were made
 	let saves = 0;
 
 	const show = (p: AthleteProfile) => ((birth = p.birth_date ?? ''), (sex = p.sex));
 
 	function save() {
-		// a date with one part cleared reads as '' and must not erase the stored one
-		const bad = input!.validity.badInput;
-		const typed = birth || null;
-		const picked = sex;
+		const body = { birth_date: birth || null, sex };
 		const mine = ++saves;
 		queue = queue.then(async () => {
-			const body = { birth_date: bad ? stored!.birth_date : typed, sex: picked };
 			if (body.birth_date === stored!.birth_date && body.sex === stored!.sex) return;
 			try {
 				stored = await saveAthleteProfile(body);
@@ -54,15 +51,15 @@
 	<h2>Athlete</h2>
 	{#if stored}
 		<div class="fields">
-			<label for="birth">Birth date</label>
-			<!-- the native input reports every digit of a typed year: 0019 is not a date yet -->
-			<input
-				id="birth"
-				type="date"
-				bind:this={input}
-				bind:value={birth}
-				onchange={() => (!birth || birth >= '1000') && save()}
-				onblur={save}
+			<span>Birth date</span>
+			<DateRangePicker
+				single
+				years
+				max={isoDate(new Date())}
+				label="Birth date"
+				empty="Not set"
+				bind:from={() => birth, (d) => ((birth = d), save())}
+				bind:to={() => birth, () => {}}
 			/>
 			<span>Sex</span>
 			<div>
@@ -95,10 +92,6 @@
 		justify-items: start;
 		gap: var(--space-2) var(--space-3);
 		margin-bottom: var(--space-2);
-	}
-	input {
-		min-width: 0;
-		max-width: 100%;
 	}
 	p {
 		margin: 0;

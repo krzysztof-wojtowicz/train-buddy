@@ -285,6 +285,16 @@
 	.actions :global(.btn) {
 		position: relative;
 	}
+	/* on a phone: title and Today in one row, the toggle across the page below */
+	@media (max-width: 767px) {
+		.actions {
+			display: contents;
+		}
+		.actions :global(.track) {
+			order: 1;
+			width: 100%;
+		}
+	}
 	/* out of flow: the mark arrives late and must not move the header */
 	.dot {
 		position: absolute;

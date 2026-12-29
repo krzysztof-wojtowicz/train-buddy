@@ -59,7 +59,7 @@ const finger = (el: Element, type: string, clientX = 0) =>
 	el.dispatchEvent(new PointerEvent(type, { clientX, pointerType: 'touch', bubbles: true }));
 
 test('drag over the bars', () => {
-	// spec: stats / Volume and heatmap under a finger / Drag over the bars
+	// spec: stats / Volume under a finger / Drag over the bars
 	m = mount(WeeklyVolume, { target: document.body, props: { bars: weekBars(weeks(4)) } });
 	flushSync();
 	const chart = document.querySelector<HTMLElement>('.chart')!;

@@ -267,6 +267,9 @@ test('enter edit mode', async () => {
 	expect(document.querySelector<HTMLInputElement>('.field input')!.value).toBe('Morning run');
 	expect(document.querySelectorAll('[aria-label="Feel"] button')).toHaveLength(5);
 	for (const t of ['Save', 'Cancel', 'Delete']) expect(byText('button', t)).toBeTruthy();
+	// spec: activity-log / Edit mode on the detail screen / Sheet on a phone (the shared Dialog)
+	expect(document.querySelector('dialog')!.getAttribute('aria-label')).toBe('Edit activity');
+	expect(document.querySelector('dialog textarea')).not.toBeNull();
 });
 
 test('cancel discards input', async () => {
@@ -408,7 +411,9 @@ test('reset sport to the mapped one', async () => {
 	render();
 	await edit();
 	byText('button', 'Reset to Run').click();
-	await vi.waitFor(() => expect(text()).not.toContain('Set manually'));
+	await vi.waitFor(() =>
+		expect(document.querySelector('dialog')!.textContent).not.toContain('Set manually')
+	);
 	byText('button', 'Save').click();
 	await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
 	expect(bodyOf('PUT', '/api/activities/a1/sport')).toEqual({ sport_key: null });

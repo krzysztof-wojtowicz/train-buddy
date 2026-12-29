@@ -20,15 +20,18 @@
 	} = $props();
 
 	let el = $state<HTMLDialogElement>();
+	let closing = false; // closed by its owner, e.g. after Save: that is no dismissal
 
 	$effect(() => {
 		if (!el || !open) return;
+		closing = false;
 		const opener = document.activeElement as HTMLElement | null;
 		// showModal is missing in happy-dom, hence the fallback.
 		if (typeof el.showModal === 'function') el.showModal();
 		else el.setAttribute('open', '');
 		el.focus(); // the dialog, not its first control: no keyboard pops up on a phone
 		return () => {
+			closing = true;
 			if (typeof el!.close === 'function') el!.close();
 			else el!.removeAttribute('open');
 			opener?.focus();
@@ -48,7 +51,7 @@
 	tabindex="-1"
 	autofocus
 	aria-label={title}
-	onclose={dismiss}
+	onclose={() => closing || dismiss()}
 	onkeydown={(e) => {
 		if (e.key !== 'Escape') return;
 		e.preventDefault();

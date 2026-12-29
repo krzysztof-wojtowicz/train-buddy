@@ -10,15 +10,21 @@
 		to = $bindable(''),
 		single = false,
 		min = '',
+		max = '',
+		years = false,
 		clearable = true,
-		empty = 'Any date'
+		empty = 'Any date',
+		label: name
 	}: {
 		from?: string;
 		to?: string;
 		single?: boolean;
 		min?: string;
+		max?: string;
+		years?: boolean; // a date long ago: starts with the year, then the month
 		clearable?: boolean;
 		empty?: string; // trigger text without a date
+		label?: string; // names the trigger and the popup
 	} = $props();
 
 	let open = $state(false);
@@ -26,6 +32,7 @@
 	let picking = $state(false); // true between the first and the second click
 	let month = $state(monthStart(from || isoDate(new Date())));
 	let trigger = $state<HTMLButtonElement>()!;
+	let view = $state<'days' | 'months' | 'years'>('days');
 
 	const fmt = (iso: string, year: boolean) =>
 		new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
@@ -42,6 +49,20 @@
 	});
 	// shortcut: assumes `min` is today (true in the workout dialog), upgrade with a `today` prop if not.
 	const today = $derived(min || isoDate(new Date()));
+	const newest = $derived(Number((max || today).slice(0, 4)));
+	const yearList = $derived(Array.from({ length: 100 }, (_, i) => newest - i));
+	const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+	const monthName = (m: string) =>
+		new Date(`2026-${m}-01T00:00:00Z`).toLocaleDateString('en-GB', {
+			timeZone: 'UTC',
+			month: 'short'
+		});
+	// without a date the list opens 30 years back, not at a newborn
+	const nearYear = $derived(from ? Number(from.slice(0, 4)) : newest - 30);
+	const toNear = (el: HTMLElement) => {
+		const b = el.querySelector<HTMLElement>('[data-near]');
+		if (b) el.scrollTop = b.offsetTop - (el.clientHeight - b.offsetHeight) / 2;
+	};
 	const weeks = $derived(
 		monthMondays(month).map((m) => Array.from({ length: 7 }, (_, i) => addDays(m, i)))
 	);
@@ -49,6 +70,7 @@
 	function show(byKey: boolean) {
 		keyboard = byKey;
 		if (from) month = monthStart(from);
+		view = years && !from ? 'years' : 'days';
 		open = true;
 	}
 	function close(refocus: boolean) {
@@ -80,51 +102,90 @@
 		class="trigger fixed"
 		bind:this={trigger}
 		aria-haspopup="dialog"
+		aria-label={name && `${name}, ${label}`}
 		aria-expanded={open}
 		onclick={(e) => (open ? close(false) : show(e.detail === 0))}
 	>
 		{label}
 	</button>
 	{#if open}
-		<Popover {trigger} {keyboard} role="dialog" title="Date range" onclose={close}>
+		<Popover {trigger} {keyboard} role="dialog" title={name ?? 'Date range'} onclose={close}>
 			<div class="pop">
-				<div class="nav">
-					<Button
-						variant="ghost"
-						aria-label="Previous month"
-						onclick={() => (month = addMonths(month, -1))}
-					>
-						<Icon name="prev" />
-					</Button>
-					<strong>{monthLabel(month)}</strong>
-					<Button
-						variant="ghost"
-						aria-label="Next month"
-						onclick={() => (month = addMonths(month, 1))}
-					>
-						<Icon name="next" />
-					</Button>
-				</div>
-				<div class="grid">
-					{#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as w (w)}<small>{w}</small>{/each}
-					{#each weeks.flat() as d (d)}
-						<button
-							type="button"
-							class="day"
-							class:out={d.slice(0, 7) !== month.slice(0, 7)}
-							class:in={from && d >= from && d <= to}
-							class:edge={d === from || d === to}
-							class:today={d === today}
-							data-date={d}
-							disabled={d < min}
-							aria-pressed={d === from || d === to}
-							onclick={() => pick(d)}
+				{#if view === 'years'}
+					<div class="grid pick" role="group" aria-label="Year" use:toNear>
+						{#each yearList as y (y)}
+							<button
+								type="button"
+								class="day"
+								class:edge={!!from && y === nearYear}
+								data-near={y === nearYear ? '' : undefined}
+								onclick={() => ((month = `${y}${month.slice(4)}`), (view = 'months'))}
+							>
+								{y}
+							</button>
+						{/each}
+					</div>
+				{:else if view === 'months'}
+					<Button variant="ghost" onclick={() => (view = 'years')}>{month.slice(0, 4)}</Button>
+					<div class="grid pick" role="group" aria-label="Month">
+						{#each MONTHS as m (m)}
+							{@const first = `${month.slice(0, 4)}-${m}-01`}
+							<button
+								type="button"
+								class="day"
+								class:edge={from.slice(0, 7) === first.slice(0, 7)}
+								disabled={!!max && first > max}
+								onclick={() => ((month = first), (view = 'days'))}
+							>
+								{monthName(m)}
+							</button>
+						{/each}
+					</div>
+				{:else}
+					<div class="nav">
+						<Button
+							variant="ghost"
+							aria-label="Previous month"
+							onclick={() => (month = addMonths(month, -1))}
 						>
-							{Number(d.slice(8))}
-						</button>
-					{/each}
-				</div>
-				{#if clearable && !single}<Button variant="ghost" onclick={clear}>Clear</Button>{/if}
+							<Icon name="prev" />
+						</Button>
+						{#if years}
+							<Button variant="ghost" onclick={() => (view = 'years')}>{monthLabel(month)}</Button>
+						{:else}
+							<strong>{monthLabel(month)}</strong>
+						{/if}
+						<Button
+							variant="ghost"
+							aria-label="Next month"
+							onclick={() => (month = addMonths(month, 1))}
+						>
+							<Icon name="next" />
+						</Button>
+					</div>
+					<div class="grid">
+						{#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as w (w)}<small>{w}</small>{/each}
+						{#each weeks.flat() as d (d)}
+							<button
+								type="button"
+								class="day"
+								class:out={d.slice(0, 7) !== month.slice(0, 7)}
+								class:in={from && d >= from && d <= to}
+								class:edge={d === from || d === to}
+								class:today={d === today}
+								data-date={d}
+								disabled={d < min || (!!max && d > max)}
+								aria-pressed={d === from || d === to}
+								onclick={() => pick(d)}
+							>
+								{Number(d.slice(8))}
+							</button>
+						{/each}
+					</div>
+				{/if}
+				{#if clearable && (years ? from : !single)}
+					<Button variant="ghost" onclick={clear}>Clear</Button>
+				{/if}
 			</div>
 		</Popover>
 	{/if}
@@ -194,6 +255,13 @@
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 		gap: 0;
 		text-align: center;
+	}
+	.pick {
+		position: relative; /* the offset parent of its scroll position */
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		max-height: 15rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	small {
 		color: var(--muted);

@@ -192,10 +192,20 @@
 		margin: 0;
 	}
 	.range {
+		min-width: 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	/* on a phone the toggle and the dates each have a full row */
+	@media (max-width: 767px) {
+		.range,
+		.range > :global(.track),
+		.range > :global(.picker),
+		.range > :global(.picker .trigger) {
+			width: 100%;
+		}
 	}
 	.cards {
 		display: grid;

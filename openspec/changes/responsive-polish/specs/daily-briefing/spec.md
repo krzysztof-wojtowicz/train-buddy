@@ -2,6 +2,36 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Today screen
+`/today` SHALL show the date, readiness with its parts, the workouts planned for today, the weather and the check-in, in this order in one column on a phone. Each part SHALL load and fail on its own.
+
+#### Scenario: Open Today
+- **WHEN** the user opens `/today` with a planned run
+- **THEN** readiness, the run, the check-in and the weather are shown
+
+#### Scenario: One part fails
+- **WHEN** the weather cannot be loaded
+- **THEN** it says "Weather unavailable" and the other parts work
+
+#### Scenario: Phone
+- **WHEN** the screen is opened 360 px wide
+- **THEN** nothing scrolls horizontally
+
+### Requirement: Weather place
+Settings SHALL offer a card to search a town by name, pick one of the matches and remove it. While a town is set the search SHALL NOT be shown. Only the picked town, with coordinates rounded to two decimals, SHALL be stored.
+
+#### Scenario: Pick a town
+- **WHEN** the user searches "Krak" and picks Kraków
+- **THEN** the card shows Kraków and Today uses it
+
+#### Scenario: Town set
+- **WHEN** Kraków is set
+- **THEN** the card shows no search field until the town is removed
+
+#### Scenario: No match
+- **WHEN** no town matches
+- **THEN** the card says "No town found"
+
 ### Requirement: Today's weather
 With a place set, the Today screen SHALL show its forecast for today: condition with an icon of its own, lowest and highest temperature, chance of rain and strongest wind. The place SHALL be chosen by the user and never derived from activities.
 

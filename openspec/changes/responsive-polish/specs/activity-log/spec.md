@@ -19,6 +19,25 @@ On the Last activity card and the activity tiles, time, distance, load, RPE and 
 
 ## MODIFIED Requirements
 
+### Requirement: Edit mode on the detail screen
+The detail screen SHALL show name, sport, RPE, feel and comment read-only. An edit button (pencil icon and "Edit") on the right of the header SHALL open edit mode in the shared dialog, a sheet from the bottom edge on a phone, with the name field, the sport picker (always fully visible), the feedback inputs, Save, Cancel and Delete. Cancel SHALL discard unsaved input and Save SHALL store it; both leave edit mode.
+
+#### Scenario: Read-only by default
+- **WHEN** the user opens an activity's detail
+- **THEN** no input and no delete action are shown, and the header has an edit button
+
+#### Scenario: Enter edit mode
+- **WHEN** the user clicks the edit button
+- **THEN** the name field prefilled with the name, the sport picker, RPE, feel and comment inputs, Save, Cancel and Delete are shown
+
+#### Scenario: Cancel discards input
+- **WHEN** the user changes the RPE in edit mode and clicks Cancel
+- **THEN** edit mode closes and the previous RPE is shown
+
+#### Scenario: Sheet on a phone
+- **WHEN** edit mode is opened on a 402 px viewport
+- **THEN** it is a sheet at the bottom of the screen, with RPE and feel each in one row and Delete, Cancel and Save equally high
+
 ### Requirement: Activity tiles
 Each activity SHALL be a tile linking to its detail with a sport family marker, sport icon, name, local date, distance, moving time, load, and RPE and feel when set, a small activity profile and, with GPS, the track thumbnail as a line in the family color without a map, placed as on the Last activity card (dashboard / Activity card layout). Missing values SHALL be omitted.
 

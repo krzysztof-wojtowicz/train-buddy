@@ -291,13 +291,13 @@ const performance = async (data: object) => {
 const trends = () => [...performanceCard()!.querySelectorAll<HTMLElement>('.trend')];
 const trendText = () => trends()[0].textContent.replaceAll('\u00a0', ' ');
 
-test('VO2 max rising: up arrow, the gain and what it compares with', async () => {
+test('VO2 max rising: up arrow and the gain', async () => {
 	// spec: health / Performance trends / VO2 max rising
 	const t = await performance({ vo2max_run: vo2() });
 	expect(trendText()).toBe('↑ +0.6');
 	expect(trends()[0].style.color).toBe('var(--success)');
 	expect(t).toContain('57.4 Superior');
-	expect(t).toContain('compare with 14 days ago');
+	expect(t).not.toContain('14 days ago');
 	expect(performanceCard()!.querySelector('[role=meter]')).not.toBeNull();
 	expect(performanceCard()!.querySelector('a')).toBeNull();
 });
@@ -319,12 +319,11 @@ test('Unchanged: a flat mark', async () => {
 
 test('without an earlier value no trend is shown', async () => {
 	// spec: health / Performance trends
-	const t = await performance({
+	await performance({
 		vo2max_run: vo2({ previous: null }),
 		races: [{ distance_m: 10000, seconds: 2410, previous_seconds: null }]
 	});
 	expect(trends()).toEqual([]);
-	expect(t).not.toContain('14 days');
 });
 
 test('without an athlete profile: the value without arcs and a link to Settings', async () => {
@@ -350,10 +349,10 @@ test.each([
 	['the same time', race(2400, 2400), '→ No change', 'var(--muted)']
 ])('trend of %s', async (_, data, words, color) => {
 	// spec: health / Performance trends
-	const t = await performance(data);
+	await performance(data);
 	expect(trendText()).toBe(words);
 	expect(trends()[0].style.color).toBe(color);
-	expect(t).toContain('14 days ago');
 });
 
 // manual: health / Health cards without empty strips / Legend on a phone (measured in a browser, group 7)
+// manual: health / Performance card / One row on a desktop (measured in a browser, group 8)

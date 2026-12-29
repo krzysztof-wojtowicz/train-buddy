@@ -78,7 +78,7 @@
 	{:else}
 		<p class="muted">No town chosen.</p>
 	{/if}
-	{#if place !== undefined || loadFailed}
+	{#if place === null || loadFailed}
 		<form class="row" onsubmit={search}>
 			<input type="search" aria-label="Town" placeholder="Town name" bind:value={query} />
 			<Button type="submit" disabled={query.trim().length < 2}>Search</Button>

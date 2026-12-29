@@ -33,7 +33,7 @@ Next to each VO2 max and race time the card SHALL show an arrow with the change 
 
 #### Scenario: VO2 max rising
 - **WHEN** VO2 max is 57.4 and was 56.8
-- **THEN** an up arrow in the success color with "+0.6" is shown, and the card says it compares with 14 days ago
+- **THEN** an up arrow in the success color with "+0.6" is shown
 
 #### Scenario: Slower estimate
 - **WHEN** the 10 km estimate is 40:10 and was 39:50
@@ -92,11 +92,15 @@ On a phone, legend, headline and chart of a Health card SHALL follow each other 
 - **THEN** the rating and its limits are none
 
 ### Requirement: Performance card
-Health SHALL show a Performance card below the metric cards with the running and cycling VO2 max as gauges and the race times, labelled as estimates from the threshold pace, each with its change over 14 days. Missing values SHALL be left out, and without any value the card SHALL NOT be shown.
+Health SHALL show a Performance card below the metric cards with the running and cycling VO2 max as gauges and the race times, labelled as estimates from the threshold pace, each with its change over 14 days. Missing values SHALL be left out, and without any value the card SHALL NOT be shown. In a wide card the gauges and the race times SHALL be side by side.
 
 #### Scenario: VO2 max and races
 - **WHEN** running VO2 max is 51 and a threshold pace is known
 - **THEN** the card shows 51 with its date and four race times labelled "Estimate"
+
+#### Scenario: One row on a desktop
+- **WHEN** the card is shown on a 1512 px viewport
+- **THEN** both gauges and the four race times are in one row
 
 #### Scenario: Nothing known
 - **WHEN** there is neither a VO2 max nor a threshold pace

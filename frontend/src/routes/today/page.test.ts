@@ -122,7 +122,7 @@ test('Open Today shows readiness, the run, the check-in and the weather', async 
 	// manual: daily-briefing / Today screen / Phone (viewport width, task 12.2)
 	await render();
 	const t = text();
-	const order = ['Readiness', 'Easy run', 'Soreness', 'Weather'].map((s) => t.indexOf(s));
+	const order = ['Readiness', 'Easy run', 'Weather', 'Soreness'].map((s) => t.indexOf(s));
 	expect(order).toEqual([...order].sort((a, b) => a - b));
 	expect(order[0]).toBeGreaterThan(-1);
 	expect(t).toContain('79');

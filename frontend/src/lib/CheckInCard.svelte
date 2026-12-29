@@ -151,7 +151,13 @@
 	@container (max-width: 25rem) {
 		.question {
 			flex-direction: column;
-			align-items: flex-start;
+			align-items: stretch;
+		}
+		.scale {
+			grid-template-columns: 4rem minmax(0, 1fr) 4rem;
+		}
+		.scale :global(.track) {
+			width: 100%;
 		}
 	}
 	small {

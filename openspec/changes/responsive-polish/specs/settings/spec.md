@@ -18,11 +18,15 @@ The service SHALL store the athlete's birth date and sex (male or female), both 
 - **THEN** the service answers with a validation error and keeps the former profile
 
 ### Requirement: Athlete card
-Settings SHALL show an "Athlete" card with the birth date and the sex, saved when changed, and one line saying that they are used to rate VO2 max.
+Settings SHALL show an "Athlete" card with the birth date and the sex, saved when changed, and one line saying that they are used to rate VO2 max. The birth date SHALL be picked in the app's own date picker, which offers the year, the month and then the day.
 
 #### Scenario: Set the birth date
-- **WHEN** the user enters a birth date and picks a sex
+- **WHEN** the user picks a birth date and a sex
 - **THEN** both are saved without a Save button and still there after a reload
+
+#### Scenario: Pick a year
+- **WHEN** the user opens the picker without a birth date
+- **THEN** it lists the years up to the current one, and days after today cannot be picked
 
 #### Scenario: Save fails
 - **WHEN** saving fails
@@ -37,7 +41,7 @@ The Calendar and Claude cards SHALL share one layout: a sentence on what the car
 
 #### Scenario: Long command on a phone
 - **WHEN** the Claude card is shown on a 402 px viewport
-- **THEN** the whole command can be read or scrolled inside its field and the page does not scroll horizontally
+- **THEN** the whole command can be scrolled inside its field, without a visible scrollbar, and the page does not scroll horizontally
 
 ## MODIFIED Requirements
 

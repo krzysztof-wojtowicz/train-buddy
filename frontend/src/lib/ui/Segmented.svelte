@@ -29,12 +29,23 @@
 	let prev = -1;
 	const idx = $derived(options.findIndex((o) => o.value === value));
 
-	// every part as wide as the widest label, so wrapped rows stay equal
+	// One row of equal parts; if that is too wide, less padding; if still, equal rows (3 + 2 is centred).
+	// Set on the element, not as state: each try is measured at once.
 	function fit() {
-		track.style.removeProperty('--w'); // natural widths
-		const w = Math.max(...[...track.querySelectorAll('button')].map((b) => b.offsetWidth));
-		// +1: offsetWidth rounds down as often as up, and half a pixel short breaks the label
-		if (w) track.style.setProperty('--w', `${w + 1}px`); // 0: not laid out yet
+		const parts = [...track.querySelectorAll('button')];
+		const last = parts.at(-1);
+		if (!last || !track.clientWidth) return; // not laid out yet
+		track.dataset.fit = 'row';
+		// 1 of the 2 px of padding: the other is for rounding
+		const wide = () => last.offsetLeft + last.offsetWidth + 1 > track.clientWidth;
+		if (!wide()) return;
+		track.dataset.fit = 'tight';
+		if (!wide()) return;
+		track.dataset.fit = 'rows';
+		for (let rows = 2; rows <= parts.length; rows++) {
+			track.style.setProperty('--per-row', String(Math.ceil(parts.length / rows)));
+			if (parts.every((p) => p.scrollWidth <= p.clientWidth)) return;
+		}
 	}
 	function measure() {
 		const b = track?.querySelectorAll('button')[idx];
@@ -50,7 +61,8 @@
 		measure();
 	}
 	$effect(() => {
-		if (options.length) fit();
+		void options.map((o) => o.label);
+		fit();
 	});
 	$effect(() => {
 		dir = idx < prev ? 'back' : 'fwd';
@@ -63,7 +75,7 @@
 		const f = requestAnimationFrame(() => (ready = true));
 		const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refit);
 		ro?.observe(track);
-		// the fixed parts hide a late web font from the observer
+		// a wider web font may arrive without a new track size
 		void document.fonts?.ready.then(refit);
 		return () => {
 			cancelAnimationFrame(f);
@@ -101,10 +113,13 @@
 </div>
 
 <style>
+	/* The grid, not a flex basis, makes the parts equal: Safari leaves a flex basis out of the
+	   width of an inline box, so every toggle wrapped there. */
 	.track {
-		/* equal parts that wrap before a label would be cut */
-		display: inline-flex;
-		flex-wrap: wrap;
+		display: inline-grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 1fr; /* never narrower than the label */
+		min-width: 0;
 		max-width: 100%;
 		box-sizing: border-box;
 		gap: 2px;
@@ -112,6 +127,24 @@
 		background: var(--surface-2);
 		border-radius: var(--radius);
 		position: relative;
+	}
+	/* full width, so a container that grows again is noticed */
+	.track:global([data-fit='tight']),
+	.track:global([data-fit='rows']) {
+		width: 100%;
+	}
+	.track:global([data-fit='rows']) {
+		display: inline-flex;
+		flex-wrap: wrap;
+		justify-content: center;
+	}
+	.track:global(:is([data-fit='tight'], [data-fit='rows'])) button {
+		padding-inline: 4px;
+	}
+	.track:global([data-fit='rows']) button {
+		/* 0.1px: rounding must not push the last part of a row down */
+		flex: 0 0 calc((100% - (var(--per-row) - 1) * 2px) / var(--per-row) - 0.1px);
+		min-width: 0;
 	}
 	.thumb {
 		position: absolute;
@@ -155,7 +188,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		flex: 0 0 var(--w, auto);
+		white-space: nowrap;
 	}
 	button.on {
 		color: var(--text);

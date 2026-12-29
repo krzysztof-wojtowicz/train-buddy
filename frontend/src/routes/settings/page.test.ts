@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { isoDate } from '#lib/locale.js';
 import Page from './+page.svelte';
 import source from './+page.svelte?raw';
 
@@ -684,6 +685,17 @@ test('Pick a town shows it on the card, and it can be removed', async () => {
 	await vi.waitFor(() => expect(box.textContent).toContain('No town chosen'));
 });
 
+test('the search is shown only without a town', async () => {
+	// spec: daily-briefing / Weather place / Town set
+	const { box } = await weather([krakow]);
+	await vi.waitFor(() => expect(box.querySelector('li button')).not.toBeNull());
+	box.querySelector<HTMLButtonElement>('li button')!.click();
+	await vi.waitFor(() => expect(button(box, 'Remove')).toBeTruthy());
+	expect(box.querySelector('input')).toBeNull();
+	button(box, 'Remove').click();
+	await vi.waitFor(() => expect(box.querySelector('input')).not.toBeNull());
+});
+
 test('No match says that no town was found', async () => {
 	// spec: daily-briefing / Weather place / No match
 	const { box } = await weather([]);
@@ -717,6 +729,26 @@ test.each([
 	expect(box.textContent).toContain('No town chosen');
 });
 
+const trigger = () =>
+	card('Athlete').querySelector<HTMLButtonElement>('[aria-label^="Birth date"]')!;
+const shownDate = () => trigger().textContent.trim();
+const press = (selector: string, label?: string) => {
+	const all = [...document.querySelectorAll<HTMLButtonElement>(`[popover] ${selector}`)];
+	all.find((b) => !label || b.textContent.trim() === label)!.click();
+	flushSync();
+};
+/** Year, month and day in the date picker; '' clears it. */
+const set = (iso: string) => {
+	const chosen = shownDate() !== 'Not set';
+	trigger().click();
+	flushSync();
+	if (!iso) return press('button', 'Clear');
+	if (chosen) press('.nav button:nth-of-type(2)');
+	press('[aria-label="Year"] button', iso.slice(0, 4));
+	press(`[aria-label="Month"] button:nth-child(${Number(iso.slice(5, 7))})`);
+	press(`[data-date="${iso}"]`);
+};
+
 const profile = async (stored: object, put: 'ok' | 'fail' = 'ok') => {
 	const server = { ...stored };
 	const f = vi.fn((url: string, init?: RequestInit) => {
@@ -728,67 +760,57 @@ const profile = async (stored: object, put: 'ok' | 'fail' = 'ok') => {
 		return json({ ...server });
 	});
 	await render(f);
-	await vi.waitFor(() => expect(card('Athlete').querySelector('input')).not.toBeNull());
-	const input = () => card('Athlete').querySelector('input')!;
-	const set = (value: string) => {
-		input().value = value;
-		input().dispatchEvent(new Event('input', { bubbles: true }));
-		input().dispatchEvent(new Event('change', { bubbles: true }));
-		flushSync();
-	};
+	await vi.waitFor(() => expect(trigger()).not.toBeNull());
 	const puts = () => f.mock.calls.filter(([, init]) => init?.method === 'PUT');
-	return { f, server, input, set, puts };
+	return { f, server, puts };
 };
 
 test('birth date and sex are saved when changed, without a Save button', async () => {
 	// spec: settings / Athlete card / Set the birth date
-	const { server, input, set } = await profile(NO_PROFILE);
+	const { server } = await profile(NO_PROFILE);
+	expect(shownDate()).toBe('Not set');
+	expect(card('Athlete').querySelector('input')).toBeNull(); // the app's own picker
 	expect(card('Athlete').textContent).toContain('Used to rate VO2 max');
 	expect(button(card('Athlete'), 'Save')).toBeUndefined();
 	set('1992-05-10');
 	button(card('Athlete'), 'Male').click();
 	await vi.waitFor(() => expect(server).toEqual({ birth_date: '1992-05-10', sex: 'male' }));
-	expect(input().value).toBe('1992-05-10');
+	expect(shownDate()).toBe('10 May 1992');
 	// a reload shows both
 	document.body.innerHTML = '';
 	await profile(server);
-	expect(card('Athlete').querySelector('input')!.value).toBe('1992-05-10');
+	expect(shownDate()).toBe('10 May 1992');
 	expect(button(card('Athlete'), 'Male').getAttribute('aria-pressed')).toBe('true');
-});
-
-test('a year that is still being typed is not saved', async () => {
-	// spec: settings / Athlete card / Set the birth date (edge: native input, digit by digit)
-	const { set, puts } = await profile(NO_PROFILE);
-	set('0019-05-10');
-	await settle();
-	expect(puts()).toHaveLength(0);
 });
 
 test('a failed save says so and shows the last saved value', async () => {
 	// spec: settings / Athlete card / Save fails
-	const { input, set } = await profile({ birth_date: '1990-01-02', sex: 'female' }, 'fail');
-	set('2030-01-01');
+	await profile({ birth_date: '1990-01-02', sex: 'female' }, 'fail');
+	set('1991-01-01');
 	button(card('Athlete'), 'Male').click();
 	await vi.waitFor(() => expect(card('Athlete').textContent).toContain('Could not save'));
-	await vi.waitFor(() => expect(input().value).toBe('1990-01-02'));
+	await vi.waitFor(() => expect(shownDate()).toBe('2 Jan 1990'));
 	expect(button(card('Athlete'), 'Female').getAttribute('aria-pressed')).toBe('true');
 });
 
-test('a date with a part cleared does not erase the saved birth date', async () => {
-	// spec: settings / Athlete card / Set the birth date (edge: partial date)
-	const { server, input, set, puts } = await profile({ birth_date: '1992-05-10', sex: 'male' });
-	// what a browser reports after Backspace in the day segment: no value, bad input
-	Object.defineProperty(input(), 'validity', { value: { badInput: true } });
-	set('');
-	input().dispatchEvent(new Event('blur'));
-	await settle();
-	expect(puts()).toHaveLength(0);
-	expect(server).toEqual({ birth_date: '1992-05-10', sex: 'male' });
+test('days after today cannot be picked', async () => {
+	// spec: settings / Athlete card / Pick a year
+	const now = new Date();
+	const next = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+	await profile({ birth_date: isoDate(now), sex: null });
+	trigger().click();
+	flushSync();
+	const day = document.querySelector<HTMLButtonElement>(`[popover] [data-date="${next}"]`);
+	expect(day?.disabled ?? true).toBe(true);
+	press('.nav button:nth-of-type(2)');
+	const years = [...document.querySelectorAll('[popover] [aria-label="Year"] button')];
+	expect(years[0].textContent.trim()).toBe(String(now.getFullYear()));
+	expect(years).toHaveLength(100);
 });
 
 test('clearing the date and the sex saves empty values', async () => {
 	// spec: settings / Athlete card / Set the birth date (edge: clearing, both optional)
-	const { server, set } = await profile({ birth_date: '1992-05-10', sex: 'female' });
+	const { server } = await profile({ birth_date: '1992-05-10', sex: 'female' });
 	set('');
 	button(card('Athlete'), 'Female').click();
 	await vi.waitFor(() => expect(server).toEqual(NO_PROFILE));
@@ -807,12 +829,9 @@ test('after a failed save a later one that succeeds is what the card shows', asy
 		);
 	});
 	await render(f);
-	await vi.waitFor(() => expect(card('Athlete').querySelector('input')).not.toBeNull());
+	await vi.waitFor(() => expect(trigger()).not.toBeNull());
 	const male = () => button(card('Athlete'), 'Male');
-	const input = card('Athlete').querySelector('input')!;
-	input.value = '1992-05-10';
-	input.dispatchEvent(new Event('input', { bubbles: true }));
-	input.dispatchEvent(new Event('change', { bubbles: true }));
+	set('1992-05-10');
 	male().click();
 	await settle();
 	expect(answers).toHaveLength(1); // one at a time, so the last change wins on the server
@@ -821,7 +840,7 @@ test('after a failed save a later one that succeeds is what the card shows', asy
 	answers[1](true); // saves 1992-05-10 and male
 	await settle();
 	expect(male().getAttribute('aria-pressed')).toBe('true');
-	expect(input.value).toBe('1992-05-10');
+	expect(shownDate()).toBe('10 May 1992');
 	expect(card('Athlete').textContent).not.toContain('Could not save');
 });
 

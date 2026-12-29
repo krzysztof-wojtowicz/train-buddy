@@ -28,6 +28,7 @@
 		formatSpeed
 	} from '#lib/locale.js';
 	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
 	import FeelFace from '#lib/ui/FeelFace.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
@@ -209,7 +210,7 @@
 
 	function edit(on: boolean) {
 		editing = on;
-		confirming = false;
+		confirming = deleteFailed = false;
 		saveState = 'idle';
 		if (!on && a) show(a);
 	}
@@ -301,6 +302,12 @@
 	</div>
 {/snippet}
 
+{#snippet manual()}
+	<p class="muted">
+		Set manually ({a!.external_type} maps to {sportName(a!.mapped_sport_key)})
+	</p>
+{/snippet}
+
 <div class="stage">
 	{#if !revealed && !failed}{@render skeleton()}{/if}
 
@@ -325,9 +332,7 @@
 					</div>
 					<h1>{a.name || sportName(a.sport_key)}</h1>
 				</div>
-				{#if !editing}
-					<Button variant="ghost" onclick={() => edit(true)}><Icon name="edit" /> Edit</Button>
-				{/if}
+				<Button variant="ghost" onclick={() => edit(true)}><Icon name="edit" /> Edit</Button>
 			</header>
 
 			<div class="cols" class:nomap={!track || mapFailed}>
@@ -392,80 +397,29 @@
 						{/if}
 					</dl>
 
-					{#if overridden}
-						<p class="muted">
-							Set manually ({a.external_type} maps to {sportName(a.mapped_sport_key)})
-							{#if editing}
-								<Button
-									variant="ghost"
-									onclick={() => (pick = { kind: 'sport', key: a!.mapped_sport_key })}
-								>
-									Reset to {sportName(a.mapped_sport_key)}
-								</Button>
-							{/if}
-						</p>
-					{/if}
+					{#if a.sport_key !== a.mapped_sport_key}{@render manual()}{/if}
 
-					{#if editing}
-						<form onsubmit={(e) => (e.preventDefault(), void save())}>
-							<label class="field">
-								Name
-								<input bind:value={name} maxlength="200" />
-							</label>
-							<SportPicker {sports} bind:value={pick} />
-							<fieldset>
-								<legend>RPE</legend>
-								<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
-							</fieldset>
-							<fieldset>
-								<legend>Feel</legend>
-								<Segmented label="Feel" options={FEEL_OPTIONS} bind:value={feel} clearable>
-									{#snippet content(o: { value: number })}<FeelFace value={o.value} />{/snippet}
-								</Segmented>
-							</fieldset>
-							<label class="comment">
-								Comment
-								<textarea bind:value={comment} maxlength="2000" rows="3"></textarea>
-							</label>
-							<div class="actions">
-								<Button type="submit" variant="primary" disabled={saveState === 'saving'}>
-									Save
-								</Button>
-								<Button onclick={() => edit(false)}>Cancel</Button>
-								{#if confirming}
-									<span>Delete activity?</span>
-									<Button variant="danger" onclick={() => void remove()}>Confirm</Button>
-									<Button onclick={() => (confirming = false)}>Keep</Button>
-								{:else}
-									<Button variant="danger" onclick={() => (confirming = true)}>Delete</Button>
-								{/if}
-							</div>
-						</form>
-					{:else}
-						<div class="feedback">
-							<span class="muted">RPE</span>
-							{#if a.feedback.rpe}
-								<span class="num">
-									<span class="effort" style:--effort={effort(a.feedback.rpe)}>
-										{a.feedback.rpe}
-									</span>/10
-								</span>
-							{:else}-{/if}
-							<span class="feel">
-								{#if a.feedback.feel}
-									<FeelFace value={a.feedback.feel} size={24} />
-									{FEEL[a.feedback.feel - 1]}
-								{:else}<span class="muted">No feel</span>{/if}
+					<div class="feedback">
+						<span class="muted">RPE</span>
+						{#if a.feedback.rpe}
+							<span class="num">
+								<span class="effort" style:--effort={effort(a.feedback.rpe)}>
+									{a.feedback.rpe}
+								</span>/10
 							</span>
-						</div>
-						{#if a.feedback.comment}
-							<p class="label muted">Comment</p>
-							<p class="note">{a.feedback.comment}</p>
-						{/if}
+						{:else}-{/if}
+						<span class="feel">
+							{#if a.feedback.feel}
+								<FeelFace value={a.feedback.feel} size={24} />
+								{FEEL[a.feedback.feel - 1]}
+							{:else}<span class="muted">No feel</span>{/if}
+						</span>
+					</div>
+					{#if a.feedback.comment}
+						<p class="label muted">Comment</p>
+						<p class="note">{a.feedback.comment}</p>
 					{/if}
 					{#if saveState === 'saved'}<Message kind="success">Saved</Message>{/if}
-					{#if deleteFailed}<Message kind="error">Could not delete</Message>{/if}
-					{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
 				</div>
 
 				{#if track && MapView && !mapFailed}
@@ -538,6 +492,60 @@
 		</div>
 	{/if}
 </div>
+
+{#if a && editing}
+	<Dialog title="Edit activity" onclose={() => edit(false)}>
+		<form id="activity-form" onsubmit={(e) => (e.preventDefault(), void save())}>
+			<label class="field">
+				Name
+				<input bind:value={name} maxlength="200" />
+			</label>
+			<SportPicker {sports} bind:value={pick} />
+			{#if overridden}
+				<div>
+					{@render manual()}
+					<Button onclick={() => (pick = { kind: 'sport', key: a!.mapped_sport_key })}>
+						Reset to {sportName(a.mapped_sport_key)}
+					</Button>
+				</div>
+			{/if}
+			<fieldset>
+				<legend>RPE</legend>
+				<Segmented label="RPE" options={RPE_OPTIONS} bind:value={rpe} clearable />
+			</fieldset>
+			<fieldset>
+				<legend>Feel</legend>
+				<Segmented label="Feel" options={FEEL_OPTIONS} bind:value={feel} clearable>
+					{#snippet content(o: { value: number })}<FeelFace value={o.value} />{/snippet}
+				</Segmented>
+			</fieldset>
+			<label class="field">
+				Comment
+				<textarea bind:value={comment} maxlength="2000" rows="3"></textarea>
+			</label>
+		</form>
+		{#snippet actions()}
+			{#if deleteFailed}<Message kind="error">Could not delete</Message>{/if}
+			{#if saveState === 'failed'}<Message kind="error">Could not save</Message>{/if}
+			{#if confirming}
+				<span class="ask">Delete activity?</span>
+				<Button onclick={() => (confirming = false)}>Keep</Button>
+				<Button variant="danger" onclick={() => void remove()}>Confirm</Button>
+			{:else}
+				<Button variant="danger" onclick={() => (confirming = true)}>Delete</Button>
+				<Button onclick={() => edit(false)}>Cancel</Button>
+				<Button
+					type="submit"
+					form="activity-form"
+					variant="primary"
+					disabled={saveState === 'saving'}
+				>
+					Save
+				</Button>
+			{/if}
+		{/snippet}
+	</Dialog>
+{/if}
 
 <style>
 	/* under the skeleton until everything is ready: laid out at full size, but not seen.
@@ -663,11 +671,9 @@
 			align-self: start;
 		}
 	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
-		align-items: center;
+	.ask {
+		margin-right: auto;
+		align-self: center;
 	}
 	.note {
 		white-space: pre-wrap;
@@ -738,26 +744,19 @@
 	}
 	form {
 		display: grid;
-		gap: var(--space-2);
-		margin-bottom: var(--space-4);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-3);
 	}
 	fieldset {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
-		align-items: center;
+		min-width: 0;
 		border: 0;
 		padding: 0;
 		margin: 0;
 	}
 	legend {
+		padding: 0;
 		margin-bottom: var(--space-1);
 	}
-	/* or the ten RPE parts wrap on a 402 px phone */
-	fieldset :global(.track button) {
-		padding-inline: 8px;
-	}
-	.comment,
 	.field {
 		display: grid;
 		gap: var(--space-1);

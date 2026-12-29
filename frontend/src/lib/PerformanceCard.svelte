@@ -28,9 +28,6 @@
 			] as const
 		).flatMap(([sport, v]) => (v ? [{ sport, ...v }] : []))
 	);
-	const compared = $derived(
-		vo2.some((v) => v.previous) || data?.races.some((r) => r.previous_seconds != null)
-	);
 	// gain above 0 is an improvement, below 0 a decline; `words` says by how much
 	const trend = (gain: number, words: string) =>
 		gain > 0
@@ -66,48 +63,54 @@
 {:else if data && (vo2.length || data.races.length)}
 	<Card class="performance">
 		<h2>Performance</h2>
-		{#if vo2.length}
-			<div class="vo2">
-				{#each vo2 as v (v.sport)}
-					<div>
-						<p class="label">{v.sport} VO2 max</p>
-						<Gauge
-							label="{v.sport} VO2 max"
-							value={v.value}
-							caption={v.rating}
-							tone={v.rating ? `--rating-${RATINGS.indexOf(v.rating) + 1}` : undefined}
-							limits={v.limits ?? null}
-						/>
-						<p class="label"><Num value={day(v.date)} />, {v.source}</p>
-						{#if v.previous}
-							{@const t = vo2Trend(v.value, v.previous.value)}
-							<p class="label trend" style:color={t.color}><Num value={t.text} /></p>
-						{/if}
+		<div class="parts">
+			{#if vo2.length}
+				<div>
+					<div class="vo2">
+						{#each vo2 as v (v.sport)}
+							<div>
+								<p class="label">{v.sport} VO2 max</p>
+								<Gauge
+									label="{v.sport} VO2 max"
+									value={v.value}
+									caption={v.rating}
+									tone={v.rating ? `--rating-${RATINGS.indexOf(v.rating) + 1}` : undefined}
+									limits={v.limits ?? null}
+								/>
+								<p class="label"><Num value={day(v.date)} />, {v.source}</p>
+								{#if v.previous}
+									{@const t = vo2Trend(v.value, v.previous.value)}
+									<p class="label trend" style:color={t.color}><Num value={t.text} /></p>
+								{/if}
+							</div>
+						{/each}
 					</div>
-				{/each}
-			</div>
-			{#if vo2.some((v) => !v.limits)}
-				<p class="label">
-					<a href={resolve('/settings#athlete')}>Add your birth date and sex in Settings</a> for a rating
-				</p>
+					{#if vo2.some((v) => !v.limits)}
+						<p class="label">
+							<a href={resolve('/settings#athlete')}>Add your birth date and sex in Settings</a> for a
+							rating
+						</p>
+					{/if}
+				</div>
 			{/if}
-		{/if}
-		{#if data.races.length}
-			<p class="label">Estimate from threshold pace</p>
-			<dl>
-				{#each data.races as r (r.distance_m)}
-					<dt>{RACES[r.distance_m]}</dt>
-					<dd><Num value={formatClock(r.seconds)} /></dd>
-					<dd class="label">
-						{#if r.previous_seconds != null}
-							{@const t = raceTrend(r.seconds, r.previous_seconds)}
-							<span class="trend" style:color={t.color}><Num value={t.text} /></span>
-						{/if}
-					</dd>
-				{/each}
-			</dl>
-		{/if}
-		{#if compared}<p class="label note">Changes compare with 14 days ago</p>{/if}
+			{#if data.races.length}
+				<div>
+					<p class="label">Estimate from threshold pace</p>
+					<dl>
+						{#each data.races as r (r.distance_m)}
+							<dt>{RACES[r.distance_m]}</dt>
+							<dd><Num value={formatClock(r.seconds)} /></dd>
+							<dd class="label">
+								{#if r.previous_seconds != null}
+									{@const t = raceTrend(r.seconds, r.previous_seconds)}
+									<span class="trend" style:color={t.color}><Num value={t.text} /></span>
+								{/if}
+							</dd>
+						{/each}
+					</dl>
+				</div>
+			{/if}
+		</div>
 	</Card>
 {/if}
 
@@ -127,7 +130,6 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-3);
 		max-width: 24rem;
-		margin-bottom: var(--space-3);
 	}
 	dl {
 		display: grid;
@@ -148,7 +150,35 @@
 	dd.label {
 		text-align: left;
 	}
-	.note {
-		margin-top: var(--space-2);
+	/* side by side in a wide card */
+	:global(.card.performance) {
+		container-type: inline-size;
+	}
+	.parts {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-3) var(--space-4);
+	}
+	@container (min-width: 44rem) {
+		.parts {
+			grid-template-columns: 24rem minmax(0, 1fr);
+			align-items: center;
+		}
+	}
+	/* room for all of it in one row: each race is a column of distance, time and change */
+	@container (min-width: 64rem) {
+		dl {
+			grid-template: repeat(3, auto) / none;
+			grid-auto-flow: column;
+			grid-auto-columns: 1fr;
+			justify-content: stretch;
+			margin-top: var(--space-2);
+		}
+		dd {
+			text-align: left;
+		}
+		dd:not(.label) {
+			font-size: var(--text-lg);
+		}
 	}
 </style>

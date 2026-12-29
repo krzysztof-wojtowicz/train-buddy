@@ -1135,3 +1135,6 @@ test('a failed load hides the range toggle and keeps Today', async () => {
 
 // manual: dashboard / Activity card layout / Narrow card (measured in a browser, group 7)
 // manual: dashboard / Activity card layout / Wide card (measured in a browser, group 7)
+
+// manual: dashboard / Recovery card / Layout by width (seen in a browser, group 8)
+// manual: dashboard / Fitness chart / Header on a phone (measured in a browser, group 8)

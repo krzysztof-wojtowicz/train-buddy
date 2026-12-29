@@ -97,7 +97,15 @@ On a touch screen, touching a chart or dragging sideways on it SHALL move its cu
 - **THEN** the cursor and its values stay, and a press outside the chart removes them
 
 ### Requirement: Toggle fits its container
-A single-choice toggle SHALL never be wider than its container: its options shrink to equal parts and wrap into further rows when a label would not fit, with no label cut or overlapping.
+A single-choice toggle SHALL never be wider than its container: its options SHALL be in one row wherever their labels fit, with less padding if needed. Otherwise they SHALL split into two rows of equal parts, an odd one centred, with no empty space on one side only. No label SHALL be cut or overlap.
+
+#### Scenario: One row
+- **WHEN** a toggle's labels fit its container in one row, in Safari as in Chrome
+- **THEN** all options are in one row that fills the toggle
+
+#### Scenario: Two equal rows
+- **WHEN** ten options do not fit one row
+- **THEN** they are shown as two rows of five
 
 #### Scenario: Step types on a phone
 - **WHEN** the step type toggle is shown in the workout dialog on a 402 px viewport
