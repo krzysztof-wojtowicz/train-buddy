@@ -20,8 +20,12 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 4. Circles in the Planner (implementer: sonnet, reviewer: sonnet) (D5)
 
-- [ ] 4.1 `CheckInDots.svelte` with popover, in the active and compact weeks; the comment of `--text-2xs` updated if it is used. Tests: planner / Check-in on a day (all but the layout scenario). Verify with FE gates
-- [ ] 4.2 Layout at 360, 402, 874 and 1512 px in WebKit and Chromium. Scenarios: planner / Check-in on a day / Compact week on a desktop; Week list on a phone. Verify: measured results are listed here
+- [x] 4.1 `CheckInDots.svelte` with popover, in the active and compact weeks; the comment of `--text-2xs` updated if it is used. Tests: planner / Check-in on a day (all but the layout scenario). Verify with FE gates
+- [x] 4.2 Layout at 360, 402, 874 and 1512 px in WebKit and Chromium. Scenarios: planner / Check-in on a day / Compact week on a desktop; Week list on a phone. Verify: measured results are listed here
+  - Measured 2026-12-29, throwaway database, WebKit 27.2 and Chromium: no page error, no horizontal scrolling, circles 16 px and inside their day; a press opens the answers and the note without activating the week.
+  - 360 and 402 px: compact day one line (34 px, as without a check-in) with up to one tile; with two tiles the circles wrap below them (62 px). 874 px: beside them, 34 px.
+  - 1512 px (also 1280, 1440): compact days 92 px with and without a check-in, circles beside the date, nothing overlaps (3 activities with +1 included). In the active week the column is too narrow for both, so the circles sit under the date and Form.
+  - 1100, 1180, 1279 and 1280 px, days with a check-in, +N included: circles, date, +N and tile loads all visible, nothing overlaps, 92 px. Below 1280 px such days have tighter padding and smaller tile text, and +N sits under the tiles. Days without a check-in measure as before group 4 (their three-digit loads are already cut below about 1200 px, unchanged).
 
 ## 5. Notifications in the backend (implementer: opus, reviewer: opus) (D7, D8, D9)
 

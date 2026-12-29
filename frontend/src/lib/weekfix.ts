@@ -21,7 +21,8 @@ export const planWeek = (monday: string, o: Partial<PlanWeek> = {}): PlanWeek =>
 		tsb: -5,
 		projected: false,
 		workouts: [],
-		unplanned: []
+		unplanned: [],
+		check_in: null
 	})),
 	...o
 });

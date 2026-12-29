@@ -9,6 +9,7 @@
 	import type { Snippet } from 'svelte';
 	import type { ActivityRef, PlanWeek, SeasonEvent, WeekWorkout } from '#lib/api.js';
 	import { formatMinutes } from '#lib/locale.js';
+	import CheckInDots from '#lib/CheckInDots.svelte';
 	import { eventLabel, eventShade, ribbons } from '#lib/season.js';
 	import PlannedTile from '#lib/PlannedTile.svelte';
 	import WeekHeader from '#lib/WeekHeader.svelte';
@@ -135,6 +136,7 @@
 				class="day"
 				class:two={!active && compact(d).shown.length === 2}
 				class:today={d.date === today}
+				class:logged={!!d.check_in}
 				aria-label={dayLabel(d.date)}
 				aria-current={d.date === today ? 'date' : undefined}
 				data-date={d.date}
@@ -155,12 +157,15 @@
 					</button>
 				{/each}
 				{#if active}
-					<h2>
-						{@render label(d.date, dayLabel(d.date))}
-						<span class="tsb" class:projected={d.projected}>
-							Form <Num value={String(Math.round(d.tsb))} />
-						</span>
-					</h2>
+					<div class="top">
+						<h2>
+							{@render label(d.date, dayLabel(d.date))}
+							<span class="tsb" class:projected={d.projected}>
+								Form <Num value={String(Math.round(d.tsb))} />
+							</span>
+						</h2>
+						{#if d.check_in}<CheckInDots checkIn={d.check_in} />{/if}
+					</div>
 					{#each items(d) as it (it.w?.id ?? 'ph')}
 						<div class="item" data-tile={it.w ? '' : undefined} animate:flip={{ duration: 150 }}>
 							{#if !it.w}
@@ -195,23 +200,26 @@
 					</h2>
 					{@const c = compact(d)}
 					{#if c.extra}<span class="plus" aria-label="{c.extra} more">+{c.extra}</span>{/if}
-					<div class="tiles">
-						{#each c.shown as t (t.key)}
-							{#if t.a}
-								{@render compactActivity(t.a)}
-							{:else if t.w}
-								<button
-									class="ct planned"
-									class:muted={t.w.status === 'skipped'}
-									aria-label={t.w.name}
-									style:color="var(--sport-{family(t.w.sport_key)})"
-									onclick={() => onopen(t.w!)}
-								>
-									<SportIcon key={t.w.sport_key} size={14} />
-									<span class="m">{@render meta(t.w.duration_s, t.w.load)}</span>
-								</button>
-							{/if}
-						{/each}
+					<div class="line">
+						<div class="tiles">
+							{#each c.shown as t (t.key)}
+								{#if t.a}
+									{@render compactActivity(t.a)}
+								{:else if t.w}
+									<button
+										class="ct planned"
+										class:muted={t.w.status === 'skipped'}
+										aria-label={t.w.name}
+										style:color="var(--sport-{family(t.w.sport_key)})"
+										onclick={() => onopen(t.w!)}
+									>
+										<SportIcon key={t.w.sport_key} size={14} />
+										<span class="m">{@render meta(t.w.duration_s, t.w.load)}</span>
+									</button>
+								{/if}
+							{/each}
+						</div>
+						{#if d.check_in}<CheckInDots checkIn={d.check_in} />{/if}
 					</div>
 				{/if}
 			</section>
@@ -305,6 +313,13 @@
 		margin: 0;
 		font-size: var(--text-md);
 	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--space-1);
+	}
 	.tsb {
 		display: block;
 		font-size: var(--text-sm);
@@ -327,7 +342,17 @@
 		min-width: 0;
 		max-width: 100%;
 	}
-	/* side by side below the wide layout: a compact day is one line */
+	/* side by side below the wide layout: a compact day is one line, the circles at its end */
+	.line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+	.line :global(.checkin) {
+		margin-left: auto;
+	}
 	.tiles {
 		display: flex;
 		flex-wrap: wrap;
@@ -443,6 +468,51 @@
 		.active .day {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr);
+		}
+		/* a compact day: the circles beside the date, the tiles under both */
+		.line {
+			display: contents;
+		}
+		.row:not(.active) .day.logged {
+			grid-template-columns: auto minmax(0, 1fr);
+		}
+		.line .tiles {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+		.line :global(.checkin) {
+			grid-column: 2;
+			grid-row: 1;
+			justify-self: start;
+			margin: 0;
+		}
+	}
+	/* a narrow desktop column: the date and the circles need the side padding */
+	@media (min-width: 1100px) and (max-width: 1279.98px) {
+		.row:not(.active) .day.logged {
+			column-gap: 2px;
+			padding-inline: var(--space-1);
+		}
+		/* no room for +N beside the circles: tighter rows free a strip for it under the tiles */
+		.row:not(.active) .day.logged:has(.plus) {
+			row-gap: 0;
+		}
+		.row:not(.active) .day.logged:has(.plus) .tiles {
+			gap: 2px;
+		}
+		.row:not(.active) .day.logged .plus {
+			top: auto;
+			bottom: 0;
+			line-height: 1;
+		}
+		/* a three-digit load stays readable */
+		.row:not(.active) .day.logged .ct {
+			gap: 2px;
+			padding-inline: 1px;
+			font-size: var(--text-xs);
+		}
+		.row:not(.active) .day.logged .ld {
+			padding-left: 2px;
 		}
 	}
 </style>

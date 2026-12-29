@@ -370,6 +370,7 @@ export type PlanDay = {
 	projected: boolean;
 	workouts: WeekWorkout[];
 	unplanned: ActivityRef[];
+	check_in: CheckIn | null;
 };
 
 export type PushState = 'empty' | 'pushed' | 'not_pushed';

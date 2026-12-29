@@ -247,3 +247,117 @@ test('Phone viewport: a compact day names its weekday and date', () => {
 
 // manual: planner / Week list on a phone / Desktop columns (measured in a browser, group 7)
 // manual: planner / Week list on a phone / Empty days take little room (measured in a browser, group 7)
+
+const ci = (o: object = {}) => ({
+	date: '2026-12-29',
+	energy: 4,
+	soreness: 2,
+	stress: 1,
+	mood: 5,
+	note: '',
+	updated_at: null,
+	...o
+});
+const circles = (iso: string) => [...day(iso).querySelectorAll<HTMLElement>('.checkin .dot')];
+const showCheckIn = (o: object, active = false) =>
+	show(withDay('2026-12-28', 1, { check_in: ci(o) }), active);
+
+test.each([false, true])(
+	'spec: planner / Check-in on a day / Answers as circles (%s)',
+	(active) => {
+		showCheckIn({}, active);
+		expect(circles('2026-12-29').map(text)).toEqual(['4', '2', '1', '5']);
+		expect(day('2026-12-29').querySelector('.checkin')!.getAttribute('aria-label')).toBe(
+			'Check-in: Energy 4, Soreness 2, Stress 1, Mood 5'
+		);
+	}
+);
+
+test('spec: planner / Check-in on a day / Color means good or bad', () => {
+	showCheckIn({ energy: 5, soreness: 5, stress: 1, mood: 1 });
+	expect(circles('2026-12-29').map((c) => c.style.background)).toEqual([
+		'var(--rating-5)',
+		'var(--rating-1)',
+		'var(--rating-5)',
+		'var(--rating-1)'
+	]);
+});
+
+test('spec: planner / Check-in on a day / Unanswered question', () => {
+	showCheckIn({ energy: 3, soreness: null, stress: null, mood: 4 });
+	const c = circles('2026-12-29');
+	expect(c.map(text)).toEqual(['3', '', '', '4']);
+	expect(c.map((x) => x.classList.contains('empty'))).toEqual([false, true, true, false]);
+});
+
+test('spec: planner / Check-in on a day / No check-in', () => {
+	show(planWeek('2026-12-28'), false);
+	expect(document.querySelector('.checkin')).toBeNull();
+});
+
+test('spec: planner / Check-in on a day / Details', () => {
+	const onactivate = vi.fn();
+	m = mount(WeekRow as never, {
+		target: document.body,
+		props: {
+			week: withDay('2026-12-28', 1, { check_in: ci({ stress: null, note: 'Slept badly' }) }),
+			active: false,
+			current: '2026-12-21',
+			today: '2026-12-23',
+			family: () => 'run',
+			onactivate,
+			onopen,
+			onadd
+		}
+	});
+	flushSync();
+	day('2026-12-29').querySelector<HTMLButtonElement>('.checkin')!.click();
+	flushSync();
+	const sheet = document.querySelector('[role="dialog"]')!;
+	expect([...sheet.querySelectorAll('dt')].map(text)).toEqual([
+		'Energy',
+		'Soreness',
+		'Stress',
+		'Mood'
+	]);
+	expect([...sheet.querySelectorAll('dd')].map(text)).toEqual(['4', '2', '–', '5']);
+	expect(sheet.textContent).toContain('Slept badly');
+	expect(onactivate).not.toHaveBeenCalled();
+});
+
+test('spec: planner / Check-in on a day / Details (note only; markup and unicode stay text)', () => {
+	const note = 'Zmęczony 😴\n<b>ciężkie nogi</b>';
+	showCheckIn({ energy: null, soreness: null, stress: null, mood: null, note }, true);
+	expect(circles('2026-12-29').map((c) => c.classList.contains('empty'))).toEqual(
+		Array(4).fill(true)
+	);
+	day('2026-12-29').querySelector<HTMLButtonElement>('.checkin')!.click();
+	flushSync();
+	const p = document.querySelector('[role="dialog"] p')!;
+	expect(p.textContent).toBe(note);
+	expect(p.querySelector('b')).toBeNull();
+});
+
+test('spec: planner / Check-in on a day / Details (closes on a second press and on Escape)', () => {
+	showCheckIn({});
+	const b = day('2026-12-29').querySelector<HTMLButtonElement>('.checkin')!;
+	const press = () => {
+		b.click();
+		flushSync();
+	};
+	const dialog = () => document.querySelector('[role="dialog"]');
+	press();
+	expect(b.getAttribute('aria-expanded')).toBe('true');
+	expect(dialog()!.querySelector('p')).toBeNull(); // no note, no empty paragraph
+	press();
+	expect(dialog()).toBeNull();
+	press();
+	dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	flushSync();
+	expect(dialog()).toBeNull();
+	expect(b.getAttribute('aria-expanded')).toBe('false');
+	expect(document.activeElement).toBe(b);
+});
+
+// manual: planner / Check-in on a day / Compact week on a desktop (measured in a browser, task 4.2)
+// manual: planner / Week list on a phone / Circles on a narrow phone (measured in a browser, task 4.2)
