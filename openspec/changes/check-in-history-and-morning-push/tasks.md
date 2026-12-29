@@ -41,9 +41,17 @@ Each group is one implementer run on the model named in its heading. Read only t
 
 ## 7. Final check (implementer: sonnet, reviewer: sonnet)
 
-- [ ] 7.1 All gates of CLAUDE.md, `docker build`, and `openspec validate check-in-history-and-morning-push --strict`. Verify: all pass after the last edit
-- [ ] 7.2 On a throwaway database upgraded from `0024`, with check-ins over a year: Health, Planner, Settings and Today at 402x874, 874x402 and 1512x982 in WebKit and Chromium: no page error, no horizontal scrolling; at 402 px the long command on the Claude card scrolls inside its box. Verify: the results are listed here
-- [ ] 7.3 On the same database, save check-ins and workouts in a loop while a fake sync writes: no error, nothing lost. Verify: the counts are listed here
+- [x] 7.1 All gates of CLAUDE.md, `docker build`, and `openspec validate check-in-history-and-morning-push --strict`. Verify: all pass after the last edit
+  - 2026-12-29: backend format, lint, mypy (64 files) clean, 1196 tests passed; frontend check and lint clean, 1414 tests passed; `docker build` and `openspec validate --strict` pass.
+- [x] 7.2 On a throwaway database upgraded from `0024`, with check-ins over a year: Health, Planner, Settings and Today at 402x874, 874x402 and 1512x982 in WebKit and Chromium: no page error, no horizontal scrolling; at 402 px the long command on the Claude card scrolls inside its box. Verify: the results are listed here
+  - Measured 2026-12-29, database made at `0024` and upgraded to `0025` by the server's start, 325 check-ins, WebKit and Chromium, at 402x874, 874x402, 1512x982 and also 390x844 and 1280x800: no page or console error, no failed request, no horizontal scrolling on Health (7 days, 1 year, all notes), Planner, Settings and Today.
+  - health / Health layout: one column of six cards below 1024 px; at 1280 and 1512 HRV and Resting HR, Sleep, Check-in, Steps and Floors in four rows. 1 year says "7-day averages"; 5 notes, "Show all" gives 123.
+  - planner / Week list on a phone: at 1280 and 1512 the seven days are side by side right of the header; at 874x402 (also 390 and 402) a compact day without tiles is 34 px (one 24 px line and padding), and so is the day with the one workout (tile 24 px).
+  - settings: at 1280 Sync and Athlete notes side by side, both 308 px high, Thresholds below across both. At 402 the command is 705 px in a 292 px box, scrolls to its end, has no scrollbar, and the page does not scroll.
+  - At 390: Settings stacks Sync, Athlete notes, Thresholds, Athlete, Weather, Notifications, Calendar, Claude; each Planner week header is above its seven stacked days.
+  - A real press on a notification was not checked: a script cannot make one. In Chromium a made-up press is refused by the browser; `navigate('/today')` alone moved an open Planner to Today. Left to 7.4.
+- [x] 7.3 On the same database, save check-ins and workouts in a loop while a fake sync writes: no error, nothing lost. Verify: the counts are listed here
+  - 2026-12-29, real server with a faked intervals.icu: 300 check-in saves (240 days), 208 workouts created and 52 updated in 35.4 s while 638 sync passes wrote; 0 errors, longest request 0.38 s, every saved value equal in the API and in the database, integrity check ok, nothing in the server log.
 - [ ] 7.4 **User** (does not block archiving): back up and deploy; in the installed app on the iPhone turn notifications on, send a test, press it, change the time, and wait for the next morning's one
 - [ ] 7.5 **User** (does not block archiving): on the iPhone look at the circles in the Planner and the chart on Health; ask Claude how stress and sleep went together
 

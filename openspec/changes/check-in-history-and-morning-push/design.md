@@ -22,7 +22,7 @@ Alternative: retry on "locked". Rejected: a whole request would have to be repea
 
 ### D2. No network inside a transaction
 - `_fetch_details`: download first, then one transaction that loads the activity again and stores. If it is gone, nothing is stored.
-- `push`: per operation read and build the body, close; send; then a write transaction stores event ID, `pushed_revision` and `pushed_date` **as they were sent**, so an edit in between leaves the week not pushed. If the workout was deleted in between, a row without an event would leave the new event orphaned, so the push deletes that event again.
+- `push`: per operation read and build the body, close; send; then a write transaction stores event ID, `pushed_revision` and `pushed_date` **as they were sent**, so an edit in between leaves the week not pushed. If the workout was deleted in between, a row without an event would leave the new event orphaned, so the push deletes that event again. A process-wide lock lets one push run at a time, so overlapping ones neither create an event twice nor delete a new workout that reuses an ID.
 
 `GET /weather` keeps its read transaction during the forecast request; readers block nobody.
 
