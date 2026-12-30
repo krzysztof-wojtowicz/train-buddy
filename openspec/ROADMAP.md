@@ -2,14 +2,7 @@
 
 Ideas agreed on but not yet proposed. Turn one into a change with the openspec-propose skill and remove it from this list. Listed in order.
 
-## 1. repo-hygiene
-
-The repository stays public, with its history, fixtures and commit e-mail as they are (decided 2026-12-29).
-
-- Scan the whole history with `gitleaks`. A pattern search on 2026-12-29 found no keys.
-- `.claude/settings.json` denies reading `./.env` and `./data/**` only, while the keys are in `backend/.env`: cover `backend/.env` and `backend/data/` too.
-
-## 2. raspberry-pi-deployment
+## 1. raspberry-pi-deployment
 
 Target: Raspberry Pi 5, Raspberry Pi OS Lite, Docker, next to other containers.
 
@@ -18,7 +11,7 @@ Target: Raspberry Pi 5, Raspberry Pi OS Lite, Docker, next to other containers.
 - README, `CLAUDE.md` and the spec describe an Ubuntu server.
 - Move the existing data to the Pi, if any is to be kept.
 
-## 3. remote-access
+## 2. remote-access
 
 Address: `runtime.krzysztofwojtowicz.com`, through Cloudflare Tunnel with Cloudflare Access in front, so the app gets no accounts or passwords of its own. Accepted: Cloudflare decrypts the traffic. The API has no protection today, so Access must work before the hostname is published.
 

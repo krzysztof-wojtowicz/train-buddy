@@ -23,8 +23,8 @@
       "Bash(openspec instructions:*)"
     ],
     "deny": [
-      "Read(./.env)",
-      "Read(./data/**)",
+      "Read(**/.env)",
+      "Read(**/data/**)",
       "Bash(git push:*)"
     ]
   },

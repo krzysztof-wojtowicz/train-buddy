@@ -1,5 +1,11 @@
 .env
+.env.*
+!.env.example
 data/
+backup-*/
+*.db
+*.db-wal
+*.db-shm
 node_modules/
 .venv/
 frontend/build/
