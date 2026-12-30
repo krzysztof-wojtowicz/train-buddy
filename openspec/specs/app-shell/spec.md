@@ -145,7 +145,7 @@ Success, error and warning messages SHALL use one shared style per kind in the m
 - **THEN** "Saved" is shown in the success style and announced as a status update
 
 ### Requirement: Chart style
-Line charts SHALL have smoothed lines, no grid and no point markers. Hovering SHALL show a vertical cursor line and a dot per line series filled in its color, with no horizontal cursor line; both SHALL glide to a new position, or move at once under reduced motion. A value without neighbours SHALL still show as a dot.
+Line charts SHALL have smoothed lines, no grid and no point markers. Hovering SHALL show a vertical cursor line and a dot per line series filled in its color, with no horizontal cursor line. The line and the dots SHALL follow the pointer at once, without a transition. A value without neighbours SHALL still show as a dot.
 
 #### Scenario: Idle chart
 - **WHEN** the fitness chart is rendered and not hovered
@@ -159,9 +159,9 @@ Line charts SHALL have smoothed lines, no grid and no point markers. Hovering SH
 - **WHEN** a wellness measure has a value on one day with none on the days around it
 - **THEN** that value is shown as a dot
 
-#### Scenario: Dots glide
-- **WHEN** the user moves the cursor to the next day on any line chart
-- **THEN** the line and dots move there with a short smooth transition
+#### Scenario: Cursor keeps up with the pointer
+- **WHEN** the user moves the mouse quickly across a line chart, in Safari too
+- **THEN** the line stays under the pointer and the dots on the nearest values
 
 ### Requirement: Stable chart legend
 Every chart SHALL have, except the Dashboard form chart whose tiles show the values, a compact legend with each series' color, name and cursor value, on one line where wide enough. Each entry SHALL keep a fixed position and width while values change or disappear.

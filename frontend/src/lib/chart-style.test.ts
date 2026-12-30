@@ -174,11 +174,10 @@ test('spec: stats / Smooth range change of the Stats sections / Reduced motion o
 	expect(q.size).toBe(0);
 });
 
-test('cursor glide and legend css rules', () => {
+test('cursor and legend css rules', () => {
 	const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
-	expect(css).toMatch(
-		/prefers-reduced-motion:\s*no-preference\)\s*{[^@]*\.u-cursor-pt[^}]*transition:\s*transform/
-	);
+	// spec: app-shell / Chart style / Cursor keeps up with the pointer
+	expect(css).not.toMatch(/\.u-cursor-(x|pt)[^{}]*{[^}]*transition/);
 	// spec: app-shell / Stable chart legend / Legend stays put: a value never sizes its entry
 	// uPlot wraps the entries in a tbody, so the row is that element, not the table
 	expect(css).toMatch(/\.u-legend\.u-inline tbody\s*{[^}]*display:\s*flex/);

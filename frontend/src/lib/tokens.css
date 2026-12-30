@@ -197,13 +197,8 @@ textarea {
 	border-right-style: solid !important;
 }
 
-/* Cursor glide (design D10): only while hovering, so the dots do not slide away on leave. */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-	.u-over:hover .u-cursor-x,
-	.u-over:hover .u-cursor-pt {
-		transition: transform 70ms ease-out;
-	}
-}
+/* No transition on the cursor line or dots: they move with every mouse event, and Safari restarts
+   the transition each time, so they fall far behind the pointer. */
 
 /* Compact, stable legend (design D11): entries never shift. */
 .u-legend {
