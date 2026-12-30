@@ -30,6 +30,7 @@ from app.api import (
     weather,
     wellness,
 )
+from app.core.access import AccessGuard
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.engine import make_engine
@@ -38,7 +39,7 @@ from app.integrations.garmin import GarminClient
 from app.integrations.intervals import IntervalsClient
 from app.integrations.open_meteo import OpenMeteoClient
 from app.integrations.web_push import WebPushClient
-from app.mcp.server import McpEndpoint, create_mcp, local_now
+from app.mcp.server import McpEndpoint, create_mcp, local_now, transport_security
 from app.notify import Notifier
 from app.sync.garmin import GarminService
 from app.sync.service import SyncService
@@ -58,7 +59,9 @@ def create_app(
         try:
             settings = Settings()
         except ValidationError as e:
-            names = ", ".join(str(err["loc"][0]) for err in e.errors())
+            names = ", ".join(
+                str(err["loc"][0]) if err["loc"] else err["msg"] for err in e.errors()
+            )
             logging.getLogger("app").error("Invalid configuration: %s", names)
             raise
     configure_logging(settings)
@@ -91,7 +94,11 @@ def create_app(
         notifier = Notifier(engine, app.state.push, clock)
         notifier.start()
         # A session manager runs only once, so each startup builds a new one.
-        mcp.streamable_http_app(stateless_http=True, json_response=True)
+        mcp.streamable_http_app(
+            stateless_http=True,
+            json_response=True,
+            transport_security=transport_security(settings.public_host),
+        )
         async with mcp.session_manager.run():
             yield
         notifier.stop()
@@ -106,6 +113,8 @@ def create_app(
     app.state.forecasts = {}
     app.state.push = push_client or WebPushClient()
     app.add_middleware(GZipMiddleware, minimum_size=1000)
+    if settings.env == "prod" or settings.public_host:
+        app.add_middleware(AccessGuard, settings=settings)  # the last one added runs first
 
     api = APIRouter(prefix="/api")
     api.include_router(health.router)

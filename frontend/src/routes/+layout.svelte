@@ -36,7 +36,8 @@
 <svelte:head>
 	<link rel="icon" href={favicon} />
 	<link rel="apple-touch-icon" href="/icon-192.png" />
-	<link rel="manifest" href="/manifest.webmanifest" />
+	<!-- with cookies: the login refuses it otherwise -->
+	<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
 	<meta name="theme-color" content="#0c0a0a" />
 	<title>runtime</title>
 </svelte:head>

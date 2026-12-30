@@ -220,8 +220,15 @@ def _dump(engine: Engine) -> dict[str, list[dict]]:
         return {
             t: [dict(r) for r in c.execute(text(f'SELECT * FROM "{t}" ORDER BY rowid')).mappings()]
             for t in inspect(c).get_table_names()
-            # the last three came later, in 0024 and 0025
-            if t not in ("alembic_version", "athlete_profile", "push_settings", "push_device")
+            # the last four came later, in 0024 to 0026
+            if t
+            not in (
+                "alembic_version",
+                "athlete_profile",
+                "push_settings",
+                "push_device",
+                "calendar_address",
+            )
         }
 
 

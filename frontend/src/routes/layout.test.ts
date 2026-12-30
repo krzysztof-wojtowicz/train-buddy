@@ -549,6 +549,46 @@ test('phone on its side keeps clear of the safe areas', () => {
 		expect(layoutSource).toContain(`env(safe-area-inset-${edge})`);
 });
 
+const badge = () => $('.badge');
+
+test('an expired session shows Signed out until it works again', async () => {
+	// spec: app-shell / Signed-out indicator / Session expires
+	vi.useFakeTimers();
+	onTestFinished(() => void vi.useRealTimers());
+	const answers = [{ type: 'opaqueredirect' }, null, { ok: true }];
+	vi.stubGlobal('fetch', () => {
+		const a = answers.shift();
+		return a ? Promise.resolve(a) : Promise.reject(new TypeError('failed'));
+	});
+	const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
+	render();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(badge().textContent).toMatch(/^\s*Signed out\s+Sign in\s*$/);
+	expect(reload).not.toHaveBeenCalled(); // unsaved input stays
+	await vi.advanceTimersByTimeAsync(5000);
+	expect(badge().textContent.trim()).toBe('offline');
+	await vi.advanceTimersByTimeAsync(5000);
+	expect(badge()).toBeNull();
+});
+
+test('Sign in loads the page again', async () => {
+	// spec: app-shell / Signed-out indicator / Sign in again
+	// manual: app-shell / Signed-out indicator / Sign in again (the login itself)
+	vi.stubGlobal('fetch', () => Promise.resolve({ type: 'opaqueredirect' }));
+	const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
+	render();
+	await vi.waitFor(() => expect(badge()).not.toBeNull());
+	badge().querySelector('button')!.click();
+	expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test('the manifest is requested with cookies', () => {
+	// spec: app-shell / Installable behind a login / Manifest request
+	// manual: app-shell / Installable behind a login / Install on an iPhone
+	render();
+	expect($('link[rel="manifest"]').getAttribute('crossorigin')).toBe('use-credentials');
+});
+
 test('offline badge clear of the safe areas', () => {
 	// spec: app-shell / Reference devices / Phone on its side
 	for (const edge of ['top', 'right'])

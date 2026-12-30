@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import HTTPException
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 from sqlalchemy.orm import Session
@@ -54,6 +55,16 @@ PUSH = OVERWRITE.model_copy(update={"open_world_hint": True})
 
 def local_now() -> datetime:
     return datetime.now().astimezone()
+
+
+def transport_security(public_host: str) -> TransportSecuritySettings:
+    """Localhost as in the library's default, and the public host when there is one."""
+    hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    origins = [f"http://{h}" for h in hosts]
+    if public_host:
+        hosts.append(public_host)
+        origins.append(f"https://{public_host}")
+    return TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=origins)
 
 
 class McpEndpoint:

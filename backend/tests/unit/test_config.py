@@ -69,3 +69,34 @@ def test_sync_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.sync_configured
     assert "s3cr3t" not in repr(s)
+
+
+def test_incomplete_remote_access(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """spec: service-operations / Remote access settings / Incomplete settings"""
+    monkeypatch.setenv("TB_PUBLIC_HOST", "runtime.example.com")
+    monkeypatch.setenv("TB_ACCESS_AUD", " , ")
+    with pytest.raises(ValidationError):
+        create_app()
+    assert "TB_ACCESS_TEAM, TB_ACCESS_AUD" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("var", "value"),
+    [("PUBLIC_HOST", "https://x.example"), ("ACCESS_TEAM", "team.cloudflareaccess.com")],
+)
+def test_addresses_instead_of_names(monkeypatch: pytest.MonkeyPatch, var: str, value: str) -> None:
+    """spec: service-operations / Environment-based configuration / Invalid configuration"""
+    monkeypatch.setenv(f"TB_{var}", value)
+    with pytest.raises(ValidationError, match=var.lower()):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_complete_remote_access(monkeypatch: pytest.MonkeyPatch) -> None:
+    """spec: service-operations / Remote access settings (all three)"""
+    monkeypatch.setenv("TB_PUBLIC_HOST", "Runtime.example.com")
+    monkeypatch.setenv("TB_ACCESS_TEAM", "team")
+    monkeypatch.setenv("TB_ACCESS_AUD", "a, b")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert (s.public_host, s.access_audience) == ("runtime.example.com", ["a", "b"])

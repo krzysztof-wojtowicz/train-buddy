@@ -10,6 +10,7 @@
 	import AthleteCard from '#lib/AthleteCard.svelte';
 	import WeatherCard from '#lib/WeatherCard.svelte';
 	import NotificationsCard from '#lib/NotificationsCard.svelte';
+	import CalendarCard from '#lib/CalendarCard.svelte';
 	import CopyField from '#lib/CopyField.svelte';
 	import {
 		getSyncStatus,
@@ -34,9 +35,9 @@
 		{ key: 'run', kind: 'hr', fields: ['lthr', 'pace'] },
 		{ key: 'swim', kind: 'pace', fields: ['pace', 'lthr'] }
 	] as const;
-	const FEED = '/api/calendar.ics';
-	// The MCP server answers on localhost only, so this never follows the page's host.
-	const MCP = 'http://localhost:8420/mcp';
+	// On localhost the address is the server's own: the page may come from a dev server or SSH.
+	const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+	const COMMAND = 'claude mcp add --transport http --scope user runtime http://localhost:8420/mcp';
 
 	let status = $state<SyncStatus | null>(null);
 	let failed = $state(false);
@@ -254,23 +255,16 @@
 		<AthleteCard />
 		<WeatherCard />
 		<NotificationsCard />
-		<Card class="sc">
-			<h2>Calendar</h2>
-			<p>Planned workouts as a read-only calendar.</p>
-			<CopyField label="Feed address" value="{location.origin}{FEED}" />
-			<div class="further">
-				<Button href="webcal://{location.host}{FEED}">Subscribe</Button>
-			</div>
-			<p class="muted">The device must be on the tailnet.</p>
-			<p class="muted">The calendar app decides how often it refreshes.</p>
-		</Card>
+		<CalendarCard />
 		<Card class="sc full">
 			<h2>Claude</h2>
-			<p>Add the app's MCP server to Claude Code.</p>
-			<CopyField
-				label="Command"
-				value="claude mcp add --transport http --scope user runtime {MCP}"
-			/>
+			{#if local}
+				<p>Add the app's MCP server to Claude Code.</p>
+				<CopyField label="Command" value={COMMAND} />
+			{:else}
+				<p>Add the app's MCP server to Claude as a custom connector.</p>
+				<CopyField label="Address" value="{location.origin}/mcp" />
+			{/if}
 			<p class="muted">
 				Claude can read your plan, season, activities, zones, goals, recovery, check-ins and notes.
 			</p>
@@ -278,7 +272,7 @@
 				It can change workouts, week plans, events, goals, activity feedback and athlete notes, and
 				push to intervals.icu.
 			</p>
-			<p class="muted">The address works only on the server itself.</p>
+			{#if local}<p class="muted">The address works only on the server itself.</p>{/if}
 		</Card>
 	</div>
 </div>
@@ -370,9 +364,6 @@
 		margin: 0;
 		min-width: 0;
 		overflow-wrap: anywhere;
-	}
-	.further {
-		margin-bottom: var(--space-2);
 	}
 	/* one column per family; subgrid keeps names, values and chips on the same lines */
 	.families {

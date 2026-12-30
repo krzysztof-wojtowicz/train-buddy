@@ -154,10 +154,10 @@ def test_mcp_path_is_not_a_frontend_route(mcp: TestClient) -> None:
         pytest.param({"Origin": "http://evil.example"}, 403, id="Foreign origin"),
     ],
 )
-def test_local_requests_only(
+def test_foreign_requests_refused(
     mcp: TestClient, clock: Clock, headers: dict[str, str], status: int
 ) -> None:
-    """spec: mcp-server / Local requests only / Foreign host, Foreign origin"""
+    """spec: mcp-server / Accepted hosts and origins / Foreign host, Foreign origin"""
     body = {
         "jsonrpc": "2.0",
         "id": 1,

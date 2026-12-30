@@ -10,7 +10,7 @@ services:
       TB_ENV: prod
     volumes:
       - train-buddy-data:/data
-    # Loopback only: `tailscale serve` on the host proxies HTTPS to it.
+    # Loopback only: from outside the app is reached through the tunnel below.
     ports:
       - "127.0.0.1:8420:8420"
     healthcheck:
@@ -19,6 +19,15 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # Cloudflare Tunnel, on when .env has COMPOSE_PROFILES=tunnel (README: Access from outside).
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
 
   # Used by scripts/backup-offsite.sh and scripts/restore-offsite.sh; `up` does not start them.
   backup: &restic

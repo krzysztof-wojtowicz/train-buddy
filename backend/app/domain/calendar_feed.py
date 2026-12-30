@@ -5,6 +5,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.domain.sports import Base
 from app.domain.workout_steps import (
     CUE,
     LapLength,
@@ -15,6 +18,14 @@ from app.domain.workout_steps import (
 )
 
 _CONTROLS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+class CalendarAddress(Base):
+    """The secret part of the feed's address (single row), made on first use."""
+
+    __tablename__ = "calendar_address"
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    secret: Mapped[str]
 
 
 @dataclass(frozen=True)

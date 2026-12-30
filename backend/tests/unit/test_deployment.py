@@ -1,5 +1,6 @@
 """File-level checks of the deployment artifacts (docker itself is verified manually)."""
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,6 +23,18 @@ def test_compose_builds_for_the_host_and_loopback() -> None:
     compose = (ROOT / "compose.yaml").read_text()
     assert "platform" not in compose
     assert '"127.0.0.1:8420:8420"' in compose
+
+
+def test_tunnel_is_optional_and_opens_no_port() -> None:
+    """spec: remote-access / Tunnel without open ports / Tunnel not configured; Restart with the
+    tunnel"""
+    compose = (ROOT / "compose.yaml").read_text()
+    tunnel = compose.split("  tunnel:\n")[1].split("\n\n")[0]
+    assert "profiles: [tunnel]" in tunnel
+    assert "restart: unless-stopped" in tunnel
+    assert re.search(r"image: cloudflare/cloudflared:\d{4}\.\d+\.\d+\n", tunnel)
+    assert "ports:" not in tunnel
+    assert compose.count("ports:") == 1 and '"127.0.0.1:8420:8420"' in compose
 
 
 def test_backup_is_separate_from_the_app() -> None:

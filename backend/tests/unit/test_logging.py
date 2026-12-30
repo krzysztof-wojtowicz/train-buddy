@@ -28,3 +28,13 @@ def test_dev_log_is_human_readable(capsys: pytest.CaptureFixture[str]) -> None:
     assert "hello" in out
     with pytest.raises(json.JSONDecodeError):
         json.loads(out)
+
+
+@pytest.mark.parametrize("path", ["/api/calendar/s3cret-_x.ics", "/api/calendar/s3cret?a=b"])
+def test_calendar_secret_is_not_logged(capsys: pytest.CaptureFixture[str], path: str) -> None:
+    """spec: service-operations / No secrets in the logs / Calendar app reads the feed"""
+    configure_logging(Settings(env="prod", _env_file=None))  # type: ignore[call-arg]
+    args = ("1.2.3.4:5", "GET", path, "1.1", 200)  # as uvicorn logs a request
+    logging.getLogger("uvicorn.access").info('%s - "%s %s HTTP/%s" %d', *args)
+    message = json.loads(capsys.readouterr().out)["message"]
+    assert message.startswith('1.2.3.4:5 - "GET /api/calendar/***') and "s3cret" not in message

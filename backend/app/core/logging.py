@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import sys
 from datetime import UTC, datetime
 
@@ -19,6 +20,16 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry)  # json escapes newlines, so one entry stays on one line
 
 
+def hide_calendar_secret(record: logging.LogRecord) -> bool:
+    """The address of the calendar feed is all that protects it (remote-access design D6)."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(
+            re.sub(r"(/api/calendar/)[^\s?]+", r"\1***", a) if isinstance(a, str) else a
+            for a in record.args
+        )
+    return True
+
+
 def configure_logging(settings: Settings) -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(
@@ -31,5 +42,6 @@ def configure_logging(settings: Settings) -> None:
         uv = logging.getLogger(name)
         uv.handlers.clear()
         uv.propagate = True
+    logging.getLogger("uvicorn.access").addFilter(hide_calendar_secret)
     for name in ("httpx", "httpcore"):  # they log full URLs, and a push address is a secret
         logging.getLogger(name).setLevel(logging.WARNING)

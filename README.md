@@ -46,7 +46,7 @@ Weather needs a town: search for it in Settings, on the Weather card. The foreca
 Once a day, at 07:00 by default, the server sends your devices a notification with readiness and today's planned workouts. There is nothing to configure on the server apart from the time zone:
 
 1. Set `TZ` (e.g. `TZ=Europe/Warsaw`) in the server's `.env` and run `docker compose up -d`. Without it the set time is read as UTC.
-2. Open the app over HTTPS, at the address `tailscale serve` prints (see [Deployment](#deployment-raspberry-pi-5-docker)). Browsers do not offer notifications over plain HTTP, except on localhost.
+2. Open the app over HTTPS, at its public address (see [Access from outside](#access-from-outside)). Browsers do not offer notifications over plain HTTP, except on localhost.
 3. On an iPhone, add the app to the Home Screen (Safari > Share > Add to Home Screen) and open it from there.
 4. In Settings > Notifications turn "This device" on, allow notifications and press "Send a test".
 
@@ -64,7 +64,11 @@ Recording its fixtures: from `backend/` run `PYTHONPATH=. uv run python scripts/
 
 ## Connect Claude
 
-The backend offers an MCP server at `/mcp`, on localhost only. With it running, add it to Claude Code:
+The backend offers an MCP server at `/mcp`. Settings > Claude shows the address or command for where the app is open.
+
+From anywhere, with [access from outside](#access-from-outside) set up: in Claude open Settings > Connectors, add a custom connector with `https://<public host>/mcp` and sign in with the same e-mail address as in the app.
+
+On the machine the app runs on, add it to Claude Code:
 
 ```
 claude mcp add --transport http --scope user runtime http://localhost:8420/mcp
@@ -74,7 +78,9 @@ When Claude Code asks for permission, allow only the read tools (`get_training_c
 
 ## Calendar subscription
 
-`GET /api/calendar.ics` is a read-only feed of planned workouts (all-day events, 28 days back and everything ahead, without skipped ones). Settings > Calendar shows the address for the host you are on, with a Subscribe link and a Copy button (copying needs HTTPS or localhost). On an iPhone, open Settings over the tailnet and press Subscribe, or add the address under Calendar > Add Subscription Calendar. The device must be on the tailnet, and the calendar app decides how often it refreshes.
+Settings > Calendar shows the address of a read-only feed of planned workouts (all-day events, 28 days back and everything ahead, without skipped ones), with a Subscribe link and a Copy button (copying needs HTTPS or localhost). On an iPhone press Subscribe, or add the address under Calendar > Add Subscription Calendar. The calendar app decides how often it refreshes.
+
+The address holds a random secret and needs no login, so anyone who has it can read the planned workouts. "New address" replaces it: the old one stops working at once, and every calendar must be subscribed again.
 
 Set `TZ=Europe/Warsaw` (your zone) in the server `.env` so that "today" in the container is your local date, not UTC.
 
@@ -109,13 +115,60 @@ Needs a 64-bit system, Docker with the Compose plugin (2.24 or newer) and Buildx
    docker compose ps           # wait for "healthy"
    ```
 
-4. The app listens on the Pi itself only (`127.0.0.1:8420`). From another computer open a tunnel with `ssh -L 8421:localhost:8420 <user>@<pi>` and go to http://localhost:8421.
+4. The app listens on the Pi itself only (`127.0.0.1:8420`). For the phone and HTTPS set up [access from outside](#access-from-outside). From another computer open a tunnel with `ssh -L 8421:localhost:8420 <user>@<pi>` and go to http://localhost:8421.
 5. Settings > Sync shows the import: the last 90 days first, then older activities with the oldest date reached. Several years take an hour or more; it continues after a restart.
 6. Set up the [backup](#backup-and-restore).
 
 Data lives in the named volume `train-buddy-data` (mounted at `/data`). The service starts again after a reboot.
 
-HTTPS (needed for notifications and installing the app on a phone), with Tailscale: enable HTTPS certificates in its admin console, run `sudo tailscale serve --bg 8420` and open the `https://<host>.<tailnet>.ts.net` address it prints.
+### Access from outside
+
+HTTPS and access from anywhere come from Cloudflare Tunnel, with Cloudflare Access as the login. No port is opened on the router. In production the app also checks the login itself: outside localhost it answers only under `TB_PUBLIC_HOST` and only to a valid Access token, so until everything below is done it shows nothing. (Other proxies, such as `tailscale serve`, are refused for the same reason.) Needs a domain whose DNS is on Cloudflare. Keep this order: the public address comes last.
+
+1. **Zero Trust**: open it in the Cloudflare dashboard, choose a team name and the Free plan. Under the session settings set the global session to one month.
+2. **Application for the app**: Access controls > Applications > add a self-hosted application.
+   - Domain: the public host, e.g. `runtime.example.com`, without a path.
+   - Policy: action Allow, include Emails: only your address. Session duration: one month.
+   - Cookie settings: HTTP Only on, SameSite Lax.
+   - Destinations > Public path overrides: `/api/calendar/*`, and nothing else. Save.
+3. **Application for Claude**: a second self-hosted application with the same host and the path `/mcp`, with the same policy. In its advanced settings turn on Managed OAuth and allow the redirect address `https://claude.ai/api/mcp/auth_callback`.
+4. **`.env` on the server**: the host, the team name (the part before `.cloudflareaccess.com`) and the AUD tags of both applications (Additional settings of each).
+
+   ```
+   TB_PUBLIC_HOST=runtime.example.com
+   TB_ACCESS_TEAM=<team>
+   TB_ACCESS_AUD=<aud of the app>,<aud of /mcp>
+   ```
+
+5. **Tunnel**: Networking > Tunnels > Create a tunnel. From the install command it shows copy only the token (the long text starting with `eyJ`) to `.env`; do not run the command. Then start it and wait until the dashboard shows the tunnel as healthy:
+
+   ```
+   COMPOSE_PROFILES=tunnel
+   TUNNEL_TOKEN=<token>
+   ```
+
+   ```
+   docker compose up -d
+   docker compose logs tunnel
+   ```
+
+6. **Public address**: in the tunnel add a route of the type Published application: the public host, no path, service `http://train-buddy:8420`. Do not set an HTTP host header there. This creates the DNS record.
+7. **Check from another computer, without signing in**:
+
+   ```
+   curl -si https://runtime.example.com/ | head -5                # a redirect to cloudflareaccess.com
+   curl -si https://runtime.example.com/api/health | head -5      # the same
+   curl -si -X POST https://runtime.example.com/mcp | head -5     # 401 or a redirect
+   curl -si https://runtime.example.com/api/calendar/x.ics | head -5   # 404: public, wrong secret
+   ```
+
+8. Sign in in the browser. On the phone add the app to the Home Screen and turn notifications on, subscribe to the calendar, and add the connector in Claude.
+
+"Access denied" after signing in means that the app refuses the token; `docker compose logs train-buddy` says why, usually a wrong AUD tag or team.
+
+If Claude cannot connect with Managed OAuth: turn it off, create a service token (Access controls > Service credentials) and add a policy with the action Service Auth for it to the `/mcp` application. Then set `"read_service_tokens_from_header": "Authorization"` on that application through Cloudflare's API ([how](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)) and give the connector the request header `Authorization` with the value `{"cf-access-client-id": "<id>", "cf-access-client-secret": "<secret>"}`.
+
+To close access at once, delete the route in the tunnel. The app stays reachable over SSH as in step 4 of the installation.
 
 ### Update and roll back
 

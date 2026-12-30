@@ -28,6 +28,7 @@ const json = (b: unknown) => Promise.resolve({ ok: true, json: () => Promise.res
 const NO_NOTES = { text: '', updated_at: null };
 const NO_PROFILE = { birth_date: null, sex: null };
 // Routes status and zones; zones may be overridden or made to fail.
+const FEED = '/api/calendar/s3cret.ics';
 const api =
 	(status: object, zones: (key: string) => unknown = (k) => ZONES[k]) =>
 	(url: string) =>
@@ -35,17 +36,25 @@ const api =
 			? json(NO_NOTES)
 			: url === '/api/athlete-profile'
 				? json(NO_PROFILE)
-				: url === '/api/place'
-					? json(null)
-					: url.startsWith('/api/plan/zones')
-						? (() => {
-								try {
-									return json(zones(new URL(url, 'http://x').searchParams.get('sport_key')!));
-								} catch {
-									return Promise.resolve({ ok: false, status: 500 });
-								}
-							})()
-						: json(status);
+				: url === '/api/calendar-address'
+					? json({ path: FEED })
+					: url === '/api/place'
+						? json(null)
+						: url.startsWith('/api/plan/zones')
+							? (() => {
+									try {
+										return json(zones(new URL(url, 'http://x').searchParams.get('sport_key')!));
+									} catch {
+										return Promise.resolve({ ok: false, status: 500 });
+									}
+								})()
+							: json(status);
+const PUBLIC = {
+	hostname: 'runtime.example.com',
+	host: 'runtime.example.com',
+	origin: 'https://runtime.example.com',
+	hash: ''
+};
 const text = () => (document.body.textContent ?? '').replaceAll(' ', ' ');
 const render = async (
 	fetchImpl: (url: string) => Promise<unknown>,
@@ -246,10 +255,13 @@ test('the cards come in the phone order, Thresholds across both columns', async 
 
 const card = (title: string) =>
 	[...document.querySelectorAll('h2')].find((h) => h.textContent === title)!.closest('section')!;
+const copyButton = (title: string) =>
+	card(title).querySelector<HTMLButtonElement>('button[aria-label=Copy]');
 const copy = async (title: string, writeText: (t: string) => Promise<void>) => {
 	await render(api(base));
 	vi.stubGlobal('navigator', { clipboard: { writeText } });
-	card(title).querySelector<HTMLButtonElement>('button[aria-label=Copy]')!.click();
+	await vi.waitFor(() => expect(copyButton(title)).not.toBeNull());
+	copyButton(title)!.click();
 };
 
 test('Copy puts the full feed address on the clipboard', async () => {
@@ -258,17 +270,18 @@ test('Copy puts the full feed address on the clipboard', async () => {
 	await copy('Calendar', writeText);
 	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('Copied'));
 	expect(card('Calendar').querySelector('[data-icon=check]')).not.toBeNull();
-	expect(writeText).toHaveBeenCalledWith(`${location.origin}/api/calendar.ics`);
+	expect(writeText).toHaveBeenCalledWith(`${location.origin}${FEED}`);
 });
 
 test('Subscribe opens the feed with the webcal scheme', async () => {
 	// spec: calendar-feed / Calendar card / Subscribe
 	// manual: calendar-feed / Calendar card / Subscribe (the iPhone offer is task 8.3)
 	await render(api(base));
+	await vi.waitFor(() => expect(card('Calendar').querySelector('a')).not.toBeNull());
 	const link = card('Calendar').querySelector('a')!;
 	expect(link.textContent).toBe('Subscribe');
-	expect(link.getAttribute('href')).toBe(`webcal://${location.host}/api/calendar.ics`);
-	expect(card('Calendar').textContent).toContain('tailnet');
+	expect(link.getAttribute('href')).toBe(`webcal://${location.host}${FEED}`);
+	expect(card('Calendar').textContent).toContain('Anyone with the address');
 	expect(card('Calendar').textContent).toContain('how often it refreshes');
 });
 
@@ -295,10 +308,76 @@ test('the Claude card says the server answers only on its own machine', async ()
 	expect(t).toContain('works only on the server itself');
 });
 
+test('at the public address the Claude card gives the connector address', async () => {
+	// spec: settings / Claude card / Copy the connector address
+	vi.stubGlobal('location', { ...PUBLIC });
+	const writeText = vi.fn(() => Promise.resolve());
+	await copy('Claude', writeText);
+	expect(writeText).toHaveBeenCalledWith('https://runtime.example.com/mcp');
+	const t = card('Claude').textContent;
+	expect(t).toContain('as a custom connector');
+	expect(t).not.toContain('localhost');
+	expect(t).not.toContain('only on the server');
+});
+
+const feedButton = (label: string) =>
+	[...card('Calendar').querySelectorAll('button')].find((b) => b.textContent.trim() === label);
+const withFeed = async (replace: () => Promise<unknown>, read = () => json({ path: FEED })) => {
+	const f = vi.fn((url: string, init?: RequestInit) =>
+		url === '/api/calendar-address'
+			? init?.method === 'POST'
+				? replace()
+				: read()
+			: api(base)(url)
+	);
+	await render(f);
+	return () => f.mock.calls.filter(([, init]) => init?.method === 'POST').length;
+};
+
+test('a second press replaces the calendar address', async () => {
+	// spec: calendar-feed / Replace the feed address / Address leaked
+	// spec: calendar-feed / Replace the feed address / Not confirmed
+	const posts = await withFeed(() => json({ path: '/api/calendar/new.ics' }));
+	await vi.waitFor(() => expect(feedButton('New address')).toBeDefined());
+	feedButton('New address')!.click();
+	flushSync();
+	expect(posts()).toBe(0);
+	expect(card('Calendar').textContent).toContain('current address stop updating');
+	expect(card('Calendar').textContent).toContain(FEED);
+	feedButton('Confirm new address')!.click();
+	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('/api/calendar/new.ics'));
+	expect(posts()).toBe(1);
+	expect(card('Calendar').textContent).not.toContain(FEED);
+	expect(feedButton('New address')).toBeDefined();
+});
+
+test('a failed replacement keeps the address', async () => {
+	// spec: calendar-feed / Replace the feed address / Address leaked (edge: failure)
+	await withFeed(() => Promise.resolve({ ok: false, status: 500 }));
+	await vi.waitFor(() => expect(feedButton('New address')).toBeDefined());
+	feedButton('New address')!.click();
+	flushSync();
+	feedButton('Confirm new address')!.click();
+	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('Could not replace'));
+	expect(card('Calendar').textContent).toContain(FEED);
+});
+
+test('without an address the Calendar card offers nothing to copy', async () => {
+	// spec: calendar-feed / Calendar card / Address not loaded
+	const never = () => Promise.reject(new Error('unused'));
+	await withFeed(never, () => Promise.reject(new TypeError('failed')));
+	await vi.waitFor(() =>
+		expect(card('Calendar').textContent).toContain('Could not load the address')
+	);
+	expect(copyButton('Calendar')).toBeNull();
+	expect(card('Calendar').querySelector('a')).toBeNull();
+});
+
 test('Calendar and Claude share the copy field layout', async () => {
 	// spec: settings / Connection cards / Same layout
 	// manual: settings / Connection cards / Long command on a phone (measured in task 5.5)
 	await render(api(base));
+	await vi.waitFor(() => expect(copyButton('Calendar')).not.toBeNull());
 	for (const title of ['Calendar', 'Claude']) {
 		const [h2, sentence, field] = card(title).children;
 		expect([h2.tagName, sentence.tagName]).toEqual(['H2', 'P']);
@@ -315,7 +394,8 @@ test.each([
 	// spec: calendar-feed / Calendar card / Copy the address (edge: no clipboard)
 	await render(api(base));
 	vi.stubGlobal('navigator', { clipboard });
-	card('Calendar').querySelector('button')!.click();
+	await vi.waitFor(() => expect(copyButton('Calendar')).not.toBeNull());
+	copyButton('Calendar')!.click();
 	await vi.waitFor(() => expect(card('Calendar').textContent).toContain('Could not copy'));
 	expect(card('Calendar').textContent).not.toContain('Copied');
 	expect(card('Calendar').querySelector('[data-icon=check]')).toBeNull();

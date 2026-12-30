@@ -1,8 +1,17 @@
-export async function fetchHealth(): Promise<boolean> {
+export type Connection = 'ok' | 'offline' | 'signed-out';
+
+// Without a session Cloudflare Access redirects to its login on another origin. Followed, that
+// fails like a lost connection, so the redirect itself is looked at (remote-access design D7).
+export async function fetchHealth(): Promise<Connection> {
 	try {
-		return (await fetch('/api/health', { signal: AbortSignal.timeout(3000) })).ok;
+		const r = await fetch('/api/health', {
+			redirect: 'manual',
+			signal: AbortSignal.timeout(3000)
+		});
+		if (r.type === 'opaqueredirect' || r.status === 401) return 'signed-out';
+		return r.ok ? 'ok' : 'offline';
 	} catch {
-		return false;
+		return 'offline';
 	}
 }
 
@@ -733,6 +742,17 @@ export async function removePlace(): Promise<void> {
 // null while no place is set
 export const getWeather = async (): Promise<Weather | null> =>
 	json(await fetch('/api/weather'), 'weather');
+
+export const getCalendarPath = async (): Promise<string> =>
+	(await json<{ path: string }>(await fetch('/api/calendar-address'), 'calendar address')).path;
+
+export const replaceCalendarPath = async (): Promise<string> =>
+	(
+		await json<{ path: string }>(
+			await send('POST', '/api/calendar-address'),
+			'new calendar address'
+		)
+	).path;
 
 export type NotificationSettings = { time: string; public_key: string };
 

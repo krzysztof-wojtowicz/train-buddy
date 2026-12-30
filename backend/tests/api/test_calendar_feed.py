@@ -33,9 +33,13 @@ def add(c: TestClient, day: str, today: str = TODAY, **kw: Any) -> int:
     return int(r.json()["id"])
 
 
+def address(c: TestClient) -> str:
+    return str(c.get("/api/calendar-address").json()["path"])
+
+
 def events(c: TestClient) -> list[dict[str, str]]:
     """A minimal RFC 5545 reader: unfold, split into events, unescape text."""
-    r = c.get("/api/calendar.ics")
+    r = c.get(address(c))
     assert r.status_code == 200
     assert r.headers["content-type"] == "text/calendar; charset=utf-8"
     lines = r.content.decode().replace("\r\n ", "").split("\r\n")
@@ -108,7 +112,7 @@ def test_moved_workout(feed: TestClient) -> None:
 def test_calendar_name(feed: TestClient) -> None:
     """spec: calendar-feed / Calendar name / Subscribed calendar; Subscribed before the rename"""
     wid = add(feed, "2027-01-05")
-    lines = feed.get("/api/calendar.ics").text.split("\r\n")
+    lines = feed.get(address(feed)).text.split("\r\n")
     assert "X-WR-CALNAME:runtime" in lines
     assert f"UID:workout-{wid}@train-buddy" in lines  # the old name: a new UID would duplicate
 
@@ -145,3 +149,33 @@ def test_planned_run_with_unknown_distance_time(feed: TestClient) -> None:
     add(feed, "2027-01-04", steps=[step(600), far])
     (e,) = events(feed)
     assert e["SUMMARY"] == "Run: Tempo"
+
+
+@pytest.mark.parametrize("path", ["/api/calendar.ics", "/api/calendar/ż.ics", "/api/calendar/.ics"])
+def test_wrong_address(feed: TestClient, path: str) -> None:
+    """spec: calendar-feed / Secret feed address / Wrong address"""
+    add(feed, "2027-01-04")
+    assert feed.get(path).status_code == 404  # no address exists yet
+    secret = address(feed).removeprefix("/api/calendar/").removesuffix(".ics")
+    assert len(secret) >= 22  # 128 bits in base64
+    for p in (path, f"/api/calendar/{secret[:-1]}.ics", f"/api/calendar/{secret}"):
+        r = feed.get(p)
+        assert r.status_code == 404 and "Tempo" not in r.text
+
+
+def test_address_survives_a_restart(settings: Settings) -> None:
+    """spec: calendar-feed / Secret feed address / Restart"""
+    seen = set()
+    for _ in range(2):
+        with TestClient(create_app(settings)) as c:
+            seen |= {address(c), address(c)}
+    assert len(seen) == 1
+
+
+def test_replaced_address(feed: TestClient) -> None:
+    """spec: calendar-feed / Replace the feed address / Address leaked"""
+    old = address(feed)
+    assert feed.get(old).headers["cache-control"] == "no-store"
+    new = feed.post("/api/calendar-address").json()["path"]
+    assert new == address(feed) != old
+    assert (feed.get(new).status_code, feed.get(old).status_code) == (200, 404)
