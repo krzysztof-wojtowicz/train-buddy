@@ -53,15 +53,19 @@ A "Thresholds" card SHALL show, for Ride, Run and Swim, the values the app uses:
 - **THEN** the families are stacked and every chip is fully visible
 
 ### Requirement: Claude card
-Settings SHALL show a "Claude" card that says the app has an MCP server, gives its address and the command that adds it to Claude Code with a copy button, says what Claude can read and change, and that the server answers only on the machine it runs on.
+Settings SHALL show a "Claude" card that says the app has an MCP server and what Claude can read and change. Opened at the public address, it SHALL give the public MCP address to add as a custom connector in Claude; opened on localhost, the command that adds the local address to Claude Code, saying that it works only on the machine the app runs on. Both SHALL have a copy button.
 
 #### Scenario: Copy the command
-- **WHEN** the user presses Copy
+- **WHEN** the app is open on localhost and the user presses Copy
 - **THEN** the full `claude mcp add` command is on the clipboard and the card confirms it
 
+#### Scenario: Copy the connector address
+- **WHEN** the app is open at the public address and the user presses Copy
+- **THEN** the public `/mcp` address is on the clipboard and the card says to add it as a custom connector in Claude
+
 #### Scenario: Local only
-- **WHEN** the card is shown
-- **THEN** it says that the address works only on the server itself
+- **WHEN** the app is opened on localhost
+- **THEN** the card gives the localhost address and says that it works only on the machine the app runs on
 
 ### Requirement: Athlete profile
 The service SHALL store the athlete's birth date and sex (male or female), both optional, as user data never changed by sync. A birth date in the future or more than 120 years ago SHALL be rejected. The values SHALL be used only for ratings and SHALL NOT be sent to any other service or given to Claude.

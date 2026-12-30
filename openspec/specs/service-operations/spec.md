@@ -22,7 +22,7 @@ The service SHALL read its configuration from environment variables, optionally 
 - **THEN** the service refuses to start and logs an error naming the setting
 
 ### Requirement: Health endpoint
-The service SHALL expose an unauthenticated health endpoint reporting the app version, database reachability and the schema revision.
+The service SHALL expose a health endpoint reporting the app version, database reachability and the schema revision. On the host itself it SHALL need no authentication; under the public host it SHALL need the same login as everything else.
 
 #### Scenario: Healthy service
 - **WHEN** a client requests it and the database is reachable
@@ -31,6 +31,10 @@ The service SHALL expose an unauthenticated health endpoint reporting the app ve
 #### Scenario: Database unavailable
 - **WHEN** a client requests it and the database cannot be opened
 - **THEN** the response is 503 and indicates the database failure
+
+#### Scenario: Container health check
+- **WHEN** Docker checks the health of the production container without a token
+- **THEN** the endpoint answers
 
 ### Requirement: Structured logging
 The service SHALL log to stdout: single-line JSON (timestamp, level, logger name, message) in production, human-readable in development.
@@ -90,3 +94,17 @@ The project SHALL provide a backup command that stores an encrypted, consistent 
 #### Scenario: Restore on a clean host
 - **WHEN** the latest copy is restored into an empty volume following the documented steps
 - **THEN** the service starts with the stored data and the database passes an integrity check
+
+### Requirement: Remote access settings
+The public host, the Access team and the Access application IDs SHALL be optional settings that are given together.
+
+#### Scenario: Incomplete settings
+- **WHEN** only some of them are set
+- **THEN** the service refuses to start and logs an error naming the missing ones
+
+### Requirement: No secrets in the logs
+The service SHALL NOT log the secret part of the calendar address or an Access token.
+
+#### Scenario: Calendar app reads the feed
+- **WHEN** the feed is requested, with the current address or a wrong one
+- **THEN** the log line of the request shows the path without its secret part

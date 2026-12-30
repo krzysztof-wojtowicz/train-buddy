@@ -21,8 +21,8 @@ The service SHALL offer an MCP server over streamable HTTP at `/mcp`, in the sam
 - **WHEN** no intervals.icu credentials are set and a client asks for the training context
 - **THEN** it gets the context, which says that sync is not configured
 
-### Requirement: Local requests only
-Until access from other hosts is configured, the MCP endpoint SHALL refuse requests not addressed to localhost and requests from a foreign web origin.
+### Requirement: Accepted hosts and origins
+The MCP endpoint SHALL accept requests addressed to localhost and, when remote access is configured, to the public host. It SHALL refuse any other host and requests from a foreign web origin.
 
 #### Scenario: Foreign host
 - **WHEN** a request to `/mcp` carries the host `evil.example`
@@ -31,6 +31,10 @@ Until access from other hosts is configured, the MCP endpoint SHALL refuse reque
 #### Scenario: Foreign origin
 - **WHEN** a web page from another origin posts a tool call to `/mcp`
 - **THEN** it is refused and no tool runs
+
+#### Scenario: Public host
+- **WHEN** an MCP client with a valid Access token connects to `/mcp` under the public host
+- **THEN** it gets the same tools as a local client
 
 ### Requirement: Tool hints
 Read tools SHALL be marked as read-only and write tools as not read-only, so a client can allow reading and still ask before writing. The push tool SHALL also be marked as reaching an external service.
