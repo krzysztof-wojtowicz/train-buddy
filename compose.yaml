@@ -1,9 +1,6 @@
 services:
   train-buddy:
-    build:
-      context: .
-      platforms: [linux/amd64]
-    platform: linux/amd64
+    build: .
     image: train-buddy
     restart: unless-stopped
     env_file: .env
@@ -23,5 +20,24 @@ services:
       retries: 3
       start_period: 15s
 
+  # Used by scripts/backup-offsite.sh and scripts/restore-offsite.sh; `up` does not start them.
+  backup: &restic
+    image: restic/restic:0.20.0
+    profiles: [backup]
+    # Fixed: retention groups copies by host name, and each run gets a new container.
+    hostname: runtime
+    env_file:
+      - path: .env.backup
+        required: false
+    volumes:
+      - train-buddy-data:/data:ro
+      - restic-cache:/root/.cache/restic
+  restore:
+    <<: *restic
+    volumes:
+      - train-buddy-data:/data
+      - restic-cache:/root/.cache/restic
+
 volumes:
   train-buddy-data:
+  restic-cache:

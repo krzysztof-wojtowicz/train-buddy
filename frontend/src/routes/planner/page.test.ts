@@ -76,6 +76,7 @@ const TRIP = {
 };
 let sync = { configured: true };
 let pushBody: object = { push_state: 'pushed', pushed_at: '2026-12-23T10:00:00Z', failed: [] };
+let pushRefusal = '';
 let mounted: object[] = [];
 let hold: { fail: boolean } | undefined;
 let release: () => void = () => {};
@@ -83,6 +84,12 @@ const fetchMock = vi.fn((u: string, init?: RequestInit) => {
 	if (hold && init?.method === 'PUT')
 		return new Promise((res) => {
 			release = () => res({ ok: !hold!.fail, status: hold!.fail ? 500 : 200, json: () => ({}) });
+		});
+	if (pushRefusal && u.endsWith('/push'))
+		return Promise.resolve({
+			ok: false,
+			status: 409,
+			json: () => Promise.resolve({ detail: pushRefusal })
 		});
 	let body: unknown = {};
 	if (u === '/api/sports') body = SPORTS;
@@ -108,6 +115,7 @@ const fetchMock = vi.fn((u: string, init?: RequestInit) => {
 
 beforeEach(() => {
 	hold = undefined;
+	pushRefusal = '';
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(2026, 11, 23, 12));
 	url.current = new URL('http://x/planner');
@@ -593,6 +601,17 @@ test('push failed names the workout', async () => {
 	btn('Push').click();
 	await settle();
 	expect(document.querySelector('[role=alert]')!.textContent).toContain('Easy run');
+	expect(text()).toContain('Not pushed');
+});
+
+test('push refused in development is explained', async () => {
+	// spec: plan-push / Push only in production / Push from a development instance
+	pushRefusal = 'Pushing works only in production';
+	weeks['2026-12-21'] = week('2026-12-21', { push_state: 'not_pushed' });
+	await render();
+	btn('Push').click();
+	await settle();
+	expect(document.querySelector('[role=alert]')!.textContent).toContain(pushRefusal);
 	expect(text()).toContain('Not pushed');
 });
 

@@ -46,7 +46,7 @@ Weather needs a town: search for it in Settings, on the Weather card. The foreca
 Once a day, at 07:00 by default, the server sends your devices a notification with readiness and today's planned workouts. There is nothing to configure on the server apart from the time zone:
 
 1. Set `TZ` (e.g. `TZ=Europe/Warsaw`) in the server's `.env` and run `docker compose up -d`. Without it the set time is read as UTC.
-2. Open the app over HTTPS, at the address `tailscale serve` prints (see [Deployment](#deployment-ubuntu-server-docker)). Browsers do not offer notifications over plain HTTP, except on localhost.
+2. Open the app over HTTPS, at the address `tailscale serve` prints (see [Deployment](#deployment-raspberry-pi-5-docker)). Browsers do not offer notifications over plain HTTP, except on localhost.
 3. On an iPhone, add the app to the Home Screen (Safari > Share > Add to Home Screen) and open it from there.
 4. In Settings > Notifications turn "This device" on, allow notifications and press "Send a test".
 
@@ -78,30 +78,72 @@ When Claude Code asks for permission, allow only the read tools (`get_training_c
 
 Set `TZ=Europe/Warsaw` (your zone) in the server `.env` so that "today" in the container is your local date, not UTC.
 
-## Deployment (Ubuntu server, Docker)
+## Branches and releases
 
-On the server (Docker with the compose plugin, Tailscale installed):
+- `change/<name>`: one change, branched off `dev` and merged back into it when finished.
+- `dev`: finished changes, run and tried on the Mac with its own database.
+- `main`: what the server runs. A release moves it to `dev`: `git switch main && git merge --ff-only dev && git push`, then [update the server](#update-and-roll-back).
+
+Both instances read the same intervals.icu account, but only production (`TB_ENV=prod`, set by Compose) can push workouts to it.
+
+## Deployment (Raspberry Pi 5, Docker)
+
+Needs a 64-bit system, Docker with the Compose plugin (2.24 or newer) and Buildx (0.17 or newer): check with `docker compose version` and `docker buildx version`.
+
+**Before the first start, bring the whole training history into intervals.icu.** The app lists old history once, on its first sync, and later looks only at the last 30 days. For Garmin, request a data export, copy the download link from Garmin's e-mail and paste it in the intervals.icu settings under "Import All Garmin Data". Then check there that the oldest activities are present and recent ones are not doubled.
+
+1. Check that port 8420 is free; this should print nothing: `ss -ltn | grep 8420`
+2. Get the code and create the settings:
+
+   ```
+   git clone <repo> train-buddy && cd train-buddy    # the main branch
+   cp .env.example .env && chmod 600 .env
+   nano .env
+   ```
+
+   Set `TZ` (e.g. `TZ=Europe/Warsaw`), `TB_INTERVALS_ATHLETE_ID`, `TB_INTERVALS_API_KEY` and, if used, `TB_GARMIN_API_KEY`. Leave the rest; Compose sets the data directory and production mode.
+3. Start it:
+
+   ```
+   docker compose up -d --build
+   docker compose ps           # wait for "healthy"
+   ```
+
+4. The app listens on the Pi itself only (`127.0.0.1:8420`). From another computer open a tunnel with `ssh -L 8421:localhost:8420 <user>@<pi>` and go to http://localhost:8421.
+5. Settings > Sync shows the import: the last 90 days first, then older activities with the oldest date reached. Several years take an hour or more; it continues after a restart.
+6. Set up the [backup](#backup-and-restore).
+
+Data lives in the named volume `train-buddy-data` (mounted at `/data`). The service starts again after a reboot.
+
+HTTPS (needed for notifications and installing the app on a phone), with Tailscale: enable HTTPS certificates in its admin console, run `sudo tailscale serve --bg 8420` and open the `https://<host>.<tailnet>.ts.net` address it prints.
+
+### Update and roll back
 
 ```
-git clone <repo> train-buddy && cd train-buddy
-cp .env.example .env        # defaults are fine; compose sets the data dir and binds the container itself
-docker compose up -d --build
-docker compose ps           # wait for "healthy"
-```
-
-Data lives in the named volume `train-buddy-data` (mounted at `/data`). The service restarts after a host reboot (`restart: unless-stopped`) and listens on `127.0.0.1:8420` only.
-
-HTTPS over the tailnet (needed for PWA install): enable HTTPS certificates in the Tailscale admin console, run `sudo tailscale serve --bg 8420` and open the `https://<host>.<tailnet>.ts.net` URL it prints. Fallback if the server cannot run Tailscale: use the Raspberry Pi as a subnet router advertising the server's address, with `tailscale serve` or a reverse proxy there; change the port mapping in `compose.yaml` to `<server-LAN-IP>:8420:8420` and point the Pi at it.
-
-Upgrade: back up first, then rebuild.
-
-```
-docker compose stop && docker compose cp train-buddy:/data ./backup-$(date +%F)   # consistent: service stopped
+scripts/backup-offsite.sh
 git pull && docker compose up -d --build
 ```
 
+To go back, `git switch --detach <previous commit>` and run `docker compose up -d --build`. If the update changed the database schema, restore the backup made before it as well.
+
 ## Backup and restore
 
-`scripts/backup.sh <data_dir> <dest_dir>` writes a consistent copy of the database (`sqlite3 VACUUM INTO`, safe while the service runs) and of `raw/`. Needs the `sqlite3` CLI. Check a copy with `sqlite3 <dest_dir>/train-buddy.db "PRAGMA integrity_check"`.
+`scripts/backup-offsite.sh` stores an encrypted copy of the database and `raw/` in Cloudflare R2 with [restic](https://restic.net), while the service runs. It keeps 14 daily and 12 monthly copies; unchanged files are stored once. The settings in `.env` are not part of it.
 
-Restore: stop the service, replace the contents of the data directory with the backup (`train-buddy.db` and `raw/`), delete any leftover `train-buddy.db-wal` / `-shm` files, start the service.
+Set up, on the server:
+
+1. In Cloudflare R2 create a bucket and an API token with "Object Read & Write" for that bucket only.
+2. `cp .env.backup.example .env.backup && chmod 600 .env.backup` and fill it in. Create the password with `openssl rand -hex 32` and **keep a copy of it off the server**: without it no backup can be read.
+3. `docker compose run --rm backup init`, once.
+4. `scripts/backup-offsite.sh`; it ends with "Backup finished".
+5. Run it every night: `crontab -e`, then add
+
+   ```
+   15 3 * * * $HOME/train-buddy/scripts/backup-offsite.sh >> $HOME/runtime-backup.log 2>&1
+   ```
+
+Nothing alerts you when a backup fails, so check now and then that the newest copy is from last night: `docker compose run --rm backup snapshots`.
+
+Restore: `scripts/restore-offsite.sh [snapshot]`, by default the latest copy. It stops the service, replaces the data, checks the database and starts the service again. The replaced database stays as `/data/train-buddy.db.old`. On a new machine first do steps 1 and 2 of the deployment and put `.env.backup` in place.
+
+For a local copy on the Mac, `scripts/backup.sh <data_dir> <dest_dir>` does the same to a directory, without encryption (needs the `sqlite3` CLI).

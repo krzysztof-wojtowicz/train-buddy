@@ -50,8 +50,12 @@ def test_credentials_missing_no_worker(client: TestClient) -> None:
 def test_credentials_configured_first_sync_starts(
     synced: tuple[TestClient, FakeIntervals],
 ) -> None:
-    """spec: intervals-sync / Credentials from local configuration / Credentials configured"""
+    """spec: intervals-sync / Credentials from local configuration / Credentials configured
+
+    spec: plan-push / Push only in production / Sync from a development instance
+    """
     c, _ = synced
+    assert c.app.state.settings.env == "dev"  # type: ignore[attr-defined]
     body = _wait_idle(c)
     assert body["configured"] is True
     assert body["activity_count"] == 9

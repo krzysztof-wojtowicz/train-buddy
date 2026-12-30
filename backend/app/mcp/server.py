@@ -229,6 +229,6 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
     ) -> plan.PushOut:
         """Send one week's planned workouts to intervals.icu. Only when the user asks."""
         with refusals():
-            return plan.push(state.engine, state.intervals, week_start)
+            return plan.push(state.engine, state.intervals, week_start, state.settings.env)
 
     return mcp

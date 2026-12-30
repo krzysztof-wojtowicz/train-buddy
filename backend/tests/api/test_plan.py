@@ -591,6 +591,7 @@ class FakeIntervals:
 def fake(client: TestClient) -> FakeIntervals:
     f = FakeIntervals()
     client.app.state.intervals = f  # type: ignore[attr-defined]
+    client.app.state.settings.env = "prod"  # type: ignore[attr-defined]
     return f
 
 
@@ -699,6 +700,16 @@ def test_event_deleted_by_hand_workout_deleted(client: TestClient, fake: FakeInt
     r = push(client)
     assert r.status_code == 200 and r.json()["failed"] == []
     assert count(client) == 0
+
+
+def test_push_from_development(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Push only in production / Push from a development instance"""
+    client.app.state.settings.env = "dev"  # type: ignore[attr-defined]
+    add(client)
+    r = push(client)
+    assert r.status_code == 409 and r.json()["detail"] == "Pushing works only in production"
+    assert fake.calls == []
+    assert week(client)["push_state"] == "not_pushed"
 
 
 def test_push_not_configured(client: TestClient) -> None:

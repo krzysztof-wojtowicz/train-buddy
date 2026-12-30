@@ -527,7 +527,8 @@ def _week_rows(s: Session, monday: date) -> list[PlannedWorkout]:
 
 @router.post("/plan/weeks/{monday}/push", response_model=PushOut)
 def push_week(monday: date, request: Request) -> PushOut:
-    return push(request.app.state.engine, request.app.state.intervals, monday)
+    state = request.app.state
+    return push(state.engine, state.intervals, monday, state.settings.env)
 
 
 def _delete_event(client: IntervalsClient, event_id: str) -> None:
@@ -547,12 +548,16 @@ def _send_event(client: IntervalsClient, event_id: str | None, body: dict[str, o
     return client.create_event(body)
 
 
-def push(engine: Engine, client: IntervalsClient | None, monday: date) -> PushOut:
+def push(
+    engine: Engine, client: IntervalsClient | None, monday: date, env: Literal["dev", "prod"]
+) -> PushOut:
     """Send a week to intervals.icu; shared by the route and the MCP tool."""
     if monday.weekday() != 0:
         raise HTTPException(status_code=422, detail="Week must start on a Monday")
     if client is None:
         raise HTTPException(status_code=409, detail="Sync is not configured")
+    if env != "prod":  # dev shares the real intervals.icu calendar with production
+        raise HTTPException(status_code=409, detail="Pushing works only in production")
     with _push_lock:  # callers hold no transaction here, so a waiting push blocks no save
         return _push(engine, client, monday)
 

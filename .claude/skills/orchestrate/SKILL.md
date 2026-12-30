@@ -9,7 +9,7 @@ Arguments: `<change-name> [group N | all] [--auto-commit]`. Default: the next un
 
 ## Setup (once)
 1. `openspec status --change "<change>" --json`: all planning artifacts must be `done`.
-2. Be on branch `change/<change>` (create it if needed; never `main`).
+2. Be on branch `change/<change>` (create it off `dev` if needed; never `dev` or `main`).
 3. Read `tasks.md` only for group numbers, group headings, waves, open tasks and tasks marked for the user. The agents read specs and design.
 4. Models: a group heading may name them, e.g. `(implementer: haiku, reviewer: sonnet)`. Pass each as `model` when spawning that agent; a role that is not named keeps the default of its agent file. The tester always keeps its default.
 

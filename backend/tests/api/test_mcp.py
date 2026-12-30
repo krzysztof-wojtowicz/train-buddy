@@ -1138,6 +1138,7 @@ def test_source_rpe_not_stored_as_the_users(mcp: TestClient) -> None:
 @pytest.fixture
 def intervals(mcp: TestClient) -> FakePush:
     fake = FakePush()
+    mcp.app.state.settings.env = "prod"  # type: ignore[attr-defined]
     mcp.app.state.intervals = fake  # type: ignore[attr-defined]
     return fake
 
@@ -1158,6 +1159,15 @@ def test_saving_does_not_push(mcp: TestClient, intervals: FakePush) -> None:
     assert intervals.calls == [] and out["weeks"][0]["push_state"] == "not_pushed"
 
 
+def test_push_from_development(mcp: TestClient, intervals: FakePush) -> None:
+    """spec: plan-push / Push only in production / Push from a development instance (MCP)"""
+    mcp.app.state.settings.env = "dev"  # type: ignore[attr-defined]
+    add(mcp, "2027-01-04")
+    assert "Pushing works only in production" in error(mcp, "push_week", week_start=NEXT)
+    assert intervals.calls == []
+    assert ok(mcp, "get_weeks", start=NEXT)[0]["push_state"] == "not_pushed"
+
+
 def test_push_without_credentials(mcp: TestClient) -> None:
     """spec: mcp-server / Push on request / Push without credentials"""
     assert "Sync is not configured" in error(mcp, "push_week", week_start=NEXT)
@@ -1172,6 +1182,7 @@ def test_no_key_in_push_errors(mcp: TestClient, status: int | None) -> None:
             raise httpx.ConnectError(f"boom {request.headers['authorization']}", request=request)
         return httpx.Response(status, text=request.headers["authorization"])
 
+    mcp.app.state.settings.env = "prod"  # type: ignore[attr-defined]
     mcp.app.state.intervals = IntervalsClient(  # type: ignore[attr-defined]
         "i1", SecretStr("sekret-key"), httpx.MockTransport(handler), sleep=lambda _: None
     )
@@ -1276,6 +1287,7 @@ def test_unexpected_push_failure_has_no_key(mcp: TestClient) -> None:
         def create_event(self, body: dict[str, Any]) -> str:
             raise RuntimeError("Authorization: sekret-key")
 
+    mcp.app.state.settings.env = "prod"  # type: ignore[attr-defined]
     mcp.app.state.intervals = Broken()  # type: ignore[attr-defined]
     add(mcp, "2027-01-04")
     assert error(mcp, "push_week", week_start=NEXT) == "Error executing tool push_week"
