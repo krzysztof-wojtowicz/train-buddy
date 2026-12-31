@@ -138,7 +138,7 @@ Settings SHALL show the sync status in a "Sync" card: a state with a colored dot
 - **THEN** the card says that "Sync now" reads intervals.icu, and Garmin is listed as not configured
 
 ### Requirement: Daily wellness history refresh
-Once backfill is complete, the service SHALL re-read the wellness of the whole imported history (today back to the oldest imported activity or wellness day) at most once a day, replacing changed days as a whole. An interrupted refresh SHALL be retried on a later sync.
+Once backfill is complete, the service SHALL re-read the wellness of the whole imported history (today back to the oldest imported activity or wellness day) at most once a day, replacing changed days as a whole, except that values imported from a Garmin export stay where the source has none. An interrupted refresh SHALL be retried on a later sync.
 
 #### Scenario: Late wellness upload is picked up
 - **WHEN** HRV and sleep for a day 200 days ago are added in intervals.icu and the next daily refresh runs
@@ -155,6 +155,10 @@ Once backfill is complete, the service SHALL re-read the wellness of the whole i
 #### Scenario: Failed refresh is retried
 - **WHEN** a refresh request fails
 - **THEN** the refresh is not recorded as done and runs again on the next sync
+
+#### Scenario: Imported value kept
+- **WHEN** the refresh reads a day without steps for which steps were imported from a Garmin export
+- **THEN** the stored day keeps the imported steps
 
 ### Requirement: Extended stream channels
 Stream downloads SHALL also request grade, ground contact time and balance, vertical oscillation, vertical ratio and step length, and store whichever the source returns.
