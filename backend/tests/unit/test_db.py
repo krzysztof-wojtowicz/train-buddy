@@ -48,7 +48,7 @@ def test_fresh_start_creates_db_at_head(settings: Settings) -> None:
     with TestClient(create_app(settings)):
         pass
     with sqlite3.connect(settings.db_path) as db:
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0026",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0027",)
 
 
 def _scripts(tmp_path: Path, bad: bool) -> Path:
@@ -119,7 +119,7 @@ def test_restart_is_idempotent_and_keeps_data(settings: Settings) -> None:
             conn.execute(text("CREATE TABLE keep (id INTEGER)"))
             conn.execute(text("INSERT INTO keep VALUES (7)"))
     with TestClient(create_app(settings)) as c:
-        assert c.get("/api/health").json()["schema_revision"] == "0026"
+        assert c.get("/api/health").json()["schema_revision"] == "0027"
         with c.app.state.engine.connect() as conn:  # type: ignore[attr-defined]
             assert conn.execute(text("SELECT id FROM keep")).scalar() == 7
 

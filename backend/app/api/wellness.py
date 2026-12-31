@@ -108,8 +108,8 @@ def series(
                 sleep_s=w.sleep_s,
                 sleep_score=w.sleep_score,
                 sleep_quality=raw.get("sleepQuality"),
-                steps=raw.get("steps"),
-                floors=raw.get("floorsClimbed"),
+                steps=w.steps,
+                floors=w.floors,
             )
         )
     return out

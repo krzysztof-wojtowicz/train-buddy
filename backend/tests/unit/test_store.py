@@ -123,6 +123,26 @@ def test_no_recording_marks_none(engine: Engine, tmp_path: Path, ride: dict[str,
         assert a.detail_status == "none"
 
 
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ({"restingHR": 65, "tempRestingHR": True, "sleepSecs": 25200}, (None, None, 25200)),
+        ({"weight": 65, "tempWeight": True}, (None, None, None)),
+        ({"restingHR": 57, "tempRestingHR": False, "weight": 64.5}, (57, 64.5, None)),
+        ({"restingHR": 57, "tempRestingHR": None}, (57, None, None)),
+    ],
+)
+def test_temporary_values(
+    engine: Engine, payload: dict[str, Any], expected: tuple[float | None, ...]
+) -> None:
+    """spec: training-data / Temporary source values are not measurements / Temporary resting heart
+    rate; Temporary weight; Measured value"""
+    with Session(engine) as s, s.begin():
+        w = upsert_wellness(s, {"id": "2026-06-30", **payload}, NOW)
+        assert (w.resting_hr, w.weight_kg, w.sleep_s) == expected
+        assert json.loads(w.raw_json) == {"id": "2026-06-30", **payload}
+
+
 def _snapshot(s: Session) -> list[Any]:
     acts = [
         {c.name: getattr(a, c.name) for c in Activity.__table__.columns}

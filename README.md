@@ -62,6 +62,23 @@ Set `TB_GARMIN_API_KEY` (a key for Garmin's Personal API, from your own account)
 
 Recording its fixtures: from `backend/` run `PYTHONPATH=. uv run python scripts/record_garmin_fixtures.py`. Review the files in `backend/tests/fixtures/garmin/` before committing.
 
+### Older history from a Garmin export
+
+intervals.icu takes activities and sleep from Garmin's data export, but not the resting heart rate, HRV, sleep score, steps, floors and VO2 max of past days. The app can read these from the same file once. It fills only what is missing: values from intervals.icu and Garmin always win. No key is needed.
+
+1. Request the export in your Garmin account (Account management > Export your data) and download the ZIP from the link in Garmin's e-mail.
+2. Make a [backup](#backup-and-restore), then copy the ZIP to the server: `scp <export>.zip <user>@<pi>:garmin-export.zip`
+3. On the server, in the project folder, while the service runs:
+
+   ```
+   docker compose run --rm -v "$HOME/garmin-export.zip:/import.zip:ro" train-buddy python -m app.garmin_export /import.zip
+   ```
+
+   It prints how many days of each value the export has and how many it filled. Running it again changes nothing.
+4. Delete the ZIP, it holds much more personal data than the app needs: `rm ~/garmin-export.zip`
+
+In development, from `backend/`: `uv run python -m app.garmin_export <export>.zip`.
+
 ## Connect Claude
 
 The backend offers an MCP server at `/mcp`. Settings > Claude shows the address or command for where the app is open.

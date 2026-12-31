@@ -238,10 +238,24 @@ class WellnessDay(Base):
     sleep_s: Mapped[int | None]
     sleep_score: Mapped[float | None]
     weight_kg: Mapped[float | None]
+    steps: Mapped[int | None]
+    floors: Mapped[int | None]
     ctl: Mapped[float | None]
     atl: Mapped[float | None]
     raw_json: Mapped[str]
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class GarminExportDay(Base):
+    """From a Garmin data export; fills what `WellnessDay` lacks (garmin-export-history D1)."""
+
+    __tablename__ = "garmin_export_day"
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    resting_hr: Mapped[float | None]
+    hrv: Mapped[float | None]
+    sleep_score: Mapped[float | None]
+    steps: Mapped[int | None]
+    floors: Mapped[int | None]
 
 
 class SyncState(Base):
@@ -484,13 +498,16 @@ def track_thumb(lat: Sequence[float], lng: Sequence[float]) -> list[list[float]]
 
 
 def wellness_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    # A temporary value is the source's placeholder, not a measurement.
     return {
         "date": date.fromisoformat(payload["id"]),
-        "resting_hr": payload.get("restingHR"),
+        "resting_hr": None if payload.get("tempRestingHR") else payload.get("restingHR"),
         "hrv": payload.get("hrv"),
         "sleep_s": payload.get("sleepSecs"),
         "sleep_score": payload.get("sleepScore"),
-        "weight_kg": payload.get("weight"),
+        "weight_kg": None if payload.get("tempWeight") else payload.get("weight"),
+        "steps": payload.get("steps"),
+        "floors": payload.get("floorsClimbed"),
         "ctl": payload.get("ctl"),
         "atl": payload.get("atl"),
     }

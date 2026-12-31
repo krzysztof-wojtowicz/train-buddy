@@ -19,6 +19,7 @@ from app.domain.training import (
     ActivityAnnotation,
     ActivityStream,
     AthleteSettings,
+    GarminExportDay,
     SyncState,
     WellnessDay,
 )
@@ -426,6 +427,21 @@ def test_wellness_refresh_replaces_changed_day_as_a_whole(
         day = s.get(WellnessDay, date(2025, 6, 1))
         assert day is not None
         assert (day.hrv, day.sleep_s) == (70.0, None)
+
+
+def test_wellness_refresh_keeps_imported_value(
+    engine: Engine, make_service: Callable[[], SyncService], server: FakeIntervals
+) -> None:
+    """spec: intervals-sync / Daily wellness history refresh / Imported value kept"""
+    server.wellness.append({"id": "2025-06-01", "hrv": 61.0})
+    make_service().run()
+    with Session(engine) as s, s.begin():
+        s.add(GarminExportDay(date=date(2025, 6, 1), hrv=50, steps=9812))
+        s.get(SyncState, 1).wellness_refreshed_at = NOW - timedelta(hours=25)  # type: ignore[union-attr]
+    make_service().run()
+    with Session(engine) as s:
+        day = s.get_one(WellnessDay, date(2025, 6, 1))
+        assert (day.hrv, day.steps) == (61.0, 9812)
 
 
 def _old_streams(engine: Engine, ids: list[str]) -> None:

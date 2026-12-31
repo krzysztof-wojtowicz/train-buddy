@@ -5,7 +5,7 @@ import json
 import logging
 import math
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,7 @@ from app.domain.training import (
     ActivitySegment,
     ActivityStream,
     ActivityTrackThumb,
+    GarminExportDay,
     SegmentCorrection,
     WellnessDay,
     activity_from_payload,
@@ -36,6 +37,7 @@ from app.domain.training import (
 )
 from app.domain.workout_steps import Thresholds
 
+EXPORT_COLUMNS = ("resting_hr", "hrv", "sleep_score", "steps", "floors")
 STREAM_CHANNELS_VERSION = 2  # raise when the requested stream channels change (design D5)
 
 log = logging.getLogger(__name__)
@@ -56,17 +58,24 @@ def upsert_activity(session: Session, payload: Mapping[str, Any], fetched_at: da
     return row
 
 
+def set_wellness(session: Session, row: WellnessDay, payload: Mapping[str, Any]) -> None:
+    """The source's values, and an imported one where it has none (garmin-export-history D1)."""
+    for k, v in wellness_from_payload(payload).items():
+        setattr(row, k, v)
+    imported = session.get(GarminExportDay, row.date)
+    for k in EXPORT_COLUMNS:
+        if imported and getattr(row, k) is None:
+            setattr(row, k, getattr(imported, k))
+
+
 def upsert_wellness(
     session: Session, payload: Mapping[str, Any], fetched_at: datetime
 ) -> WellnessDay:
-    values = wellness_from_payload(payload)
-    row = session.get(WellnessDay, values["date"])
-    if row is None:
-        row = WellnessDay(date=values["date"])
-        session.add(row)
-    for k, v in values.items():
-        setattr(row, k, v)
+    day = date.fromisoformat(payload["id"])
+    row = session.get(WellnessDay, day) or WellnessDay(date=day)
+    set_wellness(session, row, payload)
     row.raw_json, row.fetched_at = json.dumps(payload), fetched_at
+    session.add(row)
     session.flush()
     return row
 
@@ -283,8 +292,7 @@ def rebuild_normalized(session: Session, data_dir: Path) -> None:
         _save_laps(session, data_dir, a)
         save_segments(session, a, cache)
     for w in session.scalars(select(WellnessDay)):
-        for k, v in wellness_from_payload(json.loads(w.raw_json)).items():
-            setattr(w, k, v)
+        set_wellness(session, w, json.loads(w.raw_json))
     session.flush()
 
 

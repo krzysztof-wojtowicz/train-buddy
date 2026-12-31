@@ -17,3 +17,7 @@ Rules for new code:
 ## User data tables
 
 Entered by the user, never written by sync or rebuild: `activity_annotation`, `planned_workout`, `workout_template`, `plan_week_push`, `segment_correction`, `season_event` (races, trips and other events), `week_plan` (focus, target and note per week), `goal`, `athlete_notes`, `athlete_profile`, `push_settings` (with the key that signs notifications), `push_device` and `calendar_address`.
+
+## Imported once
+
+`garmin_export_day` holds what a Garmin data export had for each day. It cannot be fetched again, so sync and rebuild only read it: `app.sync.store.set_wellness` uses it for values the source lacks. The import also adds missing days and values to `garmin_day`.

@@ -220,7 +220,7 @@ def _dump(engine: Engine) -> dict[str, list[dict]]:
         return {
             t: [dict(r) for r in c.execute(text(f'SELECT * FROM "{t}" ORDER BY rowid')).mappings()]
             for t in inspect(c).get_table_names()
-            # the last four came later, in 0024 to 0026
+            # the last five came later, in 0024 to 0027
             if t
             not in (
                 "alembic_version",
@@ -228,6 +228,7 @@ def _dump(engine: Engine) -> dict[str, list[dict]]:
                 "push_settings",
                 "push_device",
                 "calendar_address",
+                "garmin_export_day",
             )
         }
 
