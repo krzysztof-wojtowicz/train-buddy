@@ -160,7 +160,7 @@ The detail screen SHALL show a map with the GPS track, smoothed and drawn as a t
 - **THEN** the track is drawn in the ride family color
 
 ### Requirement: Change the sport of one activity
-The service SHALL let a client set or clear an activity's sport override. In edit mode the detail screen SHALL offer a sport picker that sets it, shows that it is overridden and can reset it to the mapped sport.
+The service SHALL let a client set or clear an activity's sport override. In edit mode the detail screen SHALL offer a sport picker that sets it and, beside it while another sport than the mapped one is picked, a button that resets it. The screen SHALL NOT explain the mapping in text.
 
 #### Scenario: Set override through the API
 - **WHEN** a client sets the sport of a `Run` activity to `orienteering`
@@ -176,7 +176,7 @@ The service SHALL let a client set or clear an activity's sport override. In edi
 
 #### Scenario: Change sport on screen
 - **WHEN** the user picks Orienteering in edit mode on a run's detail
-- **THEN** the detail shows Orienteering as overridden without a reload and offers a reset to the mapped sport
+- **THEN** the detail shows Orienteering without a reload, and edit mode offers "Reset to Run" in the row of the picker
 
 ### Requirement: Training load in the activity API
 The activity list and detail API SHALL include each activity's training load and method (see training-load).
@@ -493,3 +493,55 @@ On the Last activity card and the activity tiles, time, distance, load, RPE and 
 #### Scenario: Desktop tile
 - **WHEN** the same tile is shown on a 1512 px viewport
 - **THEN** all values are on one line, with the profile and the track on the right
+
+### Requirement: Planned workout picker
+In edit mode the detail screen SHALL offer, when the activity's local day has planned workouts, a "Planned workout" picker with "Automatic", each workout of the day, and "None". Saving SHALL store the choice. Without planned workouts that day it SHALL NOT be shown.
+
+#### Scenario: Pick a workout
+- **WHEN** the user picks the second of two planned workouts and saves
+- **THEN** the detail shows the plan match of that workout without a reload
+
+#### Scenario: Current choice shown
+- **WHEN** edit mode is opened for an activity set to fulfil none
+- **THEN** the picker shows "None"
+
+#### Scenario: Day without a plan
+- **WHEN** the activity's day has no planned workout
+- **THEN** edit mode has no planned workout picker
+
+### Requirement: Livelox link of an activity
+The service SHALL store at most one Livelox link per activity as user data, never changed by sync, and return it with the activity. It SHALL accept only `https` addresses on `livelox.com` or `www.livelox.com` of at most 500 characters.
+
+#### Scenario: Store and clear
+- **WHEN** a client stores a link and later an empty one
+- **THEN** the activity holds the link, and then none
+
+#### Scenario: Another address
+- **WHEN** a client stores an address on another site or with another scheme
+- **THEN** the service answers with a validation error and keeps the former link
+
+### Requirement: Livelox link on the detail screen
+For an orienteering activity with a link the header SHALL show a "Livelox" tag that opens it in a new tab, and edit mode SHALL have a field for the link. Other sports SHALL have neither.
+
+#### Scenario: Open the link
+- **WHEN** the detail of an orienteering run with a link is shown
+- **THEN** its header has a "Livelox" tag with that address, opened in a new tab
+
+#### Scenario: Enter a link
+- **WHEN** the user pastes a link in edit mode and saves
+- **THEN** the tag is shown, and after clearing the field and saving it is gone
+
+#### Scenario: Other sports
+- **WHEN** edit mode is open for a run and the user picks Orienteering
+- **THEN** the field appears only then
+
+### Requirement: Planned workout on the detail screen
+The header of the activity detail SHALL show under the name the name of the planned workout the activity fulfils, also when the workout has no steps to compare with.
+
+#### Scenario: Fulfilled workout
+- **WHEN** the detail of a run fulfilling "10x300 m" is shown
+- **THEN** "10x300 m" is under the run's own name
+
+#### Scenario: Unplanned activity
+- **WHEN** the activity fulfils no workout
+- **THEN** nothing is shown there

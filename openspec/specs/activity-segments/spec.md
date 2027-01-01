@@ -21,18 +21,22 @@ Each activity SHALL have detected segments, and device segments when its origina
 - **THEN** it has one detected segment covering its moving time, without intensity
 
 ### Requirement: Segment intensity
-A segment's intensity SHALL be its intensity factor from the activity family's signal and the athlete's current thresholds: ride family average power / FTP; run family grade-adjusted speed / threshold speed; otherwise, or when that signal or threshold is missing, average heart rate / LTHR. Without any usable signal and threshold the intensity SHALL be none. The zone SHALL be the zone 1-7 whose intensity factor (training-plan / Step intensity) is nearest.
+A segment's intensity SHALL come from average power / FTP for the ride family with power and an FTP, otherwise from average heart rate (Heart rate on the zone scale). A run without heart rate SHALL use grade-adjusted speed / threshold speed. Without any usable signal and threshold the intensity SHALL be none. The zone SHALL be the zone 1-7 whose intensity is nearest.
 
 #### Scenario: Ride with power
 - **WHEN** a ride lap averages 250 W and the ride FTP is 250 W
 - **THEN** its intensity is 1.0 and its zone 4
 
 #### Scenario: Ride without power meter
-- **WHEN** a ride has no power and a lap averages 153 bpm with ride LTHR 170
-- **THEN** its intensity is 0.9 from heart rate
+- **WHEN** a ride has no power, its heart-rate zone 1 ends at 150 bpm and zone 2 at 167, and a lap averages 153 bpm
+- **THEN** the lap is in zone 2
+
+#### Scenario: Run without heart rate
+- **WHEN** a run has no heart rate and a lap's grade-adjusted speed equals the threshold speed
+- **THEN** its intensity is 1.0
 
 #### Scenario: No thresholds
-- **WHEN** an activity's family has no FTP, threshold pace or LTHR
+- **WHEN** an activity's family has no FTP, threshold pace, LTHR or heart-rate zones
 - **THEN** its segments have no intensity and no zone
 
 ### Requirement: Detected segments
@@ -43,8 +47,12 @@ Detection SHALL use the activity's intensity signal per second, smoothed over 30
 - **THEN** it has one detected segment of 50 min
 
 #### Scenario: Interval ride
-- **WHEN** a ride holds 10 min in zone 1, five times 3 min in zone 5 with 3 min in zone 1, and 10 min in zone 1
+- **WHEN** a ride with power holds 10 min in zone 1, five times 3 min in zone 5 with 3 min in zone 1, and 10 min in zone 1
 - **THEN** it has 11 detected segments within 30 s each of those durations, the last 3 min in zone 1 joined with the final 10 min
+
+#### Scenario: Steady zones of a ride
+- **WHEN** a ride with power holds 10 min in zone 1 and 40 min in zone 2
+- **THEN** it has two detected segments
 
 #### Scenario: Short spike merged
 - **WHEN** a steady zone 2 ride has a 20 s sprint
@@ -141,7 +149,7 @@ Each activity SHALL have a profile: its segments as type, duration and intensity
 - **THEN** its profile has 3 entries
 
 ### Requirement: Plan match score
-An activity fulfilling a planned workout whose estimate has segments with duration SHALL have a plan match score 0-100. Planned and done segments SHALL be paired one to one when the counts are equal (device first, then detected), else both split into 100 equal parts of their own duration, the match then approximate. Planned segments without duration SHALL be left out.
+An activity fulfilling a planned workout whose estimate has segments with a duration or distance SHALL have a plan match score 0-100. Planned and done segments SHALL be paired when every planned segment has its laps (Extra laps of a plan), else one to one with the detected segments when the counts are equal, else approximately (Approximate plan match).
 
 #### Scenario: Paired match
 - **WHEN** a workout of 5 segments is fulfilled by a ride with 5 device segments
@@ -155,8 +163,12 @@ An activity fulfilling a planned workout whose estimate has segments with durati
 - **WHEN** an activity fulfils no workout, or one without steps
 - **THEN** it has no plan match score
 
+#### Scenario: Distance steps without a target
+- **WHEN** a paired planned segment has no known length to compare with
+- **THEN** it has no score of its own and is shown next to its lap
+
 ### Requirement: Plan match formula
-For each pair, time SHALL be 1 - min(1, |done - planned| / planned) of durations (for parts: of the total durations) and intensity 1 - min(1, max(0, |done - planned| - 0.05) / planned) of intensity factors. A pair's score SHALL be time x intensity, or time alone when either intensity is none. The score SHALL be the planned-duration-weighted mean x 100, rounded.
+For each pair, time SHALL be 1 - min(1, |done - planned| / planned) of durations (for parts: of the total durations; for a distance step: of distances, Distance steps of a plan) and intensity 1 - min(1, max(0, |done - planned| - 0.05) / planned) of intensity factors. A pair's score SHALL be time x intensity, or time alone when either intensity is none. The score SHALL be the planned-duration-weighted mean x 100, rounded.
 
 #### Scenario: Perfect execution
 - **WHEN** every done segment has the planned duration and an intensity within 0.05 of the plan
@@ -195,3 +207,103 @@ When the service is upgraded, no stored segment and no correction SHALL keep the
 #### Scenario: Corrected to steady
 - **WHEN** a lap in zone 4 had been corrected to steady and another one to rest
 - **THEN** the first shows a computed interval, not marked corrected, and the second is still a corrected rest
+
+### Requirement: Approximate plan match
+Planned and done segments that cannot be paired SHALL both be split into 100 equal parts of their own duration and compared part by part, the match then approximate. It SHALL need a duration for every planned segment; without it there SHALL be no score.
+
+#### Scenario: Planned total unknown
+- **WHEN** a planned segment has no duration and the laps do not pair
+- **THEN** there is no plan match score
+
+### Requirement: Heart rate on the zone scale
+An intensity from heart rate SHALL be placed on the scale of zone intensities (training-plan / Step intensity) by the athlete's heart-rate zones, so that its zone is the heart-rate zone the value falls in. Without heart-rate zones it SHALL be heart rate / LTHR.
+
+#### Scenario: Run in heart-rate zones
+- **WHEN** a run lap averages 146 bpm at a fast pace and heart-rate zone 1 ends at 157 bpm
+- **THEN** the lap is in zone 1
+
+#### Scenario: No heart-rate zones
+- **WHEN** only the LTHR of 170 is known and a lap averages 153 bpm
+- **THEN** its intensity is 0.9
+
+### Requirement: Detection from heart rate
+When the signal is heart rate, detected segments SHALL last at least 120 s instead of 60 s, and neighbours that are both in zone 1-2 SHALL be merged.
+
+#### Scenario: Easy run in heart-rate zones
+- **WHEN** a 50 min run stays in heart-rate zones 1 and 2 apart from drifts to zone 3 under 2 min
+- **THEN** it has one detected segment of 50 min
+
+#### Scenario: Tempo block in heart-rate zones
+- **WHEN** a run holds 15 min in zone 1, 30 min in zone 3 and 15 min in zone 1
+- **THEN** it has three detected segments
+
+### Requirement: Run laps typed by contrast
+Laps of a run SHALL be typed by their pace intensity over the whole lap, standing included. A lap SHALL be work when that is at least 0.85, 5% above both neighbours and 25% above one, and SHALL NOT be work when it is 15% below both. Otherwise, or without pace, its zone decides. A lap shorter than 8 s SHALL never be work and SHALL be skipped as a neighbour.
+
+#### Scenario: Short intervals of a run
+- **WHEN** a run has laps of 15 min easy, 10 times 1 min fast and 1 min jogging, and 10 min easy, where the heart rate is still in zone 1 in the first fast lap and in zone 4 in the later jogging laps
+- **THEN** the fast laps are intervals, the jogging laps between them rests, the first lap warmup and the last cooldown
+
+#### Scenario: Kilometre laps
+- **WHEN** an easy run in zone 1 has laps of 1 km whose paces differ by less than 15%
+- **THEN** every lap is warmup
+
+#### Scenario: Walking and standing in the rests
+- **WHEN** a runner covers 30 m in a rest of 60 s, a few seconds of it jogging
+- **THEN** the rest's pace counts the standing time and the lap is a rest
+
+#### Scenario: Button slips
+- **WHEN** the last interval is followed by a lap of 3 s and one of 48 s standing
+- **THEN** the interval stays an interval and both laps after it are cooldown
+
+### Requirement: Repeats and ends of a run
+Before the contrast, in a row of at least 6 laps of at most 60 s every other lap SHALL be work: the faster half, or the half with the first lap when they differ by less than 10%. The first and the last lap of a run SHALL NOT be work when their pace is more than 7% below the median of the other work laps.
+
+#### Scenario: Hill repeats
+- **WHEN** a run has 8 laps of 20 s uphill, each followed by 28 s back down at the same grade-adjusted pace
+- **THEN** the uphill laps are intervals and the downhill laps between them rests
+
+#### Scenario: Cool-down after a rest
+- **WHEN** the last lap follows a standing rest and is 16% slower than the intervals
+- **THEN** it is cooldown
+
+### Requirement: Measure of the plan match
+The done intensity of a pair SHALL be taken in the measure of the planned step's target (heart rate, pace or power), and be the segment's own intensity when that measure is unknown or the step has no target.
+
+#### Scenario: Pace target of a run
+- **WHEN** a 60 s step at threshold pace is done in 60 s at threshold pace while the heart rate is still in zone 1
+- **THEN** the pair scores 100
+
+#### Scenario: Heart-rate zone target of a run
+- **WHEN** a 45 min step in heart-rate zone 2 is done in 45 min with an average in the middle of zone 2 at a fast pace
+- **THEN** the pair scores 100
+
+### Requirement: Distance steps of a plan
+In a paired match a planned distance step SHALL be compared by distance, not by its estimated duration, when the recorded part has a distance. Unless the step has a pace target, its planned duration in the match and the comparison SHALL be its distance at the speed that was run.
+
+#### Scenario: Short fast repetitions
+- **WHEN** a 300 m interval without a target, estimated at 168 s, is run as a 300 m lap in 57 s
+- **THEN** it scores 100 and counts as 57 s planned
+
+#### Scenario: Pace target
+- **WHEN** a 1000 m interval in 200 s at intensity 1.0 by pace is run as 1000 m in 250 s at 0.8
+- **THEN** it scores 85 and counts as 200 s planned
+
+### Requirement: Extra laps of a plan
+When a recording has more laps than the plan has steps, consecutive laps SHALL be joined into the step whose length they fit best. Each planned interval SHALL take exactly one work lap and a planned warm-up, rest or cool-down none. Laps before a plan without a warm-up, after a plan without a cool-down, and between two planned intervals without a rest SHALL be left out. When no such assignment exists the laps do not pair.
+
+#### Scenario: Short laps after the last interval
+- **WHEN** the plan ends with 400 m, 90 s rest and 10 min cool-down, and the last 400 m is followed by laps of 3, 10, 2, 75 and 600 s
+- **THEN** the first four are the rest, the last the cool-down, and the match is not approximate
+
+#### Scenario: Warm-up that is not planned
+- **WHEN** a plan of 2 times 3 min and 2 min rest is done between a warm-up and a cool-down lap
+- **THEN** these two laps are left out and the score is 100
+
+#### Scenario: Rests that are not planned
+- **WHEN** a plan of 3 intervals of 1 km is run with a lap of rest after each
+- **THEN** each interval is paired with its 1 km lap
+
+#### Scenario: Another number of intervals
+- **WHEN** a plan of 2 intervals is done with 4
+- **THEN** the laps do not pair and the match is approximate

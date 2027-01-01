@@ -41,11 +41,11 @@ The form zone SHALL be derived from TSB: above 20 "Transition", above 5 up to 20
 - **THEN** the zone is respectively "Transition", "Fresh", "Grey zone", "Grey zone", "Optimal", "Optimal" and "High risk"
 
 ### Requirement: Fitness chart
-The Dashboard SHALL chart daily CTL, ATL and TSB with daily load bars over 4 weeks, 3 months (default) or 1 year ending today, followed by the projection, in one card with the form tiles above it (the form widget) and without a legend. The range toggle SHALL sit in the Dashboard header next to the title; below 768 px the title and "Today" share the first row and the toggle spans the page below them. Dates SHALL never show a time of day.
+The Dashboard SHALL chart daily CTL, ATL and TSB with daily load bars over 4 weeks (default), 3 months or 1 year ending today, followed by the projection, in one card with the form tiles above it (the form widget) and without a legend. The range toggle SHALL sit in the Dashboard header next to the title; below 768 px the title and "Today" share the first row and the toggle spans the page below them. Dates SHALL never show a time of day.
 
 #### Scenario: Default range
 - **WHEN** the user opens the Dashboard
-- **THEN** the past part of the chart covers the last 3 months
+- **THEN** the past part of the chart covers the last 4 weeks
 
 #### Scenario: Change range
 - **WHEN** the user picks 1 year

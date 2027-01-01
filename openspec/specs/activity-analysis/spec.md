@@ -264,7 +264,7 @@ The combined stream chart SHALL draw a thin vertical line at the start of each s
 - **THEN** the combined chart shades the span from the third lap's start to the fourth lap's start, and the shade goes away when the pointer leaves the row
 
 ### Requirement: Plan comparison API
-The detail API SHALL return a plan comparison when the activity has a plan match score: the workout name, planned duration and load, the planned steps with repeats expanded (type, duration, intensity and target text, or none), and the paired source with one score per step when paired one to one. An approximate match SHALL have no paired source and no step scores.
+The detail API SHALL return a plan comparison when the activity has a plan match score: the workout name, planned duration and load, the planned steps with repeats expanded (type, duration, distance of a distance step, intensity and target text, or none), and when paired the source, one score per step and the recorded part of each step with its joined laps as one. An approximate match SHALL have no paired source and no step scores.
 
 #### Scenario: Paired comparison
 - **WHEN** a ride with 8 device segments fulfils a workout of warm-up, 3x (interval at 250-265 W, rest) and cool-down
@@ -290,7 +290,7 @@ The Plan view SHALL show the planned workout profile above the done profile of t
 - **THEN** no "Planned" or "Done" totals text is shown
 
 ### Requirement: Plan step table
-With a paired source, the Plan view SHALL list each planned step with its type chip, length and target (a dash without one) next to the paired segment's duration and its average heart rate, power (when the activity has power) and pace (run family) or speed, and the step score in the success color at 90 or more, warning at 70-89 and danger below 70.
+With a paired source, the Plan view SHALL list each planned step with its type chip, length (the distance of a distance step) and target (a dash without one) next to the paired segment's duration and its average heart rate, power (when the activity has power) and pace (run family) or speed, and the step score in the success color at 90 or more, warning at 70-89 and danger below 70.
 
 #### Scenario: Step rows
 - **WHEN** the paired ride's third step is a 5 min interval at 250-265 W done in 5:00 at 261 W with score 98
@@ -307,6 +307,14 @@ With a paired source, the Plan view SHALL list each planned step with its type c
 #### Scenario: Row highlight with the chart
 - **WHEN** the user hovers a step row
 - **THEN** the row is highlighted and its segment is shaded on the combined chart, as for a lap row
+
+#### Scenario: Distance step
+- **WHEN** a planned interval of 300 m was run in 57 s
+- **THEN** its row shows the length "300 m" and the time "0:57"
+
+#### Scenario: Step done in several laps
+- **WHEN** a planned warm-up was recorded as two laps of 300 s and 100 s
+- **THEN** its row shows "6:40", and hovering it shades both laps
 
 ### Requirement: Approximate plan view
 Without a paired source, the Plan view SHALL show the profiles with the note "Laps do not follow the plan steps", and no step table.

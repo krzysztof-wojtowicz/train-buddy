@@ -55,7 +55,7 @@ When a pushed workout's event no longer exists in intervals.icu, a push updating
 - **THEN** the push succeeds and nothing is pending for it
 
 ### Requirement: Push state of a week
-The week view SHALL report the push state: `empty` with no workouts and nothing to delete, `pushed` when all workouts are unchanged since their last push and nothing is to delete, `not_pushed` otherwise, plus the time of the last successful push.
+The week view SHALL report the push state: `not_pushed` when a push would send something, otherwise `pushed` when the week has a workout that was sent, otherwise `empty`, plus the time of the last successful push.
 
 #### Scenario: Edit after push
 - **WHEN** a pushed week has a workout renamed
@@ -68,6 +68,10 @@ The week view SHALL report the push state: `empty` with no workouts and nothing 
 #### Scenario: Pushed week
 - **WHEN** a push completes without errors
 - **THEN** the week reports `pushed` and the push time
+
+#### Scenario: Past week never sent
+- **WHEN** a past week has workouts that were never sent
+- **THEN** it reports `empty`
 
 ### Requirement: Push failures
 A push SHALL be refused, sending nothing, without configured credentials. When single requests fail, successful workouts SHALL be recorded as pushed, the others stay pending, and the response SHALL report the failure. Rejected credentials SHALL stop the push as an authentication error.
@@ -176,3 +180,14 @@ A push SHALL be refused, sending nothing, when the service does not run in produ
 #### Scenario: Sync from a development instance
 - **WHEN** a service in development mode has credentials configured
 - **THEN** it syncs activities and wellness as usual
+
+### Requirement: Past workouts are not sent
+A push SHALL NOT create an event for a workout dated before the current date. Changes and deletions of workouts already sent SHALL still be sent.
+
+#### Scenario: Imported week
+- **WHEN** a client pushes a past week whose workouts were never sent
+- **THEN** no request is sent to intervals.icu
+
+#### Scenario: Rest of the week
+- **WHEN** a week is pushed on Wednesday with never-sent workouts on Monday and Thursday
+- **THEN** an event is created for Thursday only

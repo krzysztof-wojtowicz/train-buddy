@@ -28,11 +28,15 @@ It SHALL NOT offer manual duration or load. Text and number fields SHALL share t
 - **THEN** it has no duration or load field, and date and sport share one row in equal halves
 
 ### Requirement: Past workouts read-only
-A planned workout dated before today SHALL open its dialog read-only: values, note and steps shown (Preview of a past workout) without edit fields, no Save, and Delete offered. It SHALL NOT be draggable.
+A planned workout dated before today SHALL open its dialog read-only: values and steps shown (Preview of a past workout) without edit fields, and Delete offered. Only its note SHALL be editable, with "Save note". It SHALL NOT be draggable.
 
 #### Scenario: Open a skipped workout
 - **WHEN** the user opens a skipped workout with steps from Monday, today being Wednesday
-- **THEN** the dialog shows its values and step summaries read-only with Delete and Close and no Save
+- **THEN** the dialog shows its values and step summaries read-only with Delete, Close and "Save note" only
+
+#### Scenario: Note of a skipped workout
+- **WHEN** the user writes "Too tired" in the note of a skipped workout and presses "Save note"
+- **THEN** the note is stored, and the workout is still skipped on its day
 
 #### Scenario: Delete a past workout
 - **WHEN** the user deletes that workout and confirms
