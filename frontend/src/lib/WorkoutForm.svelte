@@ -9,6 +9,7 @@
 		getZones,
 		listTemplates,
 		updateWorkout,
+		updateWorkoutNote,
 		type Estimate,
 		type Sport,
 		type Template,
@@ -278,6 +279,9 @@
 >
 	{#if readonly && workout}
 		<WorkoutPreview {workout} sport={sports.find((s) => s.key === workout.sport_key)} />
+		<label class="past-note">
+			Note <textarea bind:value={f.note} rows="3" maxlength="4000"></textarea>
+		</label>
 	{:else}
 		<form id="workout-form" onsubmit={save} oninput={() => (saved = false)}>
 			<div class="pick">
@@ -315,6 +319,12 @@
 		<span class="del">{@render del()}</span>
 		{#if readonly}
 			<Button onclick={oncancel}>Close</Button>
+			<Button
+				variant="primary"
+				onclick={() => run(() => updateWorkoutNote(workout!.id, f.note, today))}
+			>
+				Save note
+			</Button>
 		{:else}
 			<Button onclick={saveTemplate}>Save as template</Button>
 			<Button onclick={oncancel}>Cancel</Button>
@@ -324,6 +334,9 @@
 </Dialog>
 
 <style>
+	.past-note {
+		margin-top: var(--space-3);
+	}
 	form {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

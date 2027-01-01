@@ -3,12 +3,13 @@
 	import Icon from './Icon.svelte';
 	import Popover from './Popover.svelte';
 	import { monthMondays } from '../calendar.js';
-	import { addDays, addMonths, isoDate, monthLabel, monthStart } from '../locale.js';
+	import { addDays, addMonths, isoDate, mondayOf, monthLabel, monthStart } from '../locale.js';
 
 	let {
 		from = $bindable(''),
 		to = $bindable(''),
 		single = false,
+		week = false,
 		min = '',
 		max = '',
 		years = false,
@@ -19,6 +20,7 @@
 		from?: string;
 		to?: string;
 		single?: boolean;
+		week?: boolean; // one click picks the whole week of a day, Monday to Sunday
 		min?: string;
 		max?: string;
 		years?: boolean; // a date long ago: starts with the year, then the month
@@ -29,6 +31,7 @@
 
 	let open = $state(false);
 	let keyboard = $state(false);
+	let hot = $state(''); // Monday of the week under the pointer
 	let picking = $state(false); // true between the first and the second click
 	let month = $state(monthStart(from || isoDate(new Date())));
 	let trigger = $state<HTMLButtonElement>()!;
@@ -47,10 +50,10 @@
 		const sameYear = from.slice(0, 4) === to.slice(0, 4);
 		return `${fmt(from, !sameYear)} – ${fmt(to, true)}`;
 	});
-	// shortcut: assumes `min` is today (true in the workout dialog), upgrade with a `today` prop if not.
-	const today = $derived(min || isoDate(new Date()));
+	const today = isoDate(new Date());
 	const newest = $derived(Number((max || today).slice(0, 4)));
-	const yearList = $derived(Array.from({ length: 100 }, (_, i) => newest - i));
+	const oldest = $derived(min ? Number(min.slice(0, 4)) : newest - 99);
+	const yearList = $derived(Array.from({ length: newest - oldest + 1 }, (_, i) => oldest + i));
 	const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 	const monthName = (m: string) =>
 		new Date(`2026-${m}-01T00:00:00Z`).toLocaleDateString('en-GB', {
@@ -78,8 +81,12 @@
 		picking = false;
 		if (refocus) trigger.focus();
 	}
+	const monday = (d: string) => mondayOf(new Date(`${d}T00:00:00`));
 	function pick(d: string) {
-		if (single) {
+		if (week) {
+			[from, to] = [monday(d), addDays(monday(d), 6)];
+			close(true);
+		} else if (single) {
 			[from, to] = [d, d];
 			close(true);
 		} else if (!picking) {
@@ -134,7 +141,7 @@
 								type="button"
 								class="day"
 								class:edge={from.slice(0, 7) === first.slice(0, 7)}
-								disabled={!!max && first > max}
+								disabled={(!!max && first > max) || first.slice(0, 7) < min.slice(0, 7)}
 								onclick={() => ((month = first), (view = 'days'))}
 							>
 								{monthName(m)}
@@ -146,6 +153,7 @@
 						<Button
 							variant="ghost"
 							aria-label="Previous month"
+							disabled={month.slice(0, 7) <= min.slice(0, 7)}
 							onclick={() => (month = addMonths(month, -1))}
 						>
 							<Icon name="prev" />
@@ -171,17 +179,23 @@
 								class="day"
 								class:out={d.slice(0, 7) !== month.slice(0, 7)}
 								class:in={from && d >= from && d <= to}
-								class:edge={d === from || d === to}
+								class:edge={!week && (d === from || d === to)}
+								class:hot={week && hot === monday(d)}
 								class:today={d === today}
 								data-date={d}
 								disabled={d < min || (!!max && d > max)}
 								aria-pressed={d === from || d === to}
+								onpointerenter={() => (hot = week ? monday(d) : '')}
+								onpointerleave={() => (hot = '')}
 								onclick={() => pick(d)}
 							>
 								{Number(d.slice(8))}
 							</button>
 						{/each}
 					</div>
+				{/if}
+				{#if week && !(from <= today && today <= to)}
+					<Button variant="ghost" onclick={() => pick(today)}>This week</Button>
 				{/if}
 				{#if clearable && (years ? from : !single)}
 					<Button variant="ghost" onclick={clear}>Clear</Button>
@@ -283,6 +297,9 @@
 	}
 	.day.out {
 		color: var(--muted);
+	}
+	.day.hot {
+		background: var(--surface-2);
 	}
 	.day.in {
 		background: var(--border);

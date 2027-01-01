@@ -28,7 +28,7 @@ export function speedToPace(speed: number, swim: boolean): string {
 	return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 }
 
-function length(l: Step['length']): string {
+export function length(l: Step['length']): string {
 	const { unit, value } = l;
 	if (unit === 'm') return value % 1000 ? `${value} m` : `${value / 1000} km`;
 	const h = Math.floor(value / 3600);

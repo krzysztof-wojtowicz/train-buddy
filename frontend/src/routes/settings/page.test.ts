@@ -854,7 +854,9 @@ test('birth date and sex are saved when changed, without a Save button', async (
 	const { server } = await profile(NO_PROFILE);
 	expect(shownDate()).toBe('Not set');
 	expect(card('Athlete').querySelector('input')).toBeNull(); // the app's own picker
-	expect(card('Athlete').textContent).toContain('Used to rate VO2 max');
+	expect(card('Athlete').textContent).toContain(
+		'Used to rate VO2 max and as the start of the week picker'
+	);
 	expect(button(card('Athlete'), 'Save')).toBeUndefined();
 	set('1992-05-10');
 	button(card('Athlete'), 'Male').click();
@@ -888,7 +890,7 @@ test('days after today cannot be picked', async () => {
 	expect(day?.disabled ?? true).toBe(true);
 	press('.nav button:nth-of-type(2)');
 	const years = [...document.querySelectorAll('[popover] [aria-label="Year"] button')];
-	expect(years[0].textContent.trim()).toBe(String(now.getFullYear()));
+	expect(years.at(-1)!.textContent.trim()).toBe(String(now.getFullYear()));
 	expect(years).toHaveLength(100);
 });
 

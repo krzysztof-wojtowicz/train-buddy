@@ -71,6 +71,33 @@ def test_workout_without_duration_still_matches():
     assert match_day([w(1, dur=None)], [a(7)]) == {1: 7}
 
 
+def test_workout_without_a_duration_takes_the_longest():
+    """spec: training-plan / Matching activities to planned workouts / Workout without a duration"""
+    acts = [a(7, moving=900), a(8, moving=3000, hour=1), a(9, moving=420, hour=2)]
+    assert match_day([w(1, dur=None)], acts) == {1: 8}
+
+
+def test_scrap_of_a_recording():
+    """spec: training-plan / Matching activities to planned workouts / Scrap of a recording"""
+    scrap = a(7, moving=60)
+    assert match_day([w(1, dur=3000)], [scrap, a(8, "trail_run", moving=3000)]) == {1: 8}
+    assert match_day([w(1, dur=3000)], [scrap]) == {1: 7}  # nothing better
+
+
+def test_user_choice_wins():
+    """spec: training-plan / Workout chosen for an activity / Another sport"""
+    other = PlanActivity("x", "other", "other", T0, 1800, link=1)
+    assert match_day([w(1), w(2)], [a(7), other]) == {1: "x", 2: 7}
+
+
+def test_activity_set_to_none():
+    """spec: training-plan / Workout chosen for an activity / No workout"""
+    none = PlanActivity("x", "run", "run", T0, 3600, link=0)
+    assert match_day([w(1)], [none, a(7, "trail_run")]) == {1: 7}
+    gone = PlanActivity("x", "run", "run", T0, 3600, link=99)  # not on this day
+    assert match_day([w(1)], [gone]) == {1: "x"}
+
+
 D = date(2026, 12, 22)
 
 
@@ -186,42 +213,53 @@ def test_workout_without_steps_event():
 
 def test_second_push_without_changes():
     """spec: plan-push / Only changes are sent / Second push without changes"""
-    assert push_ops([pw()], MON) == []
+    assert push_ops([pw()], MON, MON) == []
 
 
 def test_moved_workout_updates():
     """spec: plan-push / Only changes are sent / Moved workout"""
     w = pw(d=date(2026, 12, 24), pushed_date=date(2026, 12, 22), revision=2)
-    assert push_ops([w], MON) == [Op("update", 1)]
+    assert push_ops([w], MON, MON) == [Op("update", 1)]
 
 
 def test_deleted_workout_deletes():
     """spec: plan-push / Only changes are sent / Deleted workout"""
-    assert push_ops([pw(deleted=True)], MON) == [Op("delete", 1)]
+    assert push_ops([pw(deleted=True)], MON, MON) == [Op("delete", 1)]
 
 
 def test_moved_to_another_week():
     """spec: plan-push / Only changes are sent / Moved to another week"""
     w = pw(d=date(2026, 12, 29), pushed_date=date(2026, 12, 22), revision=2)
-    assert push_ops([w], MON) == []
-    assert push_ops([w], NEXT) == [Op("update", 1)]
+    assert push_ops([w], MON, MON) == []
+    assert push_ops([w], NEXT, MON) == [Op("update", 1)]
 
 
 def test_never_pushed_creates():
     """Task 4.2 check."""
-    assert push_ops([pw(pushed=False)], MON) == [Op("create", 1)]
+    assert push_ops([pw(pushed=False)], MON, MON) == [Op("create", 1)]
+
+
+def test_past_workouts_are_not_sent():
+    """spec: plan-push / Past workouts are not sent (unit)
+    spec: plan-push / Push state of a week / Past week never sent"""
+    never = pw(pushed=False)  # Tuesday 22
+    assert push_ops([never], MON, date(2026, 12, 23)) == []
+    assert week_push_state([never], MON, date(2026, 12, 23)) == "empty"
+    assert push_ops([never], MON, date(2026, 12, 22)) == [Op("create", 1)]
+    assert push_ops([pw(revision=2)], MON, date(2026, 12, 23)) == [Op("update", 1)]
+    assert push_ops([pw(deleted=True)], MON, date(2026, 12, 23)) == [Op("delete", 1)]
 
 
 def test_edit_after_push():
     """spec: plan-push / Push state of a week / Edit after push"""
-    assert week_push_state([pw()], MON) == "pushed"
-    assert week_push_state([pw(revision=2)], MON) == "not_pushed"
+    assert week_push_state([pw()], MON, MON) == "pushed"
+    assert week_push_state([pw(revision=2)], MON, MON) == "not_pushed"
 
 
 def test_deletion_pending():
     """spec: plan-push / Push state of a week / Deletion pending"""
-    assert week_push_state([pw(deleted=True)], MON) == "not_pushed"
-    assert week_push_state([], MON) == "empty"
+    assert week_push_state([pw(deleted=True)], MON, MON) == "not_pushed"
+    assert week_push_state([], MON, MON) == "empty"
 
 
 def test_every_catalog_sport_has_an_intervals_type(client):

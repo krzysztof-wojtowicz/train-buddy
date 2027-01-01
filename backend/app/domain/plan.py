@@ -94,15 +94,25 @@ class PlanActivity:
     family: str
     start: dt.datetime
     moving_s: int
+    link: int | None = None  # the workout chosen by the user; 0 none, None automatic
+
+
+SCRAP_S = 300  # shorter recordings fulfil a workout only when nothing else fits
 
 
 def match_day(workouts: list[PlanWorkout], activities: list[PlanActivity]) -> dict[int, str]:
-    """One day: workout id -> activity id. Same family; same sport first, then closest duration."""
+    """One day: workout id -> activity id. The user's choice first; then same family: no scrap
+    before a longer recording, same sport first, closest duration or the longest activity."""
+    ids = {w.id for w in workouts}
+    matched = {a.link: a.id for a in activities if a.link in ids and a.link is not None}
+    used = set(matched.values()) | {a.id for a in activities if a.link == 0}
     pairs = sorted(
         (
             (
+                a.moving_s < SCRAP_S,
                 w.sport_key != a.sport_key,
-                abs(w.duration_s - a.moving_s) if w.duration_s is not None else float("inf"),
+                # workouts with a duration choose first
+                (0, abs(w.duration_s - a.moving_s)) if w.duration_s else (1, -a.moving_s),
                 w.id,
                 a.start,
                 a.id,
@@ -112,9 +122,7 @@ def match_day(workouts: list[PlanWorkout], activities: list[PlanActivity]) -> di
             if w.family == a.family
         ),
     )
-    matched: dict[int, str] = {}
-    used: set[str] = set()
-    for _, _, wid, _, aid in pairs:
+    for _, _, _, wid, _, aid in pairs:
         if wid not in matched and aid not in used:
             matched[wid] = aid
             used.add(aid)
@@ -184,26 +192,29 @@ def _in_week(d: dt.date | None, week_start: dt.date) -> bool:
     return d is not None and week_start <= d <= week_start + dt.timedelta(days=6)
 
 
-def push_ops(rows: Iterable[PlannedWorkout], week_start: dt.date) -> list[Op]:
+def push_ops(rows: Iterable[PlannedWorkout], week_start: dt.date, today: dt.date) -> list[Op]:
+    """What a push sends. Past workouts never sent stay unsent (training-diary-import D7)."""
     ops: list[Op] = []
     for w in rows:
         if w.deleted:
             if _in_week(w.pushed_date, week_start):
                 ops.append(Op("delete", w.id))
         elif _in_week(w.date, week_start) and _changed(w):
-            ops.append(Op("create" if w.event_id is None else "update", w.id))
+            if w.event_id is not None:
+                ops.append(Op("update", w.id))
+            elif w.date >= today:
+                ops.append(Op("create", w.id))
     return ops
 
 
 def week_push_state(
-    rows: Iterable[PlannedWorkout], week_start: dt.date
+    rows: Iterable[PlannedWorkout], week_start: dt.date, today: dt.date
 ) -> Literal["empty", "pushed", "not_pushed"]:
     rows = list(rows)
-    if push_ops(rows, week_start):
+    if push_ops(rows, week_start, today):
         return "not_pushed"
-    return (
-        "pushed" if any(not w.deleted and _in_week(w.date, week_start) for w in rows) else "empty"
-    )
+    sent = any(w.event_id and not w.deleted and _in_week(w.date, week_start) for w in rows)
+    return "pushed" if sent else "empty"
 
 
 def event_body(

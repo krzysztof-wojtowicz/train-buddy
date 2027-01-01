@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ActivityDetail, SegmentRow, SegmentSource, SegmentType } from './api';
 	import { formatClock, formatDistance, formatPace, formatSpeed } from './locale';
+	import { length } from './steps';
 	import Icon from './ui/Icon.svelte';
 	import Num from './ui/Num.svelte';
 	import OptionPicker from './ui/OptionPicker.svelte';
@@ -56,11 +57,9 @@
 	$effect(() => {
 		starts = laps.slice(1).map((l) => l.start_offset_s);
 	});
-	// Step i's paired segment: the scored steps take the segments in order.
-	const pair = $derived.by(() => {
-		let n = 0;
-		return (plan?.step_scores ?? []).map((sc) => (sc === null ? null : (laps[n++] ?? null)));
-	});
+	// The first lap after a step's part, which may join several laps.
+	const after = (l: SegmentRow) =>
+		laps.find((x) => x.start_offset_s >= l.start_offset_s + l.duration_s - 1);
 	const total = (xs: { duration_s: number | null }[]) =>
 		xs.reduce((a, x) => a + (x.duration_s ?? 0), 0);
 	const span = $derived(Math.max(total(plan?.steps ?? []), total(laps)) || 1);
@@ -138,18 +137,22 @@
 					</thead>
 					<tbody role="rowgroup">
 						{#each plan.steps as st, i (i)}
-							{@const l = pair[i]}
+							{@const l = plan.done?.[i] ?? null}
 							{@const sc = plan.step_scores?.[i] ?? null}
-							{@const len = st.lap ? 'Lap' : dash(st.duration_s, formatClock)}
+							{@const len = st.distance_m
+								? length({ unit: 'm', value: st.distance_m })
+								: st.lap
+									? 'Lap'
+									: dash(st.duration_s || null, formatClock)}
 							<tr
 								role="row"
 								class:picked={!!l && picked === l.start_offset_s}
 								onpointerdown={down}
-								onclick={(e) => press(e, l, l ? laps[laps.indexOf(l) + 1] : undefined)}
+								onclick={(e) => press(e, l, l ? after(l) : undefined)}
 								onpointerenter={(e) =>
 									e.pointerType !== 'touch' &&
 									l &&
-									(hover = [l.start_offset_s, laps[laps.indexOf(l) + 1]?.start_offset_s ?? null])}
+									(hover = [l.start_offset_s, after(l)?.start_offset_s ?? null])}
 								onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
 							>
 								<td role="cell" class="type">

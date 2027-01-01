@@ -19,11 +19,17 @@
 		{ key: 'mood', label: 'Mood', low: 'Bad', high: 'Great' }
 	] as const;
 	const STEPS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }));
-	const pick = ({ energy, soreness, stress, mood, note }: CheckInIn): CheckInIn => ({
+	const ALCOHOL = [
+		{ value: 0, label: 'None' },
+		{ value: 1, label: 'Some' },
+		{ value: 2, label: 'A lot' }
+	];
+	const pick = ({ energy, soreness, stress, mood, alcohol, note }: CheckInIn): CheckInIn => ({
 		energy,
 		soreness,
 		stress,
 		mood,
+		alcohol,
 		note
 	});
 
@@ -108,6 +114,21 @@
 					</div>
 				</div>
 			{/each}
+			<div class="question">
+				<span>Alcohol yesterday</span>
+				<Segmented
+					label="Alcohol yesterday"
+					options={ALCOHOL}
+					clearable
+					bind:value={
+						() => draft!.alcohol,
+						(v) => {
+							draft!.alcohol = v;
+							void save();
+						}
+					}
+				/>
+			</div>
 		</div>
 		<textarea
 			aria-label="Note"
@@ -156,7 +177,7 @@
 		.scale {
 			grid-template-columns: 4rem minmax(0, 1fr) 4rem;
 		}
-		.scale :global(.track) {
+		.question :global(.track) {
 			width: 100%;
 		}
 	}

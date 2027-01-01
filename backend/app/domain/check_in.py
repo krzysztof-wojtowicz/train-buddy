@@ -16,5 +16,6 @@ class CheckIn(Base):
     soreness: Mapped[int | None]
     stress: Mapped[int | None]
     mood: Mapped[int | None]
+    alcohol: Mapped[int | None]  # the day before: 0 none, 1 some, 2 a lot
     note: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)

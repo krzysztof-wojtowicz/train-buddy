@@ -11,7 +11,8 @@
 		scores,
 		hours,
 		projection,
-		onhover
+		onhover,
+		onday
 	}: {
 		days?: unknown[];
 		dates?: string[];
@@ -25,6 +26,7 @@
 		hours?: unknown[];
 		projection?: unknown[];
 		onhover?: (date: string | null) => void;
+		onday?: (i: number | null) => void;
 	} = $props();
 
 	let el: HTMLDivElement;
@@ -32,7 +34,12 @@
 	$effect(() => {
 		const f = (e: Event) => onhover?.((e as CustomEvent<string | null>).detail);
 		el.addEventListener('hover', f);
-		return () => el.removeEventListener('hover', f);
+		const d = (e: Event) => onday?.((e as CustomEvent<number | null>).detail);
+		el.addEventListener('day', d);
+		return () => {
+			el.removeEventListener('hover', f);
+			el.removeEventListener('day', d);
+		};
 	});
 </script>
 

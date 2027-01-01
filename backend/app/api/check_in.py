@@ -20,6 +20,7 @@ class CheckInIn(BaseModel):
     soreness: int | None = Field(default=None, ge=1, le=5)
     stress: int | None = Field(default=None, ge=1, le=5)
     mood: int | None = Field(default=None, ge=1, le=5)
+    alcohol: int | None = Field(default=None, ge=0, le=2)
     note: str = Field(default="", max_length=MAX_NOTE)
 
 
@@ -31,12 +32,13 @@ class CheckInOut(BaseModel):
     soreness: int | None
     stress: int | None
     mood: int | None
+    alcohol: int | None = Field(description="The day before: 0 none, 1 some, 2 a lot")
     note: str
     updated_at: datetime | None
 
 
 def check_ins(session: Session, start: date, end: date) -> list[CheckInOut]:
-    answers = (CheckIn.energy, CheckIn.soreness, CheckIn.stress, CheckIn.mood)
+    answers = (CheckIn.energy, CheckIn.soreness, CheckIn.stress, CheckIn.mood, CheckIn.alcohol)
     # A check-in cleared again stays stored; it counts as none.
     filled = or_(*(a.is_not(None) for a in answers), CheckIn.note != "")
     rows = session.scalars(

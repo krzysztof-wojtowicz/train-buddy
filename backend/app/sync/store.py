@@ -14,7 +14,15 @@ from sqlalchemy.orm import Session
 
 from app.db.raw import raw_dir, store_raw
 from app.db.thresholds import thresholds
-from app.domain.segments import DETECT_VERSION, classify, detect, lap_intensity, signal
+from app.domain.segments import (
+    DETECT_VERSION,
+    LapPace,
+    classify,
+    detect,
+    lap_mean,
+    pace_signal,
+    signal,
+)
 from app.domain.sports import Sport, resolve_sport
 from app.domain.training import (
     CHANNELS,
@@ -35,7 +43,7 @@ from app.domain.training import (
     track_thumb,
     wellness_from_payload,
 )
-from app.domain.workout_steps import Thresholds
+from app.domain.workout_steps import Thresholds, hr_intensity
 
 EXPORT_COLUMNS = ("resting_hr", "hrv", "sleep_score", "steps", "floors")
 STREAM_CHANNELS_VERSION = 2  # raise when the requested stream channels change (design D5)
@@ -168,13 +176,27 @@ SEGMENT_TOLERANCE_S = 1  # detected boundaries moving by more than this drop the
 
 
 def _segments_key(family: str, th: Thresholds) -> str:
-    return f"{DETECT_VERSION}:{family}:{th.ftp}:{th.lthr}:{th.threshold_pace}"
+    return f"{DETECT_VERSION}:{family}:{th.ftp}:{th.lthr}:{th.threshold_pace}:{th.hr_zones}"
 
 
 def _family_thresholds(session: Session, family: str, cache: dict[str, Thresholds]) -> Thresholds:
     if family not in cache:
         cache[family] = thresholds(session, family, datetime.now(UTC).date())
     return cache[family]
+
+
+# start, duration, distance, speed, hr, power, intensity, hr intensity, pace intensity
+_SegmentRow = tuple[
+    float,
+    float,
+    float | None,
+    float | None,
+    float | None,
+    float | None,
+    float | None,
+    float | None,
+    float | None,
+]
 
 
 def save_segments(
@@ -186,7 +208,9 @@ def save_segments(
     th = _family_thresholds(session, family, {} if cache is None else cache)
     st = session.get(ActivityStream, activity.id)
     channels = {c: decode_channel(c, b) for c in CHANNELS if st and (b := getattr(st, c))}
-    sig = signal(family, channels, th, st.sample_count if st else 0)
+    measure, sig = signal(family, channels, th, st.sample_count if st else 0)
+    pace = pace_signal(family, channels, th)
+    time = channels.get("time", ())
     laps = list(
         session.scalars(
             select(ActivityLap)
@@ -194,38 +218,64 @@ def save_segments(
             .order_by(ActivityLap.idx)
         )
     )
-    # (start, duration, distance, speed, hr, power, intensity)
-    device = [
-        (
+
+    def by_hr(bpm: float | None) -> float | None:
+        return None if bpm is None else hr_intensity(bpm, th)
+
+    def lap_row(lap: ActivityLap) -> _SegmentRow:
+        end = lap.start_offset_s + lap.elapsed_s
+        flat = {  # the lap average of a run is read as flat ground
+            "watts": [math.nan if lap.avg_power is None else lap.avg_power],
+            "velocity": [math.nan if lap.avg_speed is None else lap.avg_speed],
+            "grade": [0.0],
+            "heartrate": [math.nan if lap.avg_hr is None else lap.avg_hr],
+        }
+        own, of_lap = signal(family, flat, th, 1)
+        hr = by_hr(lap.avg_hr)
+        main = lap_mean(time, sig, lap.start_offset_s, end)
+        if main is None or (measure == "hr" and hr is not None):
+            main = of_lap[0]
+        by_pace = lap_mean(time, pace, lap.start_offset_s, end)
+        if by_pace is None and (p := pace_signal(family, flat, th)):
+            by_pace = p[0]
+        return (
             lap.start_offset_s,
             lap.elapsed_s,
             lap.distance_m,
             lap.avg_speed,
             lap.avg_hr,
             lap.avg_power,
-            lap_intensity(
-                family,
-                th,
-                channels,
-                sig,
-                lap.start_offset_s,
-                lap.start_offset_s + lap.elapsed_s,
-                {  # the lap average of a run is read as flat ground
-                    "watts": [math.nan if lap.avg_power is None else lap.avg_power],
-                    "velocity": [math.nan if lap.avg_speed is None else lap.avg_speed],
-                    "grade": [0.0],
-                    "heartrate": [math.nan if lap.avg_hr is None else lap.avg_hr],
-                },
-            ),
+            main,
+            hr,
+            by_pace,
         )
-        for lap in laps
+
+    device = [lap_row(lap) for lap in laps]
+    whole = pace_signal(family, channels, th, standing=0.0)
+    lap_paces = [
+        LapPace(r[1], r[8] if (p := lap_mean(time, whole, r[0], r[0] + r[1])) is None else p)
+        for r in device
     ]
-    detected = [
-        (s.start_s, s.duration_s, s.distance_m, s.avg_speed, s.avg_hr, s.avg_power, s.intensity)
-        for s in detect(channels, sig)
-    ]
+    if all(lap.pace is None for lap in lap_paces):  # not a run
+        lap_paces = []
+    detected: list[_SegmentRow] = []
+    for s in detect(channels, sig, measure, pace):
+        hr = by_hr(s.avg_hr)
+        detected.append(
+            (
+                s.start_s,
+                s.duration_s,
+                s.distance_m,
+                s.avg_speed,
+                s.avg_hr,
+                s.avg_power,
+                hr if measure == "hr" else s.intensity,
+                hr,
+                s.pace_intensity,
+            )
+        )
     if not detected and (total := activity.moving_time_s or activity.elapsed_time_s):
-        detected = [(0.0, float(total), None, None, None, None, None)]
+        detected = [(0.0, float(total), None, None, None, None, None, None, None)]
 
     old = list(
         session.execute(
@@ -251,7 +301,8 @@ def save_segments(
             corrections.where(SegmentCorrection.source == source, SegmentCorrection.idx >= count)
         )
     for source, rows in (("device", device), ("detected", detected)):
-        types = classify([r[6] for r in rows])
+        # only laps: a detected part is cut by heart rate, so its pace says nothing about its type
+        types = classify([r[6] for r in rows], lap_paces if source == "device" else ())
         session.add_all(
             ActivitySegment(
                 activity_id=activity.id,
@@ -264,6 +315,8 @@ def save_segments(
                 avg_hr=r[4],
                 avg_power=r[5],
                 intensity=r[6],
+                hr_intensity=r[7],
+                pace_intensity=r[8],
                 type=t,
             )
             for i, (r, t) in enumerate(zip(rows, types, strict=True))

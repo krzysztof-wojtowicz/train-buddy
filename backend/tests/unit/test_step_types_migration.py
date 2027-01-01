@@ -141,7 +141,7 @@ def test_pushed_week(tmp_path: Path) -> None:
     upgrade_to_head(engine)
     with Session(engine) as s:
         rows = list(s.scalars(select(PlannedWorkout)))
-        assert week_push_state(rows, date(2026, 12, 21)) == "pushed"
+        assert week_push_state(rows, date(2026, 12, 21), date(2026, 12, 21)) == "pushed"
     with engine.connect() as c:
         row = c.execute(text("SELECT revision, updated_at FROM planned_workout")).one()
     assert row == (3, "2026-12-01 00:00:00")
@@ -280,11 +280,17 @@ def test_upgrade_changes_nothing_else(tmp_path: Path) -> None:
     for row in want["check_in"]:
         if row.pop("unwell"):
             row["note"] = "Ill or injured"
+        row["alcohol"] = None  # a column of a later migration
+    for row in want["activity_segment"]:  # columns of a later migration, still empty
+        row |= {"hr_intensity": None, "pace_intensity": None}
+    for row in want.get("activity_annotation", []):
+        row |= {"workout_link": None, "livelox_url": None}
 
     upgrade_to_head(engine)
     assert _dump(engine) == want
     kept = [c for c in columns if c["name"] != "unwell"]
-    assert str(inspect(engine).get_columns("check_in")) == str(kept)
+    now = [c for c in inspect(engine).get_columns("check_in") if c["name"] != "alcohol"]
+    assert str(now) == str(kept)
     assert inspect(engine).get_pk_constraint("check_in")["constrained_columns"] == ["date"]
     with Session(engine) as s:  # every row passes validation
         assert len(s.scalars(select(WorkoutTemplate)).all()) == 2

@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.segments import Match, match, plan_types, zone_of
+from app.domain.segments import DoneSegment, Match, match, plan_types, zone_of
 from app.domain.training import ActivityLap, ActivitySegment, SegmentCorrection
 from app.domain.workout_steps import Estimate, Segment, Step, StepType, flat_steps, target_text
 
@@ -28,6 +28,7 @@ class PlanMatchOut(BaseModel):
 class PlanStepOut(ProfileSegment):
     target: str | None
     lap: bool  # press-lap step: its duration is only a planned default
+    distance_m: float | None  # of a distance step: its duration is then derived
 
 
 class PlanCompareOut(BaseModel):
@@ -36,7 +37,8 @@ class PlanCompareOut(BaseModel):
     planned_load: int
     steps: list[PlanStepOut]
     source: Literal["device", "detected"] | None
-    step_scores: list[int | None] | None  # one per step, None for steps without duration
+    step_scores: list[int | None] | None  # one per step, None when nothing can be compared
+    done: list["SegmentOut"] | None  # the recorded part of each step, extra laps joined
 
 
 class SegmentOut(ProfileSegment):
@@ -56,6 +58,32 @@ class SegmentOut(ProfileSegment):
 
 def match_out(m: Match | None, name: str) -> PlanMatchOut | None:
     return PlanMatchOut(score=m.score, approximate=m.approximate, workout_name=name) if m else None
+
+
+def _join(rows: Sequence[SegmentOut]) -> SegmentOut:
+    """Laps that belong to one planned step, as one row."""
+    if len(rows) == 1:
+        return rows[0]
+
+    def mean(name: str) -> float | None:
+        got = [(v, r.duration_s) for r in rows if (v := getattr(r, name)) is not None]
+        total = sum(w for _, w in got)
+        return sum(v * w for v, w in got) / total if total else None
+
+    def total(name: str) -> float | None:
+        got = [v for r in rows if (v := getattr(r, name)) is not None]
+        return sum(got) if got else None
+
+    intensity = mean("intensity")
+    return rows[0].model_copy(
+        update={
+            **{k: total(k) for k in ("duration_s", "moving_s", "distance_m", "ascent_m")},
+            **{k: mean(k) for k in ("avg_speed", "avg_hr", "avg_power", "avg_cadence")},
+            "max_hr": max((r.max_hr for r in rows if r.max_hr is not None), default=None),
+            "intensity": intensity,
+            "zone": None if intensity is None else zone_of(intensity),
+        }
+    )
 
 
 class Stored:
@@ -131,10 +159,17 @@ class Stored:
         ]
 
     def scored(self, aid: str, planned: Sequence[Segment]) -> Match | None:
-        def done(source: str) -> list[Segment]:
+        def done(source: str) -> list[DoneSegment]:
             return [
-                Segment(cast(StepType, r.type), r.duration_s, r.intensity)
-                for r in self.rows[aid, source]
+                DoneSegment(
+                    t,
+                    r.duration_s,
+                    r.intensity,
+                    distance_m=r.distance_m,
+                    hr=r.hr_intensity,
+                    pace=r.pace_intensity,
+                )
+                for r, t, _ in self.typed(aid, source)
             ]
 
         return match(planned, done("device"), done("detected"))
@@ -144,26 +179,31 @@ class Stored:
         return match_out(m, name)
 
     def compare(
-        self, m: Match | None, est: Estimate, steps: Sequence[Step], swim: bool, name: str
+        self,
+        m: Match | None,
+        est: Estimate,
+        steps: Sequence[Step],
+        swim: bool,
+        name: str,
+        rows: Sequence[SegmentOut] = (),  # of the paired source
     ) -> PlanCompareOut:
-        scores: list[int | None] | None = None
-        if m and m.steps is not None:
-            by_index = dict(zip(m.kept, m.steps, strict=True))
-            scores = [by_index.get(i) for i in range(len(est.segments))]
+        times = m.planned_s if m and m.planned_s else [g.duration_s for g in est.segments]
         return PlanCompareOut(
             workout_name=name,
-            planned_duration_s=est.duration_s,
+            planned_duration_s=round(sum(t or 0 for t in times)),
             planned_load=est.load,
             steps=[
                 PlanStepOut(
                     type=g.type,
-                    duration_s=g.duration_s or 0,
+                    duration_s=t or 0,
+                    distance_m=g.distance_m,
                     intensity=g.intensity,
                     target=target_text(st.target, swim) if st.target else None,
                     lap=st.length.unit == "lap",
                 )
-                for st, g in zip(flat_steps(steps), est.segments, strict=True)
+                for st, g, t in zip(flat_steps(steps), est.segments, times, strict=True)
             ],
             source=m.source if m else None,  # None: nothing recorded to compare
-            step_scores=scores,
+            step_scores=list(m.steps) if m and m.steps else None,
+            done=[_join(rows[g.start : g.stop]) for g in m.groups] if m and m.groups else None,
         )

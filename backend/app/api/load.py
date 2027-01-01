@@ -58,6 +58,7 @@ class ActivityRow:
     distance_m: float | None
     rpe: int | None
     feel: int | None
+    workout_link: int | None
 
 
 def activity_rows(session: SessionDep) -> list[ActivityRow]:
@@ -78,6 +79,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
             Activity.source_feel,
             ActivityAnnotation.feel,
             func.coalesce(ActivityAnnotation.sport_key, SportMapping.sport_key),
+            ActivityAnnotation.workout_link,
         )
         .join(Activity.mapping)
         .outerjoin(Activity.annotation)
@@ -99,6 +101,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
         src_feel,
         feel,
         sport,
+        link,
     ) in session.execute(q):
         eff_rpe = rpe if rpe is not None else src_rpe
         load, m = activity_load(src, method, eff_rpe, moving, elapsed)
@@ -116,6 +119,7 @@ def activity_rows(session: SessionDep) -> list[ActivityRow]:
                 distance,
                 eff_rpe,
                 feel if feel is not None else src_feel,
+                link,
             )
         )
     return rows

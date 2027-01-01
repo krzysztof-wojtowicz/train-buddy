@@ -153,7 +153,8 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
     ) -> list[read.HealthDay]:
         """Health and check-ins day by day, oldest first: HRV, resting heart rate, sleep time and
         score, and the athlete's own answers 1-5 and note. Energy and mood 5 is best, soreness
-        and stress 1 is best. Days with neither are left out."""
+        and stress 1 is best. Alcohol is that of the day before: 0 none, 1 some, 2 a lot. Days
+        with neither are left out."""
         with session(read_only=True) as s:
             return read.health_history(s, start, end)
 
@@ -240,6 +241,7 @@ def create_mcp(state: State, clock: Callable[[], datetime]) -> MCPServer:
     ) -> plan.PushOut:
         """Send one week's planned workouts to intervals.icu. Only when the user asks."""
         with refusals():
-            return plan.push(state.engine, state.intervals, week_start, state.settings.env)
+            today = clock().date()
+            return plan.push(state.engine, state.intervals, week_start, today, state.settings.env)
 
     return mcp

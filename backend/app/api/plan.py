@@ -1,12 +1,13 @@
 import threading
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
 from app.api.check_in import CheckInOut, check_ins
@@ -34,6 +35,7 @@ from app.domain.plan import (
 )
 from app.domain.season import WeekPlan
 from app.domain.sports import Sport
+from app.domain.training import ActivityAnnotation
 from app.domain.workout_steps import (
     Estimate,
     Steps,
@@ -195,6 +197,15 @@ def _live(session: SessionDep, workout_id: int) -> PlannedWorkout:
     return w
 
 
+def clear_links(session: Session, workout_id: int) -> None:
+    """Back to automatic matching; SQLite may give a deleted workout's ID to a new one."""
+    session.execute(
+        update(ActivityAnnotation)
+        .where(ActivityAnnotation.workout_link == workout_id)
+        .values(workout_link=None)
+    )
+
+
 def _check_forward(stored: date | None, new: date, today: date) -> None:
     if (err := check_forward(stored, new, today)) is not None:
         raise HTTPException(status_code=422, detail=err)
@@ -223,16 +234,20 @@ def _place(session: Session, w: PlannedWorkout, position: int | None) -> None:
         x.position = i
 
 
-@router.post("/plan/workouts", response_model=WorkoutOut, status_code=201)
-def create_workout(body: WorkoutIn, today: date, session: SessionDep) -> WorkoutOut:
-    _check_forward(None, body.date, today)
-    _check_sport(session, body.sport_key)
-    now = datetime.now(UTC)
+def add_workout(session: Session, body: WorkoutIn, now: datetime) -> PlannedWorkout:
+    """Store a checked workout at the end of its day."""
     w = PlannedWorkout(**dict(body), revision=1, created_at=now, updated_at=now)
     session.add(w)
     session.flush()
     _place(session, w, None)
-    return _out(session, w, today)
+    return w
+
+
+@router.post("/plan/workouts", response_model=WorkoutOut, status_code=201)
+def create_workout(body: WorkoutIn, today: date, session: SessionDep) -> WorkoutOut:
+    _check_forward(None, body.date, today)
+    _check_sport(session, body.sport_key)
+    return _out(session, add_workout(session, body, datetime.now(UTC)), today)
 
 
 @router.put("/plan/workouts/{workout_id}", response_model=WorkoutOut)
@@ -259,9 +274,26 @@ def update_workout(
     return _out(session, w, today)
 
 
+class NoteIn(BaseModel):
+    note: str = Field(max_length=4000)
+
+
+@router.put("/plan/workouts/{workout_id}/note", response_model=WorkoutOut)
+def update_note(workout_id: int, body: NoteIn, today: date, session: SessionDep) -> WorkoutOut:
+    """Also of a past workout, which is otherwise read-only (first-days-fixes design D3)."""
+    w = _live(session, workout_id)
+    if body.note != w.note:
+        w.note = body.note
+        if w.date >= today:  # a past note stays in the app: nothing to push
+            w.revision += 1
+            w.updated_at = datetime.now(UTC)
+    return _out(session, w, today)
+
+
 @router.delete("/plan/workouts/{workout_id}", status_code=204)
 def delete_workout(workout_id: int, session: SessionDep) -> None:
     w = _live(session, workout_id)
+    clear_links(session, workout_id)
     if w.event_id is None:
         session.delete(w)
     else:  # tombstone until the push removes the intervals.icu event (design D1)
@@ -345,6 +377,24 @@ def delete_template(template_id: int, session: SessionDep) -> None:
     session.delete(t)
 
 
+def match_rows(
+    ws: list[PlannedWorkout],
+    acts: list[ActivityRow],
+    sports: Mapping[str, Sport],
+    durations: Mapping[int, int | None],
+) -> dict[int, str]:
+    """The workouts and activities of one day: workout id -> activity id."""
+    return match_day(
+        [PlanWorkout(w.id, w.sport_key, sports[w.sport_key].family, durations[w.id]) for w in ws],
+        [
+            PlanActivity(
+                a.id, a.sport_key, sports[a.sport_key].family, a.start, a.moving_s, a.workout_link
+            )
+            for a in acts
+        ],
+    )
+
+
 def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOut]:
     """`count` consecutive weeks from the Monday `first`, with one activity scan (design D1)."""
     last = first + timedelta(days=7 * count - 1)
@@ -377,16 +427,8 @@ def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOu
         days_rows[w.date].append(w)
     for day, ws in days_rows.items():
         base = {w.id: _workout_out(w, th[sports[w.sport_key].family]) for w in ws}
-        match = match_day(
-            [
-                PlanWorkout(w.id, w.sport_key, sports[w.sport_key].family, base[w.id].duration_s)
-                for w in ws
-            ],
-            [
-                PlanActivity(a.id, a.sport_key, sports[a.sport_key].family, a.start, a.moving_s)
-                for a in acts_by_day[day]
-            ],
-        )
+        durations = {id_: o.duration_s for id_, o in base.items()}
+        match = match_rows(ws, acts_by_day[day], sports, durations)
         for w in ws:
             act = by_id[match[w.id]] if w.id in match else None
             o = base[w.id]
@@ -425,7 +467,7 @@ def weeks(session: Session, first: date, count: int, today: date) -> list[WeekOu
                 week_start=monday,
                 number=monday.isocalendar().week,
                 plan=WeekPlanIn(focus=p.focus, target_time_s=p.target_time_s) if p else None,
-                push_state=week_push_state(_week_rows(session, monday), monday),
+                push_state=week_push_state(_week_rows(session, monday), monday, today),
                 pushed_at=pushed.pushed_at if pushed else None,
                 planned=Totals(moving_time_s=plan_s, load=plan_load),
                 done=Done(moving_time_s=done_s, load=done_load, distance_m=_distance(week_acts)),
@@ -526,9 +568,9 @@ def _week_rows(s: Session, monday: date) -> list[PlannedWorkout]:
 
 
 @router.post("/plan/weeks/{monday}/push", response_model=PushOut)
-def push_week(monday: date, request: Request) -> PushOut:
+def push_week(monday: date, today: date, request: Request) -> PushOut:
     state = request.app.state
-    return push(state.engine, state.intervals, monday, state.settings.env)
+    return push(state.engine, state.intervals, monday, today, state.settings.env)
 
 
 def _delete_event(client: IntervalsClient, event_id: str) -> None:
@@ -549,7 +591,11 @@ def _send_event(client: IntervalsClient, event_id: str | None, body: dict[str, o
 
 
 def push(
-    engine: Engine, client: IntervalsClient | None, monday: date, env: Literal["dev", "prod"]
+    engine: Engine,
+    client: IntervalsClient | None,
+    monday: date,
+    today: date,
+    env: Literal["dev", "prod"],
 ) -> PushOut:
     """Send a week to intervals.icu; shared by the route and the MCP tool."""
     if monday.weekday() != 0:
@@ -559,12 +605,12 @@ def push(
     if env != "prod":  # dev shares the real intervals.icu calendar with production
         raise HTTPException(status_code=409, detail="Pushing works only in production")
     with _push_lock:  # callers hold no transaction here, so a waiting push blocks no save
-        return _push(engine, client, monday)
+        return _push(engine, client, monday, today)
 
 
-def _push(engine: Engine, client: IntervalsClient, monday: date) -> PushOut:
+def _push(engine: Engine, client: IntervalsClient, monday: date, today: date) -> PushOut:
     with read_session(engine) as s:
-        ops = push_ops(_week_rows(s, monday), monday)
+        ops = push_ops(_week_rows(s, monday), monday, today)
     failed: list[FailedOp] = []
     cache: dict[str, Thresholds] = {}  # once per family (design D3)
     for op in ops:  # each op is stored on its own: a failure keeps what was already sent
@@ -616,7 +662,7 @@ def _push(engine: Engine, client: IntervalsClient, monday: date) -> PushOut:
                 row.pushed_at = now
         pushed = s.get(PlanWeekPush, monday)
         return PushOut(
-            push_state=week_push_state(_week_rows(s, monday), monday),
+            push_state=week_push_state(_week_rows(s, monday), monday, today),
             pushed_at=pushed.pushed_at if pushed else None,
             failed=failed,
         )

@@ -10,12 +10,15 @@
 	let {
 		dates,
 		rows,
-		height = 200
+		height = 200,
+		onday
 	}: {
 		dates: string[];
 		/** One per date; undefined where the day has no check-in. */
 		rows: (CheckIn | undefined)[];
 		height?: number;
+		/** The index of the day under the cursor, null without one. */
+		onday?: (i: number | null) => void;
 	} = $props();
 	let wrap: HTMLDivElement;
 
@@ -49,6 +52,7 @@
 				height,
 				cursor: cursor(),
 				plugins: [touch()],
+				hooks: { setCursor: [(u) => onday?.(u.cursor.idx ?? null)] },
 				// room for the shifted lines at either end of the 1 to 5 scale
 				scales: { x: { range: dayPad }, y: { range: [0.8, 5.2] } },
 				axes: [dateAxis(), axis({ size: 45, splits: () => [1, 2, 3, 4, 5] })],

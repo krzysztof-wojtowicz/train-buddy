@@ -33,6 +33,7 @@ afterEach(() => {
 const row = (date: string, o: Partial<CheckIn> = {}): CheckIn => ({
 	date,
 	energy: 4,
+	alcohol: null,
 	soreness: 2,
 	stress: 3,
 	mood: 4,
@@ -116,6 +117,23 @@ test('a missing day or answer leaves a gap', async () => {
 	expect(data[4][2]).toBeNull();
 	expect(data[4][4]).toBeNull();
 	expect(data[1][4]).not.toBeNull();
+});
+
+test('the chart reports the day under the cursor', async () => {
+	// spec: health / Check-in note of a day / Day with a note
+	stubBrowser();
+	const onday = vi.fn();
+	m = mount(CheckInChart, {
+		target: document.body,
+		props: { dates: ['2026-01-01'], rows: [], onday }
+	});
+	flushSync();
+	const { hooks } = (await uplot()).mock.calls.at(-1)![0] as {
+		hooks: { setCursor: ((u: object) => void)[] };
+	};
+	hooks.setCursor[0]({ cursor: { idx: 0 } });
+	hooks.setCursor[0]({ cursor: { idx: null } });
+	expect(onday.mock.calls).toEqual([[0], [null]]);
 });
 
 test('on the page each check-in lands on its own day, and a new range reuses the chart', async () => {

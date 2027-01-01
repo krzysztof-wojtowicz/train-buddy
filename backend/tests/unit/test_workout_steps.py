@@ -163,6 +163,12 @@ def test_estimate_distance_at_heart_rate_target() -> None:
     assert e is not None and (e.duration_s, e.complete) == (2000, True)
 
 
+def test_estimate_distance_of_an_interval_without_a_pace() -> None:
+    """spec: training-plan / Estimate from steps / Short repetitions without a pace"""
+    e = estimate([step("interval", length=("m", 300))], TH)
+    assert e is not None and e.segments[0].duration_s == pytest.approx(72)
+
+
 def test_estimate_distance_at_a_pace_zone() -> None:
     """spec: training-plan / Estimate from steps (distance step at a pace zone)"""
     th = Thresholds(threshold_pace=4.0, pace_zones=(80, 100, 999))
@@ -479,3 +485,17 @@ def test_target_text_forms() -> None:
     t = Target(kind="pace", mode="absolute", low=pace(4, 10), high=pace(4, 0))
     assert target_text(t, False) == "4:10-4:00/km Pace"
     assert target_text(Target(kind="pace", mode="zone", low=2), True) == "Z2 Pace"
+
+
+def test_easy_run_in_bpm() -> None:
+    """spec: training-plan / Heart-rate targets in the profile / Easy run in bpm"""
+    target = Target(kind="hr", mode="absolute", low=140, high=150)
+    steps: list[Step | Repeat] = [
+        Step(type="warmup", length={"unit": "s", "value": 3600}, target=target)
+    ]
+    plain = estimate(steps, Thresholds(lthr=187))
+    zoned = estimate(steps, Thresholds(lthr=187, hr_zones=(157, 167, 176, 186, 191, 197, 206)))
+    assert plain and zoned and plain.load == zoned.load == 60
+    (segment,) = zoned.segments
+    assert segment.intensity and segment.intensity < 0.575  # below zone 2
+    assert plain.segments[0].intensity == pytest.approx(145 / 187)

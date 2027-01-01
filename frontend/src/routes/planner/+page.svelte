@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
 	import {
+		getAthleteProfile,
 		getPlanWeek,
 		getSeasonSummary,
 		getSyncStatus,
@@ -29,6 +30,7 @@
 	import { onReturn } from '#lib/on-return.js';
 	import { trackPointer } from '#lib/pointer-drag.js';
 	import Button from '#lib/ui/Button.svelte';
+	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import WorkoutForm from '#lib/WorkoutForm.svelte';
@@ -47,6 +49,7 @@
 	};
 
 	let active = $state(fromUrl());
+	let oldest = $state('2000-01-01'); // the week picker starts at the birth date when there is one
 	let weeks = $state<PlanWeek[]>([]);
 	let events = $state<SeasonEvent[]>([]);
 	let summary = $state<Summary | null>(); // undefined while loading, null on failure
@@ -112,13 +115,20 @@
 		}
 	}
 
+	let listSeq = 0; // a list asked for before a jump to another week is dropped
 	async function init() {
+		const mine = ++listSeq;
+		loading = false; // of the former list: its answer is dropped, and this list may load on
+		busy = null;
 		failed = ''; // before the await: a failure of another load stays reported
 		weeksFailed = false;
 		try {
-			weeks = await listPlanWeeks(active, FIRST, today);
+			const got = await listPlanWeeks(active, FIRST, today);
+			if (mine !== listSeq) return;
+			weeks = got;
 			await loadEvents();
 		} catch {
+			if (mine !== listSeq) return;
 			failed = 'Could not load the week';
 			weeksFailed = true;
 		}
@@ -129,6 +139,10 @@
 		listSports().then(
 			(s) => (sports = s),
 			() => (failed = 'Could not load sports')
+		);
+		getAthleteProfile().then(
+			(p) => (oldest = p.birth_date ?? oldest),
+			() => {}
 		);
 		getSyncStatus().then(
 			(s) => (configured = s.configured),
@@ -161,6 +175,7 @@
 		loading = true;
 		const first = list?.querySelector('[data-week]');
 		const top = first?.getBoundingClientRect().top ?? 0;
+		const mine = listSeq;
 		busy = earlier ? 'earlier' : 'later';
 		try {
 			const from = earlier
@@ -168,6 +183,7 @@
 				: addDays(weeks.at(-1)!.week_start, 7);
 			const asked = writes;
 			const got = await listPlanWeeks(from, MORE, today);
+			if (mine !== listSeq) return;
 			weeks = earlier ? [...got, ...weeks] : [...weeks, ...got];
 			if (asked !== writes) stale = true; // appended with the projection from before the write
 			if (earlier && first) {
@@ -176,10 +192,12 @@
 			}
 			void loadEvents();
 		} catch {
-			failed = 'Could not load more weeks';
+			if (mine === listSeq) failed = 'Could not load more weeks';
 		} finally {
-			busy = null;
-			loading = false;
+			if (mine === listSeq) {
+				busy = null;
+				loading = false;
+			}
 		}
 	}
 	// A new observer per list length: it reports again while the sentinel is still near the viewport.
@@ -194,15 +212,25 @@
 		return () => io.disconnect();
 	});
 
+	function setActive(monday: string) {
+		active = monday;
+		pushFailed = [];
+		pushError = '';
+		// reset: false is this SvelteKit's noScroll + keepFocus
+		void goto(resolve(`/planner?week=${monday}`), { replaceState: true, reset: false });
+	}
+	// The picked week starts the list, wherever it was before.
+	function jump(monday: string) {
+		if (weeks[0]?.week_start === monday && monday === active) return;
+		weeks = [];
+		setActive(monday);
+		void init();
+	}
 	function activate(monday: string) {
 		if (monday === active) return;
 		const header = document.querySelector(`[data-week="${monday}"] .toggle`);
 		const change = async () => {
-			active = monday;
-			pushFailed = [];
-			pushError = '';
-			// reset: false is this SvelteKit's noScroll + keepFocus
-			void goto(resolve(`/planner?week=${monday}`), { replaceState: true, reset: false });
+			setActive(monday);
 			await tick();
 		};
 		void (header ? keepInPlace(header, change) : change());
@@ -357,7 +385,7 @@
 		pushing = true;
 		pushError = '';
 		try {
-			pushFailed = (await pushWeek(active)).failed;
+			pushFailed = (await pushWeek(active, today)).failed;
 			wrote();
 			await refresh();
 		} catch (e) {
@@ -395,7 +423,19 @@
 
 <div class="weekview">
 	<header>
-		<h1>Planner</h1>
+		<div class="title">
+			<h1>Planner</h1>
+			<DateRangePicker
+				week
+				years
+				clearable={false}
+				label="Week"
+				min={oldest}
+				max={addDays(today, 730)}
+				bind:from={() => active, jump}
+				to={addDays(active, 6)}
+			/>
+		</div>
 		{#if summary}
 			<SummaryBar {summary} {today} />
 		{:else if summary === undefined}
@@ -518,6 +558,23 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
+	}
+	h1 {
+		margin: 0;
+	}
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+	}
+	/* on a phone the week has a full row, like the dates on Stats and Health */
+	@media (max-width: 767px) {
+		.title,
+		.title > :global(.picker),
+		.title > :global(.picker .trigger) {
+			width: 100%;
+		}
 	}
 	.list {
 		display: grid;

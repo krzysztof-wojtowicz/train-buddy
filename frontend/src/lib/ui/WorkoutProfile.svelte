@@ -19,7 +19,7 @@
 		const total = segments.reduce((a, s) => a + (s.duration_s ?? 0), 0);
 		let x = 0;
 		return segments.map((s) => {
-			const w = s.duration_s ?? Math.max(1, total * 0.02);
+			const w = s.duration_s || Math.max(1, total * 0.02);
 			const z = s.intensity === null ? null : zoneOf(s.intensity);
 			const h = z === null ? 10 : Math.max(10, (z / 7) * 100);
 			const fill =
@@ -40,7 +40,7 @@
 	role="img"
 	aria-label="Workout profile"
 >
-	{#each bars as b (b.x)}
+	{#each bars as b, i (i)}
 		<rect
 			x={b.x}
 			y={100 - b.h}

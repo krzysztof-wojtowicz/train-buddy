@@ -595,8 +595,8 @@ def fake(client: TestClient) -> FakeIntervals:
     return f
 
 
-def push(c: TestClient, monday: str = WEEK) -> Any:
-    return c.post(f"/api/plan/weeks/{monday}/push")
+def push(c: TestClient, monday: str = WEEK, today: str = TODAY["today"]) -> Any:
+    return c.post(f"/api/plan/weeks/{monday}/push", params={"today": today})
 
 
 def test_editing_makes_no_request(client: TestClient, fake: FakeIntervals) -> None:
@@ -626,6 +626,21 @@ def test_pushed_week_reports_time(client: TestClient, fake: FakeIntervals) -> No
     v = week(client)
     assert v["push_state"] == "pushed" and v["pushed_at"] is not None
     assert day(client, "2026-12-22")["workouts"][0]["pushed"] is True
+
+
+def test_past_week_is_not_sent(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Past workouts are not sent / Imported week"""
+    add(client)
+    assert push(client, today="2026-12-28").json()["push_state"] == "empty"
+    assert fake.calls == []
+
+
+def test_rest_of_the_week(client: TestClient, fake: FakeIntervals) -> None:
+    """spec: plan-push / Past workouts are not sent / Rest of the week"""
+    add(client, name="Monday", date=WEEK)
+    add(client, name="Thursday", date="2026-12-24")
+    assert push(client, today="2026-12-23").json()["push_state"] == "pushed"
+    assert [c[1]["name"] for c in fake.calls] == ["Thursday"]
 
 
 def test_second_push_without_changes(client: TestClient, fake: FakeIntervals) -> None:
@@ -709,7 +724,7 @@ def test_push_from_development(client: TestClient, fake: FakeIntervals) -> None:
     r = push(client)
     assert r.status_code == 409 and r.json()["detail"] == "Pushing works only in production"
     assert fake.calls == []
-    assert week(client)["push_state"] == "not_pushed"
+    assert week(client, TODAY["today"])["push_state"] == "not_pushed"
 
 
 def test_push_not_configured(client: TestClient) -> None:
@@ -717,7 +732,7 @@ def test_push_not_configured(client: TestClient) -> None:
     add(client)
     r = push(client)
     assert r.status_code == 409 and "not configured" in r.json()["detail"]
-    assert week(client)["push_state"] == "not_pushed"
+    assert week(client, TODAY["today"])["push_state"] == "not_pushed"
 
 
 def test_one_workout_fails(client: TestClient, fake: FakeIntervals) -> None:
@@ -748,7 +763,7 @@ def test_credentials_rejected(client: TestClient, fake: FakeIntervals) -> None:
     r = push(client)
     assert r.status_code == 502 and "rejected the credentials" in r.json()["detail"]
     assert len(fake.calls) == 1  # stopped at the first request
-    assert week(client)["push_state"] == "not_pushed"
+    assert week(client, TODAY["today"])["push_state"] == "not_pushed"
 
 
 def test_workout_changed_while_it_is_sent(client: TestClient, fake: FakeIntervals) -> None:
@@ -1186,3 +1201,34 @@ def test_list_templates_winter_before_other(client: TestClient) -> None:
     tpl(client, sport_key="nordic_ski", name="Skate")
     got = [t["sport_key"] for t in client.get("/api/plan/templates").json()]
     assert got == ["nordic_ski", "other"]
+
+
+def test_note_of_a_skipped_workout(client: TestClient, fake: Any) -> None:
+    """spec: training-plan / Note of a past workout / Reason for skipping"""
+    w = add(client)
+    url, later = f"/api/plan/workouts/{w['id']}", {"today": "2027-02-01"}
+    r = client.put(f"{url}/note", params=later, json={"note": "Ill"})
+    assert r.status_code == 200
+    assert (r.json()["note"], r.json()["name"]) == ("Ill", w["name"])
+    assert client.put(url, params=later, json=BODY).status_code == 422  # the rest stays read-only
+    assert client.put(f"{url}/note", params=later, json={"note": "x" * 4001}).status_code == 422
+    assert (
+        client.put("/api/plan/workouts/99/note", params=later, json={"note": ""}).status_code == 404
+    )
+
+
+def test_past_note_is_not_pushed(client: TestClient, fake: Any) -> None:
+    """spec: training-plan / Note of a past workout / Stays in the app"""
+    w = add(client)
+    assert push(client).json()["push_state"] == "pushed"
+    url, monday = f"/api/plan/workouts/{w['id']}/note", "2026-12-21"
+
+    def state(today: str) -> str:
+        return str(
+            client.get(f"/api/plan/weeks/{monday}", params={"today": today}).json()["push_state"]
+        )
+
+    client.put(url, params={"today": "2027-02-01"}, json={"note": "Ill"})
+    assert state("2026-12-20") == "pushed"
+    client.put(url, params=TODAY, json={"note": "Slower"})  # a workout still to come
+    assert state("2026-12-20") == "not_pushed"

@@ -48,6 +48,10 @@
 				<dt>{q.label}</dt>
 				<dd class="num">{checkIn[q.key] ?? '–'}</dd>
 			{/each}
+			{#if checkIn.alcohol != null}
+				<dt>Alcohol the day before</dt>
+				<dd>{['None', 'Some', 'A lot'][checkIn.alcohol]}</dd>
+			{/if}
 		</dl>
 		{#if checkIn.note}<p>{checkIn.note}</p>{/if}
 	</Popover>

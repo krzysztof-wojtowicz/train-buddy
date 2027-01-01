@@ -210,6 +210,7 @@ class HealthDay(BaseModel):
     soreness: int | None
     stress: int | None
     mood: int | None
+    alcohol: int | None = Field(description="Drunk the day before: 0 none, 1 some, 2 a lot")
     note: str | None
 
 
@@ -412,6 +413,7 @@ class Lap(BaseModel):
 class PlanStep(BaseModel):
     type: StepType
     time_s: float
+    distance_m: float | None = Field(description="Of a distance step; its time is then derived")
     target: str | None
     press_lap: bool
     score: int | None = Field(description="How well the step was done, 0-100")
@@ -504,7 +506,12 @@ def activity(session: Session, activity_id: str) -> ActivityDetail:
             compared_with=plan_.source,
             steps=[
                 PlanStep(
-                    type=s.type, time_s=s.duration_s, target=s.target, press_lap=s.lap, score=score
+                    type=s.type,
+                    time_s=s.duration_s,
+                    distance_m=s.distance_m,
+                    target=s.target,
+                    press_lap=s.lap,
+                    score=score,
                 )
                 for s, score in zip(plan_.steps, scores, strict=True)
             ],

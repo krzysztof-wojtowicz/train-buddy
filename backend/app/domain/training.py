@@ -128,6 +128,8 @@ class ActivityAnnotation(Base):
     sport_key: Mapped[str | None] = mapped_column(ForeignKey("sport.key"))
     hidden: Mapped[bool] = mapped_column(default=False, server_default="0")
     name: Mapped[str | None]
+    workout_link: Mapped[int | None]  # planned workout it fulfils; 0 none, NULL automatic
+    livelox_url: Mapped[str | None]
 
 
 class ActivityStream(Base):
@@ -187,6 +189,8 @@ class ActivitySegment(Base):
     avg_hr: Mapped[float | None]
     avg_power: Mapped[float | None]
     intensity: Mapped[float | None]
+    hr_intensity: Mapped[float | None]
+    pace_intensity: Mapped[float | None]
     type: Mapped[str]
 
 

@@ -49,7 +49,8 @@ def engine(tmp_path: Path) -> Iterator[Engine]:
 
 
 def _settings(engine: Engine, lthr: float) -> None:
-    entry = [{"types": ["Run"], "lthr": lthr}]
+    zones = [round(lthr * x) for x in (0.84, 0.89, 0.94, 0.99, 1.02, 1.05, 1.1)]
+    entry = [{"types": ["Run"], "lthr": lthr, "hr_zones": zones, "threshold_pace": 4.0}]
     with Session(engine) as s, s.begin():
         s.merge(AthleteSettings(id=1, raw_json=json.dumps(entry), fetched_at=datetime.now(UTC)))
 
@@ -150,11 +151,37 @@ def test_new_threshold_recomputes(engine: Engine, tmp_path: Path, run: dict[str,
     """spec: activity-segments / Segments kept as derived data / New FTP"""
     _settings(engine, 170)
     _import(engine, tmp_path, run, make_fit(2, lap_s=60))
-    before = _rows(engine, "device")[0].intensity
-    _settings(engine, 85)
+    before = _rows(engine, "device")[0].intensity or 0
+    _settings(engine, 120)
     with Session(engine) as s, s.begin():
         fill_segments(s)
-    assert _rows(engine, "device")[0].intensity == pytest.approx(2 * (before or 0))
+    after = _rows(engine, "device")[0]
+    assert after.intensity and after.intensity > before  # the same heart rate, lower zones
+    assert after.hr_intensity == after.intensity and after.pace_intensity
+
+
+def test_measures_and_link_columns_downgrade(tmp_path: Path) -> None:
+    """Migration 0028 both ways (better-segments-and-matching design D3, D8)."""
+    from alembic import command
+    from alembic.config import Config
+
+    from app.db.migrate import MIGRATIONS_DIR
+
+    e = make_engine(tmp_path / "m.db")
+    upgrade_to_head(e)
+
+    def columns(table: str) -> set[str]:
+        return {c["name"] for c in inspect(e).get_columns(table)}
+
+    assert {"hr_intensity", "pace_intensity"} <= columns("activity_segment")
+    assert "workout_link" in columns("activity_annotation")
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
+    cfg.attributes["engine"] = e
+    command.downgrade(cfg, "0027")
+    assert not {"hr_intensity", "pace_intensity"} & columns("activity_segment")
+    assert "workout_link" not in columns("activity_annotation")
+    e.dispose()
 
 
 def test_old_detect_version_recomputes(engine: Engine, tmp_path: Path, run: dict[str, Any]) -> None:

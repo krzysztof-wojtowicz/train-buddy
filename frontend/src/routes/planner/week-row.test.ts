@@ -325,6 +325,15 @@ test('spec: planner / Check-in on a day / Details', () => {
 	expect(onactivate).not.toHaveBeenCalled();
 });
 
+test('spec: planner / Alcohol in the check-in details / Alcohol in the details', () => {
+	showCheckIn({ alcohol: 2 });
+	day('2026-12-29').querySelector<HTMLButtonElement>('.checkin')!.click();
+	flushSync();
+	const sheet = document.querySelector('[role="dialog"]')!;
+	expect([...sheet.querySelectorAll('dt')].at(-1)!.textContent).toBe('Alcohol the day before');
+	expect([...sheet.querySelectorAll('dd')].at(-1)!.textContent).toBe('A lot');
+});
+
 test('spec: planner / Check-in on a day / Details (note only; markup and unicode stay text)', () => {
 	const note = 'Zmęczony 😴\n<b>ciężkie nogi</b>';
 	showCheckIn({ energy: null, soreness: null, stress: null, mood: null, note }, true);

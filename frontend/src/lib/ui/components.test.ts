@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { type Component, flushSync, mount, unmount } from 'svelte';
 import ActivityTile from './ActivityTile.svelte';
 import DateRangePicker from './DateRangePicker.svelte';
@@ -7,6 +7,10 @@ import FeelFace from './FeelFace.svelte';
 import Num from './Num.svelte';
 import SportPicker from './SportPicker.svelte';
 import type { ActivitySummary, Sport } from '../api';
+
+// calendars open on the current month
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T12:00:00Z') }));
+afterAll(() => void vi.useRealTimers());
 
 let mounted: object[] = [];
 afterEach(() => {
@@ -295,6 +299,29 @@ test('Clear empties the range', () => {
 	expect([p.from, p.to]).toEqual(['', '']);
 });
 
+test('a week is picked with one click on any of its days', () => {
+	// spec: planner / Week picker / A week years ago
+	const p = { week: true, years: true, clearable: false, from: '2026-12-14', to: '2026-12-20' };
+	render(DateRangePicker, p);
+	const named = (t: string) =>
+		[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === t)!;
+	click(trigger());
+	expect(named('This week')).toBeUndefined();
+	click(named('December 2026'));
+	click(named('2022'));
+	click(named('Mar'));
+	day('2022-03-03')!.dispatchEvent(new Event('pointerenter'));
+	flushSync();
+	expect([...document.querySelectorAll('.hot')].map((d) => d.getAttribute('data-date'))).toEqual(
+		[28, 1, 2, 3, 4, 5, 6].map((d) => `2022-0${d === 28 ? 2 : 3}-${String(d).padStart(2, '0')}`)
+	);
+	click(day('2022-03-03'));
+	expect(trigger().textContent.trim()).toBe('28 Feb – 6 Mar 2022');
+	click(trigger());
+	click(named('This week'));
+	expect(trigger().textContent.trim()).toBe('14 Dec – 20 Dec 2026');
+});
+
 test('month arrows move the calendar', () => {
 	// spec: activity-log / Date range and name filters on screen (month navigation)
 	range('2026-12-01', '2026-12-07');
@@ -451,6 +478,7 @@ test('days before min are disabled and cannot be picked', () => {
 
 test('today and the chosen day are marked', () => {
 	// spec: workout-editor / Compact date picker / Today and chosen day marked
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00') });
 	render(DateRangePicker, {
 		single: true,
 		min: '2026-12-23',
@@ -462,6 +490,38 @@ test('today and the chosen day are marked', () => {
 	expect(day('2026-12-25')!.classList.contains('edge')).toBe(true);
 	expect(day('2026-12-24')!.classList.contains('today')).toBe(false);
 	expect(document.querySelector('.pop small')!.textContent).toBe('Mo');
+	vi.useRealTimers();
+});
+
+test('the years start with the one of the earliest day', () => {
+	// spec: planner / Years of the week picker / Birth date known
+	render(DateRangePicker, {
+		week: true,
+		years: true,
+		clearable: false,
+		min: '1999-03-11',
+		max: '2028-12-31',
+		from: '1999-03-15',
+		to: '1999-03-21'
+	});
+	click(trigger());
+	const named = (t: string) =>
+		[...document.querySelectorAll<HTMLButtonElement>('button')].find(
+			(b) => b.textContent.trim() === t
+		)!;
+	expect(document.querySelector<HTMLButtonElement>('[aria-label="Previous month"]')!.disabled).toBe(
+		true
+	);
+	expect(day('1999-03-10')!.hasAttribute('disabled')).toBe(true);
+	click(named('March 1999'));
+	const years = [...document.querySelectorAll('[aria-label="Year"] button')];
+	expect([years.length, years[0].textContent.trim(), years.at(-1)!.textContent.trim()]).toEqual([
+		30,
+		'1999',
+		'2028'
+	]);
+	click(named('1999'));
+	expect([named('Feb').disabled, named('Mar').disabled]).toEqual([true, false]);
 });
 
 test('Skeleton is a hidden block with the shared shimmer class', async () => {

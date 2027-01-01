@@ -79,6 +79,36 @@ intervals.icu takes activities and sleep from Garmin's data export, but not the 
 
 In development, from `backend/`: `uv run python -m app.garmin_export <export>.zip`.
 
+### Past plans and comments from a diary file
+
+Planned workouts, comments and feel of past days can be imported from a JSON file you prepare yourself. Workouts are matched with the activities of their day; comments and feel are filled only where the activity has none.
+
+```json
+{"days": [{
+  "date": "2020-05-12",
+  "comment": "Legs fresh", "feel": 4,
+  "workouts": [{"sport_key": "run", "name": "Easy run", "note": "", "steps": [
+    {"kind": "step", "type": "warmup", "length": {"unit": "s", "value": 3000},
+     "target": {"kind": "hr", "mode": "zone", "low": 2}}
+  ]}]
+}]}
+```
+
+Everything but `date`, `sport_key` and `name` is optional. A workout can have its own `comment`, for days with two sessions. Next to `days`, `"sports": {"<activity ID>": "orienteering"}` corrects the sport of activities the watch recorded as another one, and `"livelox": {"<activity ID>": "https://www.livelox.com/..."}` adds Livelox links.
+
+1. Wait until the whole history from intervals.icu is imported (Settings > Sync): a comment goes to an activity only if it is there.
+2. Make a [backup](#backup-and-restore), then copy the file to the server: `scp <diary>.json <user>@<pi>:diary.json`
+3. On the server, in the project folder:
+
+   ```
+   docker compose run --rm -v "$HOME/diary.json:/import.json:ro" train-buddy python -m app.diary_import /import.json
+   ```
+
+   It prints counts only. Running it again changes nothing.
+4. Delete the file from the server: `rm ~/diary.json`
+
+In development, from `backend/`: `uv run python -m app.diary_import <diary>.json`.
+
 ## Connect Claude
 
 The backend offers an MCP server at `/mcp`. Settings > Claude shows the address or command for where the app is open.

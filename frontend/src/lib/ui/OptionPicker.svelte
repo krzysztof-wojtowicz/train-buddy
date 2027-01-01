@@ -80,9 +80,14 @@
 	.picker {
 		position: relative;
 		display: inline-block;
+		max-width: 100%;
 	}
 	.trigger {
 		min-width: 7rem;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		height: 28px;
 		padding: 0 var(--space-2);
 		border: 0;

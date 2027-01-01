@@ -126,7 +126,7 @@ test('default range', async () => {
 	await vi.waitFor(() => expect(urls('/api/load/daily')).toHaveLength(1));
 	const q = new URLSearchParams(urls('/api/load/daily')[0].split('?')[1]);
 	const ms = Date.parse(q.get('end')! + 'T00:00:00Z') - Date.parse(q.get('start')! + 'T00:00:00Z');
-	expect(ms / 86400000).toBe(91);
+	expect(ms / 86400000).toBe(28);
 });
 
 test('change range', async () => {
@@ -481,13 +481,13 @@ test('stale range response is dropped', async () => {
 	let calls = 0;
 	routes['/api/load/daily'] = (url) => (++calls === 2 ? slow.then(() => base(url)) : base(url));
 	render();
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
-	clickRange('1 year'); // slow
-	clickRange('4 weeks'); // fast, newer
 	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('28')));
+	clickRange('1 year'); // slow
+	clickRange('3 months'); // fast, newer
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 	release();
 	await flush();
-	expect(sizes()).toEqual(Array(1).fill('28'));
+	expect(sizes()).toEqual(Array(1).fill('91'));
 });
 
 test('range change failure keeps data and buttons, then recovers', async () => {
@@ -499,17 +499,17 @@ test('range change failure keeps data and buttons, then recovers', async () => {
 		return base(url);
 	};
 	render();
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('28')));
 	fail = true;
 	clickRange('1 year');
 	await vi.waitFor(() => expect(text()).toContain('Could not load this range.'));
 	expect(text()).not.toContain('Could not load the dashboard.');
 	expect(document.querySelectorAll('[aria-label=Range] button')).toHaveLength(3);
-	expect(sizes()).toEqual(Array(1).fill('91'));
+	expect(sizes()).toEqual(Array(1).fill('28'));
 	fail = false;
-	clickRange('4 weeks');
+	clickRange('3 months');
 	await vi.waitFor(() => expect(text()).not.toContain('Could not load this range.'));
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('28')));
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 });
 
 test('stale range failure is ignored', async () => {
@@ -520,14 +520,14 @@ test('stale range failure is ignored', async () => {
 	let calls = 0;
 	routes['/api/load/daily'] = (url) => (++calls === 2 ? slow : base(url));
 	render();
-	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
-	clickRange('1 year'); // slow, will fail
-	clickRange('4 weeks');
 	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('28')));
+	clickRange('1 year'); // slow, will fail
+	clickRange('3 months');
+	await vi.waitFor(() => expect(sizes()).toEqual(Array(1).fill('91')));
 	fail();
 	await flush();
 	expect(text()).not.toContain('Could not load this range.');
-	expect(sizes()).toEqual(Array(1).fill('28'));
+	expect(sizes()).toEqual(Array(1).fill('91'));
 });
 
 test('pick a chart range', async () => {

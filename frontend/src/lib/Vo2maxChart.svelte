@@ -3,7 +3,7 @@
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import type { Vo2maxHistory } from './api';
-	import { breaks, dayPad, dayStart, paddedRange } from './chart-scales';
+	import { breaks, dayPad, dayStart, heldAt, paddedRange } from './chart-scales';
 	import { axis, cursor, dateAxis, dateSeries, line, zoomTo, touch } from './chart-style';
 
 	let { history, height = 200 }: { history: Vo2maxHistory; height?: number } = $props();
@@ -60,7 +60,11 @@
 									return [from, to];
 								}),
 							points: { show: true, size: 5, filter: (u, i) => found(u, i).alone },
-							value: (_u, v) => (v == null ? '–' : String(Math.round(v * 10) / 10))
+							// both values at every day: the last reading up to it, else the first one
+							value: (u, _v, i, at) => {
+								const v = at == null ? null : heldAt(u.data[i] as (number | null)[], at);
+								return v === null ? '–' : String(Math.round(v * 10) / 10);
+							}
 						})
 					)
 				]

@@ -369,8 +369,6 @@ test.each([
 	expect(trends()[0].style.color).toBe(color);
 });
 
-const notes = () => [...card('check_in').querySelectorAll('li')].map((li) => li.textContent);
-
 test('the check-in card asks for the range and follows it', async () => {
 	// spec: health / Check-in card / Four lines
 	await render();
@@ -390,6 +388,16 @@ test('a range without check-ins says so', async () => {
 	expect(card('check_in').querySelector('[data-testid="chart"], ul')).toBeNull();
 });
 
+test('the check-in card counts days with alcohol', async () => {
+	// spec: health / Check-in card / Alcohol
+	routes['/api/check-ins'] = () =>
+		[0, 1, 2, 1, null].map((alcohol, i) => ({ ...checkIn(`2026-12-1${i + 7}`), alcohol }));
+	await render();
+	await vi.waitFor(() =>
+		expect(card('check_in').textContent).toContain('Alcohol on 3 of 4 days, a lot on 1')
+	);
+});
+
 test('a failed check-in load fails like the metric cards', async () => {
 	// spec: health / Check-in card
 	delete routes['/api/check-ins'];
@@ -397,54 +405,31 @@ test('a failed check-in load fails like the metric cards', async () => {
 	await vi.waitFor(() => expect(text()).toContain('Could not load the health data.'));
 });
 
-test('notes are listed with their dates, newest first', async () => {
-	// spec: health / Check-in notes / Notes listed
+test('the note of the day under the cursor, and of no other', async () => {
+	// spec: health / Check-in note of a day / Day with a note
+	// spec: health / Check-in note of a day / Day without a note
 	routes['/api/check-ins'] = () => [
 		checkIn('2026-12-19', 'Heavy legs'),
 		checkIn('2026-12-20'),
 		checkIn('2026-12-22', 'Slept well')
 	];
 	await render();
-	expect(notes()).toEqual([
-		expect.stringMatching(/22 Dec.*Slept well/),
-		expect.stringMatching(/19 Dec.*Heavy legs/)
-	]);
-	expect(card('check_in').querySelector('button')).toBeNull();
-});
-
-test('without a note there is no list', async () => {
-	// spec: health / Check-in notes
-	await render();
+	const note = () => card('check_in').querySelector('.note')!.textContent;
+	// the range starts on 17 December
+	const point = (i: number | null) => {
+		chart('check_in').dispatchEvent(new CustomEvent('day', { detail: i }));
+		flushSync();
+	};
+	expect(note()).toBe('');
+	point(2);
+	expect(note()).toBe('Heavy legs');
+	point(3);
+	expect(note()).toBe('');
+	point(5);
+	expect(note()).toBe('Slept well');
+	point(null);
+	expect(note()).toBe('');
 	expect(card('check_in').querySelector('ul')).toBeNull();
-});
-
-test('five notes need no "Show all"', async () => {
-	// spec: health / Check-in notes / Many notes (boundary)
-	routes['/api/check-ins'] = () =>
-		[1, 2, 3, 4, 5].map((i) => checkIn(`2026-12-0${i}`, 'Zmęczone nogi 🦵'));
-	await render();
-	expect(notes()).toHaveLength(5);
-	expect(card('check_in').querySelector('button')).toBeNull();
-});
-
-test('many notes: five until "Show all"', async () => {
-	// spec: health / Check-in notes / Many notes
-	routes['/api/check-ins'] = () =>
-		Array.from({ length: 12 }, (_, i) =>
-			checkIn(`2026-12-${String(i + 1).padStart(2, '0')}`, `note ${i + 1}`)
-		);
-	await render();
-	expect(notes()).toHaveLength(5);
-	expect(notes()[0]).toContain('note 12');
-	card('check_in').querySelector<HTMLButtonElement>('button')!.click();
-	flushSync();
-	expect(notes()).toHaveLength(12);
-	expect(card('check_in').querySelector('button')).toBeNull();
-	// another range starts folded again
-	[...document.querySelectorAll<HTMLElement>('[aria-label="Range"] button')]
-		.find((b) => b.textContent === '90 days')!
-		.click();
-	await vi.waitFor(() => expect(notes()).toHaveLength(5));
 });
 
 // manual: health / Health cards without empty strips / Legend on a phone (measured in a browser, group 7)

@@ -771,7 +771,7 @@ def test_relate_sleep_and_stress(mcp: TestClient) -> None:
         upsert_wellness(s, {"id": "2026-12-28", **sleep}, NOW)
         upsert_wellness(s, {"id": "2026-12-27", "sleepSecs": 20000}, NOW)
         upsert_wellness(s, {"id": "2026-12-26", "ctl": 40}, NOW)  # nothing the tool reports
-    mcp.put("/api/check-in/2026-12-28", json={"stress": 2, "note": "Calm"})
+    mcp.put("/api/check-in/2026-12-28", json={"stress": 2, "alcohol": 1, "note": "Calm"})
 
     days = ok(mcp, "get_health_history", start="2026-10-01", end="2026-12-29")
 
@@ -786,12 +786,14 @@ def test_relate_sleep_and_stress(mcp: TestClient) -> None:
         "soreness": None,
         "stress": 2,
         "mood": None,
+        "alcohol": 1,
         "note": "Calm",
     }
     assert (days[0]["sleep_s"], days[0]["stress"], days[0]["note"]) == (20000, None, None)
     tools = {t["name"]: t for t in rpc(mcp, "tools/list")["tools"]}
     text_ = " ".join(tools["get_health_history"]["description"].split())
     assert "Energy and mood 5 is best" in text_ and "soreness and stress 1 is best" in text_
+    assert "0 none, 1 some, 2 a lot" in text_
 
 
 def test_only_a_check_in(mcp: TestClient) -> None:

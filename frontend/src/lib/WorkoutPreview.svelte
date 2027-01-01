@@ -6,7 +6,7 @@
 	import SportIcon from '#lib/ui/SportIcon.svelte';
 	import WorkoutProfile from '#lib/ui/WorkoutProfile.svelte';
 
-	// Read-only view of a past workout; parts without a value are left out.
+	// Read-only view of a past workout, its note aside; parts without a value are left out.
 	let {
 		workout: w,
 		sport
@@ -65,7 +65,6 @@
 			{/each}
 		</div>
 	{/if}
-	{#if w.note}<p class="note">{w.note}</p>{/if}
 </div>
 
 <style>
@@ -113,9 +112,5 @@
 		grid-template-columns: auto minmax(0, 1fr);
 		align-items: center;
 		gap: var(--space-2);
-	}
-	.note {
-		margin: 0;
-		white-space: pre-wrap;
 	}
 </style>

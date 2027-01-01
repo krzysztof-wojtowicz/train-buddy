@@ -240,7 +240,7 @@ def test_step_without_duration_has_no_score(client: TestClient) -> None:
     dist["target"] = {"kind": "pace", "mode": "zone", "low": 2}  # no pace zones for a ride
     add(client, steps=[step(600, "power", 2), dist])
     _seed(client, _payload("r1", "Ride", -84, moving_time=600))
-    put_segments(client, "r1", "device", [(600, 0.65, "warmup")])
+    put_segments(client, "r1", "device", [(600, 0.65, "warmup"), (120, 0.9, "interval")])
     plan = client.get("/api/activities/r1").json()["plan"]
     assert plan["step_scores"] is not None
     assert plan["step_scores"][1] is None and plan["step_scores"][0] is not None

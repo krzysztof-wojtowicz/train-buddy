@@ -28,7 +28,7 @@ def test_fresh_db_has_plan_tables(tmp_path: Path) -> None:
     upgrade_to_head(engine)
     assert {"planned_workout", "plan_week_push"} <= set(inspect(engine).get_table_names())
     with engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0027"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0030"
 
 
 def test_upgrade_from_0007_keeps_activities(tmp_path: Path) -> None:
@@ -96,7 +96,10 @@ def test_description_migrated_to_note(tmp_path: Path) -> None:
         assert row == ("- 1h Z2", "[]", 3)
     with Session(engine) as s:
         assert (
-            week_push_state(list(s.scalars(select(PlannedWorkout))), date(2026, 12, 21)) == "pushed"
+            week_push_state(
+                list(s.scalars(select(PlannedWorkout))), date(2026, 12, 21), date(2026, 12, 21)
+            )
+            == "pushed"
         )
     assert "description" not in {c["name"] for c in inspect(engine).get_columns("planned_workout")}
     assert "workout_template" in inspect(engine).get_table_names()

@@ -50,7 +50,7 @@
 		{ label: '1 year', value: 365 }
 	];
 
-	let rangeDays = $state(91);
+	let rangeDays = $state(28);
 	let empty = $state(false);
 	let failed = $state(false);
 	let rangeFailed = $state(false);

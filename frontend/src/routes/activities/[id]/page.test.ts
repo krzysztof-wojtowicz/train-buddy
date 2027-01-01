@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mount, unmount, tick } from 'svelte';
 import { readFileSync } from 'node:fs';
+import type { ActivityDetail } from '#lib/api.js';
 
 const params = vi.hoisted(() => ({ id: 'a1' }));
 const nav = vi.hoisted(() => ({ goto: vi.fn(() => Promise.resolve()) }));
@@ -47,6 +48,9 @@ const detail = (over: Record<string, unknown> = {}) => ({
 	zones: {},
 	segments: { device: null, detected: [] },
 	plan_match: null,
+	day_workouts: [],
+	workout_link: null,
+	livelox_url: null,
 	plan: null,
 	feedback: {
 		rpe: null,
@@ -199,6 +203,74 @@ test('header of a run', async () => {
 	expect(text()).toContain('Forerunner 965');
 });
 
+test('the planned workout is named under the title', async () => {
+	// spec: activity-log / Planned workout on the detail screen / Fulfilled workout
+	routes['GET /api/activities/a1'] = () => detail({ workout_name: '10x300 m' });
+	render();
+	await vi.waitFor(() =>
+		expect(document.querySelector('header .planned')?.textContent.trim()).toBe('10x300 m')
+	);
+});
+
+test('an unplanned activity names no workout', async () => {
+	// spec: activity-log / Planned workout on the detail screen / Unplanned activity
+	routes['GET /api/activities/a1'] = () => detail({ workout_name: null });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Morning run'));
+	expect(document.querySelector('header .planned')).toBeNull();
+});
+
+const LIVELOX = 'https://www.livelox.com/Viewer/Cup-E1/M18?classId=1&tab=player';
+
+test('the Livelox link of an orienteering run opens in a new tab', async () => {
+	// spec: activity-log / Livelox link on the detail screen / Open the link
+	routes['GET /api/activities/a1'] = () =>
+		detail({ sport_key: 'orienteering', livelox_url: LIVELOX });
+	render();
+	await vi.waitFor(() => expect(text()).toContain('Morning run'));
+	const tag = document.querySelector<HTMLAnchorElement>('header a.tag')!;
+	expect([tag.textContent.trim(), tag.getAttribute('href'), tag.target]).toEqual([
+		'Livelox',
+		LIVELOX,
+		'_blank'
+	]);
+});
+
+test('the Livelox field is there for orienteering only', async () => {
+	// spec: activity-log / Livelox link on the detail screen / Other sports
+	routes['GET /api/activities/a1'] = () => detail({ livelox_url: LIVELOX });
+	render();
+	await edit();
+	expect(document.querySelector('a.tag')).toBeNull();
+	expect(document.querySelector('input[type=url]')).toBeNull();
+	await pickSport('Orienteering');
+	await vi.waitFor(() => expect(document.querySelector('input[type=url]')).not.toBeNull());
+});
+
+test('add and clear the Livelox link', async () => {
+	// spec: activity-log / Livelox link on the detail screen / Enter a link
+	routes['GET /api/activities/a1'] = () => detail({ sport_key: 'orienteering' });
+	routes['PUT /api/activities/a1/livelox'] = (init) =>
+		detail({
+			sport_key: 'orienteering',
+			livelox_url: (JSON.parse(init!.body as string) as { url: string | null }).url
+		});
+	render();
+	const write = async (v: string) => {
+		await edit();
+		const input = document.querySelector<HTMLInputElement>('input[type=url]')!;
+		input.value = v;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		byText('button', 'Save').click();
+		await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
+	};
+	await write(LIVELOX);
+	expect(bodyOf('PUT', '/api/activities/a1/livelox')).toEqual({ url: LIVELOX });
+	expect(document.querySelector('a.tag')).not.toBeNull();
+	await write('');
+	expect(document.querySelector('a.tag')).toBeNull();
+});
+
 test('date and device on one line, dot between them', async () => {
 	// spec: activity-log / Date and device line / Date and device on one line
 	routes['GET /api/activities/a1'] = () => detail();
@@ -270,6 +342,61 @@ test('enter edit mode', async () => {
 	// spec: activity-log / Edit mode on the detail screen / Sheet on a phone (the shared Dialog)
 	expect(document.querySelector('dialog')!.getAttribute('aria-label')).toBe('Edit activity');
 	expect(document.querySelector('dialog textarea')).not.toBeNull();
+});
+
+const DAY = [
+	{ id: 4, name: 'Long run' },
+	{ id: 9, name: 'Evening strides' }
+];
+
+test('pick the planned workout of the day', async () => {
+	// spec: activity-log / Planned workout picker / Pick a workout
+	routes['GET /api/activities/a1'] = () => detail({ day_workouts: DAY });
+	routes['PUT /api/activities/a1/workout'] = () =>
+		detail({
+			day_workouts: DAY,
+			workout_link: 9,
+			segments: { device: segs(2), detected: [] },
+			plan_match: { score: 88, approximate: false, workout_name: 'Evening strides' }
+		});
+	render();
+	await edit();
+	const picker = document.querySelector<HTMLButtonElement>('[aria-label="Planned workout"]')!;
+	expect(picker.textContent?.trim()).toBe('Automatic');
+	picker.click();
+	await vi.waitFor(() => expect(document.querySelector('[role=option]')).not.toBeNull());
+	expect([...document.querySelectorAll('[role=option]')].map((o) => o.textContent?.trim())).toEqual(
+		['Automatic', 'Long run', 'Evening strides', 'None']
+	);
+	byText('[role=option]', 'Evening strides').click();
+	byText('button', 'Save').click();
+	await vi.waitFor(() => expect(text()).toContain('Plan match 88%'));
+	expect(bodyOf('PUT', '/api/activities/a1/workout')).toEqual({ workout_id: 9 });
+	expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith('/feedback'))).toBe(false);
+});
+
+test('the current choice is shown and can go back to automatic', async () => {
+	// spec: activity-log / Planned workout picker / Current choice shown
+	routes['GET /api/activities/a1'] = () => detail({ day_workouts: DAY, workout_link: 0 });
+	routes['PUT /api/activities/a1/workout'] = () => detail({ day_workouts: DAY });
+	render();
+	await edit();
+	const picker = document.querySelector<HTMLButtonElement>('[aria-label="Planned workout"]')!;
+	expect(picker.textContent?.trim()).toBe('None');
+	picker.click();
+	await vi.waitFor(() => expect(document.querySelector('[role=option]')).not.toBeNull());
+	byText('[role=option]', 'Automatic').click();
+	byText('button', 'Save').click();
+	await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
+	expect(bodyOf('PUT', '/api/activities/a1/workout')).toEqual({ workout_id: null });
+});
+
+test('no planned workout picker on a day without a plan', async () => {
+	// spec: activity-log / Planned workout picker / Day without a plan
+	routes['GET /api/activities/a1'] = () => detail();
+	render();
+	await edit();
+	expect(document.querySelector('[aria-label="Planned workout"]')).toBeNull();
 });
 
 test('cancel discards input', async () => {
@@ -395,12 +522,13 @@ test('change sport on screen', async () => {
 	render();
 	await edit();
 	await pickSport('Orienteering');
-	await vi.waitFor(() => expect(text()).toContain('Set manually'));
+	expect(byText('button', 'Reset to Run').parentElement!.querySelector('.trigger')).not.toBeNull();
 	byText('button', 'Save').click();
 	await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
 	expect(bodyOf('PUT', '/api/activities/a1/sport')).toEqual({ sport_key: 'orienteering' });
 	expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith('/feedback'))).toBe(false);
-	expect(text()).toContain('Set manually');
+	expect(text()).not.toContain('Set manually');
+	expect(document.querySelector('header [data-sport], header .icon svg')).not.toBeNull();
 });
 
 test('reset sport to the mapped one', async () => {
@@ -411,9 +539,7 @@ test('reset sport to the mapped one', async () => {
 	render();
 	await edit();
 	byText('button', 'Reset to Run').click();
-	await vi.waitFor(() =>
-		expect(document.querySelector('dialog')!.textContent).not.toContain('Set manually')
-	);
+	await vi.waitFor(() => expect(byText('button', 'Reset to Run')).toBeUndefined());
 	byText('button', 'Save').click();
 	await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
 	expect(bodyOf('PUT', '/api/activities/a1/sport')).toEqual({ sport_key: null });
@@ -540,7 +666,8 @@ test('feedback failure after a sport change keeps the stored sport on Cancel', a
 	await vi.waitFor(() => expect(document.querySelector('[role=alert]')).not.toBeNull());
 	byText('button', 'Cancel').click();
 	await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
-	expect(text()).toContain('Set manually');
+	await edit();
+	expect(byText('button', 'Reset to Run')).toBeDefined();
 });
 
 test('failed delete shows a delete error, not a load error', async () => {
@@ -1175,8 +1302,8 @@ const PLAN = {
 	step_scores: [100, 98, 64]
 };
 const planned = (plan: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => {
-	routes['GET /api/activities/a1'] = () =>
-		detail({
+	routes['GET /api/activities/a1'] = () => {
+		const d = detail({
 			sport_key: 'indoor_ride',
 			moving_time_s: 3780,
 			load: 60,
@@ -1192,7 +1319,10 @@ const planned = (plan: Record<string, unknown> = {}, over: Record<string, unknow
 			plan_match: { score: 90, approximate: false, workout_name: 'Sweet spot' },
 			plan: { ...PLAN, ...plan },
 			...over
-		});
+		}) as unknown as ActivityDetail;
+		if (d.plan?.source && !d.plan.done) d.plan.done = d.segments[d.plan.source]!;
+		return d;
+	};
 };
 const toggle = () =>
 	[...document.querySelectorAll('.toggle button')].map((b) => b.textContent.trim());
@@ -1346,20 +1476,54 @@ test('press a step row on a touch screen', async () => {
 	await vi.waitFor(() => expect(hovered()).toBe(''));
 });
 
-test('pressing a step without a segment clears the shaded one', async () => {
-	// spec: activity-analysis / Lap rows on a touch screen / Press a lap
-	planned({ step_scores: [90, null, 80] }, { has_streams: true });
+test('a step without a score is shown next to its own lap', async () => {
+	// spec: activity-segments / Plan match score / Distance steps without a target
+	planned({
+		steps: [pstep({ type: 'warmup' }), pstep({ duration_s: 0 }), pstep({ type: 'cooldown' })],
+		step_scores: [90, null, 80]
+	});
+	render();
+	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	['150', '261', '120'].forEach((w, i) => expect(rows()[i].textContent).toContain(w));
+	expect(rows()[1].textContent).not.toContain('0:00');
+});
+
+test('a distance step shows its distance and its joined laps', async () => {
+	// spec: activity-analysis / Plan step table / Distance step
+	// spec: activity-analysis / Plan step table / Step done in several laps
+	planned(
+		{
+			steps: [pstep({ type: 'warmup' }), pstep({ duration_s: 57, distance_m: 300 })],
+			step_scores: [100, 100],
+			done: [lap(0, { duration_s: 400 }), lap(1, { start_offset_s: 400, duration_s: 57 })]
+		},
+		{
+			segments: {
+				device: [
+					lap(0, { duration_s: 300 }),
+					lap(1, { start_offset_s: 300, duration_s: 100 }),
+					lap(2, { start_offset_s: 400, duration_s: 57 })
+				],
+				detected: []
+			},
+			has_streams: true
+		}
+	);
 	routes['GET /api/activities/a1/streams'] = () => ({
 		sample_count: 2,
 		channels: { time: [0, 1], heartrate: [140, 141] }
 	});
 	render();
-	await vi.waitFor(() => expect(rows()).toHaveLength(3));
+	await vi.waitFor(() => expect(rows()).toHaveLength(2));
+	const cells = (n: number) =>
+		[...rows()[n].querySelectorAll('td')].map((c) =>
+			c.textContent.trim().replaceAll('\u00a0', ' ')
+		);
+	expect(cells(0)[3]).toBe('6:40');
+	expect(cells(1)[1]).toBe('300 m');
+	expect(cells(1)[3]).toBe('0:57');
 	await press(rows()[0]);
-	await vi.waitFor(() => expect(hovered()).toBe('0,300'));
-	await press(rows()[1]);
-	await vi.waitFor(() => expect(hovered()).toBe(''));
-	expect(picked()).toEqual([false, false, false]);
+	await vi.waitFor(() => expect(hovered()).toBe('0,400'));
 });
 
 test('laps that differ from the steps show profiles and a note, no table', async () => {

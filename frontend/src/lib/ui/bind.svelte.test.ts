@@ -1,7 +1,11 @@
-import { expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import DateRangePicker from './DateRangePicker.svelte';
 import SportPicker from './SportPicker.svelte';
+
+// calendars open on the current month
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T12:00:00Z') }));
+afterAll(() => void vi.useRealTimers());
 
 // Reactive bind: the trigger label must follow the bound state after a click.
 test('SportPicker label updates after a pick', async () => {

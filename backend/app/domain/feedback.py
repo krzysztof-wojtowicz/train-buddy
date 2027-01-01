@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
@@ -31,6 +32,15 @@ def set_name(session: Session, activity: Activity, name: str | None) -> None:
     """Set the name override; blank or None clears it (design D16)."""
     annotation_for(session, activity).name = (name or "").strip() or None
     session.flush()
+
+
+def livelox_url(text: str) -> str:
+    """A link the page may open. Raises ValueError for anything but an address on livelox.com."""
+    text = text.strip()
+    url = urlsplit(text)
+    if url.scheme != "https" or url.netloc not in ("livelox.com", "www.livelox.com"):
+        raise ValueError("Not a Livelox link")
+    return text
 
 
 Origin = Literal["user", "source"] | None

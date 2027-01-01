@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, contains_eager
 
 from app.api.deps import SessionDep
 from app.api.load import activity_rows
+from app.api.plan import clear_links
 from app.api.segments import (
     PlanCompareOut,
     PlanMatchOut,
@@ -23,6 +24,7 @@ from app.db.thresholds import thresholds
 from app.domain.feedback import (
     annotation_for,
     effective_feedback,
+    livelox_url,
     save_feedback,
     set_name,
     set_sport_override,
@@ -97,6 +99,11 @@ class SegmentsOut(BaseModel):
     detected: list[SegmentOut]
 
 
+class DayWorkout(BaseModel):
+    id: int
+    name: str
+
+
 class ActivityDetail(BaseModel):
     id: str
     name: str
@@ -119,8 +126,12 @@ class ActivityDetail(BaseModel):
     device: DeviceOut
     zones: dict[str, list[ZoneOut]]
     segments: SegmentsOut
+    workout_name: str | None  # of the planned workout it fulfils
     plan_match: PlanMatchOut | None
     plan: PlanCompareOut | None
+    day_workouts: list[DayWorkout]  # what the user can choose from
+    livelox_url: str | None
+    workout_link: int | None  # the user's choice: a workout, 0 for none, null for automatic
     feedback: FeedbackOut
     load: int
     load_method: Method
@@ -139,6 +150,14 @@ class FeedbackIn(BaseModel):
 
 class SportIn(BaseModel):
     sport_key: str | None
+
+
+class WorkoutLinkIn(BaseModel):
+    workout_id: int | None = Field(ge=0, description="0: fulfils none, null: automatic")
+
+
+class LiveloxIn(BaseModel):
+    url: str | None = Field(None, max_length=500)
 
 
 class NameIn(BaseModel):
@@ -276,7 +295,9 @@ def _fulfilled(
     for r in activity_rows(session):
         if r.day in ws_by_day:
             rows_by_day[r.day].append(
-                PlanActivity(r.id, r.sport_key, family[r.sport_key], r.start, r.moving_s)
+                PlanActivity(
+                    r.id, r.sport_key, family[r.sport_key], r.start, r.moving_s, r.workout_link
+                )
             )
     wanted = {a.id for a in acts}
     out: dict[str, tuple[PlannedWorkout, Estimate | None]] = {}
@@ -299,9 +320,25 @@ def _fulfilled(
     return out
 
 
+def _day_workouts(session: Session, a: Activity) -> list[DayWorkout]:
+    return [
+        DayWorkout(id=w.id, name=w.name)
+        for w in session.scalars(
+            select(PlannedWorkout)
+            .where(
+                PlannedWorkout.date == local_day(a.start_time, a.utc_offset_s),
+                PlannedWorkout.deleted.is_(False),
+            )
+            .order_by(PlannedWorkout.position, PlannedWorkout.id)
+        )
+    ]
+
+
 def _detail(session: Session, a: Activity) -> ActivityDetail:
     f = effective_feedback(a.annotation, a.source_rpe, a.source_feel)
     stored = Stored(session, [a.id])
+    choices = _day_workouts(session, a)
+    link = a.annotation.workout_link if a.annotation else None
     fulfilled = _fulfilled(session, [a]).get(a.id)
     est = fulfilled[1] if fulfilled else None
     planned = est.segments if est else ()
@@ -319,6 +356,7 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
             fulfilled[0].steps,
             session.get_one(Sport, fulfilled[0].sport_key).family == "swim",  # cached by _fulfilled
             fulfilled[0].name,
+            (segments.device if m.source == "device" else segments.detected) or (),
         )
         if fulfilled and est and m
         else None
@@ -348,8 +386,12 @@ def _detail(session: Session, a: Activity) -> ActivityDetail:
             for k, v in zones_from_payload(json.loads(a.raw_json)).items()
         },
         segments=segments,
+        workout_name=fulfilled[0].name if fulfilled else None,
         plan_match=plan_match,
         plan=plan,
+        day_workouts=choices,
+        livelox_url=a.annotation.livelox_url if a.annotation else None,
+        workout_link=link if link == 0 or link in {w.id for w in choices} else None,
         feedback=FeedbackOut(**f.__dict__),
         **_load(a, f.rpe),
     )
@@ -392,6 +434,19 @@ def put_sport(activity_id: str, body: SportIn, session: SessionDep) -> ActivityD
     return _detail(session, a)
 
 
+@router.put("/activities/{activity_id}/workout", response_model=ActivityDetail)
+def put_workout(activity_id: str, body: WorkoutLinkIn, session: SessionDep) -> ActivityDetail:
+    """Choose the planned workout the activity fulfils (better-segments-and-matching D8)."""
+    a = _get(session, activity_id)
+    if body.workout_id:
+        if body.workout_id not in {w.id for w in _day_workouts(session, a)}:
+            raise HTTPException(status_code=422, detail="No such workout on the activity's day")
+        clear_links(session, body.workout_id)  # one activity per workout
+    annotation_for(session, a).workout_link = body.workout_id
+    session.flush()
+    return _detail(session, a)
+
+
 class SegmentTypeIn(BaseModel):
     type: StepType | None
 
@@ -424,6 +479,18 @@ def put_segment_type(
 def put_name(activity_id: str, body: NameIn, session: SessionDep) -> ActivityDetail:
     a = _get(session, activity_id)
     set_name(session, a, body.name)
+    return _detail(session, a)
+
+
+@router.put("/activities/{activity_id}/livelox", response_model=ActivityDetail)
+def put_livelox(activity_id: str, body: LiveloxIn, session: SessionDep) -> ActivityDetail:
+    a = _get(session, activity_id)
+    try:
+        url = livelox_url(body.url) if body.url else None
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    annotation_for(session, a).livelox_url = url
+    session.flush()
     return _detail(session, a)
 
 

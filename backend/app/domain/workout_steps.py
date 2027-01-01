@@ -27,8 +27,11 @@ class LapLength(BaseModel):
 Length = Annotated[TimedLength | LapLength, Field(discriminator="unit")]
 
 
+TargetKind = Literal["hr", "pace", "power"]
+
+
 class Target(BaseModel):
-    kind: Literal["hr", "pace", "power"]
+    kind: TargetKind
     mode: Literal["zone", "absolute"]
     low: float = Field(
         allow_inf_nan=False,
@@ -153,6 +156,9 @@ class Segment:
     type: StepType
     duration_s: float | None
     intensity: float | None
+    # of the planned target; only the match reads it, so it stays out of the API
+    kind: Annotated[TargetKind | None, Field(exclude=True)] = None
+    distance_m: Annotated[float | None, Field(exclude=True)] = None  # of a distance step, or done
 
 
 @dataclass(frozen=True)
@@ -173,8 +179,10 @@ def _need(missing: list[str], name: str) -> None:
         missing.append(name)
 
 
-def _speed(t: Target | None, th: Thresholds, missing: list[str]) -> float | None:
-    """Speed of a distance step: its own pace, the middle of its pace zone, else the average."""
+def _speed(s: Step, th: Thresholds, missing: list[str]) -> float | None:
+    """Speed of a distance step: its own pace, the middle of its pace zone, else threshold pace
+    for an interval without a target and the average for the rest."""
+    t = s.target
     if t is not None and t.kind == "pace":
         if t.mode == "absolute":
             return _mean(t)
@@ -189,6 +197,8 @@ def _speed(t: Target | None, th: Thresholds, missing: list[str]) -> float | None
         if zone.high is None:
             return zone.low
         return zone.high if zone.low == 0 else (zone.low + zone.high) / 2  # Z1 starts at 0
+    if t is None and s.type == "interval" and th.threshold_pace:
+        return th.threshold_pace
     if th.average_speed is None:
         _need(missing, "average_speed")
     return th.average_speed
@@ -210,6 +220,21 @@ def _intensity(t: Target | None, th: Thresholds, missing: list[str]) -> float | 
     return _mean(t) / base
 
 
+def hr_intensity(bpm: float, th: Thresholds) -> float | None:
+    """Heart rate on the scale of ZONE_IF: the top of a zone lies halfway to the next zone's
+    value, so the nearest zone is the athlete's own one. Without zones it is bpm / LTHR."""
+    tops = [z for z in th.hr_zones if z < 300][: len(ZONE_IF)]
+    if not tops:
+        return bpm / th.lthr if th.lthr else None
+    x0 = y0 = 0.0
+    for n, top in enumerate(tops, 1):
+        x1, y1 = top + 0.5, (ZONE_IF[n] + ZONE_IF[min(n + 1, 7)]) / 2
+        if bpm < x1 or n == len(tops):
+            break
+        x0, y0 = x1, y1
+    return min(y0 + (bpm - x0) / (x1 - x0) * (y1 - y0), ZONE_IF[7])
+
+
 def flat_steps(steps: Iterable[Step | Repeat]) -> Iterable[Step]:
     for e in steps:
         yield from (e.steps * e.count) if isinstance(e, Repeat) else (e,)
@@ -225,11 +250,17 @@ def estimate(steps: list[Step | Repeat], th: Thresholds) -> Estimate | None:
     complete = True
     for s in flat_steps(steps):
         dur: float | None = float(s.length.value)
+        distance = None
         if s.length.unit == "m":
-            speed = _speed(s.target, th, missing)
+            distance = float(s.length.value)
+            speed = _speed(s, th, missing)
             dur = s.length.value / speed if speed else None
         inten = _intensity(s.target, th, missing)
-        segments.append(Segment(s.type, dur, inten))
+        kind = s.target.kind if s.target else None
+        shown = inten  # bpm are drawn and compared by heart-rate zone, the load stays by LTHR
+        if s.target and kind == "hr" and s.target.mode == "absolute":
+            shown = hr_intensity(_mean(s.target), th)
+        segments.append(Segment(s.type, dur, shown, kind, distance))
         if dur is not None:
             seconds += dur
             if inten is not None:

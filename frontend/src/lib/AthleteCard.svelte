@@ -72,7 +72,7 @@
 			</div>
 		</div>
 		{#if saveFailed}<Message kind="error">Could not save</Message>{/if}
-		<p>Used to rate VO2 max.</p>
+		<p>Used to rate VO2 max and as the start of the week picker.</p>
 	{:else if loadFailed}
 		<Message kind="error">Could not load the profile</Message>
 	{:else}

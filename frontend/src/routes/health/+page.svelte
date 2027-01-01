@@ -9,11 +9,10 @@
 	} from '#lib/api.js';
 	import CheckInChart from '#lib/CheckInChart.svelte';
 	import { hrvStatus, rhrTone, sleepTone } from '#lib/form.js';
-	import { addDays, formatDuration, formatLocalDate, isoDate } from '#lib/locale.js';
+	import { addDays, formatDuration, isoDate } from '#lib/locale.js';
 	import { presetRange } from '#lib/stats.js';
 	import { HEALTH_METRICS, num, rolling7 } from '#lib/metrics.js';
 	import PerformanceCard from '#lib/PerformanceCard.svelte';
-	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import DateRangePicker from '#lib/ui/DateRangePicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
@@ -40,7 +39,7 @@
 	let recovery = $state<Recovery | null>(null);
 	// with its own range: the old answers stay on their days while a new range loads
 	let checkIns = $state<{ from: string; to: string; list: CheckIn[] } | null>(null);
-	let allNotes = $state(false);
+	let noteDay = $state<number | null>(null); // the day under the cursor of the check-in chart
 	let failed = $state(false);
 	let loading = $state(true);
 	let gen = 0; // a slower, older request never overwrites a newer range
@@ -64,7 +63,7 @@
 			if (g !== gen) return;
 			[series, recovery] = [s, r];
 			checkIns = { from: f, to: t, list: c };
-			allNotes = false;
+			noteDay = null;
 			done();
 		}, fail);
 	});
@@ -102,7 +101,11 @@
 		const byDate = new Map(checkIns?.list.map((c) => [c.date, c]));
 		return checkInDays.map((d) => byDate.get(d));
 	});
-	const notes = $derived((checkIns?.list ?? []).filter((c) => c.note).reverse());
+	const drinks = $derived((checkIns?.list ?? []).flatMap((c) => c.alcohol ?? []));
+	const drinkLine = $derived.by(() => {
+		const [some, lot] = [1, 2].map((n) => drinks.filter((d) => d === n).length);
+		return `Alcohol on ${some + lot} of ${drinks.length} days${lot ? `, a lot on ${lot}` : ''}`;
+	});
 </script>
 
 <header>
@@ -207,19 +210,13 @@
 					{:else if checkIns!.list.length === 0}
 						<p class="muted">No check-ins in this range</p>
 					{:else}
-						<CheckInChart dates={checkInDays} rows={checkInRows} />
-						{#if notes.length}
-							<ul>
-								{#each allNotes ? notes : notes.slice(0, 5) as c (c.date)}
-									<li><small>{formatLocalDate(c.date, 0)}</small> {c.note}</li>
-								{/each}
-							</ul>
-							{#if !allNotes && notes.length > 5}
-								<div>
-									<Button variant="ghost" onclick={() => (allNotes = true)}>Show all</Button>
-								</div>
-							{/if}
-						{/if}
+						<CheckInChart
+							dates={checkInDays}
+							rows={checkInRows}
+							onday={(i: number | null) => (noteDay = i)}
+						/>
+						<p class="note">{noteDay === null ? '' : checkInRows[noteDay]?.note}</p>
+						{#if drinks.length}<p class="muted">{drinkLine}</p>{/if}
 					{/if}
 				</Card>
 			{/if}
@@ -286,13 +283,11 @@
 	p {
 		margin: 0;
 	}
-	ul {
-		display: grid;
-		gap: var(--space-1);
-		margin: 0;
-		padding: 0;
-		list-style: none;
+	/* keeps its line, so that the page stays still while the cursor moves */
+	.note {
+		min-height: 1lh;
 		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 	}
 	/* on a phone a legend value sits beside its name, and the picked day in the card's corner,
 	   so that nothing is kept blank while no day is picked */

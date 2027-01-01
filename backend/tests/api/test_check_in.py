@@ -11,7 +11,7 @@ from tests.api.test_activities import NOW
 
 TODAY = date(2026, 12, 27)
 URL = f"/api/check-in/{TODAY}"
-EMPTY = {"energy": None, "soreness": None, "stress": None, "mood": None}
+EMPTY = {"energy": None, "soreness": None, "stress": None, "mood": None, "alcohol": None}
 
 
 @pytest.fixture
@@ -38,6 +38,14 @@ def test_saving_replaces_the_day(c: TestClient) -> None:
     assert (b["energy"], b["mood"], b["note"]) == (None, 3, "")
 
 
+def test_alcohol_of_the_day_before(c: TestClient) -> None:
+    """spec: check-in / Daily check-in record / Alcohol of the day before"""
+    for answer in (0, 1, 2, None):
+        assert c.put(URL, json={"alcohol": answer}).json()["alcohol"] == answer
+        rows = c.get("/api/check-ins", params={"from": str(TODAY), "to": str(TODAY)}).json()
+        assert [r["alcohol"] for r in rows] == ([] if answer is None else [answer])
+
+
 def test_nothing_saved(c: TestClient) -> None:
     """spec: check-in / Daily check-in record / Nothing saved"""
     r = c.get(URL)
@@ -50,7 +58,9 @@ def test_nothing_saved(c: TestClient) -> None:
     }
 
 
-@pytest.mark.parametrize("body", [{"energy": 6}, {"mood": 0}, {"stress": 2.5}, {"note": "x" * 501}])
+@pytest.mark.parametrize(
+    "body", [{"energy": 6}, {"mood": 0}, {"stress": 2.5}, {"alcohol": 3}, {"note": "x" * 501}]
+)
 def test_invalid_answer(c: TestClient, body: dict[str, Any]) -> None:
     """spec: check-in / Daily check-in record / Invalid answer"""
     c.put(URL, json={"energy": 3})

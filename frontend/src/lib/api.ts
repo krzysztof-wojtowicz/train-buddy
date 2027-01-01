@@ -170,9 +170,11 @@ export type PlanCompare = {
 		intensity: number | null;
 		target: string | null;
 		lap: boolean;
+		distance_m: number | null; // of a distance step; its duration is then derived
 	}[];
 	source: SegmentSource | null;
 	step_scores: (number | null)[] | null;
+	done: SegmentRow[] | null; // the recorded part of each step, extra laps joined
 };
 
 export type ActivityDetail = {
@@ -197,8 +199,12 @@ export type ActivityDetail = {
 	device: Device;
 	zones: Partial<Record<'hr' | 'power' | 'pace', Zone[]>>;
 	segments: { device: SegmentRow[] | null; detected: SegmentRow[] };
+	workout_name: string | null; // of the planned workout it fulfils
 	plan_match: PlanMatch | null;
 	plan: PlanCompare | null;
+	day_workouts: { id: number; name: string }[];
+	livelox_url: string | null;
+	workout_link: number | null; // the user's choice: a workout, 0 for none, null for automatic
 	feedback: Feedback;
 	load: number;
 	load_method: LoadMethod;
@@ -254,6 +260,15 @@ export const setSport = async (id: string, sport_key: string | null): Promise<Ac
 
 export const setName = async (id: string, name: string | null): Promise<ActivityDetail> =>
 	json(await put(`/api/activities/${encodeURIComponent(id)}/name`, { name }), 'name');
+
+export const setLivelox = async (id: string, url: string | null): Promise<ActivityDetail> =>
+	json(await put(`/api/activities/${encodeURIComponent(id)}/livelox`, { url }), 'livelox');
+
+export const setWorkoutLink = async (
+	id: string,
+	workout_id: number | null
+): Promise<ActivityDetail> =>
+	json(await put(`/api/activities/${encodeURIComponent(id)}/workout`, { workout_id }), 'workout');
 
 export const setSegmentType = async (
 	id: string,
@@ -455,6 +470,17 @@ const saveWorkout = (r: Response, what: string) => jsonDetail<Workout>(r, what);
 export const createWorkout = async (body: WorkoutIn, today: string): Promise<Workout> =>
 	saveWorkout(await send('POST', `/api/plan/workouts?today=${today}`, body), 'create workout');
 
+// Also for a past workout, which is otherwise read-only.
+export const updateWorkoutNote = async (
+	id: number,
+	note: string,
+	today: string
+): Promise<Workout> =>
+	saveWorkout(
+		await send('PUT', `/api/plan/workouts/${id}/note?today=${today}`, { note }),
+		'save note'
+	);
+
 export const updateWorkout = async (
 	id: number,
 	body: WorkoutIn,
@@ -495,8 +521,11 @@ export async function deleteTemplate(id: number): Promise<void> {
 	if (!r.ok) throw new Error(`delete template ${r.status}`);
 }
 
-export async function pushWeek(monday: string): Promise<PushResult> {
-	return jsonDetail<PushResult>(await send('POST', `/api/plan/weeks/${monday}/push`), 'push');
+export async function pushWeek(monday: string, today: string): Promise<PushResult> {
+	return jsonDetail<PushResult>(
+		await send('POST', `/api/plan/weeks/${monday}/push?today=${today}`),
+		'push'
+	);
 }
 
 export type Recovery = {
@@ -709,6 +738,7 @@ export type CheckInIn = {
 	soreness: number | null;
 	stress: number | null;
 	mood: number | null;
+	alcohol: number | null; // the day before: 0 none, 1 some, 2 a lot
 	note: string;
 };
 export type CheckIn = CheckInIn & { date: string; updated_at: string | null };

@@ -3,15 +3,18 @@ import math
 import pytest
 
 from app.domain.segments import (
+    DoneSegment,
+    LapPace,
     classify,
     detect,
-    lap_intensity,
+    lap_mean,
     match,
+    pace_signal,
     plan_types,
     signal,
     zone_of,
 )
-from app.domain.workout_steps import Segment, Thresholds
+from app.domain.workout_steps import Segment, StepType, Thresholds, hr_intensity
 
 NAN = math.nan
 Z = {1: 0.5, 2: 0.65, 3: 0.8, 4: 0.95, 5: 1.1}
@@ -28,40 +31,81 @@ def streams(
 
 def test_ride_with_power():
     """spec: activity-segments / Segment intensity / Ride with power"""
-    sig = signal("ride", {"watts": [250.0, 250.0]}, Thresholds(ftp=250), 2)
-    assert sig == [1.0, 1.0] and zone_of(1.0) == 4
+    ch = {"watts": [250.0, 250.0], "heartrate": [140.0, 140.0]}
+    measure, sig = signal("ride", ch, Thresholds(ftp=250, lthr=170), 2)
+    assert (measure, sig) == ("power", [1.0, 1.0]) and zone_of(1.0) == 4
+
+
+RUN_HR = (157.0, 167.0, 176.0, 186.0, 191.0, 197.0, 206.0)
+RIDE_HR = (150.0, 167.0, 174.0, 186.0, 191.0, 197.0, 206.0)
+
+
+def hr_zone(bpm: float, th: Thresholds) -> int:
+    got = hr_intensity(bpm, th)
+    assert got is not None
+    return zone_of(got)
 
 
 def test_ride_without_power_meter():
     """spec: activity-segments / Segment intensity / Ride without power meter"""
-    sig = signal("ride", {"heartrate": [153.0]}, Thresholds(ftp=250, lthr=170), 1)
-    assert sig == [pytest.approx(0.9)]
+    th = Thresholds(ftp=250, lthr=187, hr_zones=RIDE_HR)
+    measure, (got,) = signal("ride", {"heartrate": [153.0]}, th, 1)
+    assert measure == "hr" and got is not None and zone_of(got) == 2
+
+
+def test_run_in_heart_rate_zones():
+    """spec: activity-segments / Heart rate on the zone scale / Run in heart-rate zones"""
+    th = Thresholds(lthr=187, threshold_pace=3.0, hr_zones=RUN_HR)
+    ch = {"heartrate": [146.0], "velocity": [4.0], "grade": [0.0]}
+    measure, (got,) = signal("run", ch, th, 1)
+    assert measure == "hr" and got is not None and zone_of(got) == 1
+
+
+def test_no_heart_rate_zones():
+    """spec: activity-segments / Heart rate on the zone scale / No heart-rate zones"""
+    assert hr_intensity(153, Thresholds(lthr=170)) == pytest.approx(0.9)
+    assert hr_intensity(153, Thresholds()) is None
+
+
+def test_every_heart_rate_lands_in_its_zone():
+    """spec: activity-segments / Heart rate on the zone scale (all zones, rising)"""
+    th = Thresholds(hr_zones=RUN_HR)
+    low = 0.0
+    for n, top in enumerate(RUN_HR, 1):
+        assert {hr_zone(b, th) for b in (max(low + 1, 60), top)} == {n}
+        low = top
+    values = [hr_intensity(b, th) or 0 for b in range(40, 230)]
+    assert values == sorted(values) and values[-1] == 1.5
+    assert hr_zone(150, Thresholds(hr_zones=(140.0, 160.0, 999.0))) == 2  # an open top zone
 
 
 def test_no_thresholds():
     """spec: activity-segments / Segment intensity / No thresholds"""
     ch = {"watts": [200.0], "heartrate": [140.0], "velocity": [3.0], "grade": [0.0]}
-    assert signal("ride", ch, Thresholds(), 1) == [None]
-    assert signal("run", ch, Thresholds(), 1) == [None]
+    assert signal("ride", ch, Thresholds(), 1) == (None, [None])
+    assert signal("run", ch, Thresholds(), 1) == (None, [None])
 
 
 def test_run_gap_matches_frontend():
     """spec: activity-segments / Segment intensity (GAP parity with streams.ts)"""
     th = Thresholds(threshold_pace=4.0)
     ch = {"velocity": [4.0, 4.0, 4.0, 1.0], "grade": [0.0, 10.0, -10.0, 40.0]}
-    flat, up, down, standing = signal("run", ch, th, 4)
+    got = pace_signal("run", ch, th)
+    assert got is not None
+    flat, up, down, standing = got
     assert flat == pytest.approx(1.0)
     assert up and up > 1.0  # uphill costs more, so the flat equivalent is faster
     assert down and down < 1.0
     assert standing is None  # dropped, as in the frontend
     # Minetti cost at 10 % is 5.968214 against 3.6 on flat ground
     assert up == pytest.approx(5.968214 / 3.6, abs=1e-3)
+    assert pace_signal("ride", ch, th) is None
 
 
-def test_run_without_gap_falls_back_to_heart_rate():
-    """spec: activity-segments / Segment intensity (fallback)"""
-    th = Thresholds(threshold_pace=4.0, lthr=170)
-    assert signal("run", {"heartrate": [170.0]}, th, 1) == [1.0]
+def test_run_without_heart_rate():
+    """spec: activity-segments / Segment intensity / Run without heart rate"""
+    ch = {"velocity": [4.0], "grade": [0.0], "heartrate": [NAN]}
+    assert signal("run", ch, Thresholds(threshold_pace=4.0, lthr=170), 1) == ("pace", [1.0])
 
 
 def test_easy_run_is_one_segment():
@@ -83,6 +127,32 @@ def test_interval_ride():
     got = [s.duration_s for s in spans]
     want = [600] + [180, 180] * 4 + [180, 780]
     assert all(abs(g - w) <= 30 for g, w in zip(got, want, strict=True))
+
+
+def test_steady_zones_of_a_ride():
+    """spec: activity-segments / Detected segments / Steady zones of a ride"""
+    ch, sig = streams([(600, 0.5), (2400, 0.65)])
+    assert len(detect(ch, sig, "power")) == 2
+
+
+def test_easy_run_in_heart_rate_zones():
+    """spec: activity-segments / Detection from heart rate / Easy run in heart-rate zones"""
+    ch, sig = streams([(900, 0.5), (110, 0.8), (900, 0.65), (100, 0.8), (990, 0.5)])
+    spans = detect(ch, sig, "hr")
+    assert [s.duration_s for s in spans] == [3000]
+
+
+def test_tempo_block_in_heart_rate_zones():
+    """spec: activity-segments / Detection from heart rate / Tempo block in heart-rate zones"""
+    ch, sig = streams([(900, 0.5), (1800, 0.8), (900, 0.5)])
+    assert len(detect(ch, sig, "hr")) == 3
+
+
+def test_detected_segment_keeps_its_pace():
+    """spec: activity-segments / Measure of the plan match (pace beside heart rate)"""
+    ch, sig = streams([(600, 0.5)])
+    (s,) = detect(ch, sig, "hr", [0.9] * 600)
+    assert (s.intensity, s.pace_intensity) == (pytest.approx(0.5), pytest.approx(0.9))
 
 
 def test_short_spike_merged():
@@ -168,6 +238,82 @@ def test_classification_edges(segments: list[tuple[float, float | None]], types:
     assert classify([i for _, i in segments]) == types
 
 
+TWO_WORK_LAPS = ["warmup", "interval", "interval", "cooldown"]
+
+
+def laps(paces: list[float | None], seconds: float) -> list[LapPace]:
+    return [LapPace(seconds, p) for p in paces]
+
+
+def test_short_intervals_of_a_run():
+    """spec: activity-segments / Run laps typed by contrast / Short intervals of a run"""
+    pace = [0.72, *[1.15, 0.6] * 9, 1.15, 0.7]
+    hr = [0.5, 0.55, *[0.95] * 18, 0.65]  # the first fast lap is still in zone 1
+    assert len(hr) == len(pace) == 21
+    want = ["warmup", *["interval", "rest"] * 9, "interval", "cooldown"]
+    assert classify(hr, laps(pace, 120)) == want
+
+
+def test_kilometre_laps():
+    """spec: activity-segments / Run laps typed by contrast / Kilometre laps"""
+    assert classify([0.5] * 5, laps([0.86, 0.95, 0.88, 0.97, 0.9], 300)) == ["warmup"] * 5
+
+
+@pytest.mark.parametrize(
+    ("hr", "pace", "types"),
+    [
+        ([0.8], [0.6], ["interval"]),
+        ([0.5, 0.5, 0.5], [0.5, 0.7, 0.5], ["warmup"] * 3),
+        ([0.5, 0.95, 0.5], [0.7, None, 0.7], ["warmup", "interval", "cooldown"]),
+        (
+            [0.5, 0.8, 0.8, 0.5],
+            [0.7, 1.0, 1.05, 0.7],
+            ["warmup", "interval", "interval", "cooldown"],
+        ),
+        ([None, 0.5], [1.2, 0.6], ["other", "warmup"]),
+    ],
+    ids=["one-lap-by-zone", "fast-walk-is-not-quick", "unknown-pace", "two-work-laps", "no-hr"],
+)
+def test_contrast_edges(hr: list[float | None], pace: list[float | None], types: list[str]):
+    """spec: activity-segments / Run laps typed by contrast (edges)"""
+    assert classify(hr, laps(pace, 120)) == types
+
+
+def test_standing_rests():
+    """spec: activity-segments / Run laps typed by contrast / Walking and standing in the rests"""
+    th = Thresholds(threshold_pace=4.0)
+    ch = {"velocity": [5.0, 0.3, 1.3, 0.2], "grade": [0.0] * 4}
+    assert pace_signal("run", ch, th) == [1.25, None, pytest.approx(0.325), None]
+    assert pace_signal("run", ch, th, 0.0) == [1.25, 0.0, pytest.approx(0.325), 0.0]
+    gps_lost = {"velocity": [NAN, 4.0], "grade": [0.0, 0.0]}
+    assert pace_signal("run", gps_lost, th, 0.0) == [None, 1.0]
+
+
+def test_hill_repeats():
+    """spec: activity-segments / Repeats and ends of a run / Hill repeats"""
+    up_down = [LapPace(20, 0.56), LapPace(28, 0.57)] * 8
+    got = classify([0.5] * 18, [LapPace(1200, 0.8), *up_down, LapPace(300, 0.75)])
+    assert got == ["warmup", *["interval", "rest"] * 7, "interval", "cooldown", "cooldown"]
+    five = [LapPace(1200, 0.8), *up_down[:5]]
+    assert "interval" not in classify([0.5] * 6, five)  # too few to be sure
+    starts_with_rest = [LapPace(20, 0.3), LapPace(20, 1.1)] * 3
+    assert classify([0.5] * 6, starts_with_rest)[:2] == ["warmup", "interval"]
+
+
+def test_button_slips():
+    """spec: activity-segments / Run laps typed by contrast / Button slips"""
+    paces = [(900, 0.8), (80, 1.2), (90, 0.2), (80, 1.2), (3, 1.2), (48, 0.1), (600, 0.8)]
+    got = classify([0.5, 0.7, 0.5, 0.7, 0.95, 0.5, 0.5], [LapPace(*p) for p in paces])
+    assert got == ["warmup", "interval", "rest", "interval", *["cooldown"] * 3]
+
+
+def test_cool_down_after_a_rest():
+    """spec: activity-segments / Repeats and ends of a run / Cool-down after a rest"""
+    paces = [(720, 0.9), (600, 1.1), (60, 0.1), (600, 1.1), (60, 0.1), (330, 0.92)]
+    got = classify([0.5, 0.8, 0.5, 0.8, 0.5, 0.75], [LapPace(*p) for p in paces])
+    assert got == ["warmup", "interval", "rest", "interval", "cooldown", "cooldown"]
+
+
 PLAN = (
     [Segment("warmup", 600, 0.5)]
     + [Segment("interval", 180, 1.1), Segment("rest", 180, 0.5)] * 4
@@ -185,8 +331,8 @@ def test_lap_count_differs():
     assert plan_types(PLAN, 3) is None
 
 
-def seg(d: float, i: float | None = 1.0) -> Segment:
-    return Segment("interval", d, i)
+def seg(d: float, i: float | None = 1.0) -> DoneSegment:
+    return DoneSegment("interval", d, i)
 
 
 def test_paired_match():
@@ -240,10 +386,104 @@ def test_planned_step_without_target():
     assert m is not None and m.score == 100
 
 
-def test_planned_segments_without_duration_dropped():
-    """spec: activity-segments / Plan match score (planned segments without duration left out)"""
-    m = match([seg(600), Segment("rest", None, None)], [seg(600)], [])
-    assert m is not None and (m.score, m.approximate) == (100, False)
+def test_steps_without_duration_keep_their_place():
+    """spec: activity-segments / Plan match score / Distance steps without a target"""
+    plan = [seg(600), Segment("interval", None, None), seg(90), Segment("interval", None, None)]
+    done = [seg(600), seg(84), seg(90), seg(82)]
+    m = match(plan, done, [])
+    assert m is not None and (m.score, m.steps) == (100, (100, None, 100, None))
+
+
+def test_unknown_planned_total():
+    """spec: activity-segments / Approximate plan match / Planned total unknown"""
+    plan = [seg(600), Segment("interval", None, None), seg(90)]
+    assert match(plan, [seg(2000)], [seg(1000)] * 5) is None
+
+
+def lap(type_: StepType, seconds: float, meters: float | None = None) -> DoneSegment:
+    return DoneSegment(type_, seconds, None, distance_m=meters)
+
+
+def planned_laps(*steps: tuple[StepType, float | None, float | None]) -> list[Segment]:
+    return [Segment(t, s, None, distance_m=m) for t, s, m in steps]
+
+
+def test_distance_steps_are_judged_by_distance():
+    """spec: activity-segments / Distance steps of a plan / Short fast repetitions"""
+    plan = planned_laps(("warmup", 900, None), ("interval", 168, 300), ("rest", 90, None))
+    m = match(plan, [lap("warmup", 900), lap("interval", 57, 300), lap("rest", 90)], [])
+    assert m is not None and (m.score, m.steps) == (100, (100, 100, 100))
+    assert m.planned_s == (900, 57, 90)
+    half = match(plan, [lap("warmup", 900), lap("interval", 30, 150), lap("rest", 90)], [])
+    assert half is not None and half.steps == (100, 50, 100)
+    assert half.planned_s == (900, 60, 90)
+
+
+def test_distance_step_keeps_the_time_of_its_pace():
+    """spec: activity-segments / Distance steps of a plan / Pace target"""
+    plan = [Segment("interval", 200, 1.0, "pace", 1000)]
+    m = match(plan, [DoneSegment("interval", 250, 0.6, distance_m=1000, pace=0.8)], [])
+    assert m is not None and (m.score, m.planned_s) == (85, (200,))
+
+
+def test_distance_step_without_recorded_distance():
+    """spec: activity-segments / Distance steps of a plan (no recorded distance)"""
+    plan = planned_laps(("interval", 168, 300), ("rest", 90, None))
+    m = match(plan, [lap("interval", 57), lap("rest", 90)], [])
+    assert m is not None and (m.score, m.steps) == (100, (None, 100))
+
+
+REPS = planned_laps(
+    ("warmup", 900, None),
+    ("interval", 80, 400),
+    ("rest", 90, None),
+    ("interval", 80, 400),
+    ("rest", 90, None),
+    ("cooldown", 600, None),
+)
+
+
+def test_extra_laps_join_their_step():
+    """spec: activity-segments / Extra laps of a plan / Short laps after the last interval"""
+    done = [
+        *(lap("warmup", 900), lap("interval", 84, 400), lap("rest", 90), lap("interval", 82, 400)),
+        *(lap("cooldown", s) for s in (3, 10, 2, 75, 600)),
+    ]
+    m = match(REPS, done, [])
+    assert m is not None and not m.approximate
+    assert [(g.start, g.stop) for g in m.groups] == [(0, 1), (1, 2), (2, 3), (3, 4), (4, 8), (8, 9)]
+    assert m.score == 100
+
+
+def test_laps_outside_the_plan():
+    """spec: activity-segments / Extra laps of a plan / Warm-up that is not planned"""
+    done = [
+        lap("warmup", 1200),
+        *(lap("interval", 180), lap("rest", 120)) * 2,
+        lap("cooldown", 800),
+    ]
+    m = match(planned_laps(*[("interval", 180, None), ("rest", 120, None)] * 2), done, [])
+    assert m is not None and (m.score, [g.start for g in m.groups]) == (100, [1, 2, 3, 4])
+    with_ends = match(REPS, done[1:], [])
+    assert with_ends is None or with_ends.approximate  # the plan has steps that were not recorded
+
+
+def test_rests_that_are_not_planned():
+    """spec: activity-segments / Extra laps of a plan / Rests that are not planned"""
+    done = [lap("warmup", 1000), *(lap("interval", 240, 1000), lap("rest", 90)) * 3]
+    m = match(planned_laps(*[("interval", 260, 1000)] * 3), done, [])
+    assert m is not None and (m.score, [g.start for g in m.groups]) == (100, [1, 3, 5])
+
+
+def test_another_number_of_intervals():
+    """spec: activity-segments / Extra laps of a plan / Another number of intervals"""
+    done = [
+        lap("warmup", 900),
+        *(lap("interval", 82, 400), lap("rest", 90)) * 4,
+        lap("cooldown", 600),
+    ]
+    m = match(REPS, done, [])
+    assert m is not None and m.approximate
 
 
 def test_match_overshoot_and_zero_done_clamp_to_zero():
@@ -252,19 +492,39 @@ def test_match_overshoot_and_zero_done_clamp_to_zero():
     assert m is not None and m.score == 0
 
 
-def test_device_intensity_from_streams_over_the_lap_range():
+def test_pace_target_of_a_run():
+    """spec: activity-segments / Measure of the plan match / Pace target of a run"""
+    plan = [Segment("interval", 60, 1.0, "pace")]
+    m = match(plan, [DoneSegment("interval", 60, 0.55, hr=0.55, pace=1.0)], [])
+    assert m is not None and m.score == 100
+
+
+def test_heart_rate_zone_target_of_a_run():
+    """spec: activity-segments / Measure of the plan match / Heart-rate zone target of a run"""
+    plan = [Segment("warmup", 2700, 0.65, "hr")]
+    done = hr_intensity(162.5, Thresholds(hr_zones=RUN_HR))
+    m = match(plan, [DoneSegment("warmup", 2700, done, hr=done, pace=0.95)], [])
+    assert m is not None and m.score == 100
+
+
+def test_unknown_measure_uses_the_own_intensity():
+    """spec: activity-segments / Measure of the plan match (measure unknown, no target)"""
+    d = DoneSegment("interval", 60, 0.9, hr=0.7)
+    assert [d.measured(k) for k in ("hr", "pace", "power", None)] == [0.7, 0.9, 0.9, 0.9]
+
+
+def test_parts_keep_their_measures():
+    """spec: activity-segments / Measure of the plan match (approximate match)"""
+    plan = [Segment("interval", 60, 1.0, "pace")] * 2
+    m = match(plan, [DoneSegment("interval", 120, 0.5, pace=1.0)], [])
+    assert m is not None and m.approximate and m.score == 100
+
+
+def test_lap_mean_over_its_range():
     """spec: activity-segments / Segment intensity (device lap averaged over its stream range)"""
-    ch = {"time": [0.0, 1.0, 2.0, 3.0]}
-    sig = [0.5, 0.6, 1.0, 1.2]
-    assert lap_intensity("ride", Thresholds(ftp=250), ch, sig, 1, 3, {}) == pytest.approx(0.8)
-
-
-def test_device_intensity_falls_back_to_lap_averages():
-    """spec: activity-segments / Segment intensity (no streams)"""
-    th = Thresholds(ftp=250, lthr=170)
-    assert lap_intensity("ride", th, {}, [], 0, 60, {"watts": [250.0]}) == 1.0
-    assert lap_intensity("ride", th, {}, [], 0, 60, {"heartrate": [153.0]}) == pytest.approx(0.9)
-    assert lap_intensity("ride", Thresholds(), {}, [], 0, 60, {"watts": [250.0]}) is None
+    sig = [0.5, 0.6, 1.0, None]
+    assert lap_mean([0.0, 1.0, 2.0, 3.0], sig, 1, 4) == pytest.approx(0.8)
+    assert lap_mean([0.0], None, 0, 4) is None
 
 
 def test_scores_per_pair():
@@ -275,8 +535,8 @@ def test_scores_per_pair():
 
 def test_kept_indexes_skip_steps_without_duration():
     """spec: activity-segments / Per-step plan scores (planned order, steps without duration)"""
-    m = match([Segment("rest", None, None), seg(600)], [seg(600)], [])
-    assert m is not None and (m.kept, m.steps) == ((1,), (100,))
+    m = match([Segment("rest", None, None), seg(600)], [seg(50), seg(600)], [])
+    assert m is not None and m.steps == (None, 100)
 
 
 def test_no_step_scores_when_approximate():

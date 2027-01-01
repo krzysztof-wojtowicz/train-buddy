@@ -40,7 +40,7 @@ const RIDE = [
 type Series = {
 	label: string;
 	stroke: string;
-	value: (u: null, v: number | null) => string;
+	value: (u: object, v: number | null, i: number, at: number | null) => string;
 	gaps: (u: object, i: number) => number[][];
 	points: { filter: (u: object, i: number) => number[] };
 };
@@ -124,14 +124,19 @@ test('only running', async () => {
 	expect(series().map((s) => s.label)).toEqual(['Running']);
 });
 
-test('picking a reading shows its value and a dash for the other sport', async () => {
+test('every day shows a value for both sports', async () => {
 	// spec: health / VO2 max history card / Pick a reading
 	await render();
 	const [run, ride] = series();
-	const i = data()[0].indexOf(dayStart('2026-12-02'));
-	expect(run.value(null, data()[1][i])).toBe('57.4');
-	expect(ride.value(null, data()[2][i])).toBe('–');
-	expect(run.value(null, 61)).toBe('61');
+	const u = { data: data() };
+	const at = (day: string) => {
+		const i = data()[0].indexOf(dayStart(day));
+		return [run.value(u, data()[1][i], 1, i), ride.value(u, data()[2][i], 2, i)];
+	};
+	expect(at('2026-12-02')).toEqual(['57.4', '60']); // the last cycling reading before it
+	expect(at('2026-12-10')).toEqual(['57.4', '59']);
+	expect(at('2019-10-04')).toEqual(['50', '60']); // no cycling reading yet: the first one
+	expect(run.value(u, null, 1, null)).toBe('–');
 });
 
 test('a long break is a gap also with readings of the other sport between', async () => {

@@ -348,10 +348,26 @@ test('open a skipped workout: read-only with Delete and Close', () => {
 	// spec: workout-editor / Past workouts read-only / Open a skipped workout
 	render({ ...PLANNED, date: '2026-12-21' });
 	expect(document.querySelector('form')).toBeNull();
-	expect(document.querySelector('.note')!.textContent).toBe('Easy does it');
+	expect(document.querySelector('textarea')!.value).toBe('Easy does it');
 	expect(document.querySelector('.block')!.textContent).toContain('Interval · 1 h · Z2');
 	const footer = [...document.querySelectorAll('.actions button')].map((b) => b.textContent.trim());
-	expect(footer).toEqual(['Delete', 'Close']);
+	expect(footer).toEqual(['Delete', 'Close', 'Save note']);
+});
+
+test('add a note to a skipped workout', async () => {
+	// spec: workout-editor / Past workouts read-only / Note of a skipped workout
+	render({ ...PLANNED, date: '2026-12-21', note: '' });
+	type(document.querySelector('textarea')!, 'Too tired');
+	btn('Save note').click();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(calls()).toHaveLength(1);
+	const [url, init] = calls()[0];
+	expect([url, init.method, JSON.parse(init.body as string)]).toEqual([
+		`/api/plan/workouts/${PLANNED.id}/note?today=2026-12-23`,
+		'PUT',
+		{ note: 'Too tired' }
+	]);
+	expect(onsaved).toHaveBeenCalledWith('2026-12-21');
 });
 
 const text = (s: string) => document.querySelector(s)!.textContent.replace(/\s+/g, ' ').trim();
@@ -382,7 +398,7 @@ test('preview of skipped intervals', () => {
 		[RUN]
 	);
 	const body = text('dialog .body');
-	for (const part of ['Intervals', 'Run', 'Mon, 21 Dec 2026', 'Skipped', 'Easy does it'])
+	for (const part of ['Intervals', 'Run', 'Mon, 21 Dec 2026', 'Skipped'])
 		expect(body).toContain(part);
 	expect(document.querySelector('[data-sport-icon=run]')).not.toBeNull();
 	expect(
@@ -416,8 +432,7 @@ test('preview without steps', () => {
 		[{ ...RUN, key: 'padel', name: 'Padel', family: 'racket' }]
 	);
 	const body = text('dialog .body');
-	for (const part of ['Padel', 'Mon, 21 Dec 2026', 'Skipped', 'Easy does it'])
-		expect(body).toContain(part);
+	for (const part of ['Padel', 'Mon, 21 Dec 2026', 'Skipped']) expect(body).toContain(part);
 	expect(document.querySelector('svg[aria-label="Workout profile"]')).toBeNull();
 	expect(document.querySelector('.fig, .block')).toBeNull();
 });
@@ -432,7 +447,7 @@ test('preview of an unknown sport leaves out what is missing', () => {
 		estimate: { segments: [] }
 	});
 	expect(text('.preview h3 + small')).toBe('curling · Tue, 22 Dec 2026');
-	expect(document.querySelector('.status, .note, svg[aria-label="Workout profile"]')).toBeNull();
+	expect(document.querySelector('.status, svg[aria-label="Workout profile"]')).toBeNull();
 	expect(text('.block')).toBe('Interval · 1 h · Z2');
 });
 

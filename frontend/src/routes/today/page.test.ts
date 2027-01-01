@@ -13,6 +13,7 @@ const EMPTY = {
 	soreness: null,
 	stress: null,
 	mood: null,
+	alcohol: null,
 	note: ''
 };
 const workout = (id: number, name: string, over: Record<string, unknown> = {}) => ({
@@ -234,6 +235,18 @@ test('Answer a question: saved at once and still picked after a reload', async (
 	mounted.forEach((m) => void unmount(m));
 	await render();
 	expect(picked('Energy')).toBe('4');
+});
+
+test('alcohol of the day before', async () => {
+	// spec: check-in / Check-in form / Alcohol yesterday
+	await render();
+	const group = document.querySelector('[aria-label="Alcohol yesterday"]')!;
+	const buttons = [...group.querySelectorAll('button')];
+	expect(buttons.map((b) => b.textContent.trim())).toEqual(['None', 'Some', 'A lot']);
+	buttons[0].click();
+	await vi.waitFor(() => expect(puts).toEqual([{ ...EMPTY, alcohol: 0 }]));
+	buttons[2].click();
+	await vi.waitFor(() => expect(puts.at(-1)).toEqual({ ...EMPTY, alcohol: 2 }));
 });
 
 test('Clear an answer by picking it again', async () => {

@@ -74,6 +74,7 @@ const TRIP = {
 	priority: null,
 	note: ''
 };
+let profile: object = { birth_date: null, sex: null };
 let sync = { configured: true };
 let pushBody: object = { push_state: 'pushed', pushed_at: '2026-12-23T10:00:00Z', failed: [] };
 let pushRefusal = '';
@@ -85,7 +86,7 @@ const fetchMock = vi.fn((u: string, init?: RequestInit) => {
 		return new Promise((res) => {
 			release = () => res({ ok: !hold!.fail, status: hold!.fail ? 500 : 200, json: () => ({}) });
 		});
-	if (pushRefusal && u.endsWith('/push'))
+	if (pushRefusal && u.includes('/push?'))
 		return Promise.resolve({
 			ok: false,
 			status: 409,
@@ -93,6 +94,7 @@ const fetchMock = vi.fn((u: string, init?: RequestInit) => {
 		});
 	let body: unknown = {};
 	if (u === '/api/sports') body = SPORTS;
+	else if (u === '/api/athlete-profile') body = profile;
 	else if (u === '/api/sync/status') body = sync;
 	else if (init?.method === 'DELETE' && u.startsWith('/api/season/events/')) events = [];
 	else if (u.startsWith('/api/season/events?')) body = events;
@@ -207,6 +209,57 @@ test('deep link to a week', async () => {
 	await render();
 	expect(rows()[0]).toBe('2027-01-04');
 	expect(document.querySelector('.row.active')!.getAttribute('data-week')).toBe('2027-01-04');
+});
+
+test('the picked week starts the list', async () => {
+	// spec: planner / Week picker / Week outside the list
+	// spec: planner / Week picker / Week further down the list
+	await render();
+	const pickDay = async (date: string, steps: string[] = []) => {
+		btn(
+			[...document.querySelectorAll('button')]
+				.map((b) => b.getAttribute('aria-label') ?? '')
+				.find((l) => l.startsWith('Week, '))!
+		).click();
+		flushSync();
+		for (const s of steps) {
+			btn(s).click();
+			flushSync();
+		}
+		document.querySelector<HTMLElement>(`.pop [data-date="${date}"]`)!.click();
+		await settle();
+	};
+	await pickDay('2026-12-30');
+	expect(rows()[0]).toBe('2026-12-28');
+	await pickDay('2022-03-02', ['December 2026', '2022', 'Mar']);
+	expect(rows()[0]).toBe('2022-02-28');
+	expect(document.querySelector('.row.active')!.getAttribute('data-week')).toBe('2022-02-28');
+	expect(nav.goto).toHaveBeenLastCalledWith('/planner?week=2022-02-28', {
+		replaceState: true,
+		reset: false
+	});
+	expect(new Set(rows()).size).toBe(rows().length);
+});
+
+test('the week picker offers the years from the birth date, else from 2000', async () => {
+	// spec: planner / Years of the week picker / Birth date known
+	// spec: planner / Years of the week picker / No birth date
+	const first = async () => {
+		await render();
+		const label = [...document.querySelectorAll('button')]
+			.map((b) => b.getAttribute('aria-label') ?? '')
+			.find((l) => l.startsWith('Week, '))!;
+		btn(label).click();
+		flushSync();
+		btn('December 2026').click();
+		flushSync();
+		return document.querySelector('[aria-label="Year"] button')!.textContent.trim();
+	};
+	profile = { birth_date: null, sex: null };
+	expect(await first()).toBe('2000');
+	for (const m of mounted.splice(0)) await unmount(m);
+	profile = { birth_date: '1992-05-10', sex: null };
+	expect(await first()).toBe('1992');
 });
 
 test('activate next week', async () => {
@@ -568,7 +621,7 @@ test('push the week', async () => {
 	});
 	btn('Push').click();
 	await settle();
-	expect(calls('POST')[0][0]).toBe('/api/plan/weeks/2026-12-21/push');
+	expect(calls('POST')[0][0]).toBe('/api/plan/weeks/2026-12-21/push?today=2026-12-23');
 	expect(document.querySelector('.head.active .chip')!.textContent).toBe('Pushed');
 });
 
@@ -824,6 +877,27 @@ function stubObserver() {
 		}
 	);
 }
+
+test('a week picked while more weeks load still loads on', async () => {
+	// spec: planner / Week picker / Week outside the list (edge: an answer for the former list is pending)
+	stubObserver();
+	await render();
+	fetchMock.mockImplementationOnce(() => new Promise(() => {}));
+	observers.at(-1)!([{ isIntersecting: true }]);
+	btn(
+		[...document.querySelectorAll('button')]
+			.map((b) => b.getAttribute('aria-label') ?? '')
+			.find((l) => l.startsWith('Week, '))!
+	).click();
+	flushSync();
+	document.querySelector<HTMLElement>('.pop [data-date="2026-12-02"]')!.click();
+	await settle();
+	expect(rows()).toHaveLength(6);
+	observers.at(-1)!([{ isIntersecting: true }]);
+	await settle();
+	expect(rows()).toHaveLength(10);
+	expect(rows()[0]).toBe('2026-11-30');
+});
 
 test('scroll down adds the next four weeks once', async () => {
 	// spec: planner / Loading weeks / Scroll down
@@ -1312,3 +1386,5 @@ test('later weeks load behind compact placeholders', async () => {
 	await settle();
 	expect(document.querySelector('.row[aria-busy=true]')).toBeNull();
 });
+// manual: planner / Planner header layout / Header on a desktop (measured in a browser)
+// manual: planner / Planner header layout / Header on a phone (measured in a browser)

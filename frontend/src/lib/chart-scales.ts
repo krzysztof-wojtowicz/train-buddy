@@ -46,3 +46,7 @@ export const breaks = (xs: ArrayLike<number>, ys: ArrayLike<number | null>, days
 		alone: known.filter((i, k) => far(known[k - 1], i) && far(i, known[k + 1]))
 	};
 };
+
+// The value in force at an index: the last one up to it, before the first reading the first one.
+export const heldAt = (ys: (number | null)[], at: number): number | null =>
+	ys.slice(0, at + 1).findLast((v) => v != null) ?? ys.slice(at + 1).find((v) => v != null) ?? null;

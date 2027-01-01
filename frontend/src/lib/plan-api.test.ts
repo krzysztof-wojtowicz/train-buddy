@@ -78,14 +78,14 @@ test('plan calls build the expected URLs, methods and bodies', async () => {
 	expect(sent(f)[1].method).toBe('DELETE');
 
 	f = stub();
-	await pushWeek('2026-12-21');
-	expect(sent(f)[0]).toBe('/api/plan/weeks/2026-12-21/push');
+	await pushWeek('2026-12-21', '2026-12-20');
+	expect(sent(f)[0]).toBe('/api/plan/weeks/2026-12-21/push?today=2026-12-20');
 	expect(sent(f)[1].method).toBe('POST');
 });
 
 test('push surfaces the backend detail', async () => {
 	stub(409, { detail: 'Sync is not configured' });
-	await expect(pushWeek('2026-12-21')).rejects.toThrow('Sync is not configured');
+	await expect(pushWeek('2026-12-21', '2026-12-20')).rejects.toThrow('Sync is not configured');
 });
 
 test('a forward-only 422 surfaces its detail', async () => {

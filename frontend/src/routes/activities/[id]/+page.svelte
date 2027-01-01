@@ -10,9 +10,11 @@
 		listSports,
 		loadText,
 		saveFeedback,
+		setLivelox,
 		setName,
 		setSegmentType,
 		setSport,
+		setWorkoutLink,
 		type ActivityDetail,
 		type SegmentSource,
 		type SegmentType,
@@ -32,6 +34,7 @@
 	import FeelFace from '#lib/ui/FeelFace.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import SportIcon from '#lib/ui/SportIcon.svelte';
+	import OptionPicker from '#lib/ui/OptionPicker.svelte';
 	import SportPicker from '#lib/ui/SportPicker.svelte';
 	import Message from '#lib/ui/Message.svelte';
 	import Num from '#lib/ui/Num.svelte';
@@ -68,6 +71,8 @@
 	let feel = $state<number | null>(null);
 	let comment = $state('');
 	let name = $state('');
+	let livelox = $state('');
+	let link = $state('auto'); // 'auto', '0' for none, or a workout's ID
 	let editing = $state(false);
 	let confirming = $state(false);
 	let deleteFailed = $state(false);
@@ -127,6 +132,11 @@
 	const track = $derived(streams ? trackCoords(streams) : null);
 	const drawn = $derived(track ? smoothTrack(track.coords, 5) : []);
 	const draftSport = $derived(pick?.key ?? a?.sport_key ?? '');
+	const workoutOptions = $derived([
+		{ value: 'auto', label: 'Automatic' },
+		...(a?.day_workouts ?? []).map((w) => ({ value: String(w.id), label: w.name })),
+		{ value: '0', label: 'None' }
+	]);
 	const overridden = $derived(!!a && draftSport !== a.mapped_sport_key);
 	const metrics = $derived(streams ? metricSeries(streams, family) : []);
 	const metricX = $derived(
@@ -156,6 +166,8 @@
 		feel = d.feedback.feel;
 		comment = d.feedback.comment ?? '';
 		name = d.name;
+		livelox = d.livelox_url ?? '';
+		link = String(d.workout_link ?? 'auto');
 		pick = { kind: 'sport', key: d.sport_key };
 	}
 
@@ -228,6 +240,15 @@
 			if (draftSport !== a.sport_key) {
 				d = await setSport(a.id, draftSport === a.mapped_sport_key ? null : draftSport);
 				a = d; // keep the stored sport if the feedback save fails; the draft stays untouched
+			}
+			const chosen = link === 'auto' ? null : Number(link);
+			if (chosen !== a.workout_link) {
+				d = await setWorkoutLink(a.id, chosen);
+				a = d;
+			}
+			if (draftSport === 'orienteering' && (livelox.trim() || null) !== a.livelox_url) {
+				d = await setLivelox(a.id, livelox.trim() || null);
+				a = d;
 			}
 			const f = d.feedback;
 			const body = { rpe, feel, comment: comment.trim() || null };
@@ -302,12 +323,6 @@
 	</div>
 {/snippet}
 
-{#snippet manual()}
-	<p class="muted">
-		Set manually ({a!.external_type} maps to {sportName(a!.mapped_sport_key)})
-	</p>
-{/snippet}
-
 <div class="stage">
 	{#if !revealed && !failed}{@render skeleton()}{/if}
 
@@ -331,6 +346,15 @@
 						</div>
 					</div>
 					<h1>{a.name || sportName(a.sport_key)}</h1>
+					{#if a.workout_name}
+						<p class="planned"><Icon name="check" /> {a.workout_name}</p>
+					{/if}
+					{#if a.livelox_url && a.sport_key === 'orienteering'}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
+						<a class="tag" href={a.livelox_url} target="_blank" rel="noopener noreferrer">
+							Livelox <Icon name="next" size={12} />
+						</a>
+					{/if}
 				</div>
 				<Button variant="ghost" onclick={() => edit(true)}><Icon name="edit" /> Edit</Button>
 			</header>
@@ -396,8 +420,6 @@
 							</div>
 						{/if}
 					</dl>
-
-					{#if a.sport_key !== a.mapped_sport_key}{@render manual()}{/if}
 
 					<div class="feedback">
 						<span class="muted">RPE</span>
@@ -500,14 +522,37 @@
 				Name
 				<input bind:value={name} maxlength="200" />
 			</label>
-			<SportPicker {sports} bind:value={pick} />
-			{#if overridden}
-				<div>
-					{@render manual()}
+			<div class="sport">
+				<SportPicker {sports} bind:value={pick} />
+				{#if overridden}
 					<Button onclick={() => (pick = { kind: 'sport', key: a!.mapped_sport_key })}>
 						Reset to {sportName(a.mapped_sport_key)}
 					</Button>
-				</div>
+				{/if}
+			</div>
+			{#if draftSport === 'orienteering'}
+				<label class="field">
+					Livelox link
+					<input
+						type="url"
+						bind:value={livelox}
+						maxlength="500"
+						placeholder="https://www.livelox.com/..."
+						pattern="\s*https://(www\.)?livelox\.com/.*"
+						title="An address that starts with https://www.livelox.com/"
+					/>
+				</label>
+			{/if}
+			{#if a.day_workouts.length}
+				<fieldset>
+					<legend>Planned workout</legend>
+					<OptionPicker
+						label="Planned workout"
+						options={workoutOptions}
+						value={link}
+						onpick={(v: string) => (link = v)}
+					/>
+				</fieldset>
 			{/if}
 			<fieldset>
 				<legend>RPE</legend>
@@ -574,6 +619,35 @@
 	}
 	h1 {
 		margin: 0;
+	}
+	.planned {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin: var(--space-1) 0 0;
+		color: var(--muted);
+	}
+	.planned :global(svg) {
+		flex: none;
+	}
+	.tag {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin-top: var(--space-1);
+		padding: 2px var(--space-2);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface-2);
+		color: var(--text);
+		font-size: var(--text-sm);
+		text-decoration: none;
+	}
+	.sport {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-width: 0;
 	}
 	/* The dot sits in each item's left padding; the wrapper clips the inner row's negative
 	   margin, so a device that wraps to line two loses its dot (design D12). */
