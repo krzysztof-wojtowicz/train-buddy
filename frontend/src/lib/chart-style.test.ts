@@ -61,7 +61,8 @@ test('spec: app-shell / Chart style / Hover (dot color resolves a function strok
 test.each([
 	[86400, '14 Dec'],
 	[30 * 86400, 'Dec'],
-	[365 * 86400, '2026']
+	[365 * 86400, '2026'],
+	[730 * 86400, '2026']
 ])(
 	'spec: dashboard / Fitness chart / Dates without time (axis labels at increment %i)',
 	(incr, expected) => {
@@ -73,6 +74,14 @@ test.each([
 		expect(label).not.toMatch(/:/);
 	}
 );
+
+test('month labels name each new year, also when no step lands on January', () => {
+	const at = ['2024-04-01', '2024-10-01', '2025-04-01', '2025-10-01'].map(
+		(d) => Date.parse(`${d}T12:00:00Z`) / 1000
+	);
+	const values = dateAxis().values as (...a: unknown[]) => string[];
+	expect(values({}, at, 0, 0, 182 * 86400)).toEqual(['Apr', 'Oct', 'Apr 2025', 'Oct']);
+});
 
 test('spec: dashboard / Fitness chart / Dates without time (hover shows the day only)', () => {
 	const v = dateSeries().value as (u: uPlot, v: number) => string;

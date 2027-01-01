@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.athlete_profile import Profile, get_profile
 from app.api.deps import SessionDep
@@ -99,4 +99,30 @@ def performance(session: SessionDep, today: date) -> PerformanceOut:
         vo2max_run=run,
         vo2max_ride=ride,
         races=[RaceOut(distance_m=d, seconds=s, previous_seconds=earlier.get(d)) for d, s in races],
+    )
+
+
+class Vo2maxPoint(BaseModel):
+    date: date
+    value: float
+
+
+class Vo2maxHistoryOut(BaseModel):
+    run: list[Vo2maxPoint]
+    ride: list[Vo2maxPoint]
+
+
+@router.get("/performance/vo2max", response_model=Vo2maxHistoryOut)
+def vo2max_history(session: SessionDep) -> Vo2maxHistoryOut:
+    raw = func.json_extract(WellnessDay.raw_json, "$.vo2max")
+    run = {d: v for d, v in session.execute(select(WellnessDay.date, raw).where(raw > 0))}
+    ride = {}
+    for g in session.execute(select(GarminDay.date, GarminDay.vo2max_run, GarminDay.vo2max_ride)):
+        if g.vo2max_run:  # Garmin before intervals.icu
+            run[g.date] = g.vo2max_run
+        if g.vo2max_ride:
+            ride[g.date] = g.vo2max_ride
+    return Vo2maxHistoryOut(
+        run=[Vo2maxPoint(date=d, value=v) for d, v in sorted(run.items())],
+        ride=[Vo2maxPoint(date=d, value=v) for d, v in sorted(ride.items())],
     )

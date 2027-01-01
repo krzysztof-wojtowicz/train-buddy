@@ -126,6 +126,7 @@ test('on the page each check-in lands on its own day, and a new range reuses the
 	const answers: Record<string, unknown> = {
 		'/api/wellness/series': [],
 		'/api/wellness/recovery': { hrv_range: null, sleep: null },
+		'/api/performance/vo2max': { run: [], ride: [] },
 		'/api/performance': { vo2max_run: null, vo2max_ride: null, races: [] },
 		'/api/check-ins': [row('2026-10-22'), row('2026-10-26'), row('2026-10-28')]
 	};

@@ -543,6 +543,12 @@ export type Performance = {
 export const getPerformance = async (today: string): Promise<Performance> =>
 	json(await fetch(`/api/performance?today=${today}`), 'performance');
 
+type Vo2maxPoint = { date: string; value: number };
+export type Vo2maxHistory = { run: Vo2maxPoint[]; ride: Vo2maxPoint[] };
+
+export const getVo2maxHistory = async (): Promise<Vo2maxHistory> =>
+	json(await fetch('/api/performance/vo2max'), 'VO2 max history');
+
 export type EventType = 'race' | 'trip' | 'camp' | 'illness' | 'other';
 export type EventIn = {
 	type: EventType;

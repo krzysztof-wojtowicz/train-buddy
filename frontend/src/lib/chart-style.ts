@@ -89,12 +89,16 @@ export const dateAxis = (extra: uPlot.Axis = {}): uPlot.Axis => {
 	const monthYear = fmt({ month: 'short', year: 'numeric' });
 	const year = fmt({ year: 'numeric' });
 	return axis({
-		incrs: [1, 2, 7, 14, 30, 91, 182, 365].map((d) => d * DAY),
+		incrs: [1, 2, 7, 14, 30, 91, 182, 365, 730].map((d) => d * DAY),
 		values: (_u, splits, _i, _space, incr) =>
-			splits.map((t) => {
+			splits.map((t, i) => {
 				const d = new Date(t * 1000);
 				if (incr >= 365 * DAY) return year.format(d);
-				if (incr >= 28 * DAY) return (d.getMonth() === 0 ? monthYear : month).format(d);
+				// steps of half a year may never land on January, so any first label of a new year names it
+				const newYear =
+					d.getMonth() === 0 ||
+					(i > 0 && new Date(splits[i - 1] * 1000).getFullYear() < d.getFullYear());
+				if (incr >= 28 * DAY) return (newYear ? monthYear : month).format(d);
 				return day.format(d);
 			}),
 		...extra

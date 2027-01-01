@@ -21,6 +21,7 @@
 	import Segmented from '#lib/ui/Segmented.svelte';
 	import TweenNum from '#lib/ui/TweenNum.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import Vo2maxHistory from '#lib/Vo2maxHistory.svelte';
 	import SleepChart from '#lib/SleepChart.svelte';
 	import WellnessChart from '#lib/WellnessChart.svelte';
 
@@ -227,6 +228,7 @@
 {/if}
 
 <PerformanceCard {today} />
+<div class="cards"><Vo2maxHistory {today} /></div>
 
 <style>
 	header {

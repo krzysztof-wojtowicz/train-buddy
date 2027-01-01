@@ -67,6 +67,7 @@ beforeEach(() => {
 		'/api/wellness/series': () => SERIES,
 		'/api/check-ins': () => [checkIn('2026-12-21')],
 		'/api/wellness/recovery': () => RECOVERY,
+		'/api/performance/vo2max': () => ({ run: [], ride: [] }), // before its shorter prefix
 		'/api/performance': () => NOTHING
 	};
 	fetchMock.mockClear();
@@ -260,13 +261,13 @@ test('VO2 max and races', async () => {
 		expect(t).toContain(x);
 	const cards = [...document.querySelectorAll('.card')];
 	expect(cards.at(-1)).toBe(performanceCard()); // below the metric cards
-	expect(urls('/api/performance')).toEqual(['/api/performance?today=2026-12-23']);
+	expect(urls('/api/performance?')).toEqual(['/api/performance?today=2026-12-23']);
 });
 
 test('nothing known', async () => {
 	// spec: health / Performance card / Nothing known
 	await render();
-	await vi.waitFor(() => expect(urls('/api/performance')).toHaveLength(1));
+	await vi.waitFor(() => expect(urls('/api/performance?')).toHaveLength(1));
 	await new Promise((r) => queueMicrotask(() => r(null)));
 	flushSync();
 	expect(performanceCard()).toBeNull();

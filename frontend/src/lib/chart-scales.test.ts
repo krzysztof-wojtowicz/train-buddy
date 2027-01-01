@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
 	bandRange,
 	barRange,
+	breaks,
 	dayPad,
 	dayStart,
 	isolated,
@@ -66,4 +67,15 @@ test('each day label is under its bar, none after the range', () => {
 test('without any value the range is the band alone, not an axis from 0', () => {
 	// spec: health / Heart chart cards / Missing days
 	expect(bandRange(null, null, { low: 45, high: 70 })).toEqual([45, 70]);
+});
+
+test('readings up to 90 days apart are joined, longer breaks leave a gap', () => {
+	const xs = ['2025-09-10', '2025-11-18', '2026-02-16', '2026-08-16', '2026-08-20'].map(dayStart);
+	// spec: health / Gaps in VO2 max history / Days without a reading (69 and 90 days)
+	expect(breaks(xs.slice(0, 3), [59, 58, 57], 90)).toEqual({ gaps: [], alone: [] });
+	// spec: health / Gaps in VO2 max history / Long break (null: a day with the other sport only)
+	expect(breaks(xs, [59, null, null, 58, 59], 90)).toEqual({ gaps: [[0, 3]], alone: [0] });
+	// spec: health / Gaps in VO2 max history / Single reading
+	expect(breaks(xs, [null, 58, null, null, null], 90)).toEqual({ gaps: [], alone: [1] });
+	expect(breaks(xs, [null, null, null, null, null], 90)).toEqual({ gaps: [], alone: [] });
 });

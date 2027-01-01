@@ -244,3 +244,63 @@ def test_rated_by_the_age_on_the_shown_day(client: TestClient, born: str, rating
     client.put("/api/athlete-profile", json={"birth_date": born, "sex": "male"})
     seed(client, garmin(date(2026, 12, 27), 52.6, None))
     assert get(client)["vo2max_run"]["rating"] == rating
+
+
+def history(c: TestClient) -> Any:
+    r = c.get("/api/performance/vo2max")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_history_all_years(client: TestClient) -> None:
+    """spec: health / VO2 max history API / All years"""
+    seed(
+        client,
+        garmin(date(2026, 12, 16), 57.4, 59),
+        garmin(date(2019, 10, 4), 50, None),
+        garmin(date(2023, 5, 10), 61, None),
+    )
+    assert history(client) == {
+        "run": [
+            {"date": "2019-10-04", "value": 50},
+            {"date": "2023-05-10", "value": 61},
+            {"date": "2026-12-16", "value": 57.4},
+        ],
+        "ride": [{"date": "2026-12-16", "value": 59}],
+    }
+
+
+def test_history_both_sources_on_a_day(client: TestClient) -> None:
+    """spec: health / VO2 max history API / Both sources on a day"""
+    seed(client, wellness(date(2026, 12, 20), 57), garmin(date(2026, 12, 20), 57.4, None))
+    assert history(client)["run"] == [{"date": "2026-12-20", "value": 57.4}]
+
+
+def test_history_only_intervals_on_a_day(client: TestClient) -> None:
+    """spec: health / VO2 max history API / Only intervals.icu on a day"""
+    seed(
+        client,
+        wellness(date(2026, 12, 20), 57),
+        garmin(date(2026, 12, 20), None, 59),
+        garmin(date(2026, 12, 21), 57.4, None),
+    )
+    assert history(client) == {
+        "run": [{"date": "2026-12-20", "value": 57}, {"date": "2026-12-21", "value": 57.4}],
+        "ride": [{"date": "2026-12-20", "value": 59}],
+    }
+
+
+def test_history_zero(client: TestClient) -> None:
+    """spec: health / VO2 max history API / Zero in history"""
+    seed(
+        client,
+        wellness(date(2026, 12, 20), 0),
+        wellness(date(2026, 12, 21), None),
+        garmin(date(2026, 12, 22), 0, 0),
+    )
+    assert history(client) == {"run": [], "ride": []}
+
+
+def test_history_no_readings(client: TestClient) -> None:
+    """spec: health / VO2 max history API / No readings"""
+    assert history(client) == {"run": [], "ride": []}

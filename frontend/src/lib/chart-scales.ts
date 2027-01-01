@@ -34,3 +34,15 @@ export const dayPad = (_u: unknown, min: number, max: number): [number, number] 
 	min - 43200,
 	max + 43200
 ];
+
+// Breaks of more than `days` between neighbouring readings, as index pairs, and the readings with no other within reach.
+export const breaks = (xs: ArrayLike<number>, ys: ArrayLike<number | null>, days: number) => {
+	const known = Array.from(ys, (v, i) => (v == null ? -1 : i)).filter((i) => i >= 0);
+	// rounded, as a day with a clock change has 23 or 25 hours
+	const far = (a?: number, b?: number) =>
+		a === undefined || b === undefined || Math.round((xs[b] - xs[a]) / 86400) > days;
+	return {
+		gaps: known.slice(1).flatMap((b, k) => (far(known[k], b) ? [[known[k], b]] : [])),
+		alone: known.filter((i, k) => far(known[k - 1], i) && far(i, known[k + 1]))
+	};
+};
